@@ -7,10 +7,13 @@ Swift + SwiftUI, built with SwiftPM from the command line. There is no Xcode pro
 
 - `./test.sh` runs all tests; plain `swift test` cannot find Apple's Testing framework here.
 - `./make-app.sh` builds `Open Photobook.app`.
-- `./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips>` checks the real window without a person: demo photos from
+- `./make-app.sh store` builds the App Store version into `.build/store`: in Apple's sandbox, with an id and books of its own. `SANDBOX=1 ./check.sh <Name>` runs a
+  check in the same sandbox.
+- `./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro>` checks the real window without a person: demo photos from
   `../demo-12` (or `PB_DEMO`), books in `.build/check-books/<Name>`, pictures and frame times in `.build/shots/<Name>`.
   It opens a window for at most 90 s. `KEEP=1` keeps the books of the last run, which skips the filling.
   Tools and Trips open three windows in turn; `PART=Canvas|Flow|Cover` or `PART=Albums|Dates|Year` picks one.
+  Intro plays someone's first time; run it with few photos, a full year and an empty folder as `PB_DEMO`. Every other check starts with the intro seen.
   Add a check in `Checks/<Name>Check.swift`; `CheckRun` has the hands (click, drag, keys, scroll), `frames` and `shot`.
 - `./show.command` (or a double-click) plays the best moments for someone watching, then leaves the window to them; `Checks/Showcase.swift`
   holds the moments, `PB_PICTURES=1` saves pictures to `.build/show`. Something new worth seeing gets its moment there.
@@ -53,6 +56,9 @@ Swift + SwiftUI, built with SwiftPM from the command line. There is no Xcode pro
 - Flow's `camera.morph` is -1 for the wall, 0 for the rows, 1 for the pages, and 1 to 2 for the straight way from pages to the wall (2 is
   the same picture as -1). `camera.rows` moves rows or wall only on the way and is 0 at rest; go through `FlowPlacement.moved`,
   `setMorph` or `morph(to:)`, never set `morph` alone.
+- The opening (`Stage/Opening.swift`): photos stand as grey paper and get their colour in a wave from the middle; any click, key or scroll ends it.
+  The intro (`Shell/Intro.swift`) shows by itself only to someone without books and without the settings `year` and `introSeen`. Its grey photos
+  (`Stage/Scatter.swift`, drawn by `GreyPhoto`; never put a real photo into the app) lie on the stage, and `StageView.open` lets photos of the book take over from them.
 - To dim much at once use `StageScene.veil`, not a thousand opacities.
 - Everything on the stage moves by `StageView.step(dt)`, never by its own clock or a Core Animation animation, so that it can
   be stepped evenly for videos. Only the cross-fade for reduced motion is an exception.
@@ -60,6 +66,7 @@ Swift + SwiftUI, built with SwiftPM from the command line. There is no Xcode pro
   itself draws typed text, `Hands` only adds the cursor: do not lay a text field over it, it would never stand exactly the same.
 - A layer over the stage must take the size it is offered. One that asks for the stage's size makes the window grow.
 - SwiftUI glass that changes size costs 5 to 10 ms a frame. Do not animate it while the camera flies.
+- `.glassProminent` in an active window wipes out in `CheckRun.shot` whatever is drawn around it. On a plain ground use `PanelButton`.
 - System colours (`.red`, `.green`) on glass come out as plain ink in `CheckRun.shot`; `Sign` in `PrintCheckView.swift` has its own.
 - Do not move the keyboard focus right in `onDisappear`: without animation the whole SwiftUI window then stops updating. Use a `Task`.
 - `PrintCheck` measures with the code that draws. A new way for a page or the cover to go wrong in print gets its `Kind` there.

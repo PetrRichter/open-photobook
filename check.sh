@@ -1,5 +1,5 @@
 #!/bin/bash
-# Checks the real window without a person: ./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips>
+# Checks the real window without a person: ./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro>
 # Opens a window with demo photos for at most 90 s. Pictures land in .build/shots/<Name>. KEEP=1 keeps the books of the last run.
 set -eo pipefail
 cd "$(dirname "$0")"

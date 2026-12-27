@@ -166,7 +166,9 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
 final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
     let root: URL
     init(_ root: URL) { self.root = root }
-    func authorize() async -> Bool { true }
+    /// What the person answers.
+    var isAllowed = true
+    func authorize() async -> Bool { isAllowed }
 
     private func list(_ url: URL) -> [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: url.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)) ?? [])

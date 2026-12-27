@@ -48,6 +48,9 @@ import SwiftUI
     run.keepSmallPictures()
     await run.settle()
 
+    stage.intro.open(); await run.until("the grey photos lie there", within: 3) { view.hasScatter }
+    await beat(2.2); shot("0-intro"); stage.intro.goOn(); await beat(0.45); shot("0b-opening")
+    await run.until("the book is open", within: 3) { !view.isOpening }
     say("One year. One book."); await beat(0.5); shot("1-year")
     for spread in model.year.spreads.dropFirst().prefix(12) { if let r = stage.rect(of: .spread(spread.id)) { await go(to: r.middle, 0.13) } }
     if model.year.month(7) == nil {

@@ -12,7 +12,7 @@ import QuartzCore
 
     /// Packages 3 to 8 have their file ready, so nobody needs to edit this list.
     static let checks: [String: (CheckRun) async -> Void] = [
-        "Stage": stageCheck, "Hands": handsCheck, "Canvas": canvasCheck, "Flow": flowCheck, "Live": liveCheck, "Book": bookCheck, "Tools": toolsCheck, "Print": printCheck, "Trips": tripsCheck, "Pictures": picturesCheck,
+        "Stage": stageCheck, "Hands": handsCheck, "Canvas": canvasCheck, "Flow": flowCheck, "Live": liveCheck, "Book": bookCheck, "Tools": toolsCheck, "Print": printCheck, "Trips": tripsCheck, "Pictures": picturesCheck, "Intro": introCheck,
         "Showcase": showcase, "ShowPrepare": showPrepare,
     ]
 
@@ -25,7 +25,9 @@ import QuartzCore
         let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "check")
         defer { ProcessInfo.processInfo.endActivity(awake) }
         let run = CheckRun(model, stage, URL(filePath: shots))
-        await run.until("the year is open", within: 20) { model.years != nil && !model.loose.isEmpty && stage.size.width > 100 }
+        if env["SANDBOX"] != nil { run.expect("runs in Apple's sandbox", env["APP_SANDBOX_CONTAINER_ID"] != nil) }
+        // The intro's check goes through the first start itself.
+        await run.until("the year is open", within: 20) { stage.size.width > 100 && (name == "Intro" || model.years != nil && !model.loose.isEmpty) }
         run.window?.ignoresMouseEvents = true  // whoever works on this Mac meanwhile does not disturb the check
         run.stage.view.point(to: nil)
         run.window?.setContentSize(CGSize(width: 1440, height: 900))

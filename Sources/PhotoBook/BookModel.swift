@@ -63,10 +63,20 @@ import SwiftUI
 
     // MARK: Opening
 
+    var hasSavedBooks: Bool { let own = store.ownBooks(); return !store.saved().isEmpty || !own.books.isEmpty || !own.unreadable.isEmpty }
+    /// Nothing to show: no photos, and no book.
+    var isEmpty: Bool { years == [] && books.isEmpty && year.pages.isEmpty }
+    @ObservationIgnored private var isStarting = false
+
+    /// Asks macOS for the photos and opens the first book. Again, when there was no access or no photo the last time.
     func start() async {
+        if isStarting { return }
+        isStarting = true
+        defer { isStarting = false }
         access = await library.authorize()
         guard access == true else { return }
         folders = await library.albums()
+        albums = [:]
         for folder in folders where folder.isFolder {
             guard let year = Int(folder.name.trimmingCharacters(in: .whitespaces)), (1900...2200).contains(year) else { continue }
             for child in folder.children ?? [] {
@@ -76,7 +86,7 @@ import SwiftUI
         let known = Set(albums.keys).union(store.saved().map(\.year)).union(await library.years()).sorted(by: >), own = store.ownBooks()
         books = own.books
         let all = known + books.map(\.number)
-        if let first = all.first { await open(all.first { $0 == UserDefaults.standard.integer(forKey: "year") } ?? first) }
+        if let first = all.first { years = nil; await open(all.first { $0 == UserDefaults.standard.integer(forKey: "year") } ?? first) }
         years = known
         if !own.unreadable.isEmpty { problem = "\(own.unreadable.formatted()) in the app's folder cannot be read. It was left as it is." }
     }

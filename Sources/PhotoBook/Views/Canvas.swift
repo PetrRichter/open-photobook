@@ -219,7 +219,7 @@ final class CanvasPlacement: Placement {
         for block in wall.blocks {
             let isEmpty = block.isEmpty, isBroken = wall.year.unreadable.contains(.month(block.month))
             let title = min(block.nameHeight, 60 / z), isTight = wall.year.own != nil && PagePainter.nameWidth(block.name, height: title) > block.rect.width - 80
-            let detail = isTight && !isBroken ? "" : isBroken ? "cannot be read" : z > 0.85 || focus.isClose ? isEmpty ? "\(block.loose.count) photos" : "\(block.pages) pages" : ""
+            let detail = isTight && !isBroken ? "" : isBroken ? "cannot be read" : z > 0.85 || focus.isClose ? isEmpty ? "\(block.loose.count) photo\(block.loose.count == 1 ? "" : "s")" : "\(block.pages) pages" : ""
             labels.append(LabelSpot(id: "month \(block.month)", text: block.name, detail: detail, weight: .bold, goal: .month(block.month),
                                     place: Place(rect: CGRect(x: block.rect.minX, y: block.rect.minY + WallShape.title - above - title, width: 0, height: title), opacity: quiet * (isEmpty ? 0.5 : 0.94), depth: 0.5)))
         }
@@ -249,7 +249,11 @@ final class CanvasPlacement: Placement {
     static func closeZoom(_ size: CGSize) -> Double { openWidth(size) / spread.width }
 
     private func all(_ content: CGRect, _ size: CGSize) -> Camera {
-        .framing(content.insetBy(dx: 0, dy: 8), in: CGRect(x: 44, y: 62, width: max(size.width - 88, 100), height: max(size.height - 160, 100)), of: size)
+        func framed(_ most: Double) -> Camera { .framing(content.insetBy(dx: 0, dy: 8), in: CGRect(x: 44, y: 62, width: max(size.width - 88, 100), height: max(size.height - 160, 100)), of: size, atMost: most) }
+        let home = framed(.infinity)
+        // A book of one or two photos would fill the window so much that its cover counts as open.
+        guard let wall, let eye = underTheEye(wall, home, size), eye.isClose else { return home }
+        return framed(Self.openWidth(size) / 2 * 0.66 / eye.height)
     }
 
     func camera(for goal: Goal, _ year: YearBook, loose: [Int: [Photo]], size: CGSize, from now: Camera) -> Camera {
@@ -273,11 +277,14 @@ final class CanvasPlacement: Placement {
     func spread(at point: CGPoint, camera: Camera) -> UUID? { isFar(camera) ? wall?.spreads.first { $0.rect.contains(point) }?.spread.id : nil }
 
     func underTheEye(_ year: YearBook, loose: [Int: [Photo]], camera: Camera, size: CGSize) -> (spread: UUID, isClose: Bool)? {
-        let wall = wall(year, loose, size), middle = camera.toSpace(CGPoint(x: size.width / 2, y: 70 + (size.height - 270) / 2), size)
+        underTheEye(wall(year, loose, size), camera, size).map { ($0.spread, $0.isClose) }
+    }
+    private func underTheEye(_ wall: Wall, _ camera: Camera, _ size: CGSize) -> (spread: UUID, isClose: Bool, height: Double)? {
+        let middle = camera.toSpace(CGPoint(x: size.width / 2, y: 70 + (size.height - 270) / 2), size)
         func distance(_ r: CGRect) -> Double { hypot(max(0, abs(r.midX - middle.x) - r.width * 0.3), max(0, abs(r.midY - middle.y) - r.height * 0.34)) }
         guard let nearest = wall.spreads.min(by: { distance($0.rect) < distance($1.rect) }) else { return nil }
         let height = nearest.rect.height * camera.zoom, full = Self.openWidth(size) / 2
-        return (nearest.spread.id, height > full * 0.7 && distance(nearest.rect) * camera.zoom < full * 0.55)
+        return (nearest.spread.id, height > full * 0.7 && distance(nearest.rect) * camera.zoom < full * 0.55, Double(nearest.rect.height))
     }
 
     /// From far whole spreads rise and move, from nearer their photos do.

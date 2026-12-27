@@ -35,6 +35,8 @@ import SwiftUI
     @ObservationIgnored private(set) lazy var desk = PrintDesk(self)
     /// The book menu's sheet.
     @ObservationIgnored private(set) lazy var shelf = BookShelf(self)
+    /// What a person sees who opens the app for the first time, or has no photos to show.
+    @ObservationIgnored private(set) lazy var intro = Intro(self)
     /// Set once by the tools.
     var tools: StageTools?
     /// The camera moves, or everything glides to another view: controls at the things themselves wait until it is over.
@@ -169,7 +171,7 @@ import SwiftUI
 
     /// The window has a size, or another one.
     func resized() {
-        guard size.width > 1, size.height > 1, model.years != nil else { return }
+        guard size.width > 1, size.height > 1, model.years != nil, !model.isEmpty else { return }
         if !hasStarted {
             hasStarted = true
             taken = (model.year, model.loose)
@@ -177,6 +179,7 @@ import SwiftUI
             scene = makeScene()
             view.show(scene, moving: .none)
             fade()
+            view.open()
             updateWhereabouts()
         } else {
             let goal: Goal = isHome ? .all : focused.isClose ? focused.spread.map { .spread($0) } ?? .all : focused.spread.map { .around($0) } ?? .all
@@ -193,6 +196,7 @@ import SwiftUI
 
     func fly(to goal: Goal) {
         goes += 1
+        view.finishOpening()
         if goal != .all, focused.photo != nil { focused.photo = nil }
         if placement.go(to: goal, stage: self) { return }
         let to = placement.camera(for: goal, year, loose: loose, size: size, from: camera)
@@ -226,6 +230,7 @@ import SwiftUI
         if placement.isCarrying { return placement.putDown(isDropped: false, stage: self) }
         if desk.back() { return }
         if shelf.isOpen { return shelf.close() }
+        if intro.closeHint() { return }
         if focused.photo != nil || focused.page != nil && focused.isClose && kind != .canvas { return select(nil, page: nil) }
         placement.back(stage: self)
     }
@@ -233,6 +238,7 @@ import SwiftUI
     /// Another view of the same book: everything glides from where it is on screen to its new place, and the spread under the eye stays there.
     func show(_ new: ViewKind) {
         guard new != kind, hasStarted else { return }
+        view.finishOpening()
         if drag != nil { cancelDrag() }
         placement.putDown(isDropped: false, stage: self)
         while placement.skip(nil, stage: self) {}
@@ -455,6 +461,7 @@ import SwiftUI
                 return Pin(id: "make \(month)", anchor: place.at, side: place.side) { AnyView(MakePages(model: model, month: month, isSmall: $0, saysMonth: kind == .live)) }
             }, for: "months")
         }
+        intro.pointOut()
         looseSpots = [:]
         for photo in scene.photos where photo.place.opacity > 0.05 { if case .loose(let month) = photo.home { looseSpots[month] = looseSpots[month]?.union(photo.place.rect) ?? photo.place.rect } }
     }

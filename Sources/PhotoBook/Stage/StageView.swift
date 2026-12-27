@@ -15,6 +15,13 @@ import SwiftUI
     private var glow: Glow!
     private var link: CADisplayLink?, lastFrame = 0.0
     private var turners: [PageTurner] = []
+    private let papers = Papers()
+    /// Lies over everything while there is no book to show.
+    private var scatter: Scatter?
+    /// Runs while a book opens.
+    private(set) var wave: Wave?
+    /// Hears every click, key and scroll meanwhile.
+    private var hands: Any?
     /// A photo or page is on its way, or a picture fades in.
     private(set) var movesThings = false
     /// Counts pictures and texts that have come in.
@@ -38,10 +45,14 @@ import SwiftUI
         let layer = CALayer(), shadow = CALayer()
         var picture: Pictures.Picture?, size = -1
         var marks: Marks?
-        /// How much of the fade is left when the first picture arrives late.
+        /// How much of the fade is left when the first picture arrives late, or before the first wave of colour has reached it.
         var arriving = 0.0
+        /// The grey paper under it until then.
+        var tile: CALayer?
+        /// It comes out of the intro: the grey picture it was there, and the moment of the wave at which it gets its colour.
+        var before: (picture: CGImage, colours: Double)?
         init(_ spot: PhotoSpot) { self.spot = spot }
-        override var layers: [CALayer] { [shadow, layer] }
+        override var layers: [CALayer] { [shadow, layer] + (tile.map { [$0] } ?? []) }
     }
     private final class PageBody: Body {
         var spot: PageSpot
@@ -92,11 +103,12 @@ import SwiftUI
         surface.autoresizingMask = [.width, .height]
         addSubview(surface)
         let root = surface.layer!
-        for layer in [root, world, selection, landing, veil, edge] { layer.delegate = Quiet.shared }
+        for layer in [root, papers.layer, world, selection, landing, veil, edge] { layer.delegate = Quiet.shared }
         root.isGeometryFlipped = true
         root.masksToBounds = true
         world.anchorPoint = .zero
-        root.addSublayer(world)
+        papers.layer.zPosition = -2
+        root.addSublayer(papers.layer); root.addSublayer(world)
         for layer in [selection, landing] { layer.isHidden = true; layer.zPosition = 990; world.addSublayer(layer) }
         veil.opacity = 0; veil.zPosition = 18; world.addSublayer(veil)
         edge.locations = [0, 0.6, 1]; edge.opacity = 0; edge.zPosition = 45; world.addSublayer(edge)
@@ -130,6 +142,12 @@ import SwiftUI
     #if CHECKS
     /// Where a control that sticks to something is in the window, while it can be seen.
     func frame(ofPin id: String) -> CGRect? { pins.first { $0.pin.id == id && !$0.host.isHidden }?.host.frame }
+    /// Photos that are still grey paper, and those that are not.
+    var standing: (Int, Int) { let seen = photos.filter(\.isVisible), grey = seen.filter { $0.tile != nil }.count; return (grey, seen.count - grey) }
+    /// Photos on their way out of the intro, and how much wider than at home they are shown.
+    var comingOver: [Double] { photos.filter { $0.before != nil }.map { $0.shown[2] / $0.goal[2] } }
+    var hasPapers: Bool { !papers.middles.isEmpty }
+    var hasScatter: Bool { scatter?.pictures.isEmpty == false }
     /// For a picture of only the controls.
     var isEmptied: Bool { get { surface.isHidden } set { surface.isHidden = newValue } }
     /// The stage as the screen shows it, drawn by Core Animation itself into a texture. For that the layers leave the window for a moment.
@@ -148,7 +166,7 @@ import SwiftUI
         outer.addSublayer(root)
         let renderer = CARenderer(mtlTexture: texture, options: [kCARendererColorSpace: space, kCARendererMetalCommandQueue: queue])
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        let layers = turners.compactMap(\.layer) + [world]
+        let layers = [papers.layer] + turners.compactMap(\.layer) + [world] + (scatter.map { [$0.layer] } ?? [])
         layers.forEach(root.addSublayer)
         renderer.layer = outer; renderer.bounds = outer.frame
         CATransaction.commit(); CATransaction.flush()
@@ -182,15 +200,16 @@ import SwiftUI
     override func setFrameSize(_ size: NSSize) {
         let old = frame.size
         super.setFrameSize(size)
-        if old != size { stage?.resized() }
+        if old != size { stage?.resized(); if isOpening { layPapers() } }
     }
     override func viewDidChangeBackingProperties() { textAgain() }
     override func viewDidChangeEffectiveAppearance() { paint(); textAgain() }
 
     private var isDark: Bool { effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
     private var accent = CGColor(srgbRed: 0, green: 0.48, blue: 1, alpha: 1)
+    static func ground(_ isDark: Bool) -> CGColor { isDark ? CGColor(srgbRed: 0.098, green: 0.098, blue: 0.106, alpha: 1) : CGColor(srgbRed: 0.945, green: 0.949, blue: 0.961, alpha: 1) }
     private func paint() {
-        surface.layer!.backgroundColor = isDark ? CGColor(srgbRed: 0.098, green: 0.098, blue: 0.106, alpha: 1) : CGColor(srgbRed: 0.945, green: 0.949, blue: 0.961, alpha: 1)
+        surface.layer!.backgroundColor = Self.ground(isDark)
         veil.backgroundColor = surface.layer!.backgroundColor
         edge.colors = [1, 0.9, 0].map { surface.layer!.backgroundColor!.copy(alpha: $0)! }
         effectiveAppearance.performAsCurrentDrawingAppearance { accent = NSColor.controlAccentColor.cgColor }
@@ -212,6 +231,99 @@ import SwiftUI
         fade.duration = 0.3
         surface.layer!.add(fade, forKey: "fade")
     }
+
+    // MARK: The opening
+
+    var isOpening: Bool { wave != nil }
+
+    /// The grey photos of the intro, over whatever the stage shows.
+    func strew() {
+        guard scatter == nil else { return }
+        let new = Scatter()
+        scatter = new
+        new.layer.delegate = Quiet.shared; new.layer.zPosition = 1000; new.layer.masksToBounds = true
+        fade(); surface.layer!.addSublayer(new.layer)
+        new.lay { [weak self] in self?.wake() }
+        wake()
+    }
+    /// Takes them away again; `open` first puts photos of the book in their places.
+    func gather() {
+        guard let old = scatter else { return }
+        scatter = nil
+        fade(); old.layer.removeFromSuperlayer()
+        wake()
+    }
+    private func stepScatter(_ dt: Double) -> Bool {
+        guard let scatter, let stage else { return false }
+        var pointer = CGPoint.zero
+        if let window, window.isKeyWindow, !window.ignoresMouseEvents {
+            let p = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+            if bounds.contains(p) { pointer = CGPoint(x: p.x / bounds.width - 0.5, y: p.y / bounds.height - 0.5) }
+        }
+        return scatter.step(dt, in: bounds.size, pointer: pointer, isDark: isDark, isStill: stage.reduceMotion)
+    }
+    /// The grey photos of the intro go on as photos of the book: they get their colour where they lie, then fly to their places.
+    private func handOver() {
+        guard let scatter, let stage, !scatter.pictures.isEmpty else { return }
+        let places = scatter.places(in: bounds.size, isStill: false), near = stage.camera.visible(bounds.size)
+        let bodies = photos.filter { $0.goal[5] > 0.9 && $0.rect.intersects(near) }, middle = CGPoint(x: bounds.width * 0.74, y: bounds.midY)
+        for (tile, i) in Scatter.partners(for: bodies.map(\.spot.photo.aspect)) {
+            let body = bodies[i], place = places[tile], at = stage.camera.toSpace(place.rect.middle, bounds.size), k = 1 / stage.camera.zoom
+            let far = min(hypot(place.rect.midX - middle.x, place.rect.midY - middle.y) / (bounds.width * 0.4), 1)
+            var from = body.goal
+            from[0] = at.x; from[1] = at.y; from[2] = place.rect.width * k; from[3] = place.rect.height * k
+            from[4] = place.turn; from[5] = place.opacity; from[6] = place.corner * k; from[7] = place.lift
+            body.away = from - body.goal; body.speed = .zero; body.shown = from; body.spring = 2; body.isMoving = true
+            body.wait = Wave.hold + 0.2 * far; body.depth = 80 + Double(tile) / 10
+            body.before = (scatter.pictures[tile], 0.25 * far)
+        }
+    }
+
+    /// Every photo stands as grey paper, and the wave of colour starts.
+    func open() {
+        defer { gather() }
+        guard let stage, !stage.reduceMotion else { return }
+        handOver()
+        for body in photos where body.isVisible { stand(body) }
+        let window = CGRect(origin: .zero, size: bounds.size)
+        layPapers()
+        wave = Wave(hold: scatter == nil ? Wave.hold : 0.5, from: window.middle, to: stage.scene.photos.map { stage.camera.toScreen($0.place.rect, window.size).middle }.filter(window.contains) + papers.middles)
+        // Whoever does something does not want to watch.
+        if hands == nil { hands = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown, .scrollWheel, .magnify]) { [weak self] event in self?.finishOpening(); return event } }
+        wake()
+    }
+    func finishOpening() {
+        guard let isOver = wave?.isOver else { return }
+        wave = nil
+        if let hands { NSEvent.removeMonitor(hands) }
+        hands = nil
+        for body in photos where body.picture != nil && body.tile != nil { body.arriving = 0; drop(body) }
+        for body in photos where body.before != nil {
+            body.before = nil
+            if isOver { continue }
+            body.away = .zero; body.speed = .zero; body.wait = 0; body.isMoving = false; body.depth = body.goalDepth; body.isPlaced = false; sceneChanged = true
+        }
+        papers.clear()
+        wake()
+        stage?.intro.pointOut()
+    }
+    private func layPapers() {
+        guard let stage else { return }
+        func shown(_ place: Place) -> CGRect { stage.camera.toScreen(place.rect, bounds.size) }
+        let names = stage.scene.labels.map { let r = shown($0.place); return CGRect(x: r.minX, y: r.minY, width: width(of: $0) * stage.camera.zoom, height: r.height * 1.2) }
+        papers.lay(Papers.places(in: bounds.size, around: stage.scene.photos.map { shown($0.place) } + stage.scene.pages.map { shown($0.place) }, names: names), isDark)
+    }
+    private func stand(_ body: PhotoBody) {
+        body.arriving = 1; body.isPlaced = false
+        guard body.tile == nil else { return }
+        let tile = CALayer()
+        tile.delegate = Quiet.shared
+        // On a page the paper shows through, whatever its colour.
+        tile.backgroundColor = body.spot.home.isLoose ? Papers.grey(isDark) : CGColor(gray: 0.5, alpha: 0.18)
+        if let grey = body.before?.picture { tile.contents = grey; tile.contentsGravity = .resizeAspectFill; tile.masksToBounds = true }
+        body.tile = tile; world.addSublayer(tile)
+    }
+    private func drop(_ body: PhotoBody) { body.tile?.removeFromSuperlayer(); body.tile = nil; body.isPlaced = false }
 
     // MARK: Taking over a scene
 
@@ -413,11 +525,13 @@ import SwiftUI
             lastCamera = camera
         }
         moveHeld(camera, size, dt)
+        wave?.time += dt
+        if let wave { papers.step(dt, wave) }
         let steps = Self.springs.map { SpringStep(stiffness: $0.0, damping: $0.1, dt: dt) }
         let window = camera.visible(size).insetBy(dx: -30 / camera.zoom, dy: -30 / camera.zoom), pixels = camera.zoom * scale
         let everything = isMoved || sceneChanged || picturesChanged || textChanged
         var isMoving = false, wishes: [Pictures.Wish] = []
-        let middle = CGPoint(x: camera.x, y: camera.y), collects = !isMoved || sinceWish >= 6
+        let middle = CGPoint(x: camera.x, y: camera.y), collects = !isMoved && !picturesChanged || sinceWish >= 6
 
         /// Moves a body on; false when there is nothing to draw for it.
         func step(_ body: Body) -> Bool {
@@ -443,7 +557,7 @@ import SwiftUI
             return v[5] > 0.004 && v[0] + max(v[2] / 2, r) > window.minX && v[0] - max(v[2] / 2, r) < window.maxX && v[1] + max(v[3] / 2, r) > window.minY && v[1] - max(v[3] / 2, r) < window.maxY
         }
         func hide(_ body: Body) {
-            if body.isVisible { body.isVisible = false; body.isPlaced = false; for layer in body.layers { layer.isHidden = true; layer.contents = nil } }
+            if body.isVisible { body.isVisible = false; body.isPlaced = false; if let photo = body as? PhotoBody { drop(photo) }; for layer in body.layers { layer.isHidden = true; layer.contents = nil } }
         }
 
         /// Outside the window. What will come in goes on moving; nobody sees something fly from outside to outside.
@@ -455,13 +569,16 @@ import SwiftUI
         }
 
         func drawPhoto(_ body: PhotoBody) {
-            if body.arriving > 0 { body.arriving = max(body.arriving - dt / 0.22, 0); body.isPlaced = false }
+            if body.arriving > 0, body.picture != nil, wave.map({ wave in body.before.map { wave.time >= $0.colours } ?? wave.hasReached(camera.toScreen(body.rect, size).middle) }) != false {
+                body.arriving = max(body.arriving - dt / (body.tile == nil ? 0.22 : Wave.fade), 0); body.isPlaced = false
+                if body.arriving == 0 { drop(body) }
+            }
             guard step(body) || !body.isPlaced && body.isVisible else { if collects, body.isVisible { wish(body) }; return }
             guard isSeen(body) else { return rest(body) }
-            isMoving = isMoving || body.isMoving || body.arriving > 0
+            isMoving = isMoving || body.isMoving || body.arriving > 0 && body.picture != nil
             let v = body.shown, layer = body.layer, wasHidden = !body.isVisible
             body.isVisible = true
-            if wasHidden { layer.isHidden = false; body.picture = nil; body.size = -1; body.arriving = 0 }
+            if wasHidden { layer.isHidden = false; body.picture = nil; body.size = -1; body.arriving = 0; if isOpening { stand(body) } }
             let w = max(v[2], 0), h = max(v[3], 0)
             let aspect = body.spot.photo.aspect
             if !body.isPlaced { place() }
@@ -469,25 +586,25 @@ import SwiftUI
                 body.isPlaced = !body.isMoving
                 layer.bounds = CGRect(x: 0, y: 0, width: w, height: h)
                 layer.position = CGPoint(x: v[0], y: v[1])
-                layer.setAffineTransform(v[4] == 0 ? .identity : CGAffineTransform(rotationAngle: v[4]))
-                layer.opacity = Float(clamp(v[5], 0, 1) * (1 - body.arriving))
+                // The wave lifts what it colours, unless that lies in a page.
+                let k = body.tile == nil || !body.spot.home.isLoose ? 1 : 1 + 0.06 * sin(.pi * body.arriving)
+                layer.setAffineTransform(v[4] == 0 && k == 1 ? .identity : CGAffineTransform(rotationAngle: v[4]).scaledBy(x: k, y: k))
+                layer.opacity = Float(clamp(v[5], 0, 1) * (1 - (body.tile == nil ? body.arriving : smooth(body.arriving))))
                 layer.cornerRadius = max(v[6], 0); layer.masksToBounds = v[6] > 0.01
                 layer.zPosition = body.depth * 10 + 2
                 layer.contentsRect = w > 0 && h > 0 ? Crop(x: v[8], y: v[9], zoom: max(v[10], 1)).part(of: aspect, in: CGSize(width: w, height: h)) : CGRect(x: 0, y: 0, width: 1, height: 1)
+                if let tile = body.tile {
+                    tile.bounds = layer.bounds; tile.position = layer.position; tile.setAffineTransform(layer.affineTransform()); tile.cornerRadius = layer.cornerRadius
+                    tile.opacity = Float(clamp(v[5], 0, 1)); tile.zPosition = body.depth * 10 + 1.998
+                }
                 if body.marks != nil || max(v[11], v[12], v[13]) > 0.01 {
                     if body.marks == nil { body.marks = Marks(on: layer) }
                     body.marks!.place(book: v[11], ring: v[12], badge: v[13], page: body.spot.mark.page, in: CGSize(width: w, height: h), corner: max(v[6], 0), accent)
                 }
                 // The shadow of something lifted.
-                let lift = v[7]
-                if lift > 0.02 {
-                    let edge = min(min(w, h) * (0.1 + 0.1 * lift), min(w, h) / 2.1)
-                    if body.shadow.isHidden { body.shadow.isHidden = false; body.shadow.contents = PagePainter.shadow; body.shadow.contentsCenter = CGRect(x: 0.49, y: 0.49, width: 0.02, height: 0.02) }
-                    body.shadow.contentsScale = PagePainter.shadowEdge / edge
-                    body.shadow.bounds = CGRect(x: 0, y: 0, width: w + 2 * edge, height: h + 2 * edge)
-                    body.shadow.position = CGPoint(x: v[0], y: v[1] + edge * 0.35)
-                    body.shadow.setAffineTransform(CGAffineTransform(rotationAngle: v[4]))
-                    body.shadow.opacity = Float(clamp((isDark ? 0.6 : 0.34) * min(lift * 1.6, 1) * v[5], 0, 1))
+                if v[7] > 0.02 {
+                    body.shadow.isHidden = false
+                    Self.cast(body.shadow, under: CGRect(x: v[0] - w / 2, y: v[1] - h / 2, width: w, height: h), turn: v[4], lift: v[7], opacity: v[5], isDark)
                     body.shadow.zPosition = body.depth * 10 + 1.995
                 } else if !body.shadow.isHidden { body.shadow.isHidden = true }
             }
@@ -497,7 +614,7 @@ import SwiftUI
                 let best = pictures.best(body.spot.photo.id, size)
                 body.size = size
                 if let best, best.surface !== body.picture?.surface {
-                    if body.picture == nil, !wasHidden { body.arriving = 1; layer.opacity = 0; isMoving = true }
+                    if body.picture == nil, !wasHidden, body.tile == nil { body.arriving = 1; layer.opacity = 0; isMoving = true }
                     body.picture = best
                     layer.contents = best.surface; layer.backgroundColor = nil
                 } else if best == nil { layer.contents = nil; layer.backgroundColor = CGColor(gray: 0.5, alpha: 0.16) }
@@ -505,7 +622,7 @@ import SwiftUI
             if collects { wish(body) }
         }
         func wish(_ body: PhotoBody) {
-            if body.size >= 0, !pictures.has(body.spot.photo.id, body.size) { wishes.append(.init(photo: body.spot.photo, size: body.size, distance: hypot(body.shown[0] - middle.x, body.shown[1] - middle.y))) }
+            if body.size >= 0, !pictures.has(body.spot.photo.id, body.size) { wishes.append(.init(photo: body.spot.photo, size: body.size, distance: body.before == nil ? hypot(body.shown[0] - middle.x, body.shown[1] - middle.y) : 0)) }
         }
 
         func drawPage(_ body: PageBody) {
@@ -605,8 +722,20 @@ import SwiftUI
         if veilShown > 0 || veil.opacity > 0 { veil.opacity = Float(veilShown); veil.frame = window }
         if collects { pictures.wish(wishes); sinceWish = 0 } else { sinceWish += 1 }
         sceneChanged = false; picturesChanged = false; textChanged = false
+        if stepScatter(dt) { isMoving = true }
+        if wave?.isOver == true { finishOpening() }
         placePins(flies: isMoved)
-        return isMoving || sinceWish > 0
+        return isMoving || sinceWish > 0 || isOpening
+    }
+
+    static func cast(_ shadow: CALayer, under rect: CGRect, turn: Double, lift: Double, opacity: Double, _ isDark: Bool) {
+        let short = min(rect.width, rect.height), edge = min(short * (0.1 + 0.1 * lift), short / 2.1)
+        if shadow.contents == nil { shadow.contents = PagePainter.shadow; shadow.contentsCenter = CGRect(x: 0.49, y: 0.49, width: 0.02, height: 0.02) }
+        shadow.contentsScale = PagePainter.shadowEdge / edge
+        shadow.bounds = CGRect(x: 0, y: 0, width: rect.width + 2 * edge, height: rect.height + 2 * edge)
+        shadow.position = CGPoint(x: rect.midX, y: rect.midY + edge * 0.35)
+        shadow.setAffineTransform(CGAffineTransform(rotationAngle: turn))
+        shadow.opacity = Float(clamp((isDark ? 0.6 : 0.34) * min(lift * 1.6, 1) * opacity, 0, 1))
     }
 
     private func text(of spot: LabelSpot) -> PagePainter.Text { .label(spot.text, detail: spot.detail, weight: spot.weight.rawValue, dark: isDark || spot.isOnPhoto) }
@@ -661,7 +790,7 @@ import SwiftUI
         guard let stage else { return }
         for i in pins.indices {
             let (pin, host, isSmall) = pins[i]
-            guard stage.showsPins || pin.staysInDrag, let r = stage.rect(of: pin.anchor), r.intersects(bounds.insetBy(dx: -60, dy: -60)) else { if !host.isHidden { host.isHidden = true }; continue }
+            guard scatter == nil, stage.showsPins || pin.staysInDrag, let r = stage.rect(of: pin.anchor), r.intersects(bounds.insetBy(dx: -60, dy: -60)) else { if !host.isHidden { host.isHidden = true }; continue }
             let small = pin.side == .middle && r.width < 170 || pin.side == .end && r.width < 100
             if small != isSmall { host.show(pin.view(small)); pins[i].isSmall = small }
             let size = host.size
@@ -671,6 +800,7 @@ import SwiftUI
             case .below: CGPoint(x: r.midX - size.width / 2, y: r.maxY + 10)
             case .trailing: CGPoint(x: r.maxX + 12, y: r.midY - size.height / 2)
             case .end: CGPoint(x: max(r.maxX - size.width, r.minX - 8), y: r.midY - size.height / 2)
+            case .hint: CGPoint(x: clamp(max(r.maxX, r.minX + 20) - size.width + 20, 12, max(bounds.width - size.width - 12, 12)), y: r.midY + 14)
             case .inside: CGPoint(x: clamp(r.midX - size.width / 2, 12, bounds.width - size.width - 12), y: clamp(r.maxY - size.height - 10, 60, bounds.height - size.height - 76))
             }
             let frame = CGRect(origin: CGPoint(x: at.x.rounded(), y: at.y.rounded()), size: size)
@@ -685,6 +815,8 @@ import SwiftUI
             host.layer?.setAffineTransform(isFlying ? CGAffineTransform(translationX: frame.minX - host.frame.minX, y: frame.minY - host.frame.minY) : .identity)
             if !isFlying, host.frame != frame { host.frame = frame }
             if host.isHidden { host.isHidden = false }
+            let alpha = wave?.controls ?? 1
+            if host.alphaValue != alpha { host.alphaValue = alpha }
         }
     }
 
@@ -776,6 +908,7 @@ import SwiftUI
 
     override func keyDown(with event: NSEvent) {
         guard let stage else { return }
+        if stage.intro.scene != nil { return stage.intro.key(event) }
         if stage.drag != nil || stage.placement.isCarrying {  // what Escape puts back is let go of
             if event.keyCode == 53 { press = nil; stage.isHeld = false }
         } else if stage.tools?.key(event) == true || stage.placement.skip(nil, stage: stage) { return }
@@ -798,7 +931,7 @@ import SwiftUI
     // MARK: VoiceOver
 
     override func accessibilityChildren() -> [Any]? {
-        guard let stage else { return nil }
+        guard let stage, stage.intro.scene == nil else { return nil }
         func element(_ name: String, _ rect: CGRect?, _ press: @escaping () -> Void) -> NSAccessibilityElement? {
             guard let rect, rect.intersects(bounds) else { return nil }
             let e = PressElement(press)

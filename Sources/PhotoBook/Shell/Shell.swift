@@ -6,27 +6,33 @@ struct Shell: View {
     let model: BookModel, stage: Stage
 
     var body: some View {
+        let intro = stage.intro
         ZStack {
             StageSurface(stage: stage).ignoresSafeArea()
-            if model.access == false { NoAccess() }
-            else if model.years == [], model.books.isEmpty { ContentUnavailableView("No Photos Yet", systemImage: "photo.on.rectangle.angled", description: Text("Add photos to Apple Photos, then open Open Photobook again.")) }
-            else if model.years != nil {
-                stage.placement(for: stage.kind).overlay(stage: stage).ignoresSafeArea()
-                ToolsLayer(model: model, stage: stage)
-                VStack(spacing: 0) {
-                    TopBar(model: model, stage: stage)
-                    Spacer()
-                    BottomBar(stage: stage)
+            if model.years != nil, !model.isEmpty {
+                ZStack {
+                    stage.placement(for: stage.kind).overlay(stage: stage).ignoresSafeArea()
+                    ToolsLayer(model: model, stage: stage)
+                    VStack(spacing: 0) {
+                        TopBar(model: model, stage: stage)
+                        Spacer()
+                        BottomBar(stage: stage)
+                    }
+                    .opacity(stage.isQuiet && stage.desk.panel == nil && !stage.shelf.isOpen ? 0 : 1).animation(.easeInOut(duration: stage.isQuiet ? 0.6 : 0.18), value: stage.isQuiet)
+                    .ignoresSafeArea()
+                    PrintPanel(model: model, stage: stage).ignoresSafeArea()
+                    NewBookPanel(model: model, stage: stage).ignoresSafeArea()
                 }
-                .opacity(stage.isQuiet && stage.desk.panel == nil && !stage.shelf.isOpen ? 0 : 1).animation(.easeInOut(duration: stage.isQuiet ? 0.6 : 0.18), value: stage.isQuiet)
-                .ignoresSafeArea()
+                .opacity(intro.scene == nil ? 1 : 0).accessibilityHidden(intro.scene != nil)
                 .transition(.opacity)
-                PrintPanel(model: model, stage: stage).ignoresSafeArea()
-                NewBookPanel(model: model, stage: stage).ignoresSafeArea()
-            } else { ProgressView().controlSize(.small) }
+            } else if intro.scene == nil { ProgressView().controlSize(.small) }
+            if let scene = intro.scene { IntroView(scene: scene, stage: stage).ignoresSafeArea().transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.15)))) }
         }
         .animation(.smooth(duration: 0.4), value: model.years)
-        .task { await model.start() }
+        .animation(.smooth(duration: 0.4), value: intro.scene)
+        .onChange(of: intro.scene, initial: true) { if intro.scene != nil { stage.view.strew() } }
+        .task { await intro.start() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await intro.lookAgain() } }
         .shelfQuestions(model, stage.shelf)
         .alert("Open Photobook", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {} message: { Text(model.problem ?? "") }
     }
@@ -36,18 +42,6 @@ struct StageSurface: NSViewRepresentable {
     let stage: Stage
     func makeNSView(context: Context) -> StageView { stage.view }
     func updateNSView(_ view: StageView, context: Context) {}
-}
-
-struct NoAccess: View {
-    var body: some View {
-        ContentUnavailableView {
-            Label("No Access to Your Photos", systemImage: "photo.badge.exclamationmark")
-        } description: {
-            Text("Allow Open Photobook under Privacy & Security, Photos. Then open it again.")
-        } actions: {
-            Button("Open System Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!) }.buttonStyle(.glassProminent)
-        }
-    }
 }
 
 struct TopBar: View {

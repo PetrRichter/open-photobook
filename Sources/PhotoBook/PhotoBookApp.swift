@@ -18,6 +18,8 @@ struct PhotoBookApp: App {
         let env = ProcessInfo.processInfo.environment
         guard let demo = env["PB_DEMO"], let books = env["PB_BOOKS"] else { print("PB_DEMO and PB_BOOKS are missing"); exit(1) }
         UserDefaults.standard.removeObject(forKey: "year")  // every check starts with the same book
+        // Only the intro's own check is someone's first time. These settings are the check build's own: it has another id than the real app.
+        for key in [Intro.seen, Intro.hinted] { UserDefaults.standard.set(env["PB_ONLY"] != "Intro", forKey: key) }
         let trash = URL(filePath: books).appending(path: "Trash \(ProcessInfo.processInfo.processIdentifier)")
         let store = BookStore(folder: URL(filePath: books)) {
             try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
@@ -68,6 +70,13 @@ struct BookCommands: Commands {
             Divider()
         }
         ToolCommands(model: model, stage: stage)
+        CommandGroup(replacing: .help) {
+            Button("Show the Intro Again") { stage.intro.open() }.disabled(stage.intro.scene != nil || model.years == nil)
+            Divider()
+            Button("Open Photobook Help") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook#readme")!) }
+            Button("Ask a Question or Report a Problem") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook/issues")!) }
+            Button("Privacy") { stage.desk.open(URL(string: "https://open-photobook.com/privacy.html")!) }
+        }
         CommandMenu(model.year.own == nil ? "Month" : "Chapter") {
             let month = stage.month
             if let month {
