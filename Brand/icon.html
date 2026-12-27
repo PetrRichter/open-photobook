@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>Open Photobook: icon</title>
+<style>html,body{margin:0;background:transparent}svg{display:block}</style>
+<!-- The app icon, drawn from a simple model of a page that is just being opened. icon.html#dark is the dark one.
+     ./make-icon.sh turns it into AppIcon.icns. -->
+<svg width="0" height="0" style="position:absolute"><symbol id="mono" viewBox="0 0 100 100"></symbol><symbol id="monoS" viewBox="0 0 100 100"></symbol></svg>
+<main></main>
+<script>
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),sm=x=>(x=clamp(x),x*x*(3-2*x)),mix=(a,b,t)=>a+(b-a)*t;
+/* ---------- the mark: a page hinged on the left, bottom corner first, seen from above ---------- */
+const REST=.46;
+function edges(T,N=48){const E=[],M=[];for(let j=0;j<=N;j++){const v=j/N,t=clamp(T-.34*(sm(1-v)-.5));let x=0,m=0;for(let i=0;i<60;i++){const u=(i+.5)/60;x+=Math.cos(Math.PI*sm(t*3-2*(1-u)))/60;m=Math.max(m,x)}E.push([-10+x*116,v*100]);M.push([-10+m*116,v*100])}return{E,M}}
+const line=a=>a.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L');
+const left=a=>'M-30 -4L'+line(a)+'L-30 104Z',band=(a,b)=>'M'+line(a)+'L'+line([...b].reverse())+'Z';
+const lerpE=(E,M,f)=>E.map((p,i)=>[mix(p[0],M[i][0],f),p[1]]);
+const SQ=(()=>{const a=32,n=3,P=[];for(const[cx,cy,q]of[[100-a,100-a,0],[a,100-a,1],[a,a,2],[100-a,a,3]])for(let i=0;i<=16;i++){const t=(q+i/16)*Math.PI/2,c=Math.cos(t),d=Math.sin(t),k=z=>Math.sign(z)*Math.abs(z)**(2/n);P.push([cx+a*k(c),cy+a*k(d)])}return'M'+line(P)+'Z'})();
+const hex=(a,b,t)=>'rgb('+a.map((v,i)=>Math.round(mix(v,b[i],t)))+')';
+let uid=0;
+function icon(size,dark){
+  const id='i'+uid++,n=size>200?120:size>=60?48:size>24?6:1,m=size>=60;
+  const wrap=document.createElement('span');wrap.style.display='block';
+  const fs=Array.from({length:n},(_,i)=>1-i/n);
+  const tone=f=>dark?(f<.3?hex([62,65,71],[78,81,88],f/.3):hex([78,81,88],[19,20,23],((f-.3)/.7)**.8)):(f<.3?hex([240,242,245],[255,255,255],f/.3):hex([255,255,255],[158,164,173],((f-.3)/.7)**1.9));
+  const flat=dark?'#62666e':'#c3c8cf';
+  wrap.innerHTML=`<svg width="${size}" height="${size}" viewBox="${m?'-9 -7 118 118':'0 0 100 100'}" role="img" aria-label="Open Photobook icon, ${dark?'dark':'light'}">
+  <defs><clipPath id="${id}c"><path d="${SQ}"/></clipPath>
+  <linearGradient id="${id}u" x2="1" y2="1"><stop stop-color="#e6ff63"/><stop offset="1" stop-color="#c2e823"/></linearGradient>
+  <linearGradient id="${id}p" x2=".9" y2="1"><stop stop-color="${dark?'#26282c':'#fff'}"/><stop offset="1" stop-color="${dark?'#0b0c0e':'#e9ebef'}"/></linearGradient>
+  <linearGradient id="${id}r" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="${dark?.3:.9}"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".1"/></linearGradient>
+  <filter id="${id}b" x="-60%" y="-30%" width="220%" height="160%"><feGaussianBlur stdDeviation="6"/></filter><filter id="${id}s" x="-60%" y="-30%" width="220%" height="160%"><feGaussianBlur stdDeviation="2"/></filter><filter id="${id}d" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="2.6"/></filter></defs>
+  ${m?`<path d="${SQ}" transform="translate(0 2.6)" opacity=".3" filter="url(#${id}d)"/>`:''}
+  <g clip-path="url(#${id}c)"><path d="${SQ}" fill="url(#${id}u)"/>
+  ${m?`<path class="s1" transform="translate(7 5)" fill="#233000" opacity=".5" filter="url(#${id}b)"/><path class="s1" transform="translate(1.500 1)" fill="#1a2400" opacity=".45" filter="url(#${id}s)"/>`:''}
+  <path class="s1" fill="url(#${id}p)"/>${m?`<path class="s2" transform="translate(-2.500 -1)" opacity="${dark?.6:.2}" filter="url(#${id}s)"/>`:''}
+  ${fs.map(f=>`<path class="l" fill="${n===1?flat:tone(f-.5/n)}"/>`).join('')}</g>
+  ${m?`<path d="${SQ}" fill="none" stroke="url(#${id}r)" stroke-width=".8"/>`:`<path d="${SQ}" fill="none" stroke="${dark?'#fff':'#0e1420'}" stroke-opacity="${dark?.22:.2}" stroke-width="${size>24?3:5}" clip-path="url(#${id}c)"/>`}</svg>`;
+  const s1=$$('.s1',wrap),s2=$$('.s2',wrap),L=$$('.l',wrap);
+  wrap.turn=T=>{const{E,M}=edges(T),a=left(M),b=band(E,M);s1.forEach(p=>p.setAttribute('d',a));s2.forEach(p=>p.setAttribute('d',b));L.forEach((p,i)=>p.setAttribute('d',band(E,lerpE(E,M,fs[i]))))};
+  wrap.turn(REST);return wrap}
+{const{E,M}=edges(REST,64),ext=a=>`M${a[0][0].toFixed(2)} -4L${line(a)}L${a.at(-1)[0].toFixed(2)} 104`;
+ // the two edges of the turning page are cut out; below 30 px only the outer one, wider
+ const put=(id,cuts)=>$(id).innerHTML=`<defs><mask id="${id.slice(1)}k" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><path d="${SQ}" fill="#fff"/><g fill="none" stroke="#000">${cuts}</g></mask></defs><rect width="100" height="100" fill="currentColor" mask="url(${id}k)"/>`;
+ put('#mono',`<path d="${ext(E)}" stroke-width="4"/><path d="${ext(M)}" stroke-width="7.500"/>`);put('#monoS',`<path d="${ext(M)}" stroke-width="12"/>`)}
+const main=document.querySelector('main');
+// 824 of 1024 points, the size of an app's body in Apple's icon grid
+const art=icon(1024,location.hash==='#dark');art.firstElementChild.setAttribute('viewBox','-12.136 -12.136 124.272 124.272');main.append(art);
+</script>

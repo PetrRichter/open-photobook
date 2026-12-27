@@ -1,0 +1,113 @@
+import BookCore
+import CoreGraphics
+import Foundation
+@testable import PhotoBook
+import Testing
+
+/// Two years with one July album each. Listing photos waits until the test lets it go on.
+private final class SlowLibrary: PhotoLibrary, @unchecked Sendable {
+    var isSlow = false
+    func authorize() async -> Bool { true }
+    func albums() async -> [Album] {
+        ["2024", "2025"].map { year in Album(id: year, name: year, children: [Album(id: year + "7", name: "7-July", children: [Album(id: year + "trip", name: "Trip", children: nil)])]) }
+    }
+    func photos(in album: String?) async -> [Photo] {
+        while isSlow { try? await Task.sleep(for: .milliseconds(5)) }
+        return [Photo(id: album ?? "", width: 4, height: 3, date: .distantPast)]
+    }
+    func photos(from: Date, to: Date) async -> [Photo] { [] }
+    func years() async -> [Int] { [] }
+    func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
+    func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
+}
+
+@MainActor @Test func aChangeMadeWhileAnotherYearOpensIsKept() async {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = SlowLibrary()
+    let model = BookModel(library: library, store: BookStore(folder: folder), layouter: TreeLayouter())
+    await model.start()
+    let first = model.year.year, other = first == 2025 ? 2024 : 2025
+    library.isSlow = true
+    let opening = Task { await model.open(other) }
+    try? await Task.sleep(for: .milliseconds(50))
+    model.edit { $0.cover.title = "Changed meanwhile"; return [] }
+    library.isSlow = false
+    await opening.value
+    #expect(model.year.year == other)
+    await model.open(first)
+    #expect(model.year.cover.title == "Changed meanwhile")
+}
+
+/// Picked in the year menu again, or clicked twice while it is slow, the open year stays as it is.
+@MainActor @Test func openingTheOpenYearKeepsItsChanges() async {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = SlowLibrary()
+    let model = BookModel(library: library, store: BookStore(folder: folder), layouter: TreeLayouter())
+    await model.start()
+    let first = model.year.year, other = first == 2025 ? 2024 : 2025
+    await model.open(other)
+    await model.open(first)
+    model.edit { $0.cover.title = "New"; return [] }
+    await model.open(first)
+    #expect(model.year.cover.title == "New" && model.canUndo)
+
+    library.isSlow = true
+    let twice = Task { await model.open(other) }
+    try? await Task.sleep(for: .milliseconds(50))
+    library.isSlow = false
+    await model.open(other)
+    model.edit { $0.cover.title = "Newer"; return [] }
+    await twice.value
+    #expect(model.year.cover.title == "Newer")
+    // One that is still on its way when the year was opened, changed and closed again.
+    library.isSlow = true
+    let late = Task { await model.open(first) }
+    try? await Task.sleep(for: .milliseconds(50))
+    model.edit { $0.cover.title = "Newest"; return [] }
+    library.isSlow = false
+    await late.value
+    await model.open(other)
+    #expect(model.year.cover.title == "Newest")
+}
+
+/// Photos side by side, all as high as each other, after a while.
+private struct SlowRow: PageLayouter {
+    func slots(aspects: [Double], width: Double, height: Double) async throws -> [Slot] {
+        try await Task.sleep(for: .milliseconds(40))
+        let high = 20.0
+        return aspects.indices.map { Slot(x: aspects[..<$0].reduce(0, +) * high, y: 0, width: aspects[$0] * high, height: high) }
+    }
+}
+
+@MainActor @Test func savingForPrintingWaitsForChangesMadeMeanwhile() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let model = BookModel(library: SlowLibrary(), store: BookStore(folder: folder), layouter: SlowRow())
+    await model.start()
+    var book = MonthBook(year: model.year.year, month: 7)
+    func photo(_ id: Int) -> Photo { Photo(id: "\(id)", width: 4, height: 3, date: .distantPast) }
+    book.pages = (0..<3).map { Page(photos: [photo($0 * 2), photo($0 * 2 + 1)]) }
+    model.edit { $0.put(book); return [] }
+    let all = Task { try await model.arrangeAll() }
+    try await Task.sleep(for: .milliseconds(60))  // the first page is done
+    model.edit { $0.edit(monthOf: book.pages[0].id) { $0.remove("0") }; return [] }
+    try await all.value
+    #expect(!model.year.pages.contains(where: \.needsLayout) && model.year.pages[0].placed.count == 1)
+}
+
+@MainActor @Test func whatAnotherYearCouldNotSaveIsSavedLater() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = BookStore(folder: folder), model = BookModel(library: SlowLibrary(), store: store, layouter: SlowRow())
+    await model.start()
+    let first = model.year.year, other = first == 2025 ? 2024 : 2025
+    try Data().write(to: folder)  // a file where the folder should be
+    model.edit { $0.cover.title = "Not saved yet"; return [] }
+    #expect(model.problem != nil)
+    await model.open(other)
+    try FileManager.default.removeItem(at: folder)
+    model.edit { $0.cover.title = "Works again"; return [] }
+    #expect(try store.cover(year: first)?.title == "Not saved yet" && store.cover(year: other)?.title == "Works again")
+}

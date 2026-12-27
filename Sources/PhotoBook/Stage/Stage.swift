@@ -1,0 +1,535 @@
+import AppKit
+import BookCore
+import SwiftUI
+
+/// The tools' part in the stage: they lay over the scene what is not in the book yet, and get clicks and keys first.
+@MainActor protocol StageTools: AnyObject {
+    /// The scene with whatever is being tried on. Called for every scene, so it must be quick when there is nothing.
+    func laid(over scene: StageScene) -> StageScene
+    /// True when the click or key was theirs.
+    func click(_ hit: Hit?, at point: CGPoint, count: Int) -> Bool
+    func key(_ event: NSEvent) -> Bool
+}
+
+/// The one place where the year is shown. It holds the camera and what the user looks at, asks the current `Placement` where things
+/// are, and lets `StageView` move them there. Book changes go through the model, never through here.
+@MainActor @Observable final class Stage {
+    let model: BookModel
+    @ObservationIgnored let view: StageView
+    @ObservationIgnored let pictures: Pictures
+
+    private(set) var kind = ViewKind.canvas
+    /// The spread under the eye and what is selected; the same in every view.
+    private(set) var focused = Focused()
+    /// Flow's way from photos (0) to pages (1) or to the wall (-1), for its control.
+    private(set) var morph = 1.0
+    /// Where the user is, in words.
+    private(set) var whereabouts = (title: "", detail: "")
+    /// Everything is in view, so there is nothing to go back to.
+    private(set) var isHome = true
+    /// The pointer rests and nothing is selected: only the book shows.
+    var isQuiet = false
+    /// The photo that is being dragged.
+    @ObservationIgnored var drag: Drag?
+    /// The print check.
+    @ObservationIgnored private(set) lazy var desk = PrintDesk(self)
+    /// The book menu's sheet.
+    @ObservationIgnored private(set) lazy var shelf = BookShelf(self)
+    /// Set once by the tools.
+    var tools: StageTools?
+    /// The camera moves, or everything glides to another view: controls at the things themselves wait until it is over.
+    private(set) var isMoving = false
+    /// Counts scenes that differ by more than the camera, so that controls can follow.
+    private(set) var sceneNumber = 0
+
+    @ObservationIgnored var camera = Camera() { didSet { if camera != oldValue { cameraMoved = true; wake() } } }
+    @ObservationIgnored private(set) var scene = StageScene()
+    @ObservationIgnored private var placements: [ViewKind: Placement] = [:]
+    var placement: Placement { placement(for: kind) }
+    func placement(for kind: ViewKind) -> Placement { placements[kind]! }
+    var size: CGSize { view.bounds.size }
+
+    // How the camera moves by itself.
+    @ObservationIgnored private var flight: (path: Flight, time: Double, level: Bool)?
+    @ObservationIgnored private var flightGoal = Goal.all
+    @ObservationIgnored private var zooming: (goal: Double, point: CGPoint, rate: Double)?
+    @ObservationIgnored private var speed = CGSize.zero
+    @ObservationIgnored private var gliding = CGSize.zero
+    /// Seconds since the last touch; the camera only settles once the hand is off.
+    @ObservationIgnored var idle = 1.0
+    @ObservationIgnored var isHeld = false
+    @ObservationIgnored private var cameraMoved = true
+    @ObservationIgnored private var sceneIsOld = true
+    @ObservationIgnored private var hasStarted = false
+    @ObservationIgnored private var looseSpots: [Int: CGRect] = [:]
+    @ObservationIgnored private var hovering = false
+
+    init(model: BookModel) {
+        self.model = model
+        pictures = Pictures(library: model.library)
+        view = StageView(pictures: pictures)
+        taken = (model.year, model.loose)
+        for kind in ViewKind.allCases { placements[kind] = kind.makePlacement() }
+        view.stage = self
+        for placement in placements.values { placement.join(self) }
+        watch()
+    }
+
+    /// The year as it shows: while a photo is dragged, the book before the drag; its preview is laid over the scene.
+    var year: YearBook { drag?.base ?? taken.year }
+    var loose: [Int: [Photo]] { taken.loose }
+    /// The model's book as of the last `refresh`, so that the camera and the scene never look at different books.
+    @ObservationIgnored private var taken: (year: YearBook, loose: [Int: [Photo]])
+    /// `year.spreads`, which is worked out anew at every call.
+    private var spreads: [Spread] {
+        if let known = knownSpreads, known.year == year { return known.spreads }
+        knownSpreads = (year, year.spreads)
+        return knownSpreads!.spreads
+    }
+    @ObservationIgnored private var knownSpreads: (year: YearBook, spreads: [Spread])?
+    var reduceMotion: Bool { isCalm || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    /// Set by a check to try what people see who asked macOS for less motion.
+    @ObservationIgnored var isCalm = false
+    func wake() { view.wake() }
+    /// A view changed something of its own: what it moves springs there, or, with `again`, goes straight there and is asked again in the next frame.
+    func changed() { sceneIsOld = true; wake() }
+    func again() { cameraMoved = true; goesOn = true; wake() }
+    @ObservationIgnored private var goesOn = false
+    func fade() { view.fade() }
+    /// The view shows something else now: with springs, or at once for what follows a hand.
+    func redraw(springing: Bool) { if springing { sceneIsOld = true } else { cameraMoved = true }; wake() }
+    var isFlying: Bool { flight != nil }
+    /// How often the camera was sent somewhere.
+    @ObservationIgnored private(set) var goes = 0
+    /// Where the pointer rests, unless something moves under it or a hand is at work.
+    var pointsAt: CGPoint? { hovering && drag == nil && !isHeld && zooming == nil && flight == nil ? view.pointer : nil }
+
+    private func watch() {
+        withObservationTracking { _ = model.years; _ = model.year; _ = model.loose; _ = model.fills.count } onChange: { [weak self] in
+            Task { @MainActor in self?.watch(); self?.refresh() }
+        }
+    }
+
+    /// What the tools lay over the scene is different now. What follows a hand goes straight there, the rest springs.
+    func toolsChanged(followingHand: Bool = false) { followsHand = followingHand && (followsHand || !sceneIsOld); sceneIsOld = true; wake() }
+    @ObservationIgnored private var followsHand = false
+    @ObservationIgnored private var changesView = false
+    /// Nothing moves any more.
+    func rested() { changesView = false; if isMoving { isMoving = false } }
+
+    // MARK: The book changed
+
+    /// Takes over the book as it is now. What is in the middle of the window stays there, everything else moves to its new place.
+    func refresh() {
+        guard hasStarted else { return resized() }
+        guard size.width > 1 else { return }
+        taken = (model.year, model.loose)
+        if let old = drag?.base, old != model.year { drag?.base = model.year; drag?.preview = nil; drag?.goal = nil }
+        placement.bookChanged(on: self)
+        _ = placement.play(0, stage: self)
+        sceneIsOld = false
+        let old = scene, held = middle(of: old), wasHome = flight == nil ? isHome : flightGoal == .all
+        scene = makeScene()
+        var moved = camera
+        if !wasHome || kind == .flow, kind != .live, !showsYear, let held, let now = position(held.anchor, in: scene) { moved.x += now.x - held.at.x; moved.y += now.y - held.at.y }
+        if moved != camera {
+            if kind == .flow { moved.x = camera.x }
+            view.rebase(from: camera, to: moved, size)
+            if let flight { self.flight = (Flight(from: moved, to: flight.path.to, size: size), 0, flight.level) }
+            camera = moved
+        }
+        view.show(scene, moving: .arriving)
+        if wasHome, kind == .canvas, placement.camera(for: .all, year, loose: loose, size: size, from: camera) != flight?.path.to ?? camera { fly(to: .all) }
+        sceneChanged()
+        updateWhereabouts()
+    }
+
+    /// The page or loose photo nearest to the middle of the window.
+    private func middle(of scene: StageScene) -> (anchor: Anchor, at: CGPoint)? {
+        let eye = CGPoint(x: camera.x, y: camera.y)
+        func far(_ r: CGRect) -> Double { hypot(r.midX - eye.x, r.midY - eye.y) }
+        let page = scene.pages.filter { $0.place.opacity > 0.5 || kind == .flow }.min { far($0.place.rect) < far($1.place.rect) }
+        let photo = scene.photos.filter(\.home.isLoose).min { far($0.place.rect) < far($1.place.rect) }
+        if let page, photo.map({ far(page.place.rect) <= far($0.place.rect) }) ?? true { return (.page(page.id), page.place.rect.middle) }
+        return photo.map { (.photo($0.id), $0.place.rect.middle) }
+    }
+    private func position(_ anchor: Anchor, in scene: StageScene) -> CGPoint? {
+        switch anchor {
+        case .page(let id): scene.pages.first { $0.id == id }?.place.rect.middle
+        case .photo(let id): scene.photos.first { $0.id == id }?.place.rect.middle
+        default: nil
+        }
+    }
+
+    private func makeScene() -> StageScene {
+        var base = placement.staged(placement.scene(year, loose: loose, camera: camera, size: size, focus: focused), stage: self)
+        if let tools { base = tools.laid(over: base) }
+        return drag.map { $0.laid(over: base, leavesUnseen: kind == .flow) } ?? base
+    }
+
+    /// The window has a size, or another one.
+    func resized() {
+        guard size.width > 1, size.height > 1, model.years != nil else { return }
+        if !hasStarted {
+            hasStarted = true
+            taken = (model.year, model.loose)
+            camera = placement.camera(for: .all, year, loose: loose, size: size, from: camera)
+            scene = makeScene()
+            view.show(scene, moving: .none)
+            fade()
+            updateWhereabouts()
+        } else {
+            let goal: Goal = isHome ? .all : focused.isClose ? focused.spread.map { .spread($0) } ?? .all : focused.spread.map { .around($0) } ?? .all
+            flight = nil
+            if kind != .canvas || isHome || focused.isClose { camera = placement.camera(for: goal, year, loose: loose, size: size, from: camera) }
+            scene = makeScene()
+            view.show(scene, moving: .none)
+        }
+        sceneChanged()
+        wake()
+    }
+
+    // MARK: Going places
+
+    func fly(to goal: Goal) {
+        goes += 1
+        if goal != .all, focused.photo != nil { focused.photo = nil }
+        if placement.go(to: goal, stage: self) { return }
+        let to = placement.camera(for: goal, year, loose: loose, size: size, from: camera)
+        stop()
+        if kind == .live, let id = switch goal { case .all: spreads.first?.id; case .month(let month): spreads.first(where: { $0.month == month })?.id; case .spread(let id), .around(let id): id } { open(id) }
+        if case .spread(let id) = goal { focused.spread = id }
+        if reduceMotion { fade(); camera = to; return }
+        flight = (Flight(from: camera, to: to, size: size), 0, kind != .canvas)
+        flightGoal = goal
+        idle = 1
+        wake()
+    }
+    /// Another spread is under the eye, for views where it does not follow from the camera.
+    func open(_ spread: UUID) {
+        focused.spread = spread; focused.photo = nil; focused.page = nil
+        lastSpread = spread
+        sceneIsOld = true
+        updateWhereabouts(); wake()
+    }
+    /// The next spread, or one before.
+    func step(_ step: Int) {
+        if placement.step(step, stage: self) { return }
+        let all = year.spreads
+        guard let at = all.firstIndex(where: { $0.id == focused.spread }) else { return fly(to: .spread(all[0].id)) }
+        let next = kind == .canvas && !focused.isClose ? at : min(max(at + step, 0), all.count - 1)
+        focused.photo = nil
+        if kind == .book || kind == .live { focused.spread = all[next].id; sceneIsOld = true; updateWhereabouts(); wake() } else { fly(to: .spread(all[next].id)) }
+    }
+    func back() {
+        if drag != nil { return cancelDrag() }
+        if placement.isCarrying { return placement.putDown(isDropped: false, stage: self) }
+        if desk.back() { return }
+        if shelf.isOpen { return shelf.close() }
+        if focused.photo != nil || focused.page != nil && focused.isClose && kind != .canvas { return select(nil, page: nil) }
+        placement.back(stage: self)
+    }
+
+    /// Another view of the same book: everything glides from where it is on screen to its new place, and the spread under the eye stays there.
+    func show(_ new: ViewKind) {
+        guard new != kind, hasStarted else { return }
+        if drag != nil { cancelDrag() }
+        placement.putDown(isDropped: false, stage: self)
+        while placement.skip(nil, stage: self) {}
+        let spreads = year.spreads, wasHome = isHome
+        // From the whole year, go to where the user was last, or to the first filled month.
+        var spread = focused.spread
+        if kind == .canvas, wasHome { spread = lastSpread }
+        if !spreads.contains(where: { $0.id == spread }) { spread = nil }
+        let goal = spread ?? spreads.first { $0.month != nil }?.id ?? spreads[0].id
+        let from = camera
+        stop()
+        placement.leave(self)
+        kind = new
+        placement.appear(on: self)
+        // What is selected stays so; back and spine lie open only for the tools of the view that is left.
+        let kept = goal == focused.spread && focused.page.flatMap { year.page($0) } != nil ? focused : Focused()
+        focused = Focused(spread: goal, page: kept.page, photo: kept.photo, isClose: new != .canvas)
+        camera = placement.camera(for: new == .canvas ? .around(goal) : .spread(goal), year, loose: loose, size: size, from: Camera(morph: 1))
+        view.rebase(from: from, to: camera, size)
+        look()
+        scene = makeScene()
+        view.show(scene, moving: .gliding)
+        changesView = true; isMoving = true
+        sceneChanged()
+        if reduceMotion { fade() }
+        idle = 1
+        wake()
+    }
+    /// Where the user last was, close enough to see it.
+    @ObservationIgnored private var lastSpread: UUID?
+
+    func select(_ photo: PhotoID?, page: UUID?) {
+        var new = focused
+        new.photo = photo; new.page = page
+        if new != focused { focused = new; wake() }
+    }
+
+    // MARK: Moving the camera by hand
+
+    /// Everything that moves by itself stops as soon as a hand is on it.
+    func stop() { flight = nil; zooming = nil; speed = .zero; gliding = .zero }
+
+    func pan(by d: CGSize) {
+        flight = nil; zooming = nil; gliding = .zero; idle = 0
+        camera.x -= d.width / camera.zoom; camera.y -= d.height / camera.zoom
+    }
+    /// For wheels that turn in steps.
+    func glide(by d: CGSize) { flight = nil; speed = .zero; gliding.width += d.width; gliding.height += d.height; idle = 0; wake() }
+    func throwCamera(_ velocity: CGSize) { speed = CGSize(width: clamp(velocity.width, -4000, 4000), height: clamp(velocity.height, -4000, 4000)); wake() }
+
+    /// Zooms towards the point under the pointer; a little soft, with a rubber band at both ends.
+    func zoom(by amount: Double, at point: CGPoint, within limits: ClosedRange<Double>, quickly: Bool) {
+        flight = nil; speed = .zero; idle = 0
+        var goal = log(zooming?.goal ?? camera.zoom), d = amount
+        let low = log(limits.lowerBound), high = log(limits.upperBound)
+        if goal < low, d < 0 { d *= exp((goal - low) * 9) * 0.4 }
+        if goal > high, d > 0 { d *= 0.15 }
+        goal += d
+        zooming = (exp(goal), point, quickly ? 0.035 : 0.075)
+        self.limits = limits
+        wake()
+    }
+    @ObservationIgnored private var limits = 0.01...100.0
+
+    func zoomStep(_ amount: Double) { if placement.zoomStep(amount, stage: self) { return }; zoom(by: amount, at: CGPoint(x: size.width / 2, y: size.height / 2), within: limits.lowerBound < 0.02 ? camera.zoom...camera.zoom * 8 : limits, quickly: false) }
+
+    // MARK: One frame
+
+    /// Moves everything on by `dt`; false when nothing moves any more.
+    func advance(_ dt: Double) -> Bool {
+        guard hasStarted else { return false }
+        idle += dt; goesOn = false
+        let before = camera
+        if var now = flight {
+            now.time += dt
+            var next = now.path.camera(at: now.time)
+            if now.level {  // Flow keeps its size: straight there
+                let part = now.time >= now.path.duration ? 1 : Flight.velvet(now.time / now.path.duration)
+                next.x = mix(now.path.from.x, now.path.to.x, part); next.y = mix(now.path.from.y, now.path.to.y, part); next.zoom = mix(now.path.from.zoom, now.path.to.zoom, part)
+            }
+            camera = next
+            flight = now.time >= now.path.duration ? nil : now
+        }
+        if var now = zooming {
+            if idle > 0.09 { now.goal *= pow(clamp(now.goal, limits.lowerBound, limits.upperBound) / now.goal, approach(0.1, dt)) }
+            camera = camera.zoomed(to: camera.zoom * pow(now.goal / camera.zoom, approach(now.rate, dt)), at: now.point, size)
+            zooming = abs(log(now.goal / camera.zoom)) < 0.0004 && idle > 0.3 ? nil : now
+        }
+        if speed != .zero {
+            camera.x -= speed.width * dt / camera.zoom; camera.y -= speed.height * dt / camera.zoom
+            let left = exp(-dt / 0.32)
+            speed.width *= left; speed.height *= left
+            if hypot(speed.width, speed.height) < 4 { speed = .zero }
+        }
+        if gliding != .zero {
+            let e = approach(0.07, dt)
+            camera.x -= gliding.width * e / camera.zoom; camera.y -= gliding.height * e / camera.zoom
+            gliding.width *= 1 - e; gliding.height *= 1 - e
+            if hypot(gliding.width, gliding.height) < 0.3 { gliding = .zero }
+        }
+        if let drag, let push = Drag.push(at: drag.point, size, kind) { camera.x += push.width * dt / camera.zoom; camera.y += push.height * dt / camera.zoom; moveDrag(to: drag.point) }
+        camera = placement.settle(camera, content: scene.content, size: size, isFree: flight == nil && !isHeld && drag == nil && idle > 0.12, dt: dt)
+
+        look()
+        let plays = placement.play(dt, stage: self)
+        if sceneIsOld || cameraMoved {
+            let isNew = sceneIsOld, isHandheld = followsHand
+            sceneIsOld = false; cameraMoved = false; followsHand = false
+            scene = makeScene()
+            view.show(scene, moving: isNew && !isHandheld ? .quickly : .none)
+            if isNew, !isHandheld { sceneChanged() }
+        }
+        if camera.morph != morph { morph = camera.morph }
+        let isStill = abs(camera.x - before.x) * camera.zoom < 0.01 && abs(camera.y - before.y) * camera.zoom < 0.01 && abs(camera.zoom / before.zoom - 1) < 1e-5
+            && camera.morph == before.morph && camera.rows == before.rows
+        let flies = !isStill || flight != nil || zooming != nil || speed != .zero || gliding != .zero || idle < 0.2
+        if flies || changesView, !isMoving { isMoving = true } else if !flies, !changesView, isMoving { isMoving = false }
+        return flies || plays || drag != nil || goesOn
+    }
+
+    /// Finds out what is under the eye now.
+    private func look() {
+        var new = focused
+        if let eye = placement.underTheEye(year, loose: loose, camera: camera, size: size) {
+            new.spread = eye.spread; new.isClose = eye.isClose
+            // A page the camera is on its way to is selected already.
+            let isAwaited = flight != nil && page(focused.page).map { flightGoal == .spread($0.spread) } ?? false
+            if !eye.isClose { if !isAwaited { new.page = nil }; if kind == .canvas { new.photo = nil } }
+            if new.spread != focused.spread, new.photo != nil, focused.isClose, kind == .canvas { new.photo = nil }
+        }
+        // A spread that is pressed stays up until it is clear what the hand wants.
+        new.hoveredSpread = isHeld && !cameraMoved && !placement.isCarrying ? focused.hoveredSpread : pointsAt.flatMap { placement.spread(at: camera.toSpace($0, size), camera: camera) }
+        // While the wall makes room for new pages and the camera follows, the whole year is still what is shown.
+        let follows = isHome && flight != nil && flightGoal == .all
+        let home = placement.camera(for: .all, year, loose: loose, size: size, from: camera), atHome = follows || (kind == .canvas ? camera.zoom < home.zoom * 1.1 : camera.y < home.y + 40)
+        if atHome != isHome { isHome = atHome }
+        if !atHome || kind != .canvas { lastSpread = new.spread }
+        if new != focused {
+            let isSame = new.spread == focused.spread && new.isClose == focused.isClose
+            if new.isClose != focused.isClose || new.hoveredSpread != focused.hoveredSpread || new.isClose && new.spread != focused.spread { sceneIsOld = true }
+            focused = new
+            if !isSame { updateWhereabouts() }
+        }
+        updateMonth()
+    }
+
+    func pointerMoved(inside: Bool) { hovering = inside; wake() }
+
+    /// The whole year is in the window, not one place in it.
+    private var showsYear: Bool { kind == .flow ? camera.morph < -0.5 || camera.morph > 1.5 : isHome && kind == .canvas }
+    /// 0 while the whole year shows.
+    @ObservationIgnored private var shownMonth: Int?
+    private func updateMonth() {
+        let month = showsYear ? 0 : month(at: camera)
+        if month != shownMonth { shownMonth = month; updateWhereabouts() }
+    }
+    /// The month the camera is over.
+    private func month(at camera: Camera) -> Int? {
+        if kind == .flow {  // the month whose name was last above the middle
+            return scene.labels.last { if case .month = $0.goal { $0.place.rect.minY < camera.y } else { false } }.flatMap { if case .month(let month) = $0.goal { month } else { nil } }
+        }
+        if focused.isClose || kind != .canvas { return spreads.first { $0.id == focused.spread }?.month }
+        let middle = CGPoint(x: camera.x, y: camera.y)
+        var best: (Double, Int)?
+        for page in scene.pages { if let month = page.month { let d: Double = hypot(page.place.rect.midX - middle.x, page.place.rect.midY - middle.y); if d < best?.0 ?? .infinity { best = (d, month) } } }
+        for (month, rect) in looseSpots { let d: Double = hypot(max(rect.minX - middle.x, 0, middle.x - rect.maxX), max(rect.minY - middle.y, 0, middle.y - rect.maxY)); if d < best?.0 ?? .infinity { best = (d, month) } }
+        return best?.1
+    }
+    /// For the menu bar: the month the user looks at.
+    var month: Int? { _ = whereabouts; return kind == .flow && showsYear ? nil : month(at: camera) }
+
+    private func updateWhereabouts() {
+        var new = (title: year.title, detail: "")
+        if let month = showsYear ? nil : month(at: camera) {
+            new.title = year.name(month)
+            let spread = spreads.first { $0.id == focused.spread }
+            if focused.isClose || kind != .canvas, let spread, spread.month == month {
+                new.detail = "\(spread.number * 2 - 1)–\(spread.number * 2)" + (spread.trip.map { "  ·  " + $0.components(separatedBy: " · ")[0] } ?? "")
+            } else {
+                let count = year.month(month).map { yearPages([$0]).count } ?? 0
+                new.detail = count > 0 ? "\(count) pages" : "\(loose[month]?.count ?? 0) photos"
+            }
+        } else if !showsYear, focused.isClose || kind != .canvas { new.title = "Cover" }
+        if new != whereabouts { whereabouts = new }
+    }
+
+    /// Opens another year, or a book of its own, which takes the place of this one.
+    func changeYear(_ number: Int) { change { await self.model.open(number) } }
+    func change(_ work: @escaping () async -> Void) { Task { fade(); lastSpread = nil; await work(); fly(to: .all) } }
+
+    // MARK: Finding things
+
+    @ObservationIgnored private var pins: [String: [Pin]] = [:]
+    /// Controls that travel with something on the stage. Each `owner` replaces only its own.
+    func setPins(_ new: [Pin], for owner: String) {
+        pins[owner] = new
+        view.setPins(pins.sorted { $0.key < $1.key }.flatMap(\.value))
+    }
+    /// While a photo is dragged, or one spread fills the Canvas, they would only be in the way.
+    var showsPins: Bool { drag == nil && !(kind == .canvas && focused.isClose) }
+    @ObservationIgnored private var pinned: (months: [Int], kind: ViewKind, places: [Anchor])?
+
+    private func sceneChanged() {
+        sceneNumber += 1
+        let model = model, kind = kind
+        let months = year.numbers.filter { model.isFilling($0) || (year.month($0)?.pages.isEmpty ?? true) && loose[$0] != nil && model.canFill($0) }
+        let places = months.map { placement.makePages($0).at }
+        if pinned.map({ $0 != (months, kind, places) }) ?? true {
+            pinned = (months, kind, places)
+            setPins(months.map { month in
+                // While pages are made again, the old ones stay in sight.
+                let place = year.month(month)?.pages.isEmpty ?? true ? placement.makePages(month) : (.label("month \(month)"), .trailing)
+                return Pin(id: "make \(month)", anchor: place.at, side: place.side) { AnyView(MakePages(model: model, month: month, isSmall: $0, saysMonth: kind == .live)) }
+            }, for: "months")
+        }
+        looseSpots = [:]
+        for photo in scene.photos where photo.place.opacity > 0.05 { if case .loose(let month) = photo.home { looseSpots[month] = looseSpots[month]?.union(photo.place.rect) ?? photo.place.rect } }
+    }
+
+    func page(_ id: UUID?) -> PageSpot? { scene.pages.first { $0.id == id } }
+    func page(spread id: UUID?) -> PageSpot? { scene.pages.first { $0.spread == id } }
+
+    /// Where something is on screen right now, also while it moves; nil when it is not in this view.
+    func rect(of anchor: Anchor) -> CGRect? {
+        switch anchor {
+        case .photo(let id): view.shown(photo: id).map { camera.toScreen($0, size) }
+        case .page(let id): view.shown(page: id).map { camera.toScreen($0, size) }
+        case .spread(let id): scene.pages.filter { $0.spread == id }.compactMap { view.shown(page: $0.id) }.reduce(nil) { $0?.union($1) ?? $1 }.map { camera.toScreen($0, size) }
+        case .loose(let month): looseSpots[month].map { camera.toScreen($0, size) }
+        case .label(let id): scene.labels.first { $0.id == id && $0.place.opacity > 0.3 }.map { camera.toScreen(CGRect(x: $0.place.rect.minX, y: $0.place.rect.minY, width: view.width(of: $0), height: $0.place.rect.height), size) }
+        case .own(let name): placement.rect(of: name, size: size)
+        }
+    }
+
+    /// What lies at this point of the window.
+    func hit(_ point: CGPoint) -> Hit? {
+        let p = camera.toSpace(point, size)
+        func isOn(_ label: LabelSpot) -> Bool {
+            let r = label.place.rect
+            return label.goal != .nothing && label.place.opacity > 0.1 && CGRect(x: r.minX, y: r.minY, width: view.width(of: label), height: r.height * 1.2).insetBy(dx: -4 / camera.zoom, dy: -4 / camera.zoom).contains(p)
+        }
+        // Names that stay in the window lie over everything.
+        if let label = scene.labels.first(where: { $0.place.isInWindow && isOn($0) }) { return .label(label) }
+        var best: PhotoSpot?
+        for photo in scene.photos where photo.place.opacity > 0.05 && photo.place.rect.contains(p) && photo.id != drag?.id {
+            if photo.place.depth >= best?.place.depth ?? -1 { best = photo }
+        }
+        let page = scene.pages.filter { $0.place.opacity > 0.05 && $0.place.rect.contains(p) }.max { $0.place.depth < $1.place.depth }
+        if let best, best.place.depth >= page?.place.depth ?? 0 { return .photo(best) }
+        if let page { return .page(page) }
+        return scene.labels.first(where: isOn).map { .label($0) }
+    }
+
+    // MARK: Dragging a photo
+
+    func pickUp(_ photo: PhotoSpot, at point: CGPoint) {
+        guard !model.isFilling(photo.home, in: year) else { return }
+        select(nil, page: nil)
+        stop()
+        let photo = placement.pickedUp(photo, on: self)
+        drag = Drag(photo: photo.photo, id: photo.id, from: photo.home, base: model.year, point: point, start: scene)
+        moveDrag(to: point)
+    }
+    func moveDrag(to point: CGPoint) {
+        guard var now = drag else { return }
+        now.point = point
+        var target = now.target(at: camera.toSpace(point, size), in: scene, model)
+        if case .loose = target, !placement.takesOff(at: point) { target = nil }
+        target = target ?? placement.target(of: now, at: camera.toSpace(point, size), stage: self)
+        if target != now.goal {
+            now.goal = target
+            now.preview = target.flatMap { now.previewed(dropping: $0) }
+            sceneIsOld = true
+        }
+        drag = now
+        wake()
+    }
+    func drop() {
+        guard let done = drag else { return }
+        drag = nil
+        view.letGo(done.id)
+        if let goal = done.goal { model.drop(done.photo, on: goal) }
+        sceneIsOld = false
+        refresh()
+        wake()
+    }
+    func cancelDrag() {
+        guard let done = drag else { return }
+        drag = nil
+        view.letGo(done.id)
+        sceneIsOld = true
+        wake()
+    }
+    /// Takes the selected photo off its page; it stays with the month's loose photos.
+    func removeSelected() {
+        guard let id = focused.photo, let spot = scene.photos.first(where: { $0.id == id }), case .page(let page) = spot.home, let month = self.page(page)?.month else { return }
+        select(nil, page: page)
+        model.drop(spot.photo, on: .loose(month))
+    }
+}

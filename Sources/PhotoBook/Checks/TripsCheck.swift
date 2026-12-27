@@ -1,0 +1,108 @@
+#if CHECKS
+import AppKit
+import BookCore
+
+/// Run with ./check.sh Trips: a book of two albums made in the sheet, in all four views; books by dates with 14 chapters and with one; a year
+/// from the library by date; changing between them, renaming, deleting and bringing back. Three windows: PART=Albums|Dates|Year picks one.
+@MainActor func tripsCheck(_ run: CheckRun) async {
+    let part = ProcessInfo.processInfo.environment["PB_PART"]
+    let model = run.model, stage = run.stage, shelf = stage.shelf
+    func day(_ month: Int, _ day: Int, _ year: Int = 2025) -> Date { Calendar.current.date(from: DateComponents(year: year, month: month, day: day, hour: 12))! }
+    /// The way macOS sends keys: to whatever has the focus.
+    func type(_ text: String) {
+        guard let window = run.window else { return }
+        for letter in text {
+            if let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: String(letter), charactersIgnoringModifiers: String(letter), isARepeat: false, keyCode: letter == "\r" ? 36 : 0) { window.sendEvent(key) }
+        }
+    }
+    func fits(_ what: String) {
+        let room = CGRect(origin: .zero, size: stage.size).insetBy(dx: -1, dy: -1)
+        run.expect("\(what) is in the window", stage.isHome && (stage.scene.pages.map(\.place.rect) + stage.scene.photos.map(\.place.rect)).allSatisfy { room.contains(stage.camera.toScreen($0, stage.size)) })
+    }
+    func opened(_ title: String) async { await run.until("“\(title)” is open") { model.year.title == title && !shelf.isOpen }; await run.settle() }
+    func fillAll(within seconds: Double) async {
+        for n in model.year.numbers { model.fill(n) }
+        await run.until("all chapters are filled", within: seconds) { model.fills.isEmpty }; await run.settle()
+    }
+    /// The four views, from the whole book to the pages.
+    func views(_ name: String) async {
+        stage.fly(to: .all); await run.settle(); fits(name); run.shot("\(name)-1-canvas")
+        stage.show(.flow); await run.settle(); run.shot("\(name)-2-flow")
+        let flow = stage.placement(for: .flow) as! FlowPlacement
+        flow.morph(to: -1, stage: stage); await run.settle(); run.shot("\(name)-3-flow-wall")
+        flow.morph(to: 1, stage: stage); await run.settle()
+        stage.show(.live); await run.settle(); await run.wait(0.5); run.shot("\(name)-4-live")
+        stage.show(.book); await run.settle(); await run.wait(0.5); run.shot("\(name)-5-book")
+        let strip = (stage.placement(for: .book) as! BookPlacement).strip
+        stage.view.point(to: CGPoint(x: 40, y: 400)); strip.point(to: strip.bounds.width * 0.6); await run.wait(0.8); run.shot("\(name)-6-strip"); strip.point(to: nil); stage.view.point(to: nil)
+        stage.show(.canvas); stage.fly(to: .all); await run.settle()
+    }
+    await run.settle()
+    let year = model.year
+    run.expect("it starts with the year that has month folders", year.title == "2025" && model.years == [2025, 2024])
+
+    if part == "Albums" {
+        // Two albums.
+        shelf.open(); await run.wait(0.5)
+        // The two largest trips of July; the longer name is the harder one for the walls.
+        let july = model.folders[0].children!.first { $0.name == "7-July" }!, trips = july.children!.filter { $0.name != "Camera Roll" }.sorted { $0.name.count < $1.name.count }
+        let long = trips.last!, short = trips[trips.count - 2]
+        shelf.unfolded = [model.folders[0].id, july.id]
+        shelf.pick(long); shelf.pick(short)
+        await run.until("the photos are counted") { shelf.canMake }
+        run.expect("two chapters", shelf.plan?.chapters.map(\.name) == [short.name, long.name] && shelf.plan?.photos ?? 0 > 30)
+        type("Summer"); await run.wait(0.3)
+        run.expect("the name can be typed at once", shelf.name == "Summer")
+        run.shot("01-new-book"); await run.dark(true); run.shot("01-new-book-dark"); await run.dark(false)
+        type("\r")
+        await opened("Summer")
+        fits("the new book"); run.shot("02-summer-empty")
+        await fillAll(within: 25)
+        run.expect("the pages have the album's name and days", model.year.pages[0].title == short.name && model.year.pages.contains { $0.title.hasSuffix("July") })
+        await views("03-summer")
+        stage.fly(to: .month(2)); await run.settle(); run.shot("04-chapter")
+        run.expect("the title says the chapter", stage.whereabouts.title == long.name); stage.fly(to: .all); await run.settle()
+
+        // Back to the year and here again, changed on both sides.
+        model.edit { $0.cover.subtitle = "Two tours"; return [] }
+        let summer = model.year
+        stage.changeYear(2025); await opened("2025")
+        run.expect("the year is as it was", model.year == year && !model.canUndo); fits("the year")
+        stage.changeYear(summer.year); await opened("Summer")
+        run.expect("so is the book, with its undo steps", model.year == summer && model.canUndo)
+        shelf.newName = "Alps"; shelf.rename(); await run.settle()
+        run.expect("renamed with its cover", model.books.map(\.name) == ["Alps"] && stage.whereabouts.title == "Alps" && model.year.cover.title == "Alps")
+        let alps = model.year
+
+        // Deleted and brought back.
+        shelf.delete(); await opened("2025")
+        run.expect("the book is gone", !model.books.contains { $0.number == alps.year } && model.canBringBack?.name == "Alps"); run.shot("12-deleted")
+        shelf.bringBack(); await opened("Alps")
+        run.expect("and back as it was", model.year == alps && model.canUndo && model.books.count == 1); run.shot("13-back")
+    }
+    if part == "Dates" {
+        // What the first window made is there when the app starts again.
+        if ProcessInfo.processInfo.environment["PART"] == nil { run.expect("the book is known after a new start", model.books.map(\.name) == ["Alps"]) }
+        // By dates.
+        shelf.open(); await run.wait(0.4); shelf.kind = .dates; shelf.from = day(7, 1); shelf.to = day(7, 24); await run.wait(0.1)
+        await run.until("the days are counted") { shelf.canMake }; await run.wait(0.3)
+        run.expect("a chapter for each of 14 days", shelf.plan?.chapters.count == 14 && shelf.plan?.name == "1–24 July 2025"); run.shot("06-dates")
+        shelf.make(); await opened("1–24 July 2025")
+        run.shot("07-days-empty")
+        await fillAll(within: 25)
+        await views("08-days")
+        shelf.open(); shelf.from = day(7, 18); shelf.to = day(7, 18); await run.wait(0.1)
+        await run.until("the day is counted") { shelf.canMake }
+        shelf.make(); await opened("18 July 2025"); run.shot("09-one-chapter-empty"); await fillAll(within: 15); await views("10-one-chapter")
+    }
+    if part == "Year" {
+        // A year without folders.
+        stage.changeYear(2024); await opened("2024")
+        run.expect("a month's photos come by date", model.loose.count > 10 && model.canFill(3)); run.shot("11-year-by-date")
+        await run.frames("flying over a year of 2,400 photos") { stage.fly(to: .month(6)); await run.wait(1.2); stage.fly(to: .all); await run.settle() }
+        model.fill(3); await run.until("March is filled", within: 25) { model.fills.isEmpty }; await run.settle(); run.shot("12-march-by-date")
+        stage.show(.live); await run.settle(); run.shot("13-year-by-date-live")
+        stage.show(.flow); await run.settle(); (stage.placement(for: .flow) as! FlowPlacement).morph(to: -1, stage: stage); await run.settle(); await run.wait(1); run.shot("14-year-by-date-flow")
+    }
+}
+#endif

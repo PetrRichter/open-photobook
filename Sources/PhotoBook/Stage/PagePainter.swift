@@ -1,0 +1,185 @@
+import AppKit
+import BookCore
+import IOSurface
+
+/// Draws what is not a photo: words on pages, names of months and trips, shadows and the fold.
+@MainActor final class PagePainter {
+    enum Text: Hashable, Sendable {
+        /// Words of a page, in mm; `area` is the part of the page they need.
+        case words([Cover.Item], paper: Look.Ink, ink: Look.Ink, area: Slot)
+        case label(String, detail: String, weight: Double, dark: Bool)
+    }
+    private struct Key: Hashable { let text: Text, step: Int }
+    private var kept: [Text: [Int: (surface: IOSurface, used: Int)]] = [:]
+    private var running: Set<Key> = [], clock = 0
+    private let queue = DispatchQueue(label: "text", qos: .userInitiated)
+    var arrived: () -> Void = {}
+
+    /// The text drawn for this many pixels per unit (mm, or the font size of a label): the right size or, until it is drawn, the nearest.
+    func picture(of text: Text, scale: Double) -> IOSurface? {
+        // Steps of a square root of two, always drawn a little larger than shown.
+        let step = Int((log2(max(scale, 0.01)) * 2).rounded(.up))
+        clock += 1
+        if let found = kept[text]?[step] { kept[text]![step]!.used = clock; return found.surface }
+        let key = Key(text: text, step: step)
+        if running.insert(key).inserted {
+            queue.async {
+                let surface = Self.draw(text, scale: pow(2, Double(step) / 2))
+                DispatchQueue.main.async { MainActor.assumeIsolated {
+                    self.running.remove(key)
+                    if let surface { self.kept[text, default: [:]][step] = (surface, self.clock) }
+                    if self.kept.count > 400 { self.kept = self.kept.filter { $0.value.values.contains { $0.used > self.clock - 2000 } } }
+                    if self.kept[text]?.count ?? 0 > 4 { self.kept[text]!.min { $0.value.used < $1.value.used }.map { self.kept[text]![$0.key] = nil } }
+                    self.arrived()
+                } }
+            }
+        }
+        return kept[text]?.min { abs($0.key - step) < abs($1.key - step) }?.value.surface
+    }
+
+    /// The part of the page that words need, with room for letters that lean out of their box.
+    static func area(of words: [Cover.Item]) -> Slot? {
+        let slots = words.compactMap { item -> Slot? in
+            switch item { case .paper(let slot): slot; case .text(_, _, _, let slot, _): slot; case .photo: nil }
+        }
+        guard let x = slots.map(\.x).min(), let y = slots.map(\.y).min(), let right = slots.map({ $0.x + $0.width }).max(), let bottom = slots.map({ $0.y + $0.height }).max() else { return nil }
+        return Slot(x: x - 2, y: y - 2, width: right - x + 4, height: bottom - y + 4)
+    }
+
+    /// Label pictures are this much higher than their font size, and their text starts this far down.
+    nonisolated static let labelHeight = 1.4, labelTop = 0.12
+    private static var widths: [Text: Double] = [:]
+    /// In font sizes.
+    static func width(of label: Text) -> Double {
+        if let width = widths[label] { return width }
+        let width = Double(attributed(label, 100)?.size().width ?? 0) / 100 + 0.1
+        widths[label] = width
+        return width
+    }
+
+    static func nameWidth(_ text: String, height: Double) -> Double { width(of: .label(text, detail: "", weight: NSFont.Weight.bold.rawValue, dark: false)) * height }
+    /// A bold label's text, cut where it would get wider than this at this height.
+    static func fitted(_ text: String, width: Double, height: Double) -> String {
+        func fits(_ text: String) -> Bool { nameWidth(text, height: height) <= width + 0.01 }
+        if fits(text) { return text }
+        return (1..<max(text.count, 1)).reversed().lazy.map { text.prefix($0).trimmingCharacters(in: .whitespaces) + "…" }.first(where: fits) ?? "…"
+    }
+
+    private nonisolated static func attributed(_ label: Text, _ size: Double) -> NSAttributedString? {
+        guard case .label(let text, let detail, let weight, let dark) = label else { return nil }
+        let ink = dark ? NSColor(srgbRed: 0.96, green: 0.96, blue: 0.97, alpha: 1) : NSColor(srgbRed: 0.114, green: 0.114, blue: 0.122, alpha: 1)
+        let all = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: size, weight: .init(weight)), .foregroundColor: ink, .kern: size * -0.018])
+        if !detail.isEmpty {
+            all.append(NSAttributedString(string: "  " + detail, attributes: [.font: NSFont.systemFont(ofSize: size * 0.46, weight: .regular), .foregroundColor: ink.withAlphaComponent(0.55)]))
+        }
+        return all
+    }
+
+    private nonisolated static func draw(_ text: Text, scale: Double) -> IOSurface? {
+        switch text {
+        case .words(let words, let paper, let ink, let area):
+            let w = Int((area.width * scale).rounded(.up)), h = Int((area.height * scale).rounded(.up))
+            guard w > 0, h > 0, w < 9000, h < 9000 else { return nil }
+            return drawnSurface(w, h, opaque: false) { context in
+                context.scaleBy(x: scale * PageText.mmPerPoint, y: scale * PageText.mmPerPoint)
+                draw(words, paper: paper, ink: ink, origin: area, height: area.height, context)
+            }
+        case .label:
+            guard let string = attributed(text, scale) else { return nil }
+            let line = CTLineCreateWithAttributedString(string), width = CTLineGetTypographicBounds(line, nil, nil, nil) + scale * 0.1
+            return drawnSurface(max(Int(width.rounded(.up)), 1), max(Int((scale * labelHeight).rounded(.up)), 1), opaque: false) { context in
+                context.textPosition = CGPoint(x: 0, y: scale * (labelHeight - labelTop - 0.9))
+                CTLineDraw(line, context)
+            }
+        }
+    }
+
+    /// In points from the bottom left, exactly as in the PDF.
+    nonisolated static func draw(_ words: [Cover.Item], paper: Look.Ink, ink: Look.Ink, origin: Slot, height: Double, _ context: CGContext) {
+        let k = 1 / PageText.mmPerPoint
+        func box(_ s: Slot) -> CGRect { CGRect(x: (s.x - origin.x) * k, y: (height - (s.y - origin.y) - s.height) * k, width: s.width * k, height: s.height * k) }
+        for word in words {
+            switch word {
+            case .paper(let slot):
+                context.setFillColor(.ink(paper)); context.fill(box(slot))
+            case .text(let string, let font, let size, let slot, let turned): PageText.draw(string, font: font, size: size, ink: ink, in: box(slot), turned: turned, context)
+            case .photo: break
+            }
+        }
+    }
+
+    /// A whole page as one picture, the same as on the stage and in the PDF: for page turners and small previews.
+    nonisolated static func picture(of page: Page, pixels: Int, from library: PhotoLibrary) async -> IOSurface? {
+        let k = Double(pixels) / PageSize.trim
+        var photos: [(CGImage, Placed)] = []
+        for placed in page.placed where placed.slot != .none {
+            let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.focus)
+            if let image = try? await library.image(placed.id, pixels: Int(max(whole.width, whole.height) * k)) { photos.append((image, placed)) }
+        }
+        return drawnSurface(pixels, pixels, opaque: true) { context in
+            context.setFillColor(.ink(page.appearance.paper)); context.fill(CGRect(x: 0, y: 0, width: pixels, height: pixels))
+            context.interpolationQuality = .high
+            func box(_ s: Slot) -> CGRect { CGRect(x: s.x * k, y: (PageSize.trim - s.y - s.height) * k, width: s.width * k, height: s.height * k) }
+            for (image, placed) in photos {
+                context.saveGState(); context.clip(to: box(placed.slot))
+                context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.focus)))
+                context.restoreGState()
+            }
+            context.scaleBy(x: k * PageText.mmPerPoint, y: k * PageText.mmPerPoint)
+            draw(page.words, paper: page.appearance.paper, ink: page.appearance.ink, origin: Slot(x: 0, y: 0, width: PageSize.trim, height: PageSize.trim), height: PageSize.trim, context)
+        }
+    }
+
+    // MARK: Shadow and fold
+
+    /// One soft square, cut into nine parts by the layer: the corners keep their softness at any size. The square starts `shadowEdge` pixels in.
+    static let shadowEdge = 32.0
+    static let shadow: CGImage = {
+        let side = 130, e = Int(shadowEdge)
+        return bitmap(side, side) { context in
+            context.setShadow(offset: CGSize(width: side * 2, height: 0), blur: shadowEdge * 0.85, color: CGColor(gray: 0, alpha: 1))
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
+            context.fill(CGRect(x: e - side * 2, y: e, width: side - 2 * e, height: side - 2 * e))
+        }
+    }()
+    /// The page bends down into the fold at its right edge.
+    static let fold: CGImage = bitmap(128, 1) { context in
+        let stops: [(Double, Double)] = [(0, 0), (0.35, 0.012), (0.7, 0.05), (0.92, 0.12), (1, 0.21)]
+        let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: stops.map { CGColor(gray: 0, alpha: $0.1) } as CFArray, locations: stops.map { CGFloat($0.0) })!
+        context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 128, y: 0), options: [])
+    }
+    /// Clear glass, round, with light on its upper edge; the picture is `lensRoom` times as wide as the glass.
+    static let lensRoom = 1.3
+    static let lens: CGImage = {
+        let side = 512, r = Double(side) / 2 / lensRoom, middle = CGPoint(x: side / 2, y: side / 2), space = CGColorSpace(name: CGColorSpace.sRGB)!
+        return bitmap(side, side) { context in
+            func circle(_ r: Double) -> CGRect { CGRect(x: middle.x - r, y: middle.y - r, width: 2 * r, height: 2 * r) }
+            func shine(_ stops: [(Double, Double)]) -> CGGradient { CGGradient(colorsSpace: space, colors: stops.map { CGColor(srgbRed: 1, green: 1, blue: 1, alpha: $0.1) } as CFArray, locations: stops.map { CGFloat($0.0) })! }
+            // The shadow, only outside.
+            context.saveGState()
+            context.addRect(CGRect(x: 0, y: 0, width: side, height: side)); context.addEllipse(in: circle(r)); context.clip(using: .evenOdd)
+            context.setShadow(offset: CGSize(width: 0, height: -10), blur: 44, color: CGColor(gray: 0, alpha: 0.4))
+            context.setFillColor(CGColor(gray: 0, alpha: 1)); context.fillEllipse(in: circle(r - 1))
+            context.restoreGState()
+            context.saveGState()
+            context.addEllipse(in: circle(r)); context.clip()
+            context.drawRadialGradient(shine([(0, 0.02), (0.7, 0.06), (0.9, 0.24), (1, 0.55)]), startCenter: middle, startRadius: 0, endCenter: middle, endRadius: r, options: [])
+            context.drawLinearGradient(shine([(0, 0.34), (0.45, 0.03), (1, 0)]), start: CGPoint(x: middle.x - r * 0.4, y: middle.y + r), end: CGPoint(x: middle.x + r * 0.4, y: middle.y - r), options: [])
+            context.restoreGState()
+            // The bright edge, strongest above.
+            context.saveGState()
+            context.addEllipse(in: circle(r)); context.addEllipse(in: circle(r - 7)); context.clip(using: .evenOdd)
+            context.drawLinearGradient(shine([(0, 0.95), (0.55, 0.35), (1, 0.7)]), start: CGPoint(x: middle.x - r * 0.4, y: middle.y + r), end: CGPoint(x: middle.x + r * 0.4, y: middle.y - r), options: [])
+            context.restoreGState()
+        }
+    }()
+    private static func bitmap(_ w: Int, _ h: Int, _ draw: (CGContext) -> Void) -> CGImage {
+        let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+        draw(context)
+        return context.makeImage()!
+    }
+}
+
+extension CGColor {
+    static func ink(_ i: Look.Ink) -> CGColor { CGColor(srgbRed: i.red, green: i.green, blue: i.blue, alpha: 1) }
+}

@@ -1,0 +1,256 @@
+import AppKit
+import BookCore
+import SwiftUI
+
+/// One spread of the finished book. While nothing turns, the stage's own pages lie on the book that `BookTurner` draws around and below
+/// them; the cover lies there flat too, for the tools, while the turner shows it closed and leaning.
+final class BookPlacement: Placement {
+    private var last: (year: YearBook, loose: [Int: [Photo]], size: CGSize, spread: UUID?, scene: StageScene)?
+    let turner = BookTurner(hasCase: true)
+    private(set) lazy var strip = StripView()
+    /// Turned past the last page: closed, with the back up. The spread under the eye is still the last one.
+    private(set) var isAtBack = false
+    private var known: (year: YearBook, spreads: [Spread])?
+
+    private func spreads(_ year: YearBook) -> [Spread] {
+        if let known, known.year == year { return known.spreads }
+        known = (year, year.spreads)
+        return known!.spreads
+    }
+    private func place(_ stage: Stage) -> Int {
+        let all = spreads(stage.year)
+        return isAtBack && all.count > 1 ? all.count : all.firstIndex { $0.id == stage.focused.spread } ?? 0
+    }
+
+    func join(_ stage: Stage) {
+        turner.prepare(stage)
+        turner.wanted = { [unowned self] in place($0) }
+        turner.shapeOf = { [unowned self] in Self.shape($0.size, pages: (spreads($0.year).count - 1) * 2, $0.year.cover.format) }
+        turner.alongside = { [unowned self] dt, stage in peek(stage); return strip.step(dt, stage, spreads(stage.year), open: place(stage), turner.small) }
+        strip.opens = { [unowned self, unowned stage] in open($0, stage) }
+        strip.wakes = { [unowned stage] in stage.wake() }
+    }
+
+    // MARK: Where things are
+
+    static func shape(_ size: CGSize, pages: Int, _ format: PrintFormat = PrintFormat(.saal28)) -> BookTurner.Shape {
+        let top = 60.0, room = max(size.height - top - 138, 100), side = max(min((size.width - 116) / 2, room), 100).rounded(.down), middle = (top + room / 2).rounded()
+        let front = CoverSheet(pages: pages, format).trimmedFront, height = (min(side, room) * 0.92).rounded(), width = (height * front.width / front.height * 2).rounded() / 2
+        return BookTurner.Shape(middle: CGPoint(x: (size.width / 2).rounded(), y: (middle - side / 2).rounded() + side / 2), side: side,
+                                cover: CGRect(x: ((size.width - width) / 2).rounded(), y: (middle - height / 2).rounded(), width: width, height: height))
+    }
+
+    func scene(_ year: YearBook, loose: [Int: [Photo]], camera: Camera, size: CGSize, focus: Focused) -> StageScene {
+        if let last, last.size == size, last.spread == focus.spread, last.year == year, last.loose == loose { return last.scene }
+        let shape = Self.shape(size, pages: year.pages.count, year.cover.format)
+        var scene = openSpread(year, loose, focus.spread, left: CGRect(x: shape.middle.x - shape.side, y: shape.middle.y - shape.side / 2, width: shape.side, height: shape.side))
+        // The cover lies in the middle of the window.
+        let cover = year.coverSpots(at: shape.cover)
+        scene.pages[0].place.rect = cover.page.place.rect
+        for photo in cover.photos { if let i = scene.photos.firstIndex(where: { $0.id == photo.id }) { scene.photos[i].place.rect = photo.place.rect } }
+        // The spreads before and after lie unseen under the open one, so their photos are there before anyone turns a page.
+        let all = spreads(year), open = all.firstIndex { $0.id == focus.spread } ?? 0
+        let near = Set([open - 1, open + 1].filter(all.indices.contains).map { all[$0].id })
+        var pages: Set<UUID> = []
+        for i in scene.pages.indices {
+            scene.pages[i].isBound = true
+            if near.contains(scene.pages[i].spread) { pages.insert(scene.pages[i].id); scene.pages[i].place.opacity = 0.005; scene.pages[i].place.depth = -2 }
+        }
+        for i in scene.photos.indices {
+            let isNear = switch scene.photos[i].home { case .page(let id): pages.contains(id); case .cover: near.contains(all[0].id); case .loose: false }
+            if isNear { scene.photos[i].place.opacity = 0.005; scene.photos[i].place.depth = -2 }
+        }
+        // All others stand in a row to both sides, so that coming from another view they fly past and not through each other.
+        func aside(_ spread: UUID) -> Double { let i = all.firstIndex { $0.id == spread } ?? open; return near.contains(spread) ? 0 : Double(clamp(i - open, -3...3)) * 2.2 * shape.side }
+        var shifts: [UUID: Double] = [:]
+        for i in scene.pages.indices { let x = aside(scene.pages[i].spread); shifts[scene.pages[i].id] = x; scene.pages[i].place.rect.origin.x += x }
+        for i in scene.photos.indices {
+            switch scene.photos[i].home { case .page(let id): scene.photos[i].place.rect.origin.x += shifts[id] ?? 0; case .cover: scene.photos[i].place.rect.origin.x += aside(all[0].id); case .loose: break }
+        }
+        scene.content = CGRect(origin: .zero, size: size)
+        last = (year, loose, size, focus.spread, scene)
+        return scene
+    }
+    func camera(for goal: Goal, _ year: YearBook, loose: [Int: [Photo]], size: CGSize, from now: Camera) -> Camera { Camera(x: size.width / 2, y: size.height / 2, zoom: 1) }
+    func underTheEye(_ year: YearBook, loose: [Int: [Photo]], camera: Camera, size: CGSize) -> (spread: UUID, isClose: Bool)? { nil }
+    func settle(_ camera: Camera, content: CGRect, size: CGSize, isFree: Bool, dt: Double) -> Camera { camera }
+    func canDrag(_ camera: Camera, size: CGSize) -> Bool { turner.isFlat }
+
+    // MARK: Going to a page
+
+    func go(to goal: Goal, stage: Stage) -> Bool {
+        let all = spreads(stage.year)
+        let spread: UUID? = switch goal { case .all: all[0].id; case .month(let month): all.first { $0.month == month }?.id; case .spread(let id), .around(let id): id }
+        if let spread { isAtBack = false; stage.open(spread) }
+        return true
+    }
+    func step(_ step: Int, stage: Stage) -> Bool { open(place(stage) + step, stage); return true }
+    /// 0 is the front, one more than there are spreads the back.
+    func open(_ place: Int, _ stage: Stage) {
+        let all = spreads(stage.year), to = clamp(place, 0...(all.count > 1 ? all.count : 0))
+        isAtBack = to == all.count
+        stage.open(all[min(to, all.count - 1)].id)
+    }
+    func back(stage: Stage) {
+        if place(stage) == 0 || isAtBack { leave(to: .canvas, stage) } else { open(0, stage) }
+    }
+    private func leave(to kind: ViewKind, _ stage: Stage) { isAtBack = false; stage.show(kind) }
+
+    // MARK: Hands
+
+    /// Which way the leaf under this point of the window goes, and where on its edge it is held.
+    private func leaf(at p: CGPoint, corner: Double, edge: Double, beside: Double = 0) -> (forward: Bool, at: CGPoint)? {
+        let forward = p.x > turner.shape.middle.x, at = turner.onLeaf(p, forward: forward)
+        guard abs(at.y) < 0.5 + beside / 2, at.x < 1 + beside else { return nil }
+        return at.x > 1 - edge || at.x > 1 - corner && abs(at.y) > 0.5 - corner ? (forward, at) : nil
+    }
+    private func isFree(_ stage: Stage) -> Bool { stage.drag == nil && stage.focused.photo == nil && stage.focused.page == nil }
+
+    /// A corner rises towards the pointer.
+    private func peek(_ stage: Stage) {
+        if isAtBack, stage.kind != .book { isAtBack = false }
+        guard held == nil, swipe == nil else { return }
+        let near = stage.view.pointer.flatMap { p in isFree(stage) && !turner.isClosed && !stage.reduceMotion && !stage.isHeld ? leaf(at: p, corner: 0.12, edge: 0.02) : nil }
+        if let near, abs(near.at.y) > 0.38, near.at.x <= 1 {
+            let isNew = turner.leaves.isResting && turner.lift(forward: near.forward, at: near.at.y, hand: .peeking)
+            if isNew || turner.leaves.isPeeking, turner.leaves.leaves.last?.isForward == near.forward, let corner = turner.leaves.leaves.last?.corner, corner.y * near.at.y > 0 {
+                return turner.move(to: CGPoint(x: near.at.x - 0.07, y: near.at.y - (corner.y < 0 ? -0.06 : 0.06)))
+            }
+        }
+        if turner.leaves.isPeeking { _ = turner.letGo(turned: false) }
+    }
+
+    private var held: (forward: Bool, start: CGPoint, offset: CGVector, isLifted: Bool, hasMoved: Bool)?
+
+    func press(_ phase: NSEvent.Phase, at point: CGPoint, time: Double, stage: Stage) -> Bool {
+        if phase == .began {
+            let at = place(stage), isShut = at == 0 || isAtBack, forward: Bool, on: CGPoint
+            if isShut {
+                guard spreads(stage.year).count > 1, isFree(stage), turner.shape.cover.insetBy(dx: -20, dy: -20).contains(point) else { return false }
+                forward = at == 0; on = CGPoint(x: 1, y: 0)
+            } else {
+                guard let leaf = leaf(at: point, corner: 0.12, edge: 0.05, beside: 0.08) else { return false }
+                forward = leaf.forward; on = leaf.at
+            }
+            stage.select(nil, page: nil)
+            let isLifted = !stage.reduceMotion && turner.lift(forward: forward, at: on.y, hand: .holding)
+            let now = turner.leaves.leaves.last?.at ?? on, from = isShut ? turner.onLeaf(point, forward: forward) : on
+            held = (forward, point, CGVector(dx: now.x - from.x, dy: now.y - from.y), isLifted, false)
+            return true
+        }
+        guard var now = held else { return false }
+        if hypot(point.x - now.start.x, point.y - now.start.y) > 4 { now.hasMoved = true }
+        held = now
+        if phase == .changed, now.isLifted, now.hasMoved {
+            let p = turner.onLeaf(point, forward: now.forward)
+            turner.move(to: CGPoint(x: p.x + now.offset.dx, y: p.y + now.offset.dy))
+        }
+        if phase == .ended {
+            held = nil
+            if now.isLifted { land(turner.letGo(turned: now.hasMoved ? nil : true), stage) }
+            else if !now.hasMoved { _ = step(now.forward ? 1 : -1, stage: stage) }
+        }
+        return true
+    }
+    /// A leaf that a hand has turned takes the eye along.
+    private func land(_ place: Int, _ stage: Stage) { if place != self.place(stage) { open(place, stage) } else { stage.wake() } }
+
+    /// Two fingers push the page over; it follows them.
+    private var swipe: (x: Double, y: Double, forward: Bool?, isLifted: Bool)?
+    private var wheel = (x: 0.0, time: 0.0)
+
+    func scroll(_ event: NSEvent, at point: CGPoint, stage: Stage) {
+        if event.phase == [] {
+            // The rest of a swipe rolls on by itself, and a wheel turns in steps.
+            if event.momentumPhase != [] { return }
+            if event.timestamp - wheel.time > 0.25 { wheel.x = 0 }
+            wheel.time = event.timestamp
+            let d = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY, limit = event.hasPreciseScrollingDeltas ? 60.0 : 1
+            wheel.x += d
+            if abs(wheel.x) >= limit { _ = step(wheel.x < 0 ? 1 : -1, stage: stage); wheel.x = 0 }
+            return
+        }
+        if event.phase == .began { swipe = (0, 0, nil, false) }
+        guard var now = swipe else { return }
+        now.x += event.scrollingDeltaX; now.y += event.scrollingDeltaY
+        if now.forward == nil, abs(now.x) > 5, abs(now.x) > abs(now.y) {
+            now.forward = now.x < 0
+            stage.select(nil, page: nil)
+            now.isLifted = !stage.reduceMotion && turner.lift(forward: now.x < 0, at: 0.5, hand: .holding)
+            if !now.isLifted { _ = step(now.x < 0 ? 1 : -1, stage: stage) }
+        }
+        swipe = now
+        if let forward = now.forward, now.isLifted { turner.move(to: clamp(now.x * (forward ? -1 : 1) / (turner.shape.side * 0.95), 0, 1)) }
+        if event.phase == .ended || event.phase == .cancelled {
+            swipe = nil
+            if now.isLifted { land(turner.letGo(turned: event.phase == .cancelled ? false : nil), stage) }
+        }
+        stage.wake()
+    }
+
+    /// Fingers that close go back to the view with more overview.
+    func pinch(_ amount: Double, _ phase: NSEvent.Phase, at point: CGPoint, stage: Stage) {
+        if phase == .began { pinched = 0 }
+        pinched = min(pinched + amount, 0)
+        if pinched < -0.3 { pinched = .infinity; leave(to: .live, stage) }
+    }
+    private var pinched = 0.0
+
+    func click(_ hit: Hit?, stage: Stage) {
+        switch hit {
+        case .page(let page): stage.select(nil, page: page.id)
+        case .photo(let photo): stage.select(photo.id, page: photo.home.page ?? stage.scene.pages.first?.id)
+        default:
+            // Beside the book, a click turns the page.
+            if isFree(stage), !turner.isClosed, let p = stage.view.pointer, abs(p.y - turner.shape.middle.y) < turner.shape.side / 2 { _ = step(p.x > turner.shape.middle.x ? 1 : -1, stage: stage) }
+            else { stage.select(nil, page: nil) }
+        }
+    }
+
+    // MARK: Controls
+
+    func controls(stage: Stage) -> AnyView { AnyView(CoverButton(stage: stage)) }
+    func shelf(stage: Stage) -> AnyView { AnyView(BookStrip(stage: stage, book: self)) }
+}
+
+/// Lays the closed book straight, so that the cover can be changed on the cover itself.
+struct CoverButton: View {
+    let stage: Stage
+    var body: some View {
+        if let cover = stage.model.year.spreads.first?.id, stage.focused.spread == cover {
+            let isOn = stage.focused.page != nil || stage.focused.photo != nil
+            Button { stage.select(nil, page: isOn ? nil : cover) } label: {
+                Label(isOn ? "Done" : "Edit Cover", systemImage: isOn ? "checkmark" : "pencil").font(.system(size: 13, weight: .medium)).padding(.horizontal, 15).frame(height: 46).contentShape(.capsule)
+            }
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+        }
+    }
+}
+
+/// The year with only this spread to be seen; everything else waits, hidden, where it will be needed.
+@MainActor func openSpread(_ year: YearBook, _ loose: [Int: [Photo]], _ open: UUID?, left: CGRect) -> StageScene {
+    var scene = StageScene(), names = PhotoNames()
+    let spreads = year.spreads, open = spreads.first { $0.id == open } ?? spreads[0], right = left.offsetBy(dx: left.width, dy: 0)
+    func add(_ page: PageSpot, _ photos: [PhotoSpot]) {
+        var page = page
+        page.place.opacity = page.spread == open.id ? 1 : 0
+        scene.pages.append(page)
+        scene.photos += photos.map { var photo = $0; photo.place.opacity = page.place.opacity; return photo }
+    }
+    let cover = year.coverSpots(at: right)
+    add(cover.page, cover.photos)
+    for month in year.numbers {
+        for spread in spreads where spread.month == month {
+            for (page, rect, side) in [(spread.left, left, PageSpot.Side.left), (spread.right, right, .right)] {
+                guard let page else { continue }
+                let spots = page.spots(at: rect, side: side, month: month, spread: spread.id, names: &names)
+                add(spots.page, spots.photos)
+            }
+        }
+        for photo in loose[month] ?? [] {
+            let rect = CGRect(x: left.midX, y: left.maxY + 100, width: 60 * photo.aspect, height: 60)
+            scene.photos.append(PhotoSpot(id: names.next(photo.id), photo: photo, home: .loose(month), place: Place(rect: rect, opacity: 0, corner: 4, depth: 1)))
+        }
+    }
+    return scene
+}

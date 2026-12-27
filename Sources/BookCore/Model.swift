@@ -1,0 +1,210 @@
+import Foundation
+
+/// A photo as the book knows it: a reference into the photo library, never a copy.
+public struct Photo: Codable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let width: Int
+    public let height: Int
+    public let date: Date
+    public var aspect: Double { Double(max(width, 1)) / Double(max(height, 1)) }
+
+    public init(id: String, width: Int, height: Int, date: Date) {
+        self.id = id; self.width = width; self.height = height; self.date = date
+    }
+}
+
+/// Which part of a cropped photo shows: 0 is its left or top edge, 1 its right or bottom edge.
+public struct Focus: Codable, Hashable, Sendable {
+    public let x, y: Double
+    /// 1 shows as much as the slot can hold, 4 a quarter of its width.
+    public let zoom: Double
+    public init(x: Double, y: Double, zoom: Double = 1) {
+        self.x = min(max(x, 0), 1); self.y = min(max(y, 0), 1); self.zoom = min(max(zoom, 1), 4)
+    }
+    public static let middle = Focus(x: 0.5, y: 0.5)
+
+    // Written by hand because files without a zoom have to open, and to stay as they are.
+    private enum Key: CodingKey { case x, y, zoom }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        self.init(x: try c.decode(Double.self, forKey: .x), y: try c.decode(Double.self, forKey: .y),
+                  zoom: try c.decodeIfPresent(Double.self, forKey: .zoom) ?? 1)
+    }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encode(x, forKey: .x); try c.encode(y, forKey: .y)
+        if zoom != 1 { try c.encode(zoom, forKey: .zoom) }
+    }
+}
+
+/// A rectangle in millimetres, measured from the top left of the trimmed page.
+public struct Slot: Codable, Hashable, Sendable {
+    public var x, y, width, height: Double
+    public init(x: Double, y: Double, width: Double, height: Double) {
+        self.x = x; self.y = y; self.width = width; self.height = height
+    }
+    public static let none = Slot(x: 0, y: 0, width: 0, height: 0)
+
+    /// Where a picture of this shape lies so that it covers the whole slot; what sticks out is cropped.
+    public func covered(byAspect aspect: Double, focus: Focus? = nil) -> Slot {
+        let focus = focus ?? .middle
+        let w = max(width, height * aspect) * focus.zoom, h = w / aspect
+        return Slot(x: x - (w - width) * focus.x, y: y - (h - height) * focus.y, width: w, height: h)
+    }
+}
+
+public struct Placed: Codable, Hashable, Identifiable, Sendable {
+    public var photo: Photo
+    public var slot: Slot
+    /// nil shows the middle.
+    public var focus: Focus?
+    public var id: String { photo.id }
+
+    /// Enough of the photo is hidden to be worth moving it.
+    public var isCropped: Bool {
+        let whole = slot.covered(byAspect: photo.aspect, focus: focus)
+        return whole.width > slot.width * 1.01 || whole.height > slot.height * 1.01
+    }
+
+    /// How many of the photo's pixels are printed on an inch.
+    public var dpi: Double { Double(photo.width) / (slot.covered(byAspect: photo.aspect, focus: focus).width / 25.4) }
+    /// Likely to look soft in print. 150 is our rule of thumb, not Saal's.
+    public var isSoft: Bool { dpi < 150 }
+}
+
+public struct Page: Codable, Hashable, Identifiable, Sendable {
+    public enum Style: String, Codable, Sendable { case month, normal }
+    /// White space around the photos.
+    public enum Border: String, Codable, Sendable, CaseIterable { case none, thin, wide }
+    public let id: UUID
+    public var style: Style
+    public var title: String
+    public var text: String
+    public var placed: [Placed]
+    public var border = Border.thin
+    /// The chosen `LayoutTemplate`; nil is the automatic layout, which does not crop the photos.
+    public var template: String?
+    /// nil is white, as in books saved before there was a choice.
+    public var look: Look?
+    public var appearance: Look { look ?? .white }
+    /// What the current slots were worked out for.
+    struct Arrangement: Codable, Hashable, Sendable { let area: Slot, count: Int, template: String? }
+    var arrangement: Arrangement?
+
+    public init(style: Style = .normal, title: String = "", text: String = "", photos: [Photo] = []) {
+        id = UUID()
+        self.style = style; self.title = title; self.text = text
+        placed = photos.map { Placed(photo: $0, slot: .none) }
+    }
+
+    /// An empty page that looks like the one before it.
+    init(id: UUID, like neighbour: Page?) {
+        self.id = id
+        style = .normal; title = ""; text = ""; placed = []
+        look = neighbour?.look; border = neighbour?.border ?? .thin
+    }
+
+    /// True when the slots no longer fit the page: photos came or went, text, border or template changed,
+    /// or a swap put a photo into a slot of another shape (templates crop, so there it is fine).
+    public var needsLayout: Bool {
+        if placed.isEmpty { return false }
+        return arrangement != Arrangement(area: photoArea, count: placed.count, template: template) || placed.contains { $0.slot == .none || template == nil && abs($0.slot.width / $0.slot.height / $0.photo.aspect - 1) > 0.05 }
+    }
+}
+
+/// One month of a year's book. A photo is on one page or in the tray, never in two places.
+public struct MonthBook: Codable, Hashable, Sendable {
+    public let year: Int
+    public let month: Int
+    public var pages: [Page] = []
+    /// The tray: photos left out of the book that can be put back.
+    public var aside: [Photo] = []
+
+    public init(year: Int, month: Int) { self.year = year; self.month = month }
+
+    public func page(of photoID: String) -> Page? { pages.first { $0.placed.contains { $0.id == photoID } } }
+
+    private func position(_ id: String) -> (page: Int, slot: Int)? {
+        for (p, page) in pages.enumerated() {
+            if let s = page.placed.firstIndex(where: { $0.id == id }) { return (p, s) }
+        }
+        return nil
+    }
+
+    // Every edit returns the pages whose photos need a new layout.
+
+    @discardableResult
+    public mutating func remove(_ photoID: String) -> Set<UUID> {
+        guard let at = position(photoID) else { return [] }
+        aside.append(pages[at.page].placed.remove(at: at.slot).photo)
+        return [pages[at.page].id]
+    }
+
+    public mutating func setFocus(_ photoID: String, _ focus: Focus) {
+        guard let at = position(photoID) else { return }
+        pages[at.page].placed[at.slot].focus = focus
+    }
+
+    @discardableResult
+    public mutating func setLayout(_ pageID: UUID, template: String?, border: Page.Border) -> Set<UUID> {
+        guard let at = pages.firstIndex(where: { $0.id == pageID }),
+              pages[at].template != template || pages[at].border != border else { return [] }
+        pages[at].template = template
+        pages[at].border = border
+        return [pageID]
+    }
+
+    @discardableResult
+    public mutating func addPage(after pageID: UUID?) -> UUID {
+        let at = pages.firstIndex { $0.id == pageID }.map { $0 + 1 } ?? pages.count
+        let page = Page(id: UUID(), like: at > 0 ? pages[at - 1] : nil)
+        pages.insert(page, at: at)
+        return page.id
+    }
+
+    /// Puts a page where another one is; the pages in between move up or down.
+    public mutating func movePage(_ pageID: UUID, to target: UUID) {
+        guard let from = pages.firstIndex(where: { $0.id == pageID }), let to = pages.firstIndex(where: { $0.id == target }) else { return }
+        pages.insert(pages.remove(at: from), at: to)
+    }
+
+    /// Moves a double page to where another one is. Both are named by their left page; the others stay as they were made.
+    public mutating func moveSpread(_ spread: UUID, to target: UUID) {
+        var pairs = stride(from: 0, to: pages.count, by: 2).map { Array(pages[$0..<min($0 + 2, pages.count)]) }
+        guard let from = pairs.firstIndex(where: { $0[0].id == spread }), let to = pairs.firstIndex(where: { $0[0].id == target }) else { return }
+        // Away from the end of the month its empty page is a page like any other.
+        if let blankEnd { pairs[pairs.count - 1].append(blankEnd) }
+        pairs.insert(pairs.remove(at: from), at: to)
+        pages = pairs.flatMap { $0 }
+        dropBlankEnd()
+    }
+
+    /// Returns the page if its photos need more or less room now.
+    @discardableResult
+    public mutating func setText(_ pageID: UUID, title: String? = nil, text: String? = nil) -> Set<UUID> {
+        guard let at = pages.firstIndex(where: { $0.id == pageID }) else { return [] }
+        let area = pages[at].photoArea
+        if let title { pages[at].title = title }
+        if let text { pages[at].text = text }
+        return pages[at].photoArea == area ? [] : [pageID]
+    }
+
+    @discardableResult
+    public mutating func setLook(_ look: Look, on pageID: UUID) -> Set<UUID> {
+        guard let at = pages.firstIndex(where: { $0.id == pageID }) else { return [] }
+        pages[at].look = look
+        return pages[at].needsLayout ? [pageID] : []
+    }
+
+    /// Returns the pages where the other font needs more or less room.
+    @discardableResult
+    public mutating func setLook(_ look: Look) -> Set<UUID> {
+        for i in pages.indices { pages[i].look = look }
+        return Set(pages.filter(\.needsLayout).map(\.id))
+    }
+
+    public mutating func deletePage(_ pageID: UUID) {
+        guard let at = pages.firstIndex(where: { $0.id == pageID }) else { return }
+        aside += pages.remove(at: at).placed.map(\.photo)
+    }
+}

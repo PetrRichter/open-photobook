@@ -1,0 +1,83 @@
+import BookCore
+import SwiftUI
+
+@main
+struct PhotoBookApp: App {
+    @State private var model: BookModel
+    @State private var stage: Stage
+
+    init() {
+        let model = Self.makeModel()
+        _model = State(initialValue: model)
+        _stage = State(initialValue: Stage(model: model))
+    }
+
+    static func makeModel() -> BookModel {
+        #if CHECKS
+        // This build never comes near real books or Apple Photos.
+        let env = ProcessInfo.processInfo.environment
+        guard let demo = env["PB_DEMO"], let books = env["PB_BOOKS"] else { print("PB_DEMO and PB_BOOKS are missing"); exit(1) }
+        UserDefaults.standard.removeObject(forKey: "year")  // every check starts with the same book
+        let trash = URL(filePath: books).appending(path: "Trash \(ProcessInfo.processInfo.processIdentifier)")
+        let store = BookStore(folder: URL(filePath: books)) {
+            try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: $0, to: trash.appending(path: $0.lastPathComponent))
+        }
+        return BookModel(library: FolderLibrary(URL(filePath: demo)), store: store, layouter: TreeLayouter())
+        #else
+        let folder = URL.applicationSupportDirectory.appending(path: "PhotoBook")
+        return BookModel(library: ApplePhotos(), store: BookStore(folder: folder), layouter: TreeLayouter())
+        #endif
+    }
+
+    var body: some SwiftUI.Scene {
+        Window("Open Photobook", id: "main") {
+            Shell(model: model, stage: stage).frame(minWidth: 820, minHeight: 560)
+            #if CHECKS
+                .overlay(alignment: .top) { CaptionView() }
+                .task { await CheckRun.start(model, stage) }
+            #endif
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1440, height: 900)
+        .commands { BookCommands(model: model, stage: stage) }
+    }
+}
+
+struct BookCommands: Commands {
+    let model: BookModel, stage: Stage
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) { Button("New Book…") { stage.shelf.open() }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil) }
+        CommandGroup(replacing: .saveItem) {
+            Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(model.year.pages.isEmpty && model.year.unreadable.isEmpty)
+            Button("Save for Printing…") { stage.desk.save() }.keyboardShortcut("p").disabled(!model.canExport)
+        }
+        CommandGroup(replacing: .undoRedo) {
+            Button("Undo") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo || stage.shelf.isOpen)
+            Button("Redo") { model.redo() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo || stage.shelf.isOpen)
+        }
+        CommandGroup(before: .toolbar) {
+            ForEach(ViewKind.allCases) { kind in
+                Button(kind.name) { stage.show(kind) }.keyboardShortcut(KeyEquivalent(Character(String(kind.rawValue + 1)))).disabled(stage.kind == kind)
+            }
+            Divider()
+            Button("Zoom In") { stage.zoomStep(0.5) }.keyboardShortcut("+")
+            Button("Zoom Out") { stage.zoomStep(-0.5) }.keyboardShortcut("-")
+            Button("Whole Book") { stage.fly(to: .all) }.keyboardShortcut("0")
+            Divider()
+        }
+        ToolCommands(model: model, stage: stage)
+        CommandMenu(model.year.own == nil ? "Month" : "Chapter") {
+            let month = stage.month
+            if let month {
+                let isFilled = model.year.month(month)?.pages.isEmpty == false
+                Button(isFilled ? "Make Pages for \(model.year.name(month)) Again" : "Make Pages for \(model.year.name(month))") { model.fill(month) }.disabled(!model.canFill(month))
+                Button("Bring Back the Pages from Before") { model.bringBackPrevious(month) }.disabled(model.isFilling(month) || !model.hasPrevious(month))
+                Divider()
+            }
+            let empty = model.year.numbers.filter { model.year.month($0)?.pages.isEmpty ?? true && model.canFill($0) }
+            Button(model.year.own == nil ? "Make Pages for All Empty Months" : "Make Pages for All Empty Chapters") { empty.forEach(model.fill) }.disabled(empty.isEmpty)
+        }
+    }
+}

@@ -1,0 +1,392 @@
+import AppKit
+import BookCore
+import SwiftUI
+
+/// The open year, or book of its own: its book, its photos in Apple Photos, undo, saving, and everything that takes a while.
+@MainActor @Observable final class BookModel {
+    let library: PhotoLibrary
+    private let store: BookStore
+    private let layouter: PageLayouter
+
+    /// nil while macOS is asking.
+    private(set) var access: Bool?
+    /// Years with photos or a saved book, newest first; nil until they are known.
+    private(set) var years: [Int]?
+    /// The books that are not a year, by name.
+    private(set) var books: [OwnBook] = []
+    /// The albums in a year's month folders. A year without month folders takes its photos from the library by date.
+    private var albums: [Int: [Int: [Album]]] = [:]
+    /// Everything in Apple Photos that has a name, as it is sorted there.
+    private(set) var folders: [Album] = []
+
+    private(set) var year: YearBook {
+        didSet {
+            if year.months != oldValue.months { sortLoose() }
+            if let own = year.own, let at = books.firstIndex(where: { $0.number == own.number }), books[at] != own { books[at] = own; sortBooks() }
+        }
+    }
+    /// The photos of the year's albums, by month, for months without pages.
+    private(set) var offered: [Int: [Photo]] = [:]
+    /// Photos that are not on a page: what was left out of a filled month, or all photos of a month that has no pages yet.
+    private(set) var loose: [Int: [Photo]] = [:]
+    private var history = YearHistory()
+    /// Stays filled when saving fails, so the next change tries again.
+    private var unsaved: Set<YearPart> = []
+    private typealias Opened = (year: YearBook, history: YearHistory, unsaved: Set<YearPart>)
+    /// The other years and books opened since the app started, with their undo steps.
+    private var opened: [Int: Opened] = [:]
+    /// Books deleted since the app started, with a copy of their files.
+    private var deleted: [(book: Opened, copy: URL)] = []
+
+    struct Fill: Equatable {
+        var text: String, progress: Double
+        /// Up to here the photos are looked at, in the order they were taken; the rest is arranging pages.
+        static let looking = 0.85
+    }
+    /// Months that are being filled, or wait for it.
+    private(set) var fills: [Int: Fill] = [:]
+    /// What happened in the last finished fill, in order, for views that want to show it.
+    private(set) var lastFill: (month: Int, events: [FillEvent])?
+    @ObservationIgnored private var waiting: [Int] = []
+    @ObservationIgnored private var filling: (month: Int, work: Task<Void, Never>)?
+    /// nil when nothing is being saved for printing.
+    private(set) var exporting: Double?
+    private var exportWork: Task<Void, Never>?
+    /// The two files of the last time.
+    private(set) var saved: [URL] = []
+    var problem: String?
+
+    init(library: PhotoLibrary, store: BookStore, layouter: PageLayouter) {
+        self.library = library; self.store = store; self.layouter = layouter
+        year = YearBook(cover: Cover(year: Calendar.current.component(.year, from: .now), months: []))
+    }
+
+    // MARK: Opening
+
+    func start() async {
+        access = await library.authorize()
+        guard access == true else { return }
+        folders = await library.albums()
+        for folder in folders where folder.isFolder {
+            guard let year = Int(folder.name.trimmingCharacters(in: .whitespaces)), (1900...2200).contains(year) else { continue }
+            for child in folder.children ?? [] {
+                if let month = monthNumber(child.name) { albums[year, default: [:]][month, default: []] += child.albums }
+            }
+        }
+        let known = Set(albums.keys).union(store.saved().map(\.year)).union(await library.years()).sorted(by: >), own = store.ownBooks()
+        books = own.books
+        let all = known + books.map(\.number)
+        if let first = all.first { await open(all.first { $0 == UserDefaults.standard.integer(forKey: "year") } ?? first) }
+        years = known
+        if !own.unreadable.isEmpty { problem = "\(own.unreadable.formatted()) in the app's folder cannot be read. It was left as it is." }
+    }
+
+    func open(_ number: Int) async {
+        guard fills.isEmpty, exporting == nil, !isOpen(number) else { return }
+        let store = store, own = books.first { $0.number == number }
+        let read = opened[number] == nil ? await Task.detached { store.load(year: number, own: own) }.value : nil
+        // Everything first, so the year appears as a whole.
+        var photos: [Int: [Photo]] = [:]
+        for month in YearBook.numbers(of: own) {
+            let all = await self.photos(of: month, in: number).flatMap(\.photos)
+            if !all.isEmpty { photos[month] = Dictionary(all.map { ($0.id, $0) }) { a, _ in a }.values.sorted { ($0.date, $0.id) < ($1.date, $1.id) } }
+        }
+        // The year that closes could be changed until this moment; pages being made belong to it, so then it stays open.
+        // The year that opens may have been opened and changed meanwhile too, so what is known of it counts, not what was read. A book may
+        // have been deleted meanwhile.
+        guard fills.isEmpty, exporting == nil, !isOpen(number), own == nil || books.contains(where: { $0.number == number }), let next = opened[number] ?? read.map({ ($0, YearHistory(), []) }) else { return }
+        if years != nil { opened[year.year] = (year, history, unsaved) }
+        opened[number] = nil
+        offered = photos
+        year = next.year; history = next.history; unsaved = next.unsaved
+        sortLoose()
+        UserDefaults.standard.set(number, forKey: "year")
+        if !year.unreadable.isEmpty {
+            let names = year.unreadable.map { part in switch part { case .cover: "the cover"; case .month(let month): year.name(month); case .name: "the name" } }.sorted()
+            problem = "The saved book for \(names.formatted()) cannot be read. It was left as it is."
+        }
+        arrange(Set(year.pages.filter(\.needsLayout).map(\.id)))
+    }
+
+    /// Before the years are known, `year` is only an empty stand-in.
+    private func isOpen(_ number: Int) -> Bool { years != nil && year.year == number }
+
+    private func photos(of month: Int, in number: Int) async -> [Source] {
+        if let own = books.first(where: { $0.number == number }) {
+            guard own.chapters.indices.contains(month - 1) else { return [] }
+            let chapter = own.chapters[month - 1]
+            let photos = if let album = chapter.album { await library.photos(in: album) } else { await library.photos(from: chapter.from ?? .distantPast, to: chapter.to ?? .distantFuture) }
+            return [Source(name: chapter.name, photos: photos.filter(chapter.takes))]
+        }
+        guard let folders = albums[number] else {
+            guard let time = yearSpan(number, month: month) else { return [] }
+            return [Source(name: "", photos: await library.photos(from: time.start, to: time.end))]
+        }
+        var sources: [Source] = []
+        for album in folders[month] ?? [] { sources.append(Source(name: album.name, photos: await library.photos(in: album.id))) }
+        return sources
+    }
+
+    private func sortLoose() {
+        let used = Set(year.months.flatMap { $0.pages.flatMap { $0.placed.map(\.id) } + $0.aside.map(\.id) })
+        var new: [Int: [Photo]] = [:]
+        var shown: Set<String> = []
+        for month in year.numbers {
+            let book = year.month(month)
+            var photos = book?.aside ?? []
+            if book?.pages.isEmpty ?? true { photos += (offered[month] ?? []).filter { !used.contains($0.id) } }
+            // Albums of a book may share photos; the first one that has no pages yet shows them.
+            if year.own != nil { photos.removeAll { !shown.insert($0.id).inserted } }
+            if !photos.isEmpty { new[month] = photos.sorted { ($0.date, $0.id) < ($1.date, $1.id) } }
+        }
+        if new != loose { loose = new }
+    }
+
+    // MARK: Books of their own
+
+    /// Another book can be opened, made or deleted.
+    var canChange: Bool { fills.isEmpty && exporting == nil }
+    private func sortBooks() { books.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
+
+    /// Makes a book and returns its number, to open it.
+    func make(_ name: String, _ chapters: [OwnBook.Chapter]) -> Int? {
+        let book = OwnBook(number: store.freeNumber(), name: name, chapters: chapters)
+        do { try store.save(book) } catch { problem = "The book could not be made. (\(error.localizedDescription))"; return nil }
+        books.append(book); sortBooks()
+        return book.number
+    }
+
+    /// There has to be something to open instead.
+    var canDelete: Bool { canChange && year.own != nil && (years ?? []).count + books.count > 1 }
+    /// Moves the open book to the Trash and opens the newest year.
+    func delete() async {
+        guard canDelete, let own = year.own, let next = years?.first ?? books.first(where: { $0.number != own.number })?.number else { return }
+        await open(next)
+        guard !isOpen(own.number), let book = opened.removeValue(forKey: own.number) else { return }
+        do {
+            deleted.append((book, try store.delete(own.number)))
+            books.removeAll { $0.number == own.number }
+        } catch {
+            opened[own.number] = book
+            problem = "“\(book.year.title)” could not be moved to the Trash. (\(error.localizedDescription))"
+        }
+    }
+    /// The last deleted book.
+    var canBringBack: OwnBook? { deleted.last?.book.year.own }
+    /// Returns its number, to open it.
+    func bringBack() -> Int? {
+        guard let last = deleted.last, let own = last.book.year.own else { return nil }
+        do { try store.bringBack(own.number, from: last.copy) } catch { problem = "“\(own.name)” could not be brought back. It is in the Trash. (\(error.localizedDescription))"; return nil }
+        deleted.removeLast()
+        opened[own.number] = last.book
+        books.append(own); sortBooks()
+        return own.number
+    }
+
+    // MARK: Editing
+
+    /// The only way to change the book. Returns, from `change`, the pages that need a new layout. Typing in one `field` is one undo step.
+    func edit(typing field: String? = nil, _ change: (inout YearBook) -> Set<UUID>) {
+        var new = year
+        let pages = change(&new), parts = new.changes(since: year)
+        if parts.isEmpty { return }
+        // A month that is being filled is about to be replaced.
+        if parts.contains(where: { if case .month(let month) = $0 { isFilling(month) } else { false } }) { return NSSound.beep() }
+        unsaved.formUnion(history.record(year, new, typing: field))
+        year = new
+        save()
+        arrange(pages)
+    }
+    /// The next letter is a new step. Pages that need another layout for their new words wait for this moment.
+    func endTyping() { history.endTyping(); arrange(Set(year.pages.filter(\.needsLayout).map(\.id))) }
+    /// The page with its layout worked out, not in the book: for trying things on.
+    func laidOut(_ page: Page) async throws -> Page { try await page.laidOut(by: layouter) }
+    /// What a tool holds that is not in the book yet is taken back first; true when there was something.
+    @ObservationIgnored var takesBack: () -> Bool = { false }
+    func drop(_ photo: Photo, on target: DropTarget) { edit { $0.drop(photo, on: target) } }
+
+    var canUndo: Bool { history.canUndo && fills.isEmpty }
+    var canRedo: Bool { history.canRedo && fills.isEmpty }
+    func undo() { if takesBack() { return }; if canUndo { step { $0.undo(&$1) } } }
+    func redo() { if canRedo { step { $0.redo(&$1) } } }
+    private func step(_ step: (inout YearHistory, inout YearBook) -> Set<YearPart>) {
+        var new = year
+        let parts = step(&history, &new)
+        unsaved.formUnion(parts)
+        year = new
+        save()
+        arrange(Set(year.months.filter { parts.contains(.month($0.month)) }.flatMap(\.pages).filter(\.needsLayout).map(\.id)))
+    }
+
+    private func save() {
+        do { try store.save(year, &unsaved) }
+        catch { problem = "Your last change is not saved yet. Keep the app open, fix the cause, then change anything to save again. (\(error.localizedDescription))" }
+        // What another year could not save tries again too; it had its message when it failed.
+        for (number, other) in opened where !other.unsaved.isEmpty { try? store.save(other.year, &opened[number]!.unsaved) }
+    }
+
+    // MARK: Arranging
+
+    @ObservationIgnored private var toArrange: Set<UUID> = []
+    @ObservationIgnored private var arranging = 0
+    var isArranging: Bool { arranging > 0 || !toArrange.isEmpty }
+
+    /// Works out new positions in the background, four pages at a time. An answer that is out of date by then is dropped.
+    private func arrange(_ pages: Set<UUID>) {
+        toArrange.formUnion(pages)
+        while arranging < 4, let id = toArrange.popFirst() {
+            guard let page = year.page(id), page.needsLayout else { continue }
+            arranging += 1
+            Task {
+                do { try await arrange(page) }
+                catch { problem = "A page could not be arranged. Undo, or choose a ready-made layout for it. (\(error.localizedDescription))" }
+                arranging -= 1
+                arrange([])
+            }
+        }
+    }
+    private func arrange(_ page: Page) async throws {
+        let answer = try await page.laidOut(by: layouter)
+        if let month = year.take(answer, for: page) { unsaved.insert(.month(month)); save() }
+    }
+
+    // MARK: Filling
+
+    func isFilling(_ month: Int) -> Bool { fills[month] != nil }
+    func isFilling(_ home: Home, in year: YearBook) -> Bool {
+        switch home {
+        case .page(let id): year.months.first { $0.pages.contains { $0.id == id } }.map { isFilling($0.month) } ?? false
+        case .loose(let month): isFilling(month)
+        case .cover: false
+        }
+    }
+    func canFill(_ month: Int) -> Bool { !isFilling(month) && exporting == nil && (albums[year.year]?[month] != nil || offered[month] != nil) && !year.unreadable.contains(.month(month)) }
+
+    /// Makes the pages of a month. One month at a time; the others wait in line.
+    func fill(_ month: Int) {
+        guard canFill(month) else { return }
+        fills[month] = Fill(text: "Waiting…", progress: 0)
+        waiting.append(month)
+        fillNext()
+    }
+    func cancelFill(_ month: Int) {
+        waiting.removeAll { $0 == month }
+        fills[month] = nil
+        if filling?.month == month { filling?.work.cancel() }
+    }
+    private func fillNext() {
+        guard filling == nil, let month = waiting.first else { return }
+        waiting.removeFirst()
+        filling = (month, Task {
+            do { try await makePages(month) }
+            catch { if !Task.isCancelled { problem = "The pages for \(year.name(month)) could not be made. (\(error.localizedDescription))" } }
+            if !Task.isCancelled { fills[month] = nil }
+            filling = nil
+            fillNext()
+        })
+    }
+
+    private func makePages(_ month: Int) async throws {
+        fills[month]?.text = "Looking at photos…"
+        let sources = await photos(of: month, in: year.year)
+        let analysed = try await analyse(Set(sources.flatMap(\.photos)).sorted { ($0.date, $0.id) < ($1.date, $1.id) }) { done in self.fills[month]?.progress = done * Fill.looking }
+        fills[month]?.text = "Making pages…"
+        let now = year, quality = analysed.mapValues(\.quality)
+        var (book, events) = await Task.detached {
+            now.fill(month: month, from: sources, quality: quality) { a, b in
+                guard let x = analysed[a.id], let y = analysed[b.id] else { return nil }
+                return x.distance(to: y)
+            }
+        }.value
+        let layouter = layouter, pages = book.pages.filter(\.needsLayout)
+        try await withThrowingTaskGroup(of: Page.self) { group in
+            var rest = pages.makeIterator(), done = 0
+            for _ in 0..<4 { if let page = rest.next() { group.addTask { try await page.laidOut(by: layouter) } } }
+            for try await page in group {
+                if let at = book.pages.firstIndex(where: { $0.id == page.id }) { book.pages[at] = page }
+                done += 1
+                fills[month]?.progress = Fill.looking + (1 - Fill.looking) * Double(done) / Double(pages.count)
+                if let page = rest.next() { group.addTask { try await page.laidOut(by: layouter) } }
+            }
+        }
+        try Task.checkCancellation()
+        if let old = year.month(month) { try store.savePrevious(old) }
+        fills[month] = nil
+        lastFill = (month, events)
+        edit { $0.put(book) }
+    }
+
+    /// Photos that cannot be loaded or analysed are simply kept in the book.
+    private func analyse(_ photos: [Photo], progress: @escaping (Double) -> Void) async throws -> [String: PhotoAnalysis] {
+        var result: [String: PhotoAnalysis] = [:], waiting = photos.makeIterator(), done = 0
+        let library = library
+        try await withThrowingTaskGroup(of: (String, PhotoAnalysis?).self) { group in
+            func next() {
+                guard let photo = waiting.next() else { return }
+                group.addTask {
+                    guard let image = await Self.image(for: photo, from: library) else { return (photo.id, nil) }
+                    return (photo.id, try? await PhotoAnalysis.of(image))
+                }
+            }
+            for _ in 0..<6 { next() }
+            for try await (id, analysis) in group {
+                try Task.checkCancellation()
+                result[id] = analysis
+                done += 1
+                progress(Double(done) / Double(photos.count))
+                next()
+            }
+        }
+        return result
+    }
+    /// A photo that iCloud does not send within 20 s is judged by the small picture on this Mac.
+    private nonisolated static func image(for photo: Photo, from library: PhotoLibrary) async -> CGImage? {
+        await withTaskGroup(of: CGImage?.self) { group in
+            group.addTask { try? await library.image(photo.id, pixels: 600) }
+            group.addTask { try? await Task.sleep(for: .seconds(20)); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            if let first { return first }
+            return await library.quick(photo.id, pixels: 600)
+        }
+    }
+
+    func hasPrevious(_ month: Int) -> Bool { (try? store.previous(year: year.year, month: month)) != nil }
+    /// The month as it was before its pages were last made; the current pages stay one undo step away.
+    func bringBackPrevious(_ month: Int) {
+        do { if let old = try store.previous(year: year.year, month: month) { edit { $0.put(old) } } }
+        catch { problem = error.localizedDescription }
+    }
+
+    // MARK: Saving for printing
+
+    /// Also with a month that cannot be read: the print check says so before.
+    var canExport: Bool { !year.pages.isEmpty && exporting == nil && fills.isEmpty }
+
+    /// Two files, as the printer takes them: all pages, and the cover.
+    func export(to folder: URL) {
+        guard canExport else { return }
+        exporting = 0; saved = []
+        exportWork = Task {
+            do {
+                try await arrangeAll()  // an error here names the real reason
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let book = year, load = { @Sendable [library] (photo: Photo, pixels: Int) in try await library.image(photo.id, pixels: pixels) }
+                let pages = folder.appending(path: "\(book.fileName) pages.pdf"), cover = folder.appending(path: "\(book.fileName) cover.pdf")
+                try await writePDF(book.pages, to: pages, format: book.cover.format, progress: { if !Task.isCancelled { self.exporting = $0 * 0.98 } }, image: load)
+                try await writeCover(book.cover, pages: book.pages.count, to: cover, image: load)
+                saved = [pages, cover]
+            } catch { if !Task.isCancelled { problem = error.localizedDescription } }
+            exporting = nil
+        }
+    }
+    /// Until no page waits, also for changes made meanwhile. A page that does not get better by it is not asked for twice.
+    func arrangeAll() async throws {
+        var asked: Set<Page> = []
+        while let page = year.pages.first(where: { $0.needsLayout && !asked.contains($0) }) {
+            asked.insert(page)
+            try await arrange(page); try Task.checkCancellation()
+        }
+    }
+    func cancelExport() { exportWork?.cancel() }
+}

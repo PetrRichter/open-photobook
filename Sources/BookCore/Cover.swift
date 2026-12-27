@@ -1,0 +1,182 @@
+import Foundation
+
+/// The cover's file: back, spine and front on one sheet, from the top left of the untrimmed sheet. In mm of a page `PageSize.trim` wide, so that
+/// a cover looks the same on the screen in all sizes; a real mm is `scale` times as much.
+public struct CoverSheet: Hashable, Sendable {
+    public let width, height, spine, bleedX, bleedY: Double
+    /// The hinge on each side of the spine, where the cover bends.
+    public let fold: Double
+    public let scale: Double
+
+    /// Other page counts get the nearest size the printer has. Until the sizes are known that a printer does not publish, it is Saal's 28 x 28.
+    public init(pages: Int, _ format: PrintFormat = PrintFormat(.saal28)) {
+        if let sizes = format.sizes {
+            let k = format.scale
+            scale = k
+            width = (sizes.coverWidth + 2 * sizes.coverBleed) / k; height = (sizes.coverHeight + 2 * sizes.coverBleed) / k
+            spine = sizes.spine / k; bleedX = sizes.coverBleed / k; bleedY = bleedX
+            fold = 17  // ours, as wide as Saal's widest: it only keeps texts away from the bend, and no file is measured by it
+        } else {
+            let known = format.product.covers == nil ? PrintFormat(.saal28) : format, table = known.product.covers!, k = known.scale
+            let row = table.rows.last { $0[0] <= pages + pages % 2 } ?? table.rows[0]
+            func mm(_ units: Int) -> Double { Double(units) * table.mm / k }
+            scale = k
+            width = mm(row[1]); spine = mm(row[2]); fold = mm(row[3])
+            height = mm(table.height); bleedX = mm(table.bleedX); bleedY = mm(table.bleedY)
+        }
+    }
+
+    // With bleed:
+    public var back: Slot { Slot(x: 0, y: 0, width: (width - spine) / 2, height: height) }
+    public var front: Slot { Slot(x: (width + spine) / 2, y: 0, width: (width - spine) / 2, height: height) }
+    // As they look on the finished book:
+    public var trimmed: Slot { Slot(x: bleedX, y: bleedY, width: width - 2 * bleedX, height: height - 2 * bleedY) }
+    public var trimmedBack: Slot { Slot(x: bleedX, y: bleedY, width: back.width - bleedX, height: trimmed.height) }
+    public var trimmedSpine: Slot { Slot(x: back.width, y: bleedY, width: spine, height: trimmed.height) }
+    public var trimmedFront: Slot { Slot(x: front.x, y: bleedY, width: front.width - bleedX, height: trimmed.height) }
+}
+
+/// The cover of a year's book.
+public struct Cover: Codable, Hashable, Sendable {
+    public enum Side: String, CaseIterable, Sendable { case back, spine, front }
+    public enum Design: String, Codable, CaseIterable, Sendable { case full, framed }
+    public struct Picture: Codable, Hashable, Sendable {
+        public let photo: Photo
+        public var focus: Focus?
+        public init(_ photo: Photo) { self.photo = photo }
+    }
+
+    public let year: Int
+    public var design = Design.full
+    public var look = Look.white
+    public var title: String
+    public var subtitle = ""
+    public var spine: String
+    /// On the back.
+    public var text = ""
+    public var front: Picture?
+    public var back: Picture?
+    /// The `PrintProduct` the book is made for; nil is Saal's 28 x 28, as in books saved before there was a choice.
+    public var product: String?
+    /// For a product whose sizes are not published.
+    public var template: TemplateSizes?
+
+    /// The first photo of the year's first page, until another one is chosen. A book of its own has a `name`.
+    public init(year: Int, name: String? = nil, months: [MonthBook] = []) {
+        self.year = year
+        title = name ?? String(year); spine = title
+        front = months.lazy.flatMap(\.pages).flatMap(\.placed).first.map { Picture($0.photo) }
+    }
+
+    /// The spine takes no photo. The photo it already has keeps its visible part.
+    public mutating func setPhoto(_ photo: Photo?, on side: Side) {
+        let picture = photo.map { Picture($0) }
+        switch side {
+        case .front: if front?.photo != photo { front = picture }
+        case .back: if back?.photo != photo { back = picture }
+        case .spine: break
+        }
+    }
+
+    public enum Item: Hashable, Sendable {
+        case paper(Slot)
+        case photo(Placed)
+        /// `turned` text runs down the spine: its lines are as long as the slot is high.
+        case text(String, font: String, size: Double, Slot, turned: Bool)
+    }
+
+    /// Everything to draw, from back to front.
+    public func items(on sheet: CoverSheet) -> [Item] { layout(sheet).items }
+    /// The sides whose text has no room even in the smallest size; the end is not printed.
+    public func tooLong(on sheet: CoverSheet) -> Set<Side> { layout(sheet).cut }
+
+    public func placed(_ side: Side, on sheet: CoverSheet) -> Placed? {
+        let picture = side == .front ? front : side == .back ? back : nil
+        return picture.map { Placed(photo: $0.photo, slot: side == .front ? frontPhoto(sheet) : backPhoto(sheet), focus: $0.focus) }
+    }
+
+    private func frontPhoto(_ sheet: CoverSheet) -> Slot {
+        if design == .full { return sheet.front }
+        let board = sheet.trimmedFront
+        return Slot(x: board.x + sheet.fold + 25, y: board.y + 25, width: board.width - sheet.fold - 50, height: 175)
+    }
+    private func backPhoto(_ sheet: CoverSheet) -> Slot {
+        Slot(x: sheet.bleedX + (sheet.trimmedBack.width - sheet.fold - 120) / 2, y: sheet.bleedY + 60, width: 120, height: 120)
+    }
+
+    private func layout(_ sheet: CoverSheet) -> (items: [Item], cut: Set<Side>) {
+        var items = [Item.paper(Slot(x: 0, y: 0, width: sheet.width, height: sheet.height))], cut: Set<Side> = []
+        let least = 10 / sheet.scale  // Saal asks for at least 8 pt, or 10 pt in a serif font.
+        /// The largest size that fits.
+        func fit(_ string: String, _ font: String, upTo largest: Double, width: Double, height: Double, _ side: Side) -> (size: Double, height: Double) {
+            let size = stride(from: largest, to: least, by: -1).first { PageText.height(string, font: font, size: $0, width: width) <= height } ?? least
+            let needed = PageText.height(string, font: font, size: size, width: width)
+            if needed > height { cut.insert(side) }
+            return (size, min(needed, height))
+        }
+
+        // Front: the photo, then title and subtitle, centred in the height they have.
+        if let photo = placed(.front, on: sheet) { items.append(.photo(photo)) }
+        let board = sheet.trimmedFront, bottom = board.y + board.height
+        let band = design == .full ? Slot(x: sheet.front.x, y: bottom - 80, width: sheet.front.width, height: 50)
+                                   : Slot(x: sheet.front.x, y: bottom - 69, width: sheet.front.width, height: 54)
+        if design == .full, front != nil, !(title + subtitle).isEmpty { items.append(.paper(band)) }
+        let x = board.x + sheet.fold + 25, width = board.width - sheet.fold - 50
+        let big = fit(title, look.titleFont, upTo: 48, width: width, height: 28, .front)
+        let small = fit(subtitle, look.textFont, upTo: 16, width: width, height: 14, .front)
+        let top = band.y + (band.height - big.height - small.height) / 2
+        if !title.isEmpty { items.append(.text(title, font: look.titleFont, size: big.size, Slot(x: x, y: top, width: width, height: big.height), turned: false)) }
+        if !subtitle.isEmpty {
+            items.append(.text(subtitle, font: look.textFont, size: small.size, Slot(x: x, y: top + big.height, width: width, height: small.height), turned: false))
+        }
+
+        // Spine: one line, clear of both edges.
+        if !spine.isEmpty {
+            let length = sheet.trimmed.height - 50
+            let line = fit(spine, look.titleFont, upTo: 24, width: length, height: sheet.spine * 0.75, .spine)
+            items.append(.text(spine, font: look.titleFont, size: line.size,
+                               Slot(x: (sheet.width - line.height) / 2, y: sheet.bleedY + 25, width: line.height, height: length), turned: true))
+        }
+
+        // Back: the text ends well above the corner where Saal may print its barcode.
+        if let photo = placed(.back, on: sheet) { items.append(.photo(photo)) }
+        if !text.isEmpty {
+            let photo = backPhoto(sheet), y = photo.y + photo.height + 8
+            let block = fit(text, look.textFont, upTo: 12, width: photo.width, height: bottom - 25 - y, .back)
+            items.append(.text(text, font: look.textFont, size: block.size, Slot(x: photo.x, y: y, width: photo.width, height: block.height), turned: false))
+        }
+        return (items, cut)
+    }
+}
+
+/// All months one after another. Each starts on a left page, so its double pages stay as they were made.
+public func yearPages(_ months: [MonthBook]) -> [Page] {
+    months.flatMap { month in month.pages + (month.blankEnd.map { [$0] } ?? []) }
+}
+
+extension YearBook {
+    /// The cover's file for as many pages as the book has.
+    public var sheet: CoverSheet { CoverSheet(pages: pages.count, cover.format) }
+}
+
+extension MonthBook {
+    /// The empty page that fills up a month with an odd number of pages. It is not saved, and always has the same id,
+    /// which it keeps when something is put on it and it becomes a real page.
+    var blankEnd: Page? {
+        if pages.count.isMultiple(of: 2) { return nil }
+        let used = Set(pages.map(\.id))
+        let id = (0...pages.count).lazy.map { fixedID(year: year, month: month, $0) }.first { !used.contains($0) }!
+        return Page(id: id, like: pages.last)
+    }
+
+    /// Takes that page out again if it was made a real one and nothing is on it.
+    mutating func dropBlankEnd() {
+        guard let last = pages.popLast() else { return }
+        if blankEnd != last { pages.append(last) }
+    }
+}
+
+/// Ids for things that are worked out instead of saved, so that they can be animated.
+func fixedID(year: Int, month: Int, _ number: Int = 0) -> UUID {
+    UUID(uuidString: String(format: "50420000-%04X-%04X-8000-%012X", year & 0xFFFF, month, number))!
+}

@@ -1,0 +1,209 @@
+import AppKit
+import BookCore
+import SwiftUI
+
+/// Where the small spreads stand. They always fill the same width: those under the pointer grow, the others make room for them, and
+/// whatever the pointer is on stays under it. So the glass behind them never has to change its size.
+struct StripLayout {
+    /// Of each one at rest: its width in double pages, and the space before it in points.
+    let widths, gaps: [Double]
+    let unit, width: Double
+    private let starts: [Double]
+    static let largest = 88.0, smallest = 0.5
+
+    init(widths: [Double], gaps: [Double], room: Double) {
+        self.gaps = gaps
+        let units = widths.reduce(0, +), space = gaps.reduce(0, +)
+        unit = clamp((room - space) / max(units, 1), 8, 52)
+        self.widths = widths.map { [unit] in $0 * unit }
+        var x = 0.0, starts: [Double] = []
+        for (w, gap) in zip(self.widths, gaps) { x += gap; starts.append(x); x += w }
+        self.starts = starts; width = x
+    }
+
+    struct Spot: Equatable { var x, scale: Double }
+
+    /// `amount` goes from 0, at rest, to 1.
+    func spots(pointer: Double, amount: Double) -> [Spot] {
+        if amount <= 0 || widths.isEmpty { return starts.map { Spot(x: $0, scale: 1) } }
+        // Which place of the row at rest is under the pointer now.
+        let pointer = clamp(pointer, 0, width)
+        var low = 0.0, high = width
+        for _ in 0..<16 { let c = (low + high) / 2; if place(of: c, amount) < pointer { low = c } else { high = c } }
+        return grown(around: (low + high) / 2, amount)
+    }
+    private func place(of c: Double, _ amount: Double) -> Double {
+        let spots = grown(around: c, amount), i = starts.lastIndex { $0 <= c } ?? 0
+        return spots[i].x + min(c - starts[i], widths[i]) * spots[i].scale + max(c - starts[i] - widths[i], 0)
+    }
+    private func grown(around c: Double, _ amount: Double) -> [Spot] {
+        let near = zip(starts, widths).map { exp(-pow(($0 + $1 / 2 - c) / (1.45 * unit), 2)) * amount }
+        let all = widths.reduce(0, +), inside = zip(widths, near).reduce(0) { $0 + $1.0 * $1.1 }, outside = all - inside
+        let most = max(min(2 * Self.largest / unit, inside > 0 ? (all - Self.smallest * outside) / inside : 1), 1), rest = outside > 0 ? (all - most * inside) / outside : 1
+        var x = 0.0
+        return zip(zip(widths, gaps), near).map { item, near in
+            x += item.1
+            defer { x += item.0 * (rest + (most - rest) * near) }
+            return Spot(x: x, scale: rest + (most - rest) * near)
+        }
+    }
+    /// The one at this point.
+    func index(at pointer: Double, in spots: [Spot]) -> Int? {
+        spots.indices.min { abs(spots[$0].x + widths[$0] * spots[$0].scale / 2 - pointer) - widths[$0] * spots[$0].scale / 2 < abs(spots[$1].x + widths[$1] * spots[$1].scale / 2 - pointer) - widths[$1] * spots[$1].scale / 2 }
+    }
+}
+
+/// All spreads in a row, in layers of their own, moved by the stage's clock. SwiftUI only lays the glass behind them.
+final class StripView: NSView {
+    static let height = 160.0, glass = 50.0
+    private static let foot = 19.0
+    private struct Item { let layer = CALayer(), left = CALayer(), right = CALayer(); var pages: [UUID] = []; let isCover: Bool }
+    private var items: [Item] = [], names: [(month: Int, layer: CATextLayer)] = [], mark = CALayer()
+    private var spreads: [Spread] = [], arrivals = -1, open = -1, isOld = true
+    private(set) var layout = StripLayout(widths: [], gaps: [], room: 1), spots: [StripLayout.Spot] = []
+    private var pointer: Double?, lastPointer = 0.0, amount = 0.0, speed = 0.0
+    var opens: (Int) -> Void = { _ in }, wakes: () -> Void = {}
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer!.masksToBounds = false
+        mark.borderWidth = 2; mark.cornerRadius = 3; mark.zPosition = 500
+        layer!.addSublayer(mark)
+        setAccessibilityElement(true); setAccessibilityRole(.slider); setAccessibilityLabel("Pages")
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override var isFlipped: Bool { true }
+    override func setFrameSize(_ size: NSSize) { if size != frame.size { isOld = true; wakes() }; super.setFrameSize(size) }
+    override func viewDidChangeEffectiveAppearance() { isOld = true; arrivals = -1; wakes() }
+
+    /// Width of the glass for this many spreads in this room.
+    static func layout(_ spreads: [Spread], room: Double) -> StripLayout {
+        var gaps: [Double] = []
+        for (i, spread) in spreads.enumerated() { gaps.append(i == 0 ? 0 : spread.month != spreads[i - 1].month ? 10 : 2) }
+        return StripLayout(widths: spreads.map { $0.month == nil ? 0.5 : 1 }, gaps: gaps, room: room)
+    }
+
+    func step(_ dt: Double, _ stage: Stage, _ all: [Spread], open: Int, _ small: SmallPages?) -> Bool {
+        guard window != nil, bounds.width > 0 else { return false }
+        if all != spreads || isOld {
+            if all.map(\.id) != spreads.map(\.id) { build(all, stage.year) }
+            spreads = all; isOld = true; arrivals = -1
+            layout = Self.layout(all, room: bounds.width)
+        }
+        if let small, small.arrivals != arrivals {
+            arrivals = small.arrivals
+            for (i, item) in items.enumerated() {
+                if item.isCover { item.left.contents = small.cover; item.left.contentsRect = CGRect(x: 0.53, y: 0, width: 0.47, height: 1) }
+                else { item.left.contents = small.picture(all[i].left?.id); item.right.contents = small.picture(all[i].right?.id) }
+            }
+        }
+        let to = pointer == nil ? 0.0 : 1
+        if amount != to || speed != 0 {
+            if stage.reduceMotion { amount = to; speed = 0 } else {
+                let s = SpringStep(stiffness: 17, damping: 0.95, dt: dt), x = amount - to, v = speed
+                amount = to + s.xx * x + s.xv * v; speed = s.vx * x + s.vv * v
+                if abs(amount - to) < 0.001, abs(speed) < 0.01 { amount = to; speed = 0 }
+            }
+            isOld = true
+        }
+        if let pointer, pointer != lastPointer { lastPointer = pointer; isOld = true }
+        if open != self.open { self.open = open; isOld = true; setAccessibilityValue(all.indices.contains(open) && open > 0 ? "Pages \(open * 2 - 1) and \(open * 2)" : "Cover") }
+        if !isOld { return amount != to }
+        isOld = false
+        spots = layout.spots(pointer: lastPointer, amount: clamp(amount, 0, 1))
+        let h = layout.unit / 2, ground = bounds.height - Self.foot
+        for (i, item) in items.enumerated() {
+            let spot = spots[i], w = layout.widths[i] * spot.scale, tall = h * spot.scale
+            item.layer.frame = CGRect(x: spot.x, y: ground - tall, width: w, height: tall)
+            item.layer.zPosition = spot.scale
+            item.left.frame = CGRect(x: 0, y: 0, width: item.isCover ? w : w / 2, height: tall)
+            item.right.frame = CGRect(x: w / 2, y: 0, width: w / 2, height: tall)
+            item.layer.shadowOpacity = Float(clamp((spot.scale - 1) * 0.2, 0, 0.3))
+            if item.layer.shadowOpacity > 0 { item.layer.shadowPath = CGPath(rect: item.layer.bounds, transform: nil) }
+        }
+        mark.isHidden = !items.indices.contains(open)
+        if !mark.isHidden { mark.frame = items[open].layer.frame.insetBy(dx: -2.5, dy: -2.5); mark.zPosition = spots[open].scale + 0.5 }
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            mark.borderColor = NSColor.controlAccentColor.cgColor
+            for (month, name) in names {
+                let mine = all.indices.filter { all[$0].month == month }
+                guard let a = mine.first, let b = mine.last else { continue }
+                let x0 = spots[a].x, x1 = spots[b].x + layout.widths[b] * spots[b].scale
+                let w = max(x1 - x0, 40)
+                name.frame = CGRect(x: (x0 + x1) / 2 - w / 2, y: ground + 4, width: w, height: 12)
+                name.isHidden = x1 - x0 < min(name.preferredFrameSize().width, 40) - 1
+                name.foregroundColor = (all.indices.contains(open) && all[open].month == month ? NSColor.labelColor : NSColor.secondaryLabelColor).cgColor
+            }
+        }
+        return amount != to
+    }
+
+    private func build(_ all: [Spread], _ year: YearBook) {
+        for item in items { item.layer.removeFromSuperlayer() }
+        for name in names { name.layer.removeFromSuperlayer() }
+        let paper = CGColor(gray: 1, alpha: 1), scale = window?.backingScaleFactor ?? 2
+        items = all.map { spread in
+            let item = Item(pages: [spread.left?.id, spread.right?.id].compactMap { $0 }, isCover: spread.month == nil)
+            item.layer.shadowColor = CGColor(gray: 0, alpha: 1); item.layer.shadowRadius = 5; item.layer.shadowOffset = CGSize(width: 0, height: 2)
+            for page in item.isCover ? [item.left] : [item.left, item.right] { page.backgroundColor = paper; page.minificationFilter = .trilinear; item.layer.addSublayer(page) }
+            layer!.addSublayer(item.layer)
+            return item
+        }
+        names = Set(all.compactMap(\.month)).sorted().map { month in
+            let name = CATextLayer()
+            name.string = year.shortName(month); name.font = NSFont.systemFont(ofSize: 9, weight: .medium); name.fontSize = 9
+            name.alignmentMode = .center; name.truncationMode = .end; name.contentsScale = scale
+            layer!.addSublayer(name)
+            return (month, name)
+        }
+    }
+
+    // MARK: Hands
+
+    override func updateTrackingAreas() {
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: CGRect(x: -12, y: bounds.height - Self.glass, width: bounds.width + 24, height: Self.glass), options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow], owner: self))
+    }
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let p = convert(point, from: superview)
+        return p.y > bounds.height - Self.glass && bounds.insetBy(dx: -12, dy: 0).contains(p) || items.contains { $0.layer.frame.contains(p) } ? self : nil
+    }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+    private func x(_ event: NSEvent) -> Double { convert(event.locationInWindow, from: nil).x }
+    // A check's window ignores the mouse, but macOS still reports where the pointer is.
+    override func mouseMoved(with event: NSEvent) { if window?.ignoresMouseEvents != true { point(to: x(event)) } }
+    override func mouseExited(with event: NSEvent) { if window?.ignoresMouseEvents != true { point(to: nil) } }
+    func point(to x: Double?) {
+        if amount == 0, let x { lastPointer = x }
+        pointer = x; isOld = true; wakes()
+    }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) { if let i = layout.index(at: x(event), in: spots) { opens(i) } }
+    override func accessibilityPerformIncrement() -> Bool { opens(open + 1); return true }
+    override func accessibilityPerformDecrement() -> Bool { opens(open - 1); return true }
+}
+
+struct BookStrip: View {
+    let stage: Stage, book: BookPlacement
+
+    var body: some View {
+        let spreads = stage.model.year.spreads
+        if spreads.count > 1 {
+            GeometryReader { window in
+                let layout = StripView.layout(spreads, room: min(window.size.width - 60, 1240) - 28)
+                Color.clear.frame(width: layout.width + 28, height: StripView.glass)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                    .overlay(alignment: .bottom) { Strip(view: book.strip).frame(width: layout.width, height: StripView.height) }
+                    .frame(maxWidth: .infinity)
+            }
+            .frame(height: StripView.glass)
+        }
+    }
+    private struct Strip: NSViewRepresentable {
+        let view: StripView
+        func makeNSView(context: Context) -> StripView { view }
+        func updateNSView(_ view: StripView, context: Context) {}
+    }
+}

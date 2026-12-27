@@ -1,0 +1,239 @@
+import Foundation
+
+/// Something that would go wrong in print, and where.
+public struct PrintProblem: Hashable, Identifiable, Sendable {
+    public enum Kind: Hashable, Sendable {
+        /// `wrongStep`: the printer has smaller and larger books, but none of this many pages.
+        case tooFewPages(missing: Int), tooManyPages(extra: Int), wrongStep(missing: Int)
+        /// The printer does not publish the sizes for this many pages, somebody has to look them up.
+        case sizesNeeded
+        case unreadable(YearPart)
+        case titleIsCut(UUID), textIsCut(UUID), coverTextIsCut(Cover.Side)
+        case softPhoto(String, page: UUID), softCover(Cover.Side)
+        case emptyPage(UUID), coverWithoutPhoto
+        /// The pages' texts, smaller than the printer advises.
+        case smallText(points: Double, least: Double)
+    }
+    public let kind: Kind
+    /// The month and the page number it is in; both nil for the cover and the whole book.
+    public var month: Int?, page: Int?
+    /// What that month or chapter is called.
+    public var place: String?
+    /// The double page to look at.
+    public var spread: UUID?
+    /// The soft photo, as large as it is now.
+    public var photo: Photo?
+    public var id: Kind { kind }
+
+    /// The printer would refuse it, or something would be missing in the book. The others are only worth a look.
+    public var isMustFix: Bool {
+        switch kind {
+        case .tooFewPages, .tooManyPages, .wrongStep, .sizesNeeded, .unreadable, .titleIsCut, .textIsCut, .coverTextIsCut: true
+        case .softPhoto, .softCover, .emptyPage, .coverWithoutPhoto, .smallText: false
+        }
+    }
+}
+
+public enum PrintFix: Hashable, Sendable { case makeSmaller, takeOff, shorten, removePage, useFirstPhoto }
+
+public enum PrintCheck {
+    /// What must be fixed first, then what is worth a look, each from the cover to the last page. `known` are photos as the library has
+    /// them now: one that was cropped there since has fewer pixels than the book remembers.
+    ///
+    /// A photo is soft under 150 dpi (`Placed.isSoft`): the print files have 300, so each of its pixels would cover two by two printed ones.
+    /// Books have an even number of pages, which `YearBook.pages` always gives; the empty page at the end of an odd month is meant to be there.
+    public static func problems(in year: YearBook, known: [String: Photo] = [:]) -> [PrintProblem] {
+        var found = year.unreadable.sorted { $0.order < $1.order }.map { part in
+            PrintProblem(kind: .unreadable(part), month: part == .cover ? nil : part.order, place: part == .cover ? nil : year.name(part.order))
+        }
+        let spreads = year.spreads, count = (spreads.count - 1) * 2, format = year.cover.format, product = format.product, range = product.ownPages
+        if count == 0 { return found }
+        let over = (count - range.lowerBound) % product.step
+        if count < range.lowerBound { found.append(PrintProblem(kind: .tooFewPages(missing: range.lowerBound - count))) }
+        else if count > range.upperBound { found.append(PrintProblem(kind: .tooManyPages(extra: count - range.upperBound))) }
+        else if over > 0 { found.append(PrintProblem(kind: .wrongStep(missing: product.step - over))) }
+        else if format.lacksSizes(pages: count) { found.append(PrintProblem(kind: .sizesNeeded)) }
+        /// As large as it is now. In a smaller book its pixels lie closer together, as if it had more of them.
+        func now(_ photo: Photo) -> Photo {
+            let photo = known[photo.id] ?? photo
+            return format.scale == 1 ? photo : Photo(id: photo.id, width: Int(Double(photo.width) / format.scale), height: Int(Double(photo.height) / format.scale), date: photo.date)
+        }
+
+        if !year.unreadable.contains(.cover) {
+            let sheet = CoverSheet(pages: count, format), cut = year.cover.tooLong(on: sheet), spread = spreads[0].id
+            for side in Cover.Side.allCases.reversed() {
+                if cut.contains(side) { found.append(PrintProblem(kind: .coverTextIsCut(side), spread: spread)) }
+                if var placed = year.cover.placed(side, on: sheet) {
+                    placed.photo = now(placed.photo)
+                    if placed.isSoft { found.append(PrintProblem(kind: .softCover(side), spread: spread, photo: placed.photo)) }
+                }
+            }
+            if year.cover.front == nil { found.append(PrintProblem(kind: .coverWithoutPhoto, spread: spread)) }
+        }
+
+        // The last page of a month with an even number of them: without it the month would get an empty page anyway.
+        let fillers = Set(year.months.compactMap { $0.pages.count.isMultiple(of: 2) ? $0.pages.last?.id : $0.blankEnd?.id })
+        var hasSmallText = false
+        for spread in spreads.dropFirst() {
+            for (page, number) in [(spread.left, spread.number * 2 - 1), (spread.right, spread.number * 2)] {
+                guard let page else { continue }
+                func add(_ kind: PrintProblem.Kind, _ photo: Photo? = nil) {
+                    found.append(PrintProblem(kind: kind, month: spread.month, page: number, place: spread.month.map(year.name), spread: spread.id, photo: photo))
+                }
+                if page.titleIsCut { add(.titleIsCut(page.id)) } else if !page.text.isEmpty, page.textIsCut { add(.textIsCut(page.id)) }
+                let points = PageText.textSize * format.scale, least = page.appearance.hasSerifs ? product.smallestSerif : product.smallestSans
+                if !page.text.isEmpty, points < least, !hasSmallText { hasSmallText = true; add(.smallText(points: (points * 10).rounded() / 10, least: least)) }
+                if page.placed.isEmpty {
+                    if page.title.isEmpty, page.text.isEmpty, !fillers.contains(page.id) { add(.emptyPage(page.id)) }
+                } else if !page.needsLayout {
+                    for var placed in page.placed {
+                        placed.photo = now(placed.photo)
+                        if placed.isSoft { add(.softPhoto(placed.id, page: page.id), placed.photo) }
+                    }
+                }
+            }
+        }
+        return found.filter(\.isMustFix) + found.filter { !$0.isMustFix }
+    }
+}
+
+private extension YearPart {
+    /// 0 is the cover.
+    var order: Int { switch self { case .cover, .name: 0; case .month(let month): month } }
+}
+
+extension YearBook {
+    /// The book with this problem solved, and the pages that need a new layout then; nil when only the user can solve it.
+    public func fixing(_ problem: PrintProblem) -> (fix: PrintFix, year: YearBook, pages: Set<UUID>)? {
+        var new = self
+        func done(_ fix: PrintFix, _ pages: [UUID] = []) -> (PrintFix, YearBook, Set<UUID>)? {
+            new == self ? nil : (fix, new, Set(pages.filter { new.page($0)?.needsLayout == true }))
+        }
+        let sheet = self.sheet
+
+        switch problem.kind {
+        case .tooFewPages, .tooManyPages, .wrongStep, .sizesNeeded, .unreadable, .smallText: return nil
+        case .titleIsCut(let id):
+            new.change(id) { page in page.title = shortened(page.title) { title in var short = page; short.title = title; return !short.titleIsCut } }
+            return done(.shorten, [id])
+        case .textIsCut(let id):
+            new.change(id) { page in page.text = shortened(page.text) { text in var short = page; short.text = text; return !short.textIsCut } }
+            return done(.shorten, [id])
+        case .coverTextIsCut(let side):
+            for field in side.texts {
+                new.cover[keyPath: field] = shortened(cover[keyPath: field]) { text in
+                    var alone = cover
+                    for other in side.texts { alone[keyPath: other] = "" }
+                    alone[keyPath: field] = text
+                    return !alone.tooLong(on: sheet).contains(side)
+                }
+            }
+            return done(.shorten)
+        case .softPhoto(let id, let pageID):
+            guard let photo = problem.photo, let page = page(pageID) else { return nil }
+            if let sharp = page.sharp(photo) { new.change(pageID) { $0 = sharp }; return done(.makeSmaller) }
+            new.edit(monthOf: pageID) { $0.remove(id) }
+            return done(.takeOff, [pageID])
+        case .softCover(let side):
+            guard let photo = problem.photo else { return nil }
+            if let sharp = cover.sharp(photo, on: side, sheet) { new.cover = sharp; return done(.makeSmaller) }
+            new.cover.setPhoto(nil, on: side)
+            return done(.takeOff)
+        case .emptyPage(let id):
+            new.edit(monthOf: id) { $0.deletePage(id) }
+            return done(.removePage)
+        case .coverWithoutPhoto:
+            new.cover.setPhoto(months.lazy.flatMap(\.pages).flatMap(\.placed).first?.photo, on: .front)
+            return done(.useFirstPhoto)
+        }
+    }
+}
+
+/// The longest beginning that fits, up to the end of a word. A text that fits stays as it is.
+private func shortened(_ string: String, fits: (String) -> Bool) -> String {
+    if fits(string) { return string }
+    let letters = Array(string)
+    var low = 0, high = letters.count
+    while high - low > 1 { let middle = (low + high) / 2; if fits(String(letters[..<middle]) + "…") { low = middle } else { high = middle } }
+    let end = letters[...low].lastIndex(where: \.isWhitespace) ?? low
+    let short = String(letters[..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
+    return short.isEmpty ? "" : short + "…"
+}
+
+private extension Cover.Side {
+    var texts: [WritableKeyPath<Cover, String>] { switch self { case .front: [\.title, \.subtitle]; case .spine: [\.spine]; case .back: [\.text] } }
+}
+
+private extension Placed {
+    /// Zoomed in only as far as the photo stays sharp.
+    var zoomedOut: Placed {
+        guard isSoft, let focus, focus.zoom > 1 else { return self }
+        var new = self
+        new.focus = Focus(x: focus.x, y: focus.y, zoom: focus.zoom * dpi / 150 * 0.99)
+        return new
+    }
+}
+
+private extension Cover {
+    func sharp(_ photo: Photo, on side: Side, _ sheet: CoverSheet) -> Cover? {
+        for design in side == .front ? [design, .framed] : [design] {
+            var new = self
+            new.design = design
+            guard var placed = new.placed(side, on: sheet) else { return nil }
+            placed.photo = photo; placed = placed.zoomedOut
+            if side == .front { new.front?.focus = placed.focus } else { new.back?.focus = placed.focus }
+            if !placed.isSoft { return new }
+        }
+        return nil
+    }
+}
+
+private extension Page {
+    /// The title leaves no room for what is below it: photos get at least 40 mm, a text needs a line.
+    var titleIsCut: Bool {
+        !title.isEmpty && titleArea.y + titleArea.height + (placed.isEmpty ? 0 : 45) + (text.isEmpty ? 0 : 10) > PageSize.trim - PageSize.margin
+    }
+
+    /// This page with the photo small enough to be sharp: zoomed in less, or else in a smaller place of the ready-made layout that crops
+    /// the photos least, or with a wider border. No other photo gets soft by it. nil when nothing helps.
+    func sharp(_ photo: Photo) -> Page? {
+        guard let at = placed.firstIndex(where: { $0.id == photo.id }) else { return nil }
+        var page = self, mine = placed[at]
+        mine.photo = photo; mine = mine.zoomedOut
+        page.placed[at].focus = mine.focus
+        if !mine.isSoft { return page }
+
+        let others = placed.indices.filter { $0 != at }.sorted { placed[$0].photo.aspect < placed[$1].photo.aspect }
+        for wider in Border.allCases.drop(while: { $0 != border }) {
+            page.border = wider
+            let area = page.photoArea
+            var best: (template: String?, order: [Int], slots: [Slot], cost: Double)?
+            if others.isEmpty {  // alone it is not cropped, as in the automatic layout
+                let w = min(area.width, area.height * photo.aspect), h = w / photo.aspect
+                mine.slot = Slot(x: area.x + (area.width - w) / 2, y: area.y + (area.height - h) / 2, width: w, height: h)
+                if !mine.isSoft { best = (nil, [at], [mine.slot], 0) }
+            }
+            for template in others.isEmpty ? [] : LayoutTemplate.all(for: placed.count) {
+                let slots = template.slots(in: area, gap: PageSize.gap)
+                guard slots.allSatisfy({ $0.width > 0 && $0.height > 0 }) else { continue }
+                let cells = slots.indices.sorted { slots[$0].width / slots[$0].height < slots[$1].width / slots[$1].height }
+                for cell in cells {
+                    mine.slot = slots[cell]
+                    if mine.isSoft { continue }
+                    var order = Array(repeating: at, count: slots.count)
+                    for (photo, place) in zip(others, cells.filter { $0 != cell }) { order[place] = photo }
+                    let seated = zip(order, slots).map { Placed(photo: placed[$0].photo, slot: $1, focus: placed[$0].focus) }
+                    if zip(order, seated).contains(where: { $0 != at && $1.isSoft && !placed[$0].isSoft }) { continue }
+                    let cost = seated.reduce(0) { $0 + abs(log($1.photo.aspect * $1.slot.height / $1.slot.width)) }
+                    if cost < best?.cost ?? .infinity { best = (template.id, order, slots, cost) }
+                }
+            }
+            guard let best else { continue }
+            page.placed = zip(best.order, best.slots).map { i, slot in var new = page.placed[i]; new.slot = slot; return new }
+            page.template = best.template
+            page.arrangement = Arrangement(area: area, count: placed.count, template: best.template)
+            return page
+        }
+        return nil
+    }
+}

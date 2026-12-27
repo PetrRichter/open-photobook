@@ -1,0 +1,44 @@
+import SwiftUI
+
+enum Beside { case above, below, leading, trailing }
+
+/// Where a control of this size goes: next to the thing it changes, inside the window, clear of the thing itself and as far as
+/// possible of what else is in the way. The first side that is free wins.
+func corner(of size: CGSize, beside thing: CGRect, on sides: [Beside], inside: CGRect, avoiding: [CGRect] = [], gap: Double = 10) -> CGPoint {
+    let seen = thing.intersection(inside), target = seen.isNull || seen.isEmpty ? thing : seen
+    func area(_ a: CGRect, _ b: CGRect) -> Double { let c = a.intersection(b); return c.isNull ? 0 : c.width * c.height }
+    var best: (cost: Double, at: CGPoint)?
+    for (i, side) in sides.enumerated() {
+        let wanted = switch side {
+        case .above: CGPoint(x: target.midX - size.width / 2, y: target.minY - gap - size.height)
+        case .below: CGPoint(x: target.midX - size.width / 2, y: target.maxY + gap)
+        case .leading: CGPoint(x: target.minX - gap - size.width, y: target.midY - size.height / 2)
+        case .trailing: CGPoint(x: target.maxX + gap, y: target.midY - size.height / 2)
+        }
+        let at = CGPoint(x: clamp(wanted.x, inside.minX, max(inside.maxX - size.width, inside.minX)).rounded(), y: clamp(wanted.y, inside.minY, max(inside.maxY - size.height, inside.minY)).rounded())
+        let frame = CGRect(origin: at, size: size)
+        let cost = area(frame, thing) * 20 + avoiding.reduce(0) { $0 + area(frame, $1) } * 5 + Double(i)
+        if cost < best?.cost ?? .infinity { best = (cost, at) }
+    }
+    return best?.at ?? inside.origin
+}
+
+/// Fills the window and puts its content beside something in it.
+struct PlacedBeside: Layout {
+    let thing: CGRect, sides: [Beside], window: CGSize
+    var gap = 10.0
+
+    /// The window without its edges and the bar at the top.
+    static func inside(_ window: CGSize) -> CGRect { CGRect(x: 6, y: 56, width: max(window.width - 12, 10), height: max(window.height - 68, 10)) }
+    /// The bar at the bottom, which is only in the middle.
+    static func bottomBar(_ window: CGSize) -> CGRect { CGRect(x: window.width / 2 - 330, y: window.height - 72, width: 660, height: 72) }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions(by: .zero) }  // its own size would make the window grow
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            let at = corner(of: size, beside: thing, on: sides, inside: Self.inside(window), avoiding: [Self.bottomBar(window)], gap: gap)
+            view.place(at: CGPoint(x: bounds.minX + at.x, y: bounds.minY + at.y), proposal: ProposedViewSize(size))
+        }
+    }
+}

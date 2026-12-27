@@ -1,0 +1,364 @@
+import AppKit
+import BookCore
+import SwiftUI
+
+/// The whole year on one wall: the cover, then every month with its spreads and, after them, its loose photos.
+/// A page is 100 units wide. How a month fills itself, how a spread is carried and the small map are in files of their own.
+final class CanvasPlacement: Placement {
+    private static let spread = WallShape.spread
+
+    struct Block {
+        let month: Int, name: String, nameHeight: Double, isEmpty: Bool, pages: Int, spreads: [Spread], loose: [Photo]
+        let rect: CGRect, columns: Int, rows: Int, gap: Double
+
+        func cell(_ i: Int) -> CGRect {
+            CGRect(x: rect.minX + Double(i % columns) * (WallShape.spread.width + gap), y: rect.minY + WallShape.title + Double(i / columns) * (WallShape.spread.height + WallShape.gapY),
+                   width: WallShape.spread.width, height: WallShape.spread.height)
+        }
+        /// For a month without pages.
+        var whole: CGRect { CGRect(x: rect.minX, y: rect.minY + WallShape.title, width: rect.width, height: rect.height - WallShape.title).insetBy(dx: 6, dy: 6) }
+        /// What the pages leave free: beside the last ones, or below.
+        var free: CGRect {
+            let next = cell(spreads.count), below = spreads.count % columns == 0 ? next : cell((spreads.count / columns + 1) * columns)
+            func room(from p: CGPoint) -> CGRect { CGRect(x: p.x, y: p.y, width: max(rect.maxX - p.x, 0), height: max(rect.maxY - p.y, 0)) }
+            let a = room(from: next.origin), b = room(from: below.origin)
+            return a.width * a.height >= b.width * b.height ? a : b
+        }
+    }
+    struct Wall {
+        let year: YearBook, loose: [Int: [Photo]], shape: Double
+        var cover = CGRect.zero, blocks: [Block] = [], content = CGRect.zero, lines: WallShape?
+        var spreads: [(spread: Spread, rect: CGRect)] = []
+        func block(_ month: Int?) -> Block? { blocks.first { $0.month == month } }
+    }
+    private(set) var wall: Wall?
+    private var last: (wall: Double, year: YearBook, loose: [Int: [Photo]], focus: Focused, tray: Double, scene: StageScene)?
+
+    // What the view does by itself; see the files next to this one.
+    var fills: [FillShow] = [], seen: UUID?
+    var carried: Carried?
+    var pointed: PhotoID?
+    let map = MapView()
+    /// Where the hand on the map sends the camera.
+    var goal: CGPoint?
+    var hasHand = false
+    /// The first click of two already went somewhere.
+    private var flew = false
+
+    // MARK: The wall
+
+    private func wall(_ year: YearBook, _ loose: [Int: [Photo]], _ size: CGSize) -> Wall {
+        let shape = max(size.width - 88, 100) / max(size.height - 176, 100)
+        if let wall, wall.shape == shape, wall.year == year, wall.loose == loose { return wall }
+        var new = Wall(year: year, loose: loose, shape: shape)
+        let numbers = year.numbers.filter { !(year.month($0)?.pages.isEmpty ?? true) || !(loose[$0]?.isEmpty ?? true) || year.unreadable.contains(.month($0)) }
+        let spreads = Dictionary(grouping: year.spreads, by: { $0.month ?? 0 })
+        let places = numbers.map { WallShape.places(spreads: spreads[$0]?.count ?? 0, photos: (year.month($0)?.pages.map(\.placed.count).reduce(0, +) ?? 0) + (loose[$0]?.count ?? 0)) }
+        // Within one book and window the wall keeps its lines if it can: here, and only here, it matters what was before.
+        let old = wall.flatMap { $0.shape == shape && $0.year.year == year.year && $0.blocks.map(\.month) == numbers ? $0.lines : nil }
+        let best = WallShape(places: places, shape: shape, keeping: old)
+        new.lines = best
+        var y = 0.0
+        for line in best.lines {
+            var x = 0.0
+            for item in line.items {
+                if item == 0 {
+                    let side = WallShape.cover(line.rows)
+                    new.cover = CGRect(x: 0, y: y + WallShape.title, width: side, height: side)
+                    new.spreads.append((spreads[0]![0], new.cover))
+                    x = side
+                } else {
+                    let month = numbers[item - 1], need = places[item - 1], columns = WallShape.columns(need, line.rows), rows = WallShape.columns(need, columns), gap = WallShape.gapX + line.stretch
+                    let width = Double(columns) * (Self.spread.width + gap) - gap, list = spreads[month] ?? []
+                    // A long name of a chapter gets smaller, then shorter.
+                    let name = year.name(month), nameHeight = 34 * clamp((width + 32) / PagePainter.nameWidth(name, height: 34), 0.62, 1)
+                    let block = Block(month: month, name: PagePainter.fitted(name, width: width + 32, height: nameHeight), nameHeight: nameHeight, isEmpty: list.isEmpty, pages: list.count * 2, spreads: list, loose: loose[month] ?? [],
+                                      rect: CGRect(x: x, y: y, width: width, height: WallShape.title + WallShape.height(rows)), columns: columns, rows: rows, gap: gap)
+                    new.blocks.append(block)
+                    for (i, spread) in list.enumerated() { new.spreads.append((spread, block.cell(i))) }
+                    x += width
+                }
+                x += WallShape.betweenX + line.stretch * WallShape.monthStretch
+            }
+            y += WallShape.title + WallShape.height(line.rows) + best.between
+        }
+        new.content = CGRect(x: 0, y: 0, width: best.width, height: y - best.between)
+        wall = new; flat = nil
+        return new
+    }
+
+    /// Photos strewn over an area, close enough together to fill it, to and fro in the order they were taken.
+    static func strewn(_ photos: [Photo], over area: CGRect, largest: Double, turned: Double) -> [Place] {
+        if photos.isEmpty { return [] }
+        let columns = max(Int((Double(photos.count) * area.width / area.height).squareRoot().rounded()), 1), rows = (photos.count + columns - 1) / columns
+        let side = min((area.width * area.height / Double(photos.count)).squareRoot() * 1.22, largest)
+        return photos.enumerated().map { i, photo in
+            // Every row gets as many as the others, give or take one.
+            let row = (i * rows + rows - 1) / photos.count, first = row * photos.count / rows, inRow = (row + 1) * photos.count / rows - first, column = row % 2 == 0 ? i - first : inRow - 1 - (i - first)
+            let x = area.minX + area.width * (Double(column) + 0.5 + (steady(photo.id, 1) - 0.5) * 0.34) / Double(inRow)
+            let y = area.minY + area.height * (Double(row) + 0.5 + (steady(photo.id, 2) - 0.5) * 0.34) / Double(rows)
+            let long = side * (0.9 + steady(photo.id, 3) * 0.24), w = photo.aspect > 1 ? long : long * photo.aspect, h = w / photo.aspect
+            return Place(rect: CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h), turn: (steady(photo.id, 4) - 0.5) * turned, corner: long * 0.035, lift: 0.3, depth: 1 + Double(i) * 0.001)
+        }
+    }
+    /// How the photos of a month lie there before it has pages.
+    static func pile(_ photos: [Photo], in block: Block) -> [Place] { strewn(photos, over: block.whole, largest: 120, turned: 0.22) }
+
+    // MARK: The scene
+
+    func scene(_ year: YearBook, loose: [Int: [Photo]], camera: Camera, size: CGSize, focus: Focused) -> StageScene {
+        let wall = wall(year, loose, size), close = Self.closeZoom(size)
+        // Selecting a photo or a page moves nothing.
+        var key = focus; key.photo = nil; key.page = nil
+        if !key.isClose { key.spread = nil }
+        if !isFar(camera) { key.hoveredSpread = nil }
+        var scene: StageScene
+        if let last, last.wall == wall.shape, last.focus == key, last.tray == close, last.year == year, last.loose == loose { scene = last.scene }
+        else {
+            scene = arranged(wall, close: close, size, key)
+            last = (wall.shape, year, loose, key, close, scene)
+        }
+        scene.labels = labels(wall, camera, key)
+        place = (wall, camera, scene.labels)
+        return scene
+    }
+
+    /// The wall as it lies there when nothing is open or pointed at. `spreads` and `months` tell where each photo belongs.
+    struct Flat {
+        var scene = StageScene()
+        /// For every photo: its spread, unless it is loose, and its month; 0 is the cover.
+        var spreads: [UUID?] = [], months: [Int] = []
+        /// A month's photos in the order they were taken, as positions in the scene.
+        var taken: [Int: [Int]] = [:]
+    }
+    private(set) var flat: Flat?
+
+    private func laidFlat(_ wall: Wall) -> Flat {
+        if let flat { return flat }
+        var new = Flat(), names = PhotoNames()
+        new.scene.content = wall.content
+        func add(_ page: PageSpot, _ photos: [PhotoSpot]) {
+            new.scene.pages.append(page)
+            new.scene.photos += photos
+            new.spreads += photos.map { _ in page.spread }; new.months += photos.map { _ in page.month ?? 0 }
+        }
+        let cover = wall.year.coverSpots(at: wall.cover)
+        add(cover.page, cover.photos)
+        for block in wall.blocks {
+            for (i, spread) in block.spreads.enumerated() {
+                let cell = block.cell(i)
+                for (page, side) in [(spread.left, PageSpot.Side.left), (spread.right, .right)] {
+                    guard let page else { continue }
+                    let half = CGRect(x: cell.minX + (side == .right ? cell.width / 2 : 0), y: cell.minY, width: cell.width / 2, height: cell.height)
+                    let spots = page.spots(at: half, side: side, month: block.month, spread: spread.id, names: &names)
+                    add(spots.page, spots.photos)
+                }
+            }
+            let places = block.isEmpty ? Self.pile(block.loose, in: block) : Self.strewn(block.loose, over: block.free.insetBy(dx: 12, dy: 6), largest: 48, turned: 0.26)
+            for (photo, place) in zip(block.loose, places) {
+                new.scene.photos.append(PhotoSpot(id: names.next(photo.id), photo: photo, home: .loose(block.month), place: place))
+                new.spreads.append(nil); new.months.append(block.month)
+            }
+        }
+        new.taken = Dictionary(grouping: new.months.indices, by: { new.months[$0] }).mapValues { list in
+            list.sorted { a, b in let a = new.scene.photos[a].photo, b = new.scene.photos[b].photo; return (a.date, a.id) < (b.date, b.id) }
+        }
+        flat = new
+        return new
+    }
+
+    private func arranged(_ wall: Wall, close: Double, _ size: CGSize, _ focus: Focused) -> StageScene {
+        let flat = laidFlat(wall)
+        var scene = flat.scene
+        if focus.isClose, let open = wall.spreads.first(where: { $0.spread.id == focus.spread }) {
+            // The open spread and its month's loose photos lie above the veil.
+            scene.veil = 0.78
+            for i in scene.pages.indices where scene.pages[i].spread == open.spread.id { scene.pages[i].place.depth = 2 }
+            for i in scene.photos.indices where flat.spreads[i] == open.spread.id { scene.photos[i].place.depth = 2 }
+            let mine = scene.photos.indices.filter { flat.months[$0] == open.spread.month && flat.spreads[$0] == nil }
+            for (i, place) in zip(mine, Self.tray(mine.map { scene.photos[$0].photo }, under: open.rect, zoom: close, size)) { scene.photos[i].place = place }
+        } else if let pointed = wall.spreads.first(where: { $0.spread.id == focus.hoveredSpread }) {
+            // Under the pointer a spread comes closer, but never out of the wall.
+            let cell = pointed.rect, k = Self.raise, big = cell.scaled(k)
+            let dx = clamp(big.minX, -20, max(wall.content.maxX + 20 - big.width, -20)) - big.minX
+            func raised(_ place: Place) -> Place {
+                var p = place
+                p.rect = CGRect(x: big.minX + dx + (p.rect.minX - cell.minX) * k, y: big.minY + (p.rect.minY - cell.minY) * k, width: p.rect.width * k, height: p.rect.height * k)
+                p.depth = 3
+                return p
+            }
+            for i in scene.pages.indices where scene.pages[i].spread == pointed.spread.id { scene.pages[i].place = raised(scene.pages[i].place); scene.pages[i].place.lift = 1 }
+            for i in scene.photos.indices where flat.spreads[i] == pointed.spread.id { scene.photos[i].place = raised(scene.photos[i].place) }
+        }
+        return scene
+    }
+
+    /// Close up, a month's loose photos lie in a row under the open pages.
+    private static func tray(_ photos: [Photo], under spread: CGRect, zoom: Double, _ size: CGSize) -> [Place] {
+        let height = 82 / zoom, step = min(94, min(size.width - 2 * (CanvasPlacement.mapSize(size).width + 44), 1040) / Double(max(photos.count, 1))) / zoom
+        return photos.enumerated().map { i, photo in
+            let long = height * (0.94 + steady(photo.id, 3) * 0.12), w = photo.aspect > 1 ? long * 1.05 : long * photo.aspect, h = w / photo.aspect
+            return Place(rect: CGRect(x: spread.midX + (Double(i) - Double(photos.count - 1) / 2) * step - w / 2, y: spread.maxY + 76 / zoom + (steady(photo.id, 2) - 0.5) * 12 / zoom - h / 2, width: w, height: h),
+                         turn: (steady(photo.id, 4) - 0.5) * 0.14, corner: 4 / zoom, lift: 0.3, depth: 4 + Double(i) * 0.001)
+        }
+    }
+
+    /// Names keep a readable size on screen, so they depend on the camera.
+    private var place: (wall: Wall, camera: Camera, labels: [LabelSpot])?
+    func makePages(_ month: Int) -> (at: Anchor, side: Pin.Side) { (.own("month \(month)"), .end) }
+    /// What the name of a month leaves free up to the right edge of its block.
+    func rect(of own: String, size: CGSize) -> CGRect? {
+        guard let place, let block = place.wall.blocks.first(where: { "month \($0.month)" == own }), let label = place.labels.first(where: { $0.id == own }) else { return nil }
+        let r = label.place.rect, x = r.minX + PagePainter.nameWidth(block.name, height: r.height) + (label.detail.isEmpty ? 8 : 100) / place.camera.zoom
+        return place.camera.toScreen(CGRect(x: x, y: r.minY, width: max(block.rect.maxX - x, 0), height: r.height), size)
+    }
+    private func labels(_ wall: Wall, _ camera: Camera, _ focus: Focused) -> [LabelSpot] {
+        let z = camera.zoom, quiet = focus.isClose ? 0.0 : 1.0, near = clamp((z - 1.0) * 4, 0, 1)
+        let above = mix(13, max(13, 27 / z), near)  // room for the trip's name between the month's and the pages
+        var labels: [LabelSpot] = []
+        for block in wall.blocks {
+            let isEmpty = block.isEmpty, isBroken = wall.year.unreadable.contains(.month(block.month))
+            let title = min(block.nameHeight, 60 / z), isTight = wall.year.own != nil && PagePainter.nameWidth(block.name, height: title) > block.rect.width - 80
+            let detail = isTight && !isBroken ? "" : isBroken ? "cannot be read" : z > 0.85 || focus.isClose ? isEmpty ? "\(block.loose.count) photos" : "\(block.pages) pages" : ""
+            labels.append(LabelSpot(id: "month \(block.month)", text: block.name, detail: detail, weight: .bold, goal: .month(block.month),
+                                    place: Place(rect: CGRect(x: block.rect.minX, y: block.rect.minY + WallShape.title - above - title, width: 0, height: title), opacity: quiet * (isEmpty ? 0.5 : 0.94), depth: 0.5)))
+        }
+        // Trips, once there is room for them.
+        let small = 13 / z
+        var before: (month: Int?, trip: String?) = (nil, nil)
+        for (spread, rect) in wall.spreads {
+            if let trip = spread.trip, trip != before.trip || spread.month != before.month {
+                labels.append(LabelSpot(id: "trip \(spread.id)", text: trip.components(separatedBy: " · ")[0], goal: .spread(spread.id),
+                                        place: Place(rect: CGRect(x: rect.minX, y: rect.minY - small - min(6 / z, 5), width: 0, height: small), opacity: near * quiet * 0.6, depth: 0.4)))
+            }
+            before = (spread.month, spread.trip)
+        }
+        if focus.isClose, let open = wall.spreads.first(where: { $0.spread.id == focus.spread }), open.spread.month != nil {
+            for side in [0, 1] {
+                labels.append(LabelSpot(id: "number \(side)", text: String(open.spread.number * 2 - 1 + side), weight: .medium,
+                                        place: Place(rect: CGRect(x: side == 0 ? open.rect.minX : open.rect.maxX - 14 / z, y: open.rect.maxY + 8 / z, width: 0, height: 11 / z), opacity: 0.45, depth: 2)))
+            }
+        }
+        return labels
+    }
+
+    // MARK: The camera
+
+    /// Up close a spread is this wide on screen.
+    static func openWidth(_ size: CGSize) -> Double { max(min(size.width * 0.8, (size.height - 290) * 2), 300) }
+    static func closeZoom(_ size: CGSize) -> Double { openWidth(size) / spread.width }
+
+    private func all(_ content: CGRect, _ size: CGSize) -> Camera {
+        .framing(content.insetBy(dx: 0, dy: 8), in: CGRect(x: 44, y: 62, width: max(size.width - 88, 100), height: max(size.height - 160, 100)), of: size)
+    }
+
+    func camera(for goal: Goal, _ year: YearBook, loose: [Int: [Photo]], size: CGSize, from now: Camera) -> Camera {
+        let wall = wall(year, loose, size), width = Self.openWidth(size)
+        switch goal {
+        case .all: break
+        case .month(let number):
+            guard let block = wall.blocks.first(where: { $0.month == number }) else { break }
+            return .framing(block.rect, in: CGRect(x: 90, y: 72, width: max(size.width - 180, 100), height: max(size.height - 180, 100)), of: size, atMost: Self.closeZoom(size) * 0.62)
+        case .spread(let id):
+            guard let open = wall.spreads.first(where: { $0.spread.id == id }) else { break }
+            return .framing(open.rect, in: CGRect(x: (size.width - width) / 2, y: 70 + max(size.height - 270 - width / 2, 0) / 2, width: width, height: width / 2), of: size)
+        case .around(let id):
+            guard let open = wall.spreads.first(where: { $0.spread.id == id }) else { break }
+            let home = all(wall.content, size), zoom = max(Self.closeZoom(size) * 0.4, home.zoom)
+            return zoom < home.zoom * 1.1 ? home : Camera(x: open.rect.midX, y: open.rect.midY, zoom: zoom)
+        }
+        return all(wall.content, size)
+    }
+
+    func spread(at point: CGPoint, camera: Camera) -> UUID? { isFar(camera) ? wall?.spreads.first { $0.rect.contains(point) }?.spread.id : nil }
+
+    func underTheEye(_ year: YearBook, loose: [Int: [Photo]], camera: Camera, size: CGSize) -> (spread: UUID, isClose: Bool)? {
+        let wall = wall(year, loose, size), middle = camera.toSpace(CGPoint(x: size.width / 2, y: 70 + (size.height - 270) / 2), size)
+        func distance(_ r: CGRect) -> Double { hypot(max(0, abs(r.midX - middle.x) - r.width * 0.3), max(0, abs(r.midY - middle.y) - r.height * 0.34)) }
+        guard let nearest = wall.spreads.min(by: { distance($0.rect) < distance($1.rect) }) else { return nil }
+        let height = nearest.rect.height * camera.zoom, full = Self.openWidth(size) / 2
+        return (nearest.spread.id, height > full * 0.7 && distance(nearest.rect) * camera.zoom < full * 0.55)
+    }
+
+    /// From far whole spreads rise and move, from nearer their photos do.
+    func isFar(_ camera: Camera) -> Bool { Self.spread.width * camera.zoom < 180 }
+
+    func settle(_ camera: Camera, content: CGRect, size: CGSize, isFree: Bool, dt: Double) -> Camera {
+        guard isFree else { return camera }
+        var c = camera
+        let home = all(content, size)
+        if c.zoom < home.zoom * 1.02 {  // the whole wall glides back to its place
+            let e = approach(0.2, dt)
+            c.x += (home.x - c.x) * e; c.y += (home.y - c.y) * e; c.zoom *= pow(home.zoom / c.zoom, e)
+            return c
+        }
+        let near = clamp((c.zoom / home.zoom - 1) * 4, 0, 1), e = approach(0.16, dt)
+        let roomX = max(0, content.width / 2 - size.width / c.zoom / 2) + size.width / c.zoom * 0.45 * near
+        let roomY = max(0, content.height / 2 - size.height / c.zoom / 2) + size.height / c.zoom * 0.45 * near
+        c.x += (clamp(c.x, home.x - roomX, home.x + roomX) - c.x) * e
+        c.y += (clamp(c.y, home.y - roomY, home.y + roomY) - c.y) * e
+        return c
+    }
+
+    static let raise = 1.42
+
+    func canDrag(_ camera: Camera, size: CGSize) -> Bool { !isFar(camera) }
+
+    // MARK: Gestures
+
+    private func zoomLimits(_ stage: Stage) -> ClosedRange<Double> {
+        let lowest = all(stage.scene.content, stage.size).zoom
+        return lowest...max(Self.closeZoom(stage.size) * 3.2, lowest)
+    }
+
+    func scroll(_ event: NSEvent, at point: CGPoint, stage: Stage) {
+        let unit = event.hasPreciseScrollingDeltas ? 1.0 : 18.0, dx = event.scrollingDeltaX * unit, dy = event.scrollingDeltaY * unit
+        if abs(dx) > abs(dy) * 1.2 { return stage.pan(by: CGSize(width: dx, height: 0)) }
+        stage.zoom(by: clamp(dy, -240, 240) * 0.003, at: point, within: zoomLimits(stage), quickly: false)
+    }
+
+    func pinch(_ amount: Double, _ phase: NSEvent.Phase, at point: CGPoint, stage: Stage) {
+        let limits = zoomLimits(stage)
+        if phase == .began { past = 0 }
+        if stage.camera.zoom >= limits.upperBound * 0.98, amount > 0 { past += amount } else if amount < 0 { past = 0 }
+        if past > 0.5 { past = -.infinity; return stage.show(.flow) }
+        stage.zoom(by: log(max(1 + amount, 0.2)) * 1.25, at: point, within: limits, quickly: true)
+    }
+    /// How far the fingers went on after the closest zoom.
+    private var past = 0.0
+
+    /// Twice on a month's name flies to the month, which the first click did; anywhere else it flies back out.
+    func doubleClick(_ hit: Hit?, stage: Stage) {
+        if flew { return }
+        stage.select(nil, page: nil)
+        back(stage: stage)
+    }
+
+    func click(_ hit: Hit?, stage: Stage) {
+        let before = stage.goes
+        defer { flew = stage.goes != before }
+        switch hit {
+        case .label(let label):
+            switch label.goal {
+            case .month(let number): stage.fly(to: .month(number))
+            case .spread(let id): stage.fly(to: .spread(id))
+            case .nothing: break
+            }
+        case .page(let page): if stage.focused.isClose, page.spread == stage.focused.spread { stage.select(nil, page: page.id) } else { stage.fly(to: .spread(page.spread)) }
+        case .photo(let photo):
+            switch photo.home {
+            case .page(let page):
+                if stage.focused.isClose, stage.page(page)?.spread == stage.focused.spread { stage.select(photo.id, page: page) }
+                else if let spread = stage.page(page)?.spread { stage.fly(to: .spread(spread)) }
+            case .cover: if let cover = stage.scene.pages.first { if stage.focused.isClose, cover.spread == stage.focused.spread { stage.select(photo.id, page: cover.id) } else { stage.fly(to: .spread(cover.spread)) } }
+            case .loose(let month): if stage.focused.isClose { stage.select(photo.id, page: nil) } else { stage.fly(to: .month(month)) }
+            }
+        case nil: stage.select(nil, page: nil)
+        }
+    }
+
+    func back(stage: Stage) {
+        let month = stage.focused.isClose ? stage.page(spread: stage.focused.spread)?.month : nil
+        stage.fly(to: month.map { .month($0) } ?? .all)
+    }
+}

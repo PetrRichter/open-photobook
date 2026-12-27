@@ -1,0 +1,207 @@
+import BookCore
+import CoreGraphics
+import Foundation
+@testable import PhotoBook
+import Testing
+
+/// A year with a July folder, two albums that share a photo, and photos of 2023 that are in no album.
+private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
+    static func photo(_ id: String, _ year: Int, _ month: Int, _ day: Int) -> Photo {
+        Photo(id: id, width: 4, height: 3, date: Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: month, day: day, hour: 12))!)
+    }
+    let photos = [
+        "lake": [photo("l1", 2025, 7, 1), photo("l2", 2025, 7, 2), photo("both", 2025, 7, 3)], "sea": [photo("both", 2025, 7, 3), photo("s1", 2025, 7, 4)],
+        "none": [photo("n1", 2023, 3, 1), photo("n2", 2023, 5, 1), photo("n3", 2023, 5, 31)],
+    ]
+    func authorize() async -> Bool { true }
+    func albums() async -> [Album] {
+        [Album(id: "2025", name: "2025", children: [Album(id: "7", name: "7-July", children: [Album(id: "lake", name: "Lake", children: nil), Album(id: "sea", name: "Sea", children: nil)])])]
+    }
+    /// The next listing waits until `isHeld` is false again.
+    var isHeld = false, holdsNext = false
+    func photos(in album: String?) async -> [Photo] {
+        if holdsNext { holdsNext = false; isHeld = true; while isHeld { try? await Task.sleep(for: .milliseconds(5)) } }
+        return album.map { photos[$0] ?? [] } ?? photos.values.flatMap { $0 }
+    }
+    func photos(from: Date, to: Date) async -> [Photo] { photos.values.flatMap { $0 }.filter { $0.date >= from && $0.date < to } }
+    func years() async -> [Int] { [2023, 2025] }
+    func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
+    func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
+}
+
+@MainActor private final class Desk {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), model: BookModel, store: BookStore, library = TripLibrary()
+    init() async {
+        store = BookStore(folder: folder) { try FileManager.default.removeItem(at: $0) }
+        model = BookModel(library: library, store: store, layouter: Grid())
+        await model.start()
+        await model.open(2025)
+    }
+    deinit { try? FileManager.default.removeItem(at: folder) }
+
+    func makeTrip() async -> Int {
+        let number = model.make("Trip", [OwnBook.Chapter(name: "Lake", album: "lake"), OwnBook.Chapter(name: "Sea", album: "sea")])!
+        await model.open(number)
+        return number
+    }
+}
+
+@MainActor @Suite(.serialized) struct OwnBooksInTheApp {
+    @Test func aYearWithoutMonthFoldersComesFromTheLibrary() async {
+        let desk = await Desk(), model = desk.model
+        #expect(model.years == [2025, 2023])
+        #expect(model.loose[7]?.count == 4 && model.loose.count == 1, "with month folders only they count")
+        await model.open(2023)
+        #expect(model.loose.mapValues { $0.map(\.id) } == [3: ["n1"], 5: ["n2", "n3"]])
+        #expect(model.canFill(5) && !model.canFill(4))
+        model.fill(5)
+        while model.isFilling(5) { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.year.month(5)?.pages.first?.title == "May 2023" && model.year.pages.flatMap(\.placed).count == 2)
+    }
+
+    @Test func aBookOfAlbumsIsFilledAndSaved() async throws {
+        let desk = await Desk(), model = desk.model, number = await desk.makeTrip()
+        #expect(model.year.title == "Trip" && model.year.cover.title == "Trip" && model.books.map(\.number) == [number] && model.years == [2025, 2023])
+        #expect(model.loose.mapValues { $0.map(\.id) } == [1: ["l1", "l2", "both"], 2: ["s1"]], "a photo two albums share is there once")
+        model.fill(2)
+        while model.isFilling(2) { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.loose[1]?.map(\.id) == ["l1", "l2"], "and goes to the chapter that is filled first")
+        model.fill(1)
+        while model.isFilling(1) || model.isArranging { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(Set(model.year.pages.flatMap(\.placed).map(\.id)) == ["l1", "l2", "both", "s1"])
+        #expect(desk.store.load(year: number, own: model.year.own) == model.year)
+        #expect(desk.store.saved().isEmpty, "no year was touched")
+    }
+
+    @Test func changingBetweenAYearAndABookKeepsBoth() async {
+        let desk = await Desk(), model = desk.model
+        model.edit { $0.cover.title = "Year"; return [] }
+        let number = await desk.makeTrip()
+        model.edit { $0.cover.subtitle = "Book"; return [] }
+        await model.open(2025)
+        #expect(model.year.own == nil && model.year.cover.title == "Year" && model.canUndo && model.loose[7]?.count == 4)
+        model.edit { $0.cover.title = "Newer"; return [] }
+        await model.open(number)
+        #expect(model.year.title == "Trip" && model.year.cover.subtitle == "Book" && model.canUndo)
+        model.edit { $0.rename(to: "Alps"); return [] }
+        #expect(model.books.map(\.name) == ["Alps"])
+        await model.open(2025)
+        #expect(model.year.cover.title == "Newer")
+        await model.open(number)
+        #expect(model.year.title == "Alps" && model.year.cover.title == "Alps")
+        model.undo()
+        #expect(model.books.map(\.name) == ["Trip"] && desk.store.ownBooks().books.map(\.name) == ["Trip"])
+        #expect(desk.store.load(year: 2025).cover.title == "Newer")
+    }
+
+    @Test func aDeletedBookComesBackAsItWas() async throws {
+        let desk = await Desk(), model = desk.model, number = await desk.makeTrip()
+        // A change that could not be saved must come back too.
+        let file = desk.folder.appending(path: "Book \(number)/\(number) cover.json")
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        model.edit { $0.cover.subtitle = "Not saved"; return [] }
+        #expect(model.problem != nil)
+        await model.delete()
+        #expect(model.year.year == 2025 && model.books.isEmpty && desk.store.ownBooks().books.isEmpty && model.canBringBack?.name == "Trip")
+        model.edit { $0.cover.title = "Year"; return [] }
+        #expect(desk.store.ownBooks().unreadable.isEmpty && desk.store.ownBooks().books.isEmpty, "saving the year does not write the deleted book again")
+        #expect(model.bringBack() == number && model.canBringBack == nil)
+        try FileManager.default.removeItem(at: file)
+        await model.open(number)
+        #expect(model.year.cover.subtitle == "Not saved" && model.canUndo && model.books.map(\.name) == ["Trip"])
+        model.edit { $0.cover.text = "x"; return [] }
+        #expect(try desk.store.cover(year: number)?.subtitle == "Not saved")
+        await model.open(2025)
+        #expect(model.year.cover.title == "Year" && !model.canDelete, "a year cannot be deleted")
+        await model.delete()
+        #expect(model.year.year == 2025)
+    }
+
+    /// Clicked twice while it is slow, then deleted: the second click must not open it again.
+    @Test func aBookDeletedWhileItOpensStaysDeleted() async throws {
+        let desk = await Desk(), model = desk.model
+        let number = try #require(model.make("Trip", [OwnBook.Chapter(name: "Lake", album: "lake")]))
+        desk.library.holdsNext = true
+        let second = Task { await model.open(number) }
+        while !desk.library.isHeld { try? await Task.sleep(for: .milliseconds(5)) }
+        await model.open(number)
+        await model.delete()
+        desk.library.isHeld = false
+        await second.value
+        #expect(model.year.year == 2025)
+        model.edit { $0.cover.title = "Year"; return [] }
+        #expect(desk.store.ownBooks().books.isEmpty)
+    }
+
+    @Test func theSheetMakesABook() async {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), shelf = stage.shelf
+        shelf.open()
+        await shelf.count()
+        #expect(shelf.isOpen && !shelf.canMake)
+        let july = model.folders[0].children![0]
+        shelf.pick(july); await shelf.count()
+        #expect(shelf.hasAll(model.folders[0]) && shelf.plan?.name == "2025" && shelf.plan?.chapters.map(\.name) == ["Lake", "Sea"] && shelf.plan?.photos == 4)
+        shelf.pick(july.children![1]); await shelf.count()
+        #expect(shelf.has(july) && !shelf.hasAll(july) && shelf.plan?.name == "Lake" && shelf.plan?.chapters.map(\.name) == ["1 July", "2 July", "3 July"])
+        shelf.kind = .dates
+        shelf.to = TripLibrary.photo("", 2023, 3, 1).date; shelf.from = TripLibrary.photo("", 2023, 5, 31).date
+        await shelf.count()
+        #expect(shelf.plan?.name == "1 March – 31 May 2023" && shelf.plan?.photos == 3, "whole days, in whichever order they are given")
+        shelf.make()
+        while model.year.own == nil { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.year.title == "1 March – 31 May 2023" && model.loose.count == 3 && !shelf.isOpen)
+    }
+}
+
+@MainActor private func demoBook(_ chapters: Int) async throws -> (YearBook, [Int: [Photo]]) {
+    let own = OwnBook(number: 20_000, name: "Trip", chapters: (1...chapters).map { OwnBook.Chapter(name: $0 == 1 ? "A very long name of an album about the coast" : "\($0) July", album: "\($0)") })
+    var book = YearBook(cover: Cover(year: own.number, name: own.name), own: own), loose: [Int: [Photo]] = [:]
+    for n in 1...chapters {
+        let count = n % 3 == 0 ? 4 : 17
+        let photos: [Photo] = (0..<count).map { i in
+            let isTall = i % 3 == 0, seconds = 1_750_000_000 + Double(n * 86400 + i)
+            return Photo(id: "\(n)-\(i)", width: isTall ? 3000 : 4000, height: isTall ? 4000 : 3000, date: Date(timeIntervalSince1970: seconds))
+        }
+        if n % 4 == 2 { loose[n] = photos; continue }
+        var new = book.fill(month: n, from: [Source(name: own.chapters[n - 1].name, photos: photos)], quality: [:]) { _, _ in nil }.book
+        for i in new.pages.indices { new.pages[i] = try await new.pages[i].laidOut(by: Grid()) }
+        book.put(new)
+    }
+    return (book, loose)
+}
+
+@MainActor @Suite struct ViewsOfOwnBooks {
+    private static let size = CGSize(width: 1440, height: 900)
+
+    @Test(arguments: [1, 3, 14]) func everyViewShowsAllChapters(_ chapters: Int) async throws {
+        let (book, loose) = try await demoBook(chapters), wanted = Set(book.pages.flatMap(\.placed).map(\.id) + loose.values.flatMap { $0 }.map(\.id))
+        for kind in ViewKind.allCases {
+            let view = kind.makePlacement(), focus = Focused(spread: book.spreads[1].id, isClose: true)
+            let scene = view.scene(book, loose: loose, camera: view.camera(for: .all, book, loose: loose, size: Self.size, from: Camera(morph: 1)), size: Self.size, focus: focus)
+            let inside = scene.photos.filter { if case .cover = $0.home { false } else { !$0.id.isInGrid } }
+            #expect(Set(inside.map(\.photo.id)) == wanted && inside.count == wanted.count, "\(kind)")
+            #expect(scene.pages.count == book.pages.count + 1, "\(kind)")
+        }
+    }
+
+    @Test(arguments: [1, 3, 14]) func namesOnTheWallsDoNotTouch(_ chapters: Int) async throws {
+        let (book, loose) = try await demoBook(chapters)
+        func rects(_ labels: [LabelSpot]) -> [CGRect] {
+            labels.filter { $0.place.opacity > 0.3 }.map { label in
+                var rect = label.place.rect
+                rect.size.width = PagePainter.width(of: .label(label.text, detail: label.detail, weight: label.weight.rawValue, dark: false)) * rect.height
+                return rect
+            }
+        }
+        let canvas = CanvasPlacement(), camera = canvas.camera(for: .all, book, loose: loose, size: Self.size, from: Camera())
+        for zoom in [camera.zoom, 1.0, 1.5] {
+            var closer = camera; closer.zoom = zoom
+            let names = rects(canvas.scene(book, loose: loose, camera: closer, size: Self.size, focus: Focused()).labels.filter { $0.weight == .bold })
+            #expect(names.count == chapters)
+            for i in names.indices { for j in names.indices where j > i { #expect(!names[i].intersects(names[j]), "\(chapters) at \(zoom)") } }
+        }
+        let flow = FlowPlacement(), wall = rects(flow.scene(book, loose: loose, camera: flow.camera(for: .all, book, loose: loose, size: Self.size, from: Camera(morph: -1)), size: Self.size, focus: Focused()).labels)
+        #expect(wall.count == chapters)
+        for i in wall.indices { for j in wall.indices where j > i { #expect(!wall[i].intersects(wall[j])) } }
+    }
+}

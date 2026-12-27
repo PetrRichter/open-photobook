@@ -1,0 +1,135 @@
+import BookCore
+import Foundation
+import IOSurface
+import QuartzCore
+
+/// Photos ready for the screen. A picture is an IOSurface, so handing it to a layer copies nothing on the main thread.
+/// Pictures come in a few sizes; the largest one there is shows until the wanted one has arrived.
+@MainActor final class Pictures {
+    nonisolated static let sizes = [64, 200, 400, 800, 1600, 4096]
+    /// The smallest pictures are never thrown away: 1500 photos take 20 MB. The others share this much.
+    private static let room = 900_000_000
+
+    struct Picture { let surface: IOSurface, pixels: Int; var aspect: Double { Double(surface.width) / Double(max(surface.height, 1)) } }
+    struct Wish { let photo: Photo, size: Int, distance: Double }
+
+    let library: PhotoLibrary
+    private var kept: [String: [Int: (picture: Picture, used: Int)]] = [:]
+    private var clock = 0, total = 0
+    private var wishes: [Wish] = []
+    private var running: [String: Task<Void, Never>] = [:], failed: [String: Int] = [:]
+    /// Pictures from this Mac and pictures that may come from iCloud wait in different lines, so slow ones never hold up the small ones.
+    private var quickLane = 0, slowLane = 0
+    var arrived: (Photo) -> Void = { _ in }
+
+    init(library: PhotoLibrary) { self.library = library }
+
+    static func size(for pixels: Double) -> Int { sizes.firstIndex { Double($0) >= pixels * 0.92 } ?? sizes.count - 1 }
+
+    /// The best picture so far for this size: that size or, while it is missing, the nearest one, larger ones first.
+    func best(_ id: String, _ size: Int) -> Picture? {
+        guard let all = kept[id] else { return nil }
+        clock += 1
+        for i in Array(size..<Self.sizes.count) + (0..<size).reversed() {
+            if let found = all[i] { kept[id]![i]!.used = clock; return found.picture }
+        }
+        return nil
+    }
+    /// There in this size or the next one; a much larger one would flicker when it is shown small.
+    func has(_ id: String, _ size: Int) -> Bool { kept[id].map { $0[size] != nil || $0[size + 1] != nil } ?? false }
+
+    /// What is visible now and not there in the right size. Replaces all earlier wishes: what has left the window is not loaded any more.
+    func wish(_ new: [Wish]) {
+        // Something small for everybody first, then the right size from the middle outwards.
+        if Date.now.timeIntervalSince(lastTry) > 30 { failed = [:]; onlyInCloud = []; lastTry = .now }
+        wishes = new.sorted { a, b in
+            let x = kept[a.photo.id] != nil, y = kept[b.photo.id] != nil
+            return x != y ? !x : a.distance < b.distance
+        }
+        // A photo that takes its time in iCloud must not hold up others after it has left the window.
+        let wanted = Set(new.map(\.photo.id))
+        for (id, load) in running where !wanted.contains(id) { load.cancel() }
+        next()
+    }
+    var isIdle: Bool { wishes.allSatisfy { has($0.photo.id, $0.size) || failed[$0.photo.id, default: 0] > 2 } && running.isEmpty }
+
+    private func next() {
+        for wish in wishes {
+            if quickLane >= 6 && slowLane >= 8 { return }
+            let id = wish.photo.id
+            if running[id] != nil || has(id, wish.size) || failed[id, default: 0] > 2 { continue }
+            let first = kept[id] == nil && !onlyInCloud.contains(id), size = first ? min(wish.size, 1) : wish.size
+            if first ? quickLane >= 6 : slowLane >= 8 { continue }
+            if first { quickLane += 1 } else { slowLane += 1 }
+            running[id] = Task {
+                let (picture, isFine) = await Self.load(id, size, quick: first, library)
+                if first { quickLane -= 1 } else { slowLane -= 1 }
+                running[id] = nil
+                if let picture { keep(picture, isFine ? size : 0, of: id); arrived(wish.photo) }
+                else if first { onlyInCloud.insert(id) }
+                else if !Task.isCancelled { failed[id, default: 0] += 1 }
+                next()
+            }
+        }
+    }
+    /// Photos of which this Mac has nothing at all: they go to the line that asks iCloud.
+    private var onlyInCloud: Set<String> = []
+    private var lastTry = Date.now
+
+    private nonisolated static func load(_ id: String, _ size: Int, quick: Bool, _ library: PhotoLibrary) async -> (Picture?, Bool) {
+        let pixels = sizes[size]
+        let image: CGImage?
+        if quick { image = await library.quick(id, pixels: pixels) } else { image = try? await library.image(id, pixels: pixels) }
+        guard let image, let picture = Picture(image, atMost: pixels) else { return (nil, false) }
+        // The best answer counts as this size even when the photo itself is smaller; a quick one only when it is large enough.
+        return (picture, !quick || Double(max(image.width, image.height)) >= Double(pixels) * 0.7)
+    }
+
+    private func keep(_ picture: Picture, _ size: Int, of id: String) {
+        clock += 1
+        if let old = kept[id]?[size] { total -= old.picture.bytes }
+        kept[id, default: [:]][size] = (picture, clock)
+        total += picture.bytes
+        guard total > Self.room else { return }
+        // Throw out what was not shown for the longest time, down to three quarters.
+        let old = kept.flatMap { id, all in all.filter { $0.key > 0 && ($0.key > 1 || all[0] != nil) }.map { (id, $0.key, $0.value.used, $0.value.picture.bytes) } }.sorted { $0.2 < $1.2 }
+        for (id, size, _, bytes) in old {
+            if total < Self.room * 3 / 4 { break }
+            kept[id]![size] = nil; total -= bytes
+        }
+        // Someone went through a whole library: then even the last pictures of what was seen long ago go.
+        if total < Self.room * 3 / 4 { return }
+        for (id, all) in kept.sorted(by: { $0.value.values.map(\.used).max() ?? 0 < $1.value.values.map(\.used).max() ?? 0 }) {
+            if total < Self.room * 3 / 4 { break }
+            kept[id] = nil; total -= all.values.reduce(0) { $0 + $1.picture.bytes }
+        }
+    }
+}
+
+extension Pictures.Picture {
+    var bytes: Int { surface.allocationSize }
+
+    /// Decodes and scales the photo here, off the main thread, so that the screen only has to show it.
+    init?(_ image: CGImage, atMost pixels: Int) {
+        let scale = min(1, Double(pixels) / Double(max(image.width, image.height)))
+        let w = max(1, Int((Double(image.width) * scale).rounded())), h = max(1, Int((Double(image.height) * scale).rounded()))
+        guard let surface = drawnSurface(w, h, opaque: true, { $0.interpolationQuality = .high; $0.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)) }) else { return nil }
+        self.init(surface: surface, pixels: max(w, h))
+    }
+}
+
+private let screenColours = CGColorSpace(name: CGColorSpace.displayP3)!
+
+/// Draws into memory that the window server can use as it is.
+func drawnSurface(_ width: Int, _ height: Int, opaque: Bool, _ draw: (CGContext) -> Void) -> IOSurface? {
+    guard let surface = IOSurface(properties: [.width: width, .height: height, .bytesPerElement: 4, .pixelFormat: 0x42475241 /* BGRA */]) else { return nil }
+    if let colours = screenColours.copyPropertyList() { IOSurfaceSetValue(surface, kIOSurfaceColorSpace, colours) }
+    surface.lock(options: [], seed: nil)
+    defer { surface.unlock(options: [], seed: nil) }
+    let alpha: CGImageAlphaInfo = opaque ? .noneSkipFirst : .premultipliedFirst
+    guard let context = CGContext(data: surface.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: surface.bytesPerRow,
+                                  space: screenColours, bitmapInfo: alpha.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+    if !opaque { context.clear(CGRect(x: 0, y: 0, width: width, height: height)) }
+    draw(context)
+    return surface
+}

@@ -1,0 +1,180 @@
+#if CHECKS
+import AppKit
+import BookCore
+import QuartzCore
+
+/// Drives the real window without a person: `./check.sh <Name>` runs `checks[Name]`, which prints `what: true|false` lines and saves
+/// pictures of the window. Only in the check build.
+@MainActor final class CheckRun {
+    let model: BookModel, stage: Stage
+    let folder: URL
+    private(set) var failed = 0
+
+    /// Packages 3 to 8 have their file ready, so nobody needs to edit this list.
+    static let checks: [String: (CheckRun) async -> Void] = [
+        "Stage": stageCheck, "Hands": handsCheck, "Canvas": canvasCheck, "Flow": flowCheck, "Live": liveCheck, "Book": bookCheck, "Tools": toolsCheck, "Print": printCheck, "Trips": tripsCheck, "Pictures": picturesCheck,
+        "Showcase": showcase, "ShowPrepare": showPrepare,
+    ]
+
+    static func start(_ model: BookModel, _ stage: Stage) async {
+        let env = ProcessInfo.processInfo.environment
+        guard let name = env["PB_ONLY"], let shots = env["PB_SHOTS"] else { return }
+        setvbuf(stdout, nil, _IONBF, 0)
+        guard let check = checks[name] else { print("no check called \(name); there are", checks.keys.sorted()); exit(1) }
+        // Behind other windows macOS would slow the check's clock down.
+        let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "check")
+        defer { ProcessInfo.processInfo.endActivity(awake) }
+        let run = CheckRun(model, stage, URL(filePath: shots))
+        await run.until("the year is open", within: 20) { model.years != nil && !model.loose.isEmpty && stage.size.width > 100 }
+        run.window?.ignoresMouseEvents = true  // whoever works on this Mac meanwhile does not disturb the check
+        run.stage.view.point(to: nil)
+        run.window?.setContentSize(CGSize(width: 1440, height: 900))
+        await check(run)
+        print(run.failed == 0 ? "all checks passed" : "\(run.failed) checks FAILED")
+        exit(run.failed == 0 ? 0 : 1)
+    }
+    private init(_ model: BookModel, _ stage: Stage, _ folder: URL) { self.model = model; self.stage = stage; self.folder = folder }
+
+    var window: NSWindow? { stage.view.window }
+
+    private let started = CACurrentMediaTime()
+    private var clock: String { String(format: "%4.1f s  ", CACurrentMediaTime() - started) }
+    func expect(_ what: String, _ isTrue: Bool) { print("\(clock)\(what): \(isTrue)"); if !isTrue { failed += 1 } }
+    func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+    @discardableResult func until(_ what: String, within seconds: Double = 10, _ isDone: () -> Bool) async -> Bool {
+        let end = CACurrentMediaTime() + seconds
+        while !isDone() { if CACurrentMediaTime() > end { expect(what, false); return false }; await wait(0.03) }
+        return true
+    }
+    /// Until the stage stands still and all pictures are there.
+    func settle() async {
+        await wait(0.15)
+        await until("the stage comes to rest", within: 12) { stage.view.isResting && stage.pictures.isIdle && !model.isArranging }
+        await wait(0.25)  // the last pictures fade in
+    }
+    func dark(_ isDark: Bool) async { NSApp.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua); await wait(0.5) }
+
+    /// Prints how long the app's own work took for each frame while `action` runs.
+    func frames(_ what: String, _ action: () async -> Void) async {
+        stage.view.frameTimes = []
+        let start = CACurrentMediaTime()
+        await action()
+        let seconds = CACurrentMediaTime() - start
+        let times = (stage.view.frameTimes ?? []).sorted()
+        stage.view.frameTimes = nil
+        guard !times.isEmpty else { return expect("\(what) moved", false) }
+        func ms(_ part: Double) -> String { String(format: "%.2f", times[min(Int(Double(times.count) * part), times.count - 1)] * 1000) }
+        print("\(clock)frame time, \(what): middle \(ms(0.5)) ms, 95 % \(ms(0.95)) ms, longest \(ms(1)) ms, \(times.count) frames in \(String(format: "%.1f", seconds)) s")
+        expect("\(what) stays under 8 ms", times[Int(Double(times.count) * 0.95)] < 0.008)
+    }
+
+    // MARK: Hands
+
+    func click(_ p: CGPoint) { stage.view.pressDown(at: p, time: CACurrentMediaTime()); stage.view.pressUp(at: p, time: CACurrentMediaTime()) }
+    /// Presses, moves there in steps, and stays pressed; `release` lets go.
+    func drag(from a: CGPoint, to b: CGPoint, seconds: Double = 0.5) async {
+        stage.view.pressDown(at: a, time: CACurrentMediaTime())
+        let start = CACurrentMediaTime()
+        while true {
+            let part = min((CACurrentMediaTime() - start) / seconds, 1)
+            stage.view.pressMove(to: CGPoint(x: mix(a.x, b.x, smooth(part)), y: mix(a.y, b.y, smooth(part))), time: CACurrentMediaTime())
+            if part >= 1 { return }
+            await wait(0.008)
+        }
+    }
+    /// Sends a click the way macOS does: through the window and whatever lies over the stage.
+    func realClick(_ p: CGPoint) {
+        guard let window else { return }
+        let at = stage.view.convert(p, to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let event = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(event) }
+        }
+    }
+    func scroll(_ dy: Int32, dx: Int32 = 0, isWheel: Bool = false) {
+        guard let event = CGEvent(scrollWheelEvent2Source: nil, units: isWheel ? .line : .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0) else { return }
+        // An event without a window counts from the bottom of the screen.
+        let at = stage.view.convert(stage.view.pointer ?? CGPoint(x: stage.size.width / 2, y: stage.size.height / 2), to: nil)
+        event.location = CGPoint(x: at.x, y: (NSScreen.screens.first?.frame.height ?? 0) - at.y)
+        if let event = NSEvent(cgEvent: event) { stage.view.scrollWheel(with: event) }
+    }
+    func release(at p: CGPoint) { stage.view.pressUp(at: p, time: CACurrentMediaTime()) }
+    func press(_ key: String, code: UInt16 = 0) {
+        if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window?.windowNumber ?? 0, context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code) { stage.view.keyDown(with: event) }
+    }
+
+    // MARK: Pictures
+
+    /// Small photos that lie on glass and keep their colours in `shot`, in the stage's points.
+    var smallPictures: () -> [CGRect] = { [] }
+
+    /// The window drawn into a file by the app itself. macOS leaves the glass out of such drawings, and what stands on
+    /// it only has the right shape; drawing a thousand layers that way takes seconds. So the stage is drawn by Core Animation into a texture, then each piece of
+    /// glass is imitated from it, then the controls are laid over it. The glass in these pictures is a stand-in, the rest is real.
+    func shot(_ name: String) {
+        guard let window, let all = window.contentView?.superview else { return print("no window") }
+        let scale = window.backingScaleFactor, size = all.bounds.size
+        guard let whole = stage.view.picture().map({ CIImage(cgImage: $0) }) else { return print("no picture") }
+        let background = window.backgroundColor
+        stage.view.isEmptied = true; window.isOpaque = false; window.backgroundColor = .clear
+        let controls = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        controls.size = size
+        all.cacheDisplay(in: all.bounds, to: controls)
+        stage.view.isEmptied = false; window.isOpaque = true; window.backgroundColor = background
+        // Where the glass is, from the layers that show what is behind them.
+        var glass: [CGRect] = []
+        func search(_ layer: CALayer, _ root: CALayer) {
+            if layer.isHidden || layer.opacity < 0.05 { return }
+            if layer === stage.view.layer?.sublayers?.first { return }
+            if NSStringFromClass(type(of: layer)).contains("Backdrop") {
+                let r = layer.convert(layer.bounds, to: root)
+                if r.width > 12, r.height > 12, r.width < size.width * 0.95, !glass.contains(where: { $0.insetBy(dx: -3, dy: -3).contains(r) }) { glass.removeAll { r.insetBy(dx: -3, dy: -3).contains($0) }; glass.append(r) }
+            }
+            layer.sublayers?.forEach { search($0, root) }
+        }
+        if let root = all.layer { search(root, root) }
+        let isDark = all.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let extent = whole.extent, blurred = whole.clampedToExtent().applyingGaussianBlur(sigma: 9 * scale).cropped(to: extent)
+        let context = CGContext(data: nil, width: Int(extent.width), height: Int(extent.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.displayP3)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let ci = CIContext()
+        guard let base = ci.createCGImage(whole, from: extent), let soft = ci.createCGImage(blurred, from: extent) else { return }
+        context.draw(base, in: extent)
+        let isFlipped = all.layer?.isGeometryFlipped ?? false || all.layer?.contentsAreFlipped() ?? false
+        func sliders(_ view: NSView) -> [CGRect] { ["Slider", "StripView", "MapView"].contains(where: "\(type(of: view))".contains) ? [view.convert(view.bounds, to: all)] : view.subviews.flatMap(sliders) }
+        ink(controls, isDark ? 245 : 28, in: glass.map { isFlipped == all.isFlipped ? $0 : CGRect(x: $0.minX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }, not: sliders(all) + smallPictures().map { stage.view.convert($0, to: all) }, isFlipped: all.isFlipped, scale)
+        for r in glass {
+            let rect = CGRect(x: r.minX * scale, y: (isFlipped ? size.height - r.maxY : r.minY) * scale, width: r.width * scale, height: r.height * scale)
+            let shape = CGPath(roundedRect: rect, cornerWidth: min(rect.height / 2, 24 * scale, rect.width / 2), cornerHeight: min(rect.height / 2, 24 * scale), transform: nil)
+            context.saveGState()
+            context.setShadow(offset: CGSize(width: 0, height: -3 * scale), blur: 14 * scale, color: CGColor(gray: 0, alpha: 0.22))
+            context.addPath(shape); context.setFillColor(CGColor(gray: 0.5, alpha: 1)); context.fillPath()
+            context.restoreGState()
+            context.saveGState()
+            context.addPath(shape); context.clip()
+            context.draw(soft, in: extent)
+            context.setFillColor(isDark ? CGColor(gray: 0.12, alpha: 0.55) : CGColor(gray: 1, alpha: 0.62)); context.fill(rect)
+            context.restoreGState()
+            context.addPath(shape); context.setStrokeColor(CGColor(gray: 1, alpha: isDark ? 0.18 : 0.7)); context.setLineWidth(scale * 0.75); context.strokePath()
+        }
+        if let image = controls.cgImage { context.draw(image, in: extent) }
+        guard let image = context.makeImage() else { return }
+        let url = folder.appending(path: "\(name).jpg")
+        try? NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.85])?.write(to: url)
+        print("picture:", url.lastPathComponent)
+    }
+
+    /// Gives grey text and symbols on glass the colour the glass would give them.
+    private func ink(_ picture: NSBitmapImageRep, _ grey: Int, in glass: [CGRect], not spared: [CGRect], isFlipped: Bool, _ scale: Double) {
+        guard let data = picture.bitmapData else { return }
+        for r in glass.map({ $0.intersection(CGRect(x: 0, y: 0, width: Double(picture.pixelsWide) / scale, height: Double(picture.pixelsHigh) / scale)) }) where !r.isEmpty {
+            for y in max(Int(r.minY * scale), 0)..<min(Int(r.maxY * scale), picture.pixelsHigh) {
+                for x in max(Int(r.minX * scale), 0)..<min(Int(r.maxX * scale), picture.pixelsWide) {
+                    let row = isFlipped ? y : picture.pixelsHigh - 1 - y
+                    let p = data + row * picture.bytesPerRow + x * 4, a = Int(p[3])
+                    if a == 0 || Int(max(p[0], p[1], p[2])) - Int(min(p[0], p[1], p[2])) > a / 8 || spared.contains(where: { $0.contains(CGPoint(x: Double(x) / scale, y: Double(y) / scale)) }) { continue }
+                    for i in 0..<3 { p[i] = UInt8(grey * a / 255) }
+                }
+            }
+        }
+    }
+}
+#endif

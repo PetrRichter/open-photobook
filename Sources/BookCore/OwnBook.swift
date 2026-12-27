@@ -1,0 +1,97 @@
+import Foundation
+
+/// A book that is not a year: a trip, some albums, a span of days. It has chapters where a year has months; they are numbered from 1,
+/// and `number` stands wherever a year's book has its year.
+public struct OwnBook: Codable, Hashable, Identifiable, Sendable {
+    /// Where the photos of a chapter come from.
+    public struct Chapter: Codable, Hashable, Sendable {
+        public let name: String
+        /// nil is the whole library.
+        public let album: String?
+        /// Only photos taken from here on, and before there; nil is no limit.
+        public let from: Date?, to: Date?
+        public init(name: String, album: String?, from: Date? = nil, to: Date? = nil) {
+            self.name = name.trimmingCharacters(in: .whitespacesAndNewlines); self.album = album; self.from = from; self.to = to
+        }
+        public func takes(_ photo: Photo) -> Bool { photo.date >= from ?? .distantPast && photo.date < to ?? .distantFuture }
+    }
+    /// Clear of every year, and small enough for `fixedID`.
+    public static let numbers = 10_000...65_535
+
+    public let number: Int
+    public internal(set) var name: String
+    public let chapters: [Chapter]
+    public var id: Int { number }
+
+    public init(number: Int, name: String, chapters: [Chapter]) { self.number = number; self.name = name; self.chapters = chapters }
+
+    /// "3–9 July 2025", for a book without a name.
+    public static func name(from: Date, to: Date) -> String { "\(days(from, to)) \(format(to, "y"))" }
+
+    /// One chapter for each album, in the order they were taken; a single album is divided by its days. Empty albums are left out.
+    public static func chapters(of albums: [(id: String, name: String, photos: [Photo])]) -> [Chapter] {
+        let full = albums.compactMap { album in album.photos.map(\.date).min().map { (album, first: $0) } }.sorted { $0.first < $1.first }.map(\.0)
+        if full.count == 1 {
+            let days = chapters(byDate: full[0].photos, album: full[0].id)
+            if !days.isEmpty { return days }
+        }
+        return full.map { Chapter(name: $0.name, album: $0.id) }
+    }
+
+    /// A chapter for each day with photos. When that makes more than 14, one for each week, then month, then year.
+    /// Together they cover all the time from `from` to `to`, so a photo that is added later has its place too.
+    public static func chapters(byDate photos: [Photo], album: String? = nil, from: Date? = nil, to: Date? = nil, calendar: Calendar = .current) -> [Chapter] {
+        let dates = photos.map(\.date).filter { $0 != .distantPast }.sorted()  // that is what a photo without a date has
+        for unit in [Calendar.Component.day, .weekOfYear, .month, .year] {
+            var groups: [(start: Date, end: Date, first: Date, last: Date)] = []
+            for date in dates {
+                if let last = groups.indices.last, date < groups[last].end { groups[last].last = date; continue }
+                let time = calendar.dateInterval(of: unit, for: date) ?? DateInterval(start: date, end: .distantFuture)
+                groups.append((time.start, time.end, date, date))
+            }
+            if groups.count > 14, unit != .year { continue }
+            func names(withYear: Bool) -> [String] {
+                groups.map { group in
+                    let name = switch unit { case .month: format(group.first, "MMMM"); case .year: format(group.first, "y"); default: days(group.first, group.last) }
+                    return withYear && unit != .year ? "\(name) \(format(group.first, "y"))" : name
+                }
+            }
+            let short = names(withYear: false), names = Set(short).count == short.count ? short : names(withYear: true)
+            return groups.indices.map { i in
+                Chapter(name: names[i], album: album, from: i == 0 ? from : groups[i].start, to: i == groups.count - 1 ? to : groups[i + 1].start)
+            }
+        }
+        return []
+    }
+}
+
+extension YearBook {
+    /// The year, or the name of a book of its own.
+    public var title: String { own?.name ?? String(year) }
+    /// The same as a file's name.
+    public var fileName: String {
+        let name = title.replacing(#/[\/:]/#, with: "-").trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        return name.isEmpty ? "Book" : String(name.prefix(100))
+    }
+    /// The months, or a book's chapters.
+    public var numbers: ClosedRange<Int> { Self.numbers(of: own) }
+    public static func numbers(of own: OwnBook?) -> ClosedRange<Int> { 1...max(own?.chapters.count ?? 12, 1) }
+    public func name(_ number: Int) -> String {
+        guard let own else { return monthNames[number - 1] }
+        return own.chapters.indices.contains(number - 1) ? own.chapters[number - 1].name : ""
+    }
+    /// For where there is little room: "Jul", "3–9 Jul".
+    public func shortName(_ number: Int) -> String {
+        name(number).split(separator: " ").map { monthNames.contains(String($0)) ? String($0.prefix(3)) : String($0) }.joined(separator: " ")
+    }
+
+    /// The cover's title and spine go along as long as they are the name.
+    public mutating func rename(to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let old = own?.name, !name.isEmpty, name != old else { return }
+        own?.name = name
+        if unreadable.contains(.cover) { return }
+        if cover.title == old { cover.title = name }
+        if cover.spine == old { cover.spine = name }
+    }
+}

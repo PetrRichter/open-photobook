@@ -1,0 +1,153 @@
+import Foundation
+import Testing
+@testable import BookCore
+
+/// A calendar that does not depend on this Mac.
+private let calendar: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = .current; c.firstWeekday = 2; return c }()
+private func day(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 12) -> Date { calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))! }
+private func shot(_ id: String, _ date: Date) -> Photo { Photo(id: id, width: 4000, height: 3000, date: date) }
+private func shots(_ dates: [Date]) -> [Photo] { dates.enumerated().map { shot("p\($0)", $1) } }
+
+/// Saved by the app on 27 December 2026, when books of their own were new.
+private let savedBook = """
+{"chapters":[{"album":"A1/L0/040","name":"Lake"},{"from":773100000,"name":"3 July","to":773186400}],"name":"Summer","number":12345}
+"""
+
+@Suite struct Chapters {
+    private func chapters(_ dates: [Date]) -> [OwnBook.Chapter] { OwnBook.chapters(byDate: shots(dates), calendar: calendar) }
+
+    @Test func aShortTripHasAChapterForEachDay() {
+        #expect(chapters([day(2025, 7, 5, 23), day(2025, 7, 3), day(2025, 7, 3, 18), day(2025, 7, 4)]).map(\.name) == ["3 July", "4 July", "5 July"])
+        #expect(chapters([day(2025, 7, 3)]).map(\.name) == ["3 July"])
+        #expect(chapters((1...14).map { day(2025, 7, $0) }).count == 14)
+        #expect(chapters([]).isEmpty)
+    }
+
+    @Test func longerTimesHaveWeeksMonthsOrYears() {
+        #expect(chapters((1...20).map { day(2025, 7, $0) }).map(\.name) == ["1–6 July", "7–13 July", "14–20 July"])
+        let baby = chapters((0..<366).map { day(2024, 7, 10).addingTimeInterval(Double($0) * 86400) })
+        #expect(baby.count == 13 && baby.first?.name == "July 2024" && baby.last?.name == "July 2025", "names that would come twice have their year")
+        #expect(chapters((0..<200).map { day(2025, 1, 5).addingTimeInterval(Double($0) * 86400) }).map(\.name) == ["January", "February", "March", "April", "May", "June", "July"])
+        #expect(chapters((2010...2025).flatMap { [day($0, 3, 1), day($0, 9, 1)] }).map(\.name) == (2010...2025).map(String.init))
+    }
+
+    @Test func everyMomentBelongsToOneChapter() {
+        let days = OwnBook.chapters(byDate: shots([day(2025, 7, 3), day(2025, 7, 6)]), from: day(2025, 7, 1, 0), to: day(2025, 7, 9, 0), calendar: calendar)
+        func home(_ date: Date) -> [String] { days.filter { $0.takes(shot("x", date)) }.map(\.name) }
+        #expect(home(day(2025, 7, 1)) == ["3 July"] && home(day(2025, 7, 5, 23)) == ["3 July"] && home(day(2025, 7, 6, 0)) == ["6 July"] && home(day(2025, 7, 8)) == ["6 July"])
+        #expect(home(day(2025, 6, 30)).isEmpty && home(day(2025, 7, 9, 0)).isEmpty)
+    }
+
+    @Test func albumsInTheOrderTheyWereTaken() {
+        let sea = ("s", " Sea ", shots([day(2025, 8, 1), day(2025, 8, 2)])), alps = ("a", "Alps", shots([day(2025, 7, 1)])), empty = ("e", "Empty", [Photo]())
+        #expect(OwnBook.chapters(of: [sea, empty, alps]).map(\.name) == ["Alps", "Sea"])
+        let one = OwnBook.chapters(of: [sea, empty])
+        #expect(one.map(\.name) == ["1 August", "2 August"] && one.allSatisfy { $0.album == "s" }, "a single album has its days")
+        #expect(OwnBook.chapters(of: [("u", "Scans", [shot("x", .distantPast)])]) == [OwnBook.Chapter(name: "Scans", album: "u")], "photos without a date")
+        #expect(one[0].takes(shot("x", .distantPast)))
+    }
+}
+
+private func trip(_ chapters: Int, number: Int = 12345) -> OwnBook {
+    OwnBook(number: number, name: "Trip", chapters: (1...chapters).map { OwnBook.Chapter(name: "\($0) July", album: nil, from: day(2025, 7, $0, 0), to: day(2025, 7, $0 + 1, 0)) })
+}
+private func open(_ own: OwnBook) -> YearBook { YearBook(cover: Cover(year: own.number, name: own.name), own: own) }
+
+@Suite struct BooksOfTheirOwn {
+    @Test func aChapterIsFilledLikeAMonth() {
+        var book = open(trip(14))
+        let photos = (0..<9).map { shot("p\($0)", day(2025, 7, 14, 8 + $0)) }
+        let new = book.fill(month: 14, from: [Source(name: "14 July", photos: photos)], quality: [:]) { _, _ in nil }.book
+        book.put(new)
+        #expect(book.month(14)?.pages.map(\.title).filter { !$0.isEmpty } == ["14 July"], "the day stands on the first page and is not said twice")
+        #expect(book.cover.front?.photo == book.pages[0].placed.first?.photo && book.cover.title == "Trip")
+        #expect(book.edit(month: 15) { $0.addPage(after: nil) } == nil, "there is no such chapter")
+        let sources = [Source(name: "Alps", photos: photos)]
+        #expect(draft(year: 12345, month: 1, chapter: "Alps", sources: sources, aside: [], opener: nil).pages.map(\.title).prefix(2) == ["Alps", "14 July"], "an album says its days on the next page")
+    }
+
+    @Test func namesOfMonthsAndChapters() {
+        let year = YearBook(cover: Cover(year: 2025)), book = open(trip(3))
+        #expect(year.numbers == 1...12 && year.name(7) == "July" && year.shortName(7) == "Jul" && year.title == "2025" && year.fileName == "2025")
+        #expect(book.numbers == 1...3 && book.name(3) == "3 July" && book.shortName(3) == "3 Jul" && book.title == "Trip")
+        #expect(open(OwnBook(number: 10_000, name: "Alps 7/25: day 1", chapters: [])).fileName == "Alps 7-25- day 1")
+    }
+
+    @Test func renamingIsAnEditAndTakesTheCoverAlong() {
+        let old = open(trip(3))
+        var book = old, history = YearHistory()
+        book.rename(to: "  Alps ")
+        #expect(book.title == "Alps" && book.cover.title == "Alps" && book.cover.spine == "Alps")
+        #expect(history.record(old, book) == [.name, .cover])
+        history.undo(&book)
+        #expect(book == old)
+        book.cover.title = "By hand"; book.rename(to: "Alps"); book.rename(to: " ")
+        #expect(book.title == "Alps" && book.cover.title == "By hand" && book.cover.spine == "Alps")
+        var year = YearBook(cover: Cover(year: 2025))
+        year.rename(to: "x")
+        #expect(year == YearBook(cover: Cover(year: 2025)))
+    }
+
+    @Test func aMonthByDateHasNoTitleForItsPhotos() {
+        let photos = (0..<20).map { shot("p\($0)", day(2025, 7, 14, 1 + $0)) }
+        let book = draft(year: 2025, month: 7, sources: [Source(name: "", photos: photos)], aside: [], opener: nil)
+        #expect(book.pages.map(\.title).filter { !$0.isEmpty } == ["July 2025"] && book.pages.map(\.placed.count) == [10, 10], "about 11 photos on a page")
+    }
+
+    @Test func aDayWithFewPhotosHasNoEmptyOpeningPage() {
+        func pages(_ count: Int, chapter: String?, _ name: String = "14 July") -> [Int] {
+            let photos = (0..<count).map { shot("p\($0)", day(2025, 7, 14, 8 + $0)) }
+            return draft(year: 12345, month: 1, chapter: chapter, sources: [Source(name: name, photos: photos)], aside: [], opener: nil).pages.map(\.placed.count)
+        }
+        #expect(pages(1, chapter: "14 July") == [1] && pages(3, chapter: "14 July") == [2, 1] && pages(12, chapter: "14 July") == [6, 6])
+        #expect(pages(3, chapter: nil) == [0, 3], "months from folders stay as they were")
+    }
+}
+
+@Suite struct OwnBooksOnDisk {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    private var store: BookStore { BookStore(folder: folder) { try FileManager.default.removeItem(at: $0) } }
+    private func files() -> [String] { (FileManager.default.enumerator(atPath: folder.path)?.allObjects as? [String] ?? []).sorted() }
+
+    @Test func theyLieBesideTheYears() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let own = trip(14)
+        try store.save(own)
+        var book = store.load(year: own.number, own: own)
+        #expect(book.cover.title == "Trip" && book.own == own)
+        var page = MonthBook(year: own.number, month: 14); page.pages = [Page(photos: [shot("a", day(2025, 7, 14))])]
+        book.put(page); book.rename(to: "Alps")
+        var parts: Set<YearPart> = [.cover, .month(14), .name]
+        try store.save(book, &parts)
+        try store.savePrevious(page)
+        #expect(files() == ["Book 12345", "Book 12345/12345 cover.json", "Book 12345/12345-14 before last fill.json", "Book 12345/12345-14.json", "Book 12345/book.json"])
+        #expect(store.saved().isEmpty && store.ownBooks().books == [book.own], "they are no years")
+        #expect(store.load(year: own.number, own: book.own) == book)
+    }
+
+    @Test func aSavedBookKeepsOpening() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (name, text) in [("Book 12345", savedBook), ("Book 12346", "{broken"), ("Book 12347", savedBook), ("Book 123", savedBook)] {
+            try FileManager.default.createDirectory(at: folder.appending(path: name), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: folder.appending(path: name + "/book.json"))
+        }
+        let found = store.ownBooks()
+        #expect(found.books == [OwnBook(number: 12345, name: "Summer", chapters: [
+            OwnBook.Chapter(name: "Lake", album: "A1/L0/040"),
+            OwnBook.Chapter(name: "3 July", album: nil, from: Date(timeIntervalSinceReferenceDate: 773100000), to: Date(timeIntervalSinceReferenceDate: 773186400))])])
+        #expect(found.unreadable == ["Book 12346", "Book 12347"])
+    }
+
+    @Test func aDeletedBookComesBackWithAllItsFiles() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let own = trip(2)
+        try store.save(own); try store.savePrevious(MonthBook(year: own.number, month: 1))
+        let before = files(), copy = try store.delete(own.number)
+        #expect(store.ownBooks().books.isEmpty)
+        try store.bringBack(own.number, from: copy)
+        #expect(files() == before && store.ownBooks().books == [own])
+        let stuck = BookStore(folder: folder) { _ in throw LayoutError("no Trash here") }
+        #expect(throws: (any Error).self) { try stuck.delete(own.number) }
+        #expect(files() == before)
+    }
+}

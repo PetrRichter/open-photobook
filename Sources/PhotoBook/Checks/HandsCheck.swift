@@ -1,0 +1,136 @@
+#if CHECKS
+import AppKit
+import BookCore
+
+/// Run with ./check.sh Hands: real clicks, scrolling, pinching, keys, pointing, dragging close up, bringing pages back, saving for printing.
+@MainActor func handsCheck(_ run: CheckRun) async {
+    let model = run.model, stage = run.stage
+    if model.year.month(7) == nil { model.fill(7); model.fill(3) }
+    await run.until("two months are filled", within: 30) { model.fills.isEmpty }
+    await run.settle()
+    run.expect("the whole year is in view again", stage.isHome)
+    let july = model.year.spreads.filter { $0.month == 7 }
+    func middle(_ spread: Spread) -> CGPoint { stage.rect(of: .spread(spread.id))?.middle ?? .zero }
+
+    // Clicks through the window.
+    let pin = stage.rect(of: .loose(1))!.middle
+    run.realClick(pin); await run.wait(0.2)
+    run.expect("the button on January works", model.isFilling(1))
+    model.cancelFill(1)
+    run.realClick(middle(july[2])); await run.settle()
+    run.expect("a click flies to the spread", stage.focused.isClose && stage.focused.spread == july[2].id)
+    let photo = july[2].left!.placed[0]
+    let spot = stage.scene.photos.first { $0.photo.id == photo.id && $0.home.page != nil }!
+    run.realClick(stage.rect(of: .photo(spot.id))!.middle); await run.wait(0.3)
+    run.expect("a click selects the photo", stage.focused.photo == spot.id)
+    run.shot("1-selected")
+    run.press("\u{7f}", code: 51); await run.settle()
+    run.expect("Delete makes it loose", model.loose[7]!.contains { $0.id == photo.id } && model.year.page(of: photo.id) == nil)
+    model.undo(); await run.settle()
+    run.expect("undo puts it back", model.year.page(of: photo.id)?.id == july[2].left!.id)
+
+    // From the row of loose photos onto the page.
+    let loose = stage.scene.photos.first { $0.home == .loose(7) }!, from = stage.rect(of: .photo(loose.id))!.middle, page = stage.rect(of: .page(july[2].right!.id))!
+    await run.drag(from: from, to: CGPoint(x: page.minX + 12, y: page.midY), seconds: 0.6)
+    await run.wait(0.6); run.shot("2-onto-the-page")
+    run.release(at: CGPoint(x: page.minX + 12, y: page.midY)); await run.settle()
+    run.expect("the loose photo joined the page", model.year.page(of: loose.photo.id)?.id == july[2].right!.id)
+    run.shot("3-joined")
+    model.undo(); await run.settle()
+
+    // Keys.
+    run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.settle()
+    run.expect("the right arrow goes on", stage.focused.spread == july[3].id)
+    run.press("\u{1b}", code: 53); await run.settle()
+    run.expect("Escape goes back to the month", !stage.focused.isClose && !stage.isHome)
+    run.press("\u{1b}", code: 53); await run.settle()
+    run.expect("and to the year", stage.isHome)
+
+    // Pointing, scrolling, pinching.
+    stage.view.point(to: middle(july[4])); await run.settle(); run.shot("4-pointing")
+    run.expect("the spread under the pointer rises", stage.focused.hoveredSpread == july[4].id)
+    let under = stage.camera.toSpace(stage.view.pointer!, stage.size), before = stage.camera.zoom
+    for _ in 0..<12 { run.scroll(40); await run.wait(0.012) }
+    await run.wait(0.4)
+    let now = stage.camera.toSpace(stage.view.pointer!, stage.size)
+    print("moved by", hypot(under.x - now.x, under.y - now.y) * stage.camera.zoom, "zoom", stage.camera.zoom / before)
+    run.expect("scrolling zooms to the pointer", stage.camera.zoom > before * 2 && hypot(under.x - now.x, under.y - now.y) * stage.camera.zoom < 60)
+    for _ in 0..<20 { stage.placement.pinch(-0.06, .changed, at: stage.view.pointer!, stage: stage); await run.wait(0.012) }
+    await run.settle()
+    run.expect("pinching together ends at the whole year", stage.isHome)
+    stage.view.point(to: nil)
+
+    // Flow by hand.
+    stage.show(.flow); await run.settle()
+    let y = stage.camera.y
+    for _ in 0..<10 { run.scroll(-60); await run.wait(0.012) }
+    run.expect("Flow scrolls", abs(stage.camera.y - y - 600) < 1)
+    await run.settle()
+    // Dragging works the same here: a loose photo from under its pages, and one onto the cover.
+    if let spare = stage.scene.photos.first(where: { $0.home == .loose(7) }), let near = stage.year.spreads.filter({ $0.month == 7 }).first(where: { spread in stage.rect(of: .spread(spread.id)).map { $0.maxY < stage.rect(of: .photo(spare.id))!.minY + 1 && stage.rect(of: .photo(spare.id))!.minY - $0.maxY < 60 } ?? false }) {
+        stage.fly(to: .spread(near.id)); await run.settle()
+        stage.pan(by: CGSize(width: 0, height: -120)); await run.settle()
+        let page = stage.rect(of: .page(near.left!.id))!, to = CGPoint(x: page.minX + 5, y: page.midY)
+        await run.drag(from: stage.rect(of: .photo(spare.id))!.middle, to: to); await run.wait(0.4)
+        run.shot("5-dragging-in-flow")
+        run.release(at: to); await run.settle()
+        run.expect("dragging works in Flow", model.year.page(of: spare.photo.id)?.id == near.left!.id)
+        model.undo(); await run.settle()
+    } else { run.expect("Flow has a loose photo", false) }
+    let at = CGPoint(x: 500, y: 400)
+    stage.placement.pinch(0, .began, at: at, stage: stage)
+    for _ in 0..<8 { stage.placement.pinch(-0.05, .changed, at: at, stage: stage); await run.wait(0.012) }
+    stage.placement.pinch(0, .ended, at: at, stage: stage)
+    await run.settle()
+    run.expect("a pinch stops halfway", stage.camera.morph > 0.4 && stage.camera.morph < 0.7)
+    run.shot("5-stopped")
+    stage.show(.canvas); await run.settle()
+    run.expect("Canvas again", stage.kind == .canvas)
+
+    stage.fly(to: .all); await run.settle()
+    let cover = stage.rect(of: .page(stage.year.spreads[0].id))!.middle, wanted = stage.scene.photos.first { $0.home == .loose(1) }!, oldCover = model.year.cover
+    stage.fly(to: .month(1)); await run.settle()
+    if let start = stage.rect(of: .photo(wanted.id))?.middle, let goal = stage.rect(of: .page(stage.year.spreads[0].id))?.middle, goal.x > 0 {
+        await run.drag(from: start, to: goal); await run.wait(0.3); run.shot("5-onto-the-cover"); run.release(at: goal)
+        run.expect("a photo dropped on the cover is its new photo", model.year.cover.front?.photo.id == wanted.photo.id && model.loose[1]!.contains { $0.id == wanted.photo.id })
+        model.undo(); run.expect("undo brings the cover back", model.year.cover == oldCover)
+    } else { print("the cover is out of sight from January", cover) }
+
+    // Another window size.
+    stage.fly(to: .all); await run.settle()
+    run.window?.setContentSize(CGSize(width: 1000, height: 640)); await run.settle()
+    run.expect("the year fits a smaller window", stage.isHome && stage.scene.pages.allSatisfy { CGRect(origin: .zero, size: stage.size).contains(stage.camera.toScreen($0.place.rect, stage.size)) })
+    run.shot("5-small-window")
+    run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.settle()
+
+    // With less motion everything is simply there.
+    stage.isCalm = true
+    stage.fly(to: .spread(july[1].id)); await run.wait(0.1)
+    run.expect("less motion: no flight", stage.focused.isClose && stage.focused.spread == july[1].id)
+    stage.show(.flow); (stage.placement as? FlowPlacement)?.morph(to: 0, stage: stage); await run.wait(0.1)
+    run.expect("less motion: no morph", stage.camera.morph == 0)
+    stage.show(.canvas); stage.isCalm = false
+
+    // Pages from before, and the two files.
+    let old = model.year.month(7)!
+    model.edit { $0.drop(photo.photo, on: .loose(7)) }
+    model.fill(7); await run.until("July is made again", within: 30) { model.fills.isEmpty }
+    run.expect("the pages from before can come back", model.hasPrevious(7))
+    model.bringBackPrevious(7)
+    run.expect("they are back, with what was done by hand", model.year.page(of: photo.id) == nil && model.year.month(7)!.pages.map(\.id) == old.pages.map(\.id))
+    let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-check-\(ProcessInfo.processInfo.processIdentifier)")
+    model.export(to: folder); run.expect("saving started", model.exporting != nil)
+    await run.wait(0.5); run.shot("6-saving")
+    await run.until("saving ends", within: 45) { model.exporting == nil }
+    let sizes = ["2025 pages.pdf", "2025 cover.pdf"].map { (try? FileManager.default.attributesOfItem(atPath: folder.appending(path: $0).path)[.size] as? Int) ?? 0 }
+    print("files:", sizes)
+    run.expect("two files are there", sizes.allSatisfy { $0 > 10_000 })
+    try? FileManager.default.removeItem(at: folder)
+    stage.fly(to: .all); await run.settle()
+    let names = stage.view.accessibilityChildren()?.compactMap { ($0 as? NSAccessibilityElement)?.accessibilityLabel() } ?? []
+    print("VoiceOver:", names)
+    run.expect("VoiceOver finds every month and spread", names.filter { $0.hasPrefix("Pages ") }.count == model.year.spreads.count - 1
+        && (1...12).allSatisfy { month in names.contains { $0.hasPrefix(model.year.name(month)) } })
+    run.expect("no problem came up", model.problem == nil)
+}
+#endif

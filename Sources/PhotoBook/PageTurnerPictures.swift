@@ -1,0 +1,215 @@
+import BookCore
+import CoreGraphics
+import IOSurface
+import Metal
+
+/// Small pictures of all pages and one of the whole cover: for the strip, for leaves that fly by, and for the background's colours.
+@MainActor final class SmallPages {
+    static let pixels = 384
+    private let library: PhotoLibrary
+    private var kept: [UUID: (page: Page, picture: IOSurface)] = [:]
+    /// Back, spine and front side by side.
+    private(set) var cover: IOSurface?
+    private var coverOf: (cover: Cover, pages: Int)?, coverIsRunning = false
+    private var missing: [Page] = [], running: Set<UUID> = [], year: YearBook?
+    /// Counts what has arrived, so that others notice.
+    private(set) var arrivals = 0
+    var arrived: () -> Void = {}
+
+    init(library: PhotoLibrary) { self.library = library }
+
+    /// The page as it is now or, until that is drawn, as it was.
+    func picture(_ id: UUID?) -> IOSurface? { id.flatMap { kept[$0]?.picture } }
+
+    /// Draws what is missing, the pages around the open ones first.
+    func want(_ year: YearBook, around place: Int) {
+        guard year != self.year else { return }
+        self.year = year
+        let pages = year.pages, ids = Set(pages.map(\.id))
+        kept = kept.filter { ids.contains($0.key) }
+        missing = pages.enumerated().filter { kept[$0.element.id]?.page != $0.element && !$0.element.needsLayout }
+            .sorted { abs($0.offset / 2 + 1 - place) > abs($1.offset / 2 + 1 - place) }.map(\.element)
+        next()
+    }
+    private func next() {
+        guard let year else { return }
+        if !coverIsRunning, coverOf.map({ $0.cover != year.cover || $0.pages != year.pages.count }) ?? true {
+            coverIsRunning = true
+            let cover = year.cover, count = year.pages.count, library = library
+            Task(priority: .userInitiated) {
+                let picture = await Self.sheet(cover, pages: count, library)
+                coverIsRunning = false; coverOf = (cover, count)
+                if let picture { self.cover = picture; arrivals += 1; arrived() }
+                next()
+            }
+        }
+        // A page that changed while it is being drawn waits for its next turn.
+        while running.count < 3, let at = missing.lastIndex(where: { !running.contains($0.id) }) {
+            let page = missing.remove(at: at)
+            running.insert(page.id)
+            let library = library
+            Task(priority: .utility) {
+                let picture = await PagePainter.picture(of: page, pixels: Self.pixels, from: library)
+                running.remove(page.id)
+                if let picture { kept[page.id] = (page, picture); arrivals += 1; arrived() }
+                next()
+            }
+        }
+    }
+
+    /// The printed sheet without its bleed.
+    private nonisolated static func sheet(_ cover: Cover, pages: Int, _ library: PhotoLibrary) async -> IOSurface? {
+        let size = CoverSheet(pages: pages, cover.format), area = size.trimmed, k = 1100 / area.height, items = cover.items(on: size)
+        var photos: [String: CGImage] = [:]
+        for case .photo(let placed) in items {
+            let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.focus)
+            photos[placed.id] = try? await library.image(placed.id, pixels: Int(max(whole.width, whole.height) * k))
+        }
+        return drawnSurface(Int((area.width * k).rounded()), 1100, opaque: true) { context in
+            context.interpolationQuality = .high
+            context.scaleBy(x: k * PageText.mmPerPoint, y: k * PageText.mmPerPoint)
+            func box(_ s: Slot) -> CGRect { let u = 1 / PageText.mmPerPoint; return CGRect(x: (s.x - area.x) * u, y: (area.height - s.y + area.y - s.height) * u, width: s.width * u, height: s.height * u) }
+            for item in items {
+                switch item {
+                case .paper(let slot): context.setFillColor(.ink(cover.look.paper)); context.fill(box(slot))
+                case .photo(let placed):
+                    guard let image = photos[placed.id] else { continue }
+                    context.saveGState(); context.clip(to: box(placed.slot))
+                    context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.focus)))
+                    context.restoreGState()
+                case .text(let string, let font, let points, let slot, let turned): PageText.draw(string, font: font, size: points, ink: cover.look.ink, in: box(slot), turned: turned, context)
+                }
+            }
+        }
+    }
+}
+
+/// Pages at full size as textures, put together from the very pictures the stage shows, so that nobody can tell which of the two
+/// is on top. Only a few are kept; a page whose photos have not arrived shows its small picture.
+@MainActor final class PageTextures {
+    enum Source: Equatable { case page(Page), cover(Cover, pages: Int) }
+    private final class Entry {
+        let source: Source, page: PageSpot, photos: [PhotoSpot], width, height: Int
+        var texture: MTLTexture?, made: [ObjectIdentifier] = [], used = 0
+        init(_ source: Source, _ page: PageSpot, _ photos: [PhotoSpot], _ width: Int, _ height: Int) { self.source = source; self.page = page; self.photos = photos; self.width = width; self.height = height }
+    }
+    private var kept: [UUID: Entry] = [:], wrapped: [ObjectIdentifier: (surface: IOSurface, texture: MTLTexture)] = [:], clock = 0
+    private static let most = 8
+    let kit: TurnerKit
+    /// White paper.
+    let blank: MTLTexture
+    init(_ kit: TurnerKit) {
+        self.kit = kit
+        blank = kit.device.makeTexture(descriptor: .texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1, height: 1, mipmapped: false))!
+        blank.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt8](repeating: 255, count: 4), bytesPerRow: 4)
+    }
+
+    func forget() { kept = [:]; wrapped = [:] }
+    /// Once a frame.
+    func tick() {
+        clock += 1
+        if kept.count > Self.most { for id in kept.sorted(by: { $0.value.used < $1.value.used }).prefix(kept.count - Self.most).map(\.key) where kept[id]!.used < clock - 1 { kept[id] = nil } }
+    }
+
+    /// A picture somebody else has drawn.
+    func wrap(_ surface: IOSurface) -> MTLTexture? {
+        let id = ObjectIdentifier(surface)
+        if let known = wrapped[id] { return known.texture }
+        guard let texture = texture(of: surface) else { return nil }
+        if wrapped.count > 24 { wrapped = [:] }
+        wrapped[id] = (surface, texture)
+        return texture
+    }
+    private func texture(of surface: IOSurface) -> MTLTexture? {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: surface.width, height: surface.height, mipmapped: false)
+        d.usage = .shaderRead
+        return kit.device.makeTexture(descriptor: d, iosurface: surface, plane: 0)
+    }
+
+    /// The page as the stage shows it at this size, or nil while a photo has not even a small picture.
+    func full(_ id: UUID, _ source: Source, width: Int, height: Int, scale: Double, stage: Stage, _ work: MTLCommandBuffer, spots: () -> (page: PageSpot, photos: [PhotoSpot])) -> MTLTexture? {
+        let entry: Entry
+        if let known = kept[id], known.width == width, known.height == height, known.source == source { entry = known } else {
+            let new = spots()
+            entry = Entry(source, new.page, new.photos, width, height)
+            entry.texture = kept[id].flatMap { $0.width == width && $0.height == height ? $0.texture : nil }
+            kept[id] = entry
+        }
+        entry.used = clock
+        // The same choice as in `StageView.draw`.
+        var pictures: [Pictures.Picture] = []
+        for spot in entry.photos {
+            let r = spot.place.rect, aspect = spot.photo.aspect, across = max(r.width, r.height * aspect) * max(spot.crop.zoom, 1)
+            guard let best = stage.pictures.best(spot.photo.id, Pictures.size(for: max(across, across / aspect) * scale)) else { return nil }
+            pictures.append(best)
+        }
+        let page = entry.page, k = page.place.rect.width / page.width
+        let area = PagePainter.area(of: page.words)
+        let words = area.flatMap { stage.view.painter.picture(of: .words(page.words, paper: page.paper, ink: page.ink, area: $0), scale: k * scale) }
+        let made = pictures.map { ObjectIdentifier($0.surface) } + (words.map { [ObjectIdentifier($0)] } ?? [])
+        if let texture = entry.texture, made == entry.made { return texture }
+
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: true)
+        d.usage = [.renderTarget, .shaderRead]; d.storageMode = .private
+        guard let texture = entry.texture ?? kit.device.makeTexture(descriptor: d) else { return nil }
+        entry.texture = texture; entry.made = made
+        let pass = MTLRenderPassDescriptor(), paper = Self.onScreen(page.paper)
+        pass.colorAttachments[0].texture = texture; pass.colorAttachments[0].loadAction = .clear; pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: Double(paper.x), green: Double(paper.y), blue: Double(paper.z), alpha: 1)
+        guard let draw = work.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        draw.setRenderPipelineState(kit.picture)
+        func put(_ surface: IOSurface, _ rect: CGRect, _ part: CGRect, isPhoto: Bool) {
+            guard let source = self.texture(of: surface) else { return }
+            var p = TurnerKit.Picture(rect: SIMD4(Float(rect.minX * scale), Float(rect.minY * scale), Float(rect.maxX * scale), Float(rect.maxY * scale)),
+                                      part: SIMD4(Float(part.minX), Float(part.minY), Float(part.width), Float(part.height)), size: SIMD4(Float(width), Float(height), 1, isPhoto ? 1 : 0))
+            draw.setVertexBytes(&p, length: MemoryLayout<TurnerKit.Picture>.stride, index: 1); draw.setFragmentBytes(&p, length: MemoryLayout<TurnerKit.Picture>.stride, index: 1)
+            draw.setFragmentTexture(source, index: 0)
+            draw.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        }
+        for (spot, picture) in zip(entry.photos, pictures) {
+            let r = spot.place.rect
+            if r.width > 0, r.height > 0 { put(picture.surface, r, Crop(x: spot.crop.x, y: spot.crop.y, zoom: max(spot.crop.zoom, 1)).part(of: spot.photo.aspect, in: r.size), isPhoto: true) }
+        }
+        if let words, let area { put(words, CGRect(x: area.x * k, y: area.y * k, width: area.width * k, height: area.height * k), CGRect(x: 0, y: 0, width: 1, height: 1), isPhoto: false) }
+        draw.endEncoding()
+        if let blit = work.makeBlitCommandEncoder() { blit.generateMipmaps(for: texture); blit.endEncoding() }
+        return texture
+    }
+
+    /// In the screen's colours, as everything the turner draws.
+    static func onScreen(_ ink: Look.Ink) -> SIMD4<Float> {
+        let c = CGColor.ink(ink).converted(to: CGColorSpace(name: CGColorSpace.displayP3)!, intent: .defaultIntent, options: nil)?.components ?? [1, 1, 1, 1]
+        return SIMD4(Float(c[0]), Float(c[1]), Float(c[2]), 1)
+    }
+}
+
+/// The colours of two pages boiled down to twelve by eight spots.
+func wash(_ left: IOSurface?, _ right: IOSurface?, paper: SIMD4<Float>, part: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) -> [SIMD4<Float>] {
+    var spots = [SIMD4<Float>](repeating: paper, count: 96)
+    let isOne = left === right
+    for (side, surface) in [left, right].enumerated() {
+        guard let surface else { continue }
+        surface.lock(options: .readOnly, seed: nil)
+        defer { surface.unlock(options: .readOnly, seed: nil) }
+        let bytes = surface.baseAddress.assumingMemoryBound(to: UInt8.self), row = surface.bytesPerRow, columns = isOne ? 12 : 6
+        for y in 0..<8 { for x in 0..<columns {
+            var sum = SIMD4<Float>()
+            for j in 0..<8 { for i in 0..<8 {
+                let u = part.minX + part.width * (Double(x) + (Double(i) + 0.5) / 8) / Double(columns), v = part.minY + part.height * (Double(y) + (Double(j) + 0.5) / 8) / 8
+                let p = bytes + min(Int(v * Double(surface.height)), surface.height - 1) * row + min(Int(u * Double(surface.width)), surface.width - 1) * 4
+                sum += SIMD4(Float(p[2]), Float(p[1]), Float(p[0]), 255)
+            } }
+            spots[y * 12 + (isOne ? 0 : side * 6) + x] = sum / (64 * 255)
+        } }
+        if isOne { break }
+    }
+    for _ in 0..<2 {  // soft enough that no single photo can be made out
+        let before = spots
+        for y in 0..<8 { for x in 0..<12 {
+            var sum = SIMD4<Float>(), count: Float = 0
+            for j in max(y - 1, 0)...min(y + 1, 7) { for i in max(x - 1, 0)...min(x + 1, 11) { sum += before[j * 12 + i]; count += 1 } }
+            spots[y * 12 + x] = sum / count
+        } }
+    }
+    return spots
+}
