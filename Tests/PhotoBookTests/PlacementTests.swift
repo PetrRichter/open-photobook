@@ -176,6 +176,13 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         #expect((1.5...3).contains(show.end))
     }
 
+    @Test func manyMonthsFillLikeAWave() throws {
+        let one = try #require(FillShow(1, [.placed(Photo(id: "a", width: 4000, height: 3000, date: .now), page: UUID())], isAgain: false))
+        var shows = Array(repeating: one, count: 14), seconds = 0.0, most = 0
+        while !shows.isEmpty, seconds < 60 { _ = FillShow.move(&shows, 1 / 60); seconds += 1 / 60; most = max(most, shows.filter { $0.time > 0 }.count) }
+        #expect(seconds < 14 * 0.45 + one.end && most > 1)
+    }
+
     // MARK: Make pages
 
     /// Beside the month's name, never on its photos.

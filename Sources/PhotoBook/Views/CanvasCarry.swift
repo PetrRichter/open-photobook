@@ -101,8 +101,7 @@ extension CanvasPlacement {
     func play(_ dt: Double, stage: Stage) -> Bool {
         if dt == 0 { bookChanged(stage); return false }
         if !fills.isEmpty {
-            if fills[0].move(dt) { stage.redraw(springing: true) }
-            if fills[0].time > fills[0].end { fills.removeFirst(); stage.redraw(springing: true) }
+            if FillShow.move(&fills, dt) { stage.redraw(springing: true) }
         }
         if let carried, let push = Drag.push(at: carried.point, stage.size, .canvas) {
             stage.camera.x += push.width * dt / stage.camera.zoom; stage.camera.y += push.height * dt / stage.camera.zoom

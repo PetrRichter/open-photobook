@@ -64,13 +64,12 @@ private struct InRows: PageLayouter {
         stage.fly(to: .all); await run.settle()
 
         // Two in line: one ended early, the other seen in another view.
-        model.fill(8); model.fill(2)
+        model.fill(8)
         await run.until("August begins to show", within: 30) { canvas.fills.first?.month == 8 }; await run.wait(0.7)
         let held = model.year
         run.click(CGPoint(x: 5, y: stage.size.height / 2)); await run.wait(0.05)
-        // February may already be on: pages are worked out in no time.
-        print("still showing:", canvas.fills.map(\.month), "changed:", model.year.numbers.filter { model.year.month($0) != held.month($0) })
-        run.expect("a click ends the show and changes nothing", !canvas.fills.contains { $0.month == 8 } && stage.scene.pages.allSatisfy { $0.month == 2 || $0.place.opacity == 1 } && model.year.month(8) == held.month(8) && stage.isHome)
+        run.expect("a click ends the show and changes nothing", canvas.fills.isEmpty && stage.scene.pages.allSatisfy { $0.place.opacity == 1 } && model.year == held && stage.isHome)
+        model.fill(2)
         await run.until("the next month gets its own show", within: 30) { canvas.fills.first?.month == 2 }
         await run.wait(0.5); stage.show(.flow); await run.wait(0.3)
         run.expect("another view shows the finished month", stage.scene.pages.contains { $0.month == 2 } && canvas.fills.isEmpty)

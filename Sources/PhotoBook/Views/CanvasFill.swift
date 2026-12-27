@@ -52,6 +52,18 @@ struct FillShow {
         return moments.contains { $0 > before && $0 <= time } || before == 0
     }
 
+    /// Several months run through the wall like a wave: each begins shortly after the one before it.
+    static func move(_ shows: inout [FillShow], _ dt: Double) -> Bool {
+        var isNew = false, before = Double.infinity
+        for i in shows.indices where before >= 0.4 {
+            before = shows[i].time
+            isNew = shows[i].move(dt) || isNew
+        }
+        let count = shows.count
+        shows.removeAll { $0.time > $0.end }
+        return isNew || shows.count < count
+    }
+
     /// The scene as it is now, instead of `flat`, which shows the finished month.
     @MainActor func lay(over scene: inout StageScene, _ flat: CanvasPlacement.Flat, _ block: CanvasPlacement.Block) {
         for i in scene.pages.indices where scene.pages[i].month == month && time < pages[scene.pages[i].id] ?? last {
@@ -107,13 +119,14 @@ extension CanvasPlacement {
     }
 
     func skip(_ hit: Hit?, stage: Stage) -> Bool {
-        guard let month = fills.first?.month else { return false }
-        fills.removeFirst()
+        if fills.isEmpty { return false }
+        let months = Set(fills.map(\.month))
+        fills = []
         stage.redraw(springing: true)
         return switch hit {
-        case .page(let page): page.month == month
-        case .photo(let photo): switch photo.home { case .loose(let its): its == month; case .page(let page): stage.page(page)?.month == month; case .cover: false }
-        case .label(let label): label.goal == .month(month)
+        case .page(let page): page.month.map(months.contains) ?? false
+        case .photo(let photo): switch photo.home { case .loose(let its): months.contains(its); case .page(let page): stage.page(page)?.month.map(months.contains) ?? false; case .cover: false }
+        case .label(let label): months.contains { label.goal == .month($0) }
         case nil: true
         }
     }
