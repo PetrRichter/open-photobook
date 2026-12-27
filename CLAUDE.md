@@ -16,7 +16,7 @@ Swift + SwiftUI, built with SwiftPM from the command line. There is no Xcode pro
   holds the moments, `PB_PICTURES=1` saves pictures to `.build/show`. Something new worth seeing gets its moment there.
 - `PB_DEMO=<sample year> ./check.sh Pictures` fills a year and takes the pictures of all views, light and dark, for the README.
   `PB_COVER` (part of a file name) picks the cover photo, `PB_SPREAD` the open double page of July.
-- `Brand/` holds the icon and the word. `Brand/make-icon.sh` draws `icon.html` into `AppIcon.icns`; only needed after a change there.
+- `Brand/` holds the icon and the word. `bloom.js` draws the icon, `Brand/make-icon.sh` turns it into `AppIcon.icns`; only needed after a change there.
 - **Never start a program built here by hand.** Only the check build (`-DCHECKS`, `make-app.sh check`) knows demo photos and
   refuses to start without `PB_DEMO` and `PB_BOOKS`; the release app always opens the real books.
 
