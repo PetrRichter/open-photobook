@@ -1,7 +1,7 @@
 import BookCore
 import SwiftUI
 
-/// What the new book's sheet holds, and the questions before a book is renamed or deleted.
+/// What the new book's sheet holds, and the questions before a book is renamed, deleted or replaced.
 @MainActor @Observable final class BookShelf {
     enum Kind: String, CaseIterable { case albums = "Albums", dates = "Dates" }
     private let model: BookModel
@@ -92,6 +92,44 @@ import SwiftUI
     func rename() { model.edit { $0.rename(to: self.newName); return [] } }
     func delete() { stage.change { await self.model.delete() } }
     func bringBack() { if let number = model.bringBack() { stage.changeYear(number) } }
+
+    // MARK: Books from another copy of the app
+
+    /// Found in the chosen folder, while the app asks about those that are here too, but differ.
+    private(set) var found: [OtherBook] = []
+    var isReplacing = false
+    var differing: String { found.filter { $0.state == .differs }.map { "“\($0.name)”" }.formatted() }
+
+    func bringIn() {
+        guard model.canChange, let folder = askForFolder() else { return }
+        found = model.books(in: folder)
+        if found.isEmpty { model.problem = "There are no books of Open Photobook in this folder. They lie in a folder called PhotoBook." }
+        else if found.allSatisfy({ $0.state == .same }) { model.problem = "These books are all here already." }
+        else if found.contains(where: { $0.state == .differs }) { isReplacing = true }
+        else { bringIn(replacing: false) }
+    }
+    func bringIn(replacing: Bool) {
+        let chosen = found.filter { $0.state == .new || replacing && $0.state == .differs }
+        found = []
+        if chosen.isEmpty { return }
+        stage.change { if let number = self.model.bring(chosen) { await self.model.open(number) } }
+    }
+
+    #if CHECKS
+    /// A check never opens a dialog: it says here which folder a person would choose.
+    @ObservationIgnored var folder: URL?
+    private func askForFolder() -> URL? { folder }
+    #else
+    private func askForFolder() -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false; panel.canChooseDirectories = true
+        panel.message = "Choose the folder with your books. The books stay there; Open Photobook copies them."
+        panel.prompt = "Bring In"
+        // In the sandbox the usual folders are the app's own, and the books of a self-built app lie in the real ones.
+        if let home = getpwuid(getuid())?.pointee.pw_dir { panel.directoryURL = URL(filePath: String(cString: home)).appending(path: "Library/Application Support/PhotoBook") }
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+    #endif
 }
 
 /// The years, the other books, and what can be done with them.
@@ -105,6 +143,7 @@ struct ShelfMenu: View {
         ForEach(model.books) { choice($0.name, $0.number) }
         Divider()
         Button("New Book…") { shelf.open() }
+        Button("Bring In Books…") { shelf.bringIn() }
         if let own = model.year.own {
             Button("Rename “\(own.name)”…") { shelf.newName = own.name; shelf.isRenaming = true }
             Button("Delete “\(own.name)”…") { shelf.isDeleting = true }.disabled(!model.canDelete)
@@ -128,6 +167,11 @@ extension View {
             Button("Delete", role: .destructive) { shelf.delete() }
             Button("Cancel", role: .cancel) {}
         } message: { Text("The book goes to the Trash. Until you quit the app you can bring it back from the book menu. Your photos stay where they are.") }
+        .alert("Replace What You Have Here?", isPresented: $shelf.isReplacing) {
+            Button("Replace", role: .destructive) { shelf.bringIn(replacing: true) }
+            Button("Keep Mine") { shelf.bringIn(replacing: false) }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("\(shelf.differing) here and in the folder are not the same. If you replace yours, it goes to the Trash. All other books are brought in either way.") }
     }
 }
 

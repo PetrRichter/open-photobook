@@ -14,9 +14,9 @@ if [ -z "$BUILT" ]; then
 fi
 [ -n "$KEEP" ] || rm -rf "$BOOKS"
 rm -rf "$SHOTS"; mkdir -p "$BOOKS" "$SHOTS"
-# The tools and the trips have too much to show for one window, so they open three, one after the other.
+# The tools and the trips have too much to show for one window, so they open several, one after the other.
 PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Canvas Flow Cover}
-[ "$NAME" != Trips ] || PARTS=${PART:-Albums Dates Year}
+[ "$NAME" != Trips ] || PARTS=${PART:-Albums Dates Year Others}
 CODE=0
 for P in $PARTS; do
   PB_DEMO="$DEMO" PB_BOOKS="$BOOKS" PB_SHOTS="$SHOTS" PB_ONLY="$NAME" PB_PART="$P" ".build/Open Photobook Check.app/Contents/MacOS/PhotoBook" 2>&1 &

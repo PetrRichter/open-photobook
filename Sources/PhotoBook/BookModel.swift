@@ -193,6 +193,28 @@ import SwiftUI
         return own.number
     }
 
+    /// Years and books that another copy of the app has saved in a folder.
+    func books(in folder: URL) -> [OtherBook] { save(); return store.books(in: folder) }
+    /// Copies them here; what they replace goes to the Trash. Returns the number of one to open.
+    func bring(_ found: [OtherBook]) -> Int? {
+        guard canChange else { return nil }
+        var here: [Int] = []
+        for book in found {
+            do { try store.bring(book); here.append(book.number) }
+            catch { problem = "“\(book.name)” could not be brought in. What you have here is as before. (\(error.localizedDescription))" }
+        }
+        // What was known of a replaced book, in memory or to bring back, is out of date.
+        for number in here { opened[number] = nil }
+        deleted.removeAll { here.contains($0.book.year.year) }
+        books = store.ownBooks().books
+        years = Set(years ?? []).union(here.filter { !OwnBook.numbers.contains($0) }).sorted(by: >)
+        guard here.contains(year.year) else { return here.first }
+        history = YearHistory(); unsaved = []
+        year = store.load(year: year.year, own: books.first { $0.number == year.year })
+        arrange(Set(year.pages.filter(\.needsLayout).map(\.id)))
+        return year.year
+    }
+
     // MARK: Editing
 
     /// The only way to change the book. Returns, from `change`, the pages that need a new layout. Typing in one `field` is one undo step.

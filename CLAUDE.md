@@ -12,7 +12,7 @@ Swift + SwiftUI, built with SwiftPM from the command line. There is no Xcode pro
 - `./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro>` checks the real window without a person: demo photos from
   `../demo-12` (or `PB_DEMO`), books in `.build/check-books/<Name>`, pictures and frame times in `.build/shots/<Name>`.
   It opens a window for at most 90 s. `KEEP=1` keeps the books of the last run, which skips the filling.
-  Tools and Trips open three windows in turn; `PART=Canvas|Flow|Cover` or `PART=Albums|Dates|Year` picks one.
+  Tools and Trips open several windows in turn; `PART=Canvas|Flow|Cover` or `PART=Albums|Dates|Year|Others` picks one.
   Intro plays someone's first time; run it with few photos, a full year and an empty folder as `PB_DEMO`. Every other check starts with the intro seen.
   Add a check in `Checks/<Name>Check.swift`; `CheckRun` has the hands (click, drag, keys, scroll), `frames` and `shot`.
 - `./show.command` (or a double-click) plays the best moments for someone watching, then leaves the window to them; `Checks/Showcase.swift`
@@ -28,7 +28,7 @@ Swift + SwiftUI, built with SwiftPM from the command line. There is no Xcode pro
 - The Apple Photos library is read only. Nothing may change it.
 - A photo is on one page or in the tray (`aside`), never in two places. Every edit in `YearBook.swift` and `Model.swift` keeps that true.
 - `BookModel.opened` holds only the *other* years and books. The open one lives in `year`; an old copy of it must never win, and a
-  deleted book must leave `opened`, or the next save writes its files again.
+  deleted or replaced book must leave `opened`, or the next save writes its files again.
 - A trip or any other book is a `YearBook` with `own`: its number (10,000 and up) stands where a year has its year, its chapters 1...n where
   a year has months. Ask `year.numbers`, `name(_:)` and `title`; never write `1...12` or a month's name in a view.
 - `TreeLayouter` works out automatic pages and is our own work. Never read or copy the code of other layout programs for it (the AGPL

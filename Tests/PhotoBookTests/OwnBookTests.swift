@@ -47,6 +47,26 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
 }
 
 @MainActor @Suite(.serialized) struct OwnBooksInTheApp {
+    @Test func booksFromAnotherFolderAppearAtOnce() async throws {
+        let desk = await Desk(), model = desk.model, other = await Desk(), trip = await other.makeTrip()
+        other.model.edit { $0.cover.subtitle = "Theirs"; return [] }
+        await other.model.open(2025); other.model.edit { $0.cover.title = "Their year"; return [] }
+        try other.store.save(Cover(year: 2019, months: []))
+        model.edit { $0.cover.title = "Mine"; return [] }
+
+        let found = model.books(in: other.folder)
+        #expect(found.map(\.name) == ["2025", "2019", "Trip"] && found.map(\.state) == [.differs, .new, .new])
+        #expect(model.bring(found.filter { $0.state == .new }) == 2019)
+        #expect(model.year.cover.title == "Mine" && model.canUndo && model.years == [2025, 2023, 2019] && model.books.map(\.number) == [trip])
+        #expect(model.bring(found.filter { $0.state == .differs }) == 2025)
+        #expect(model.year.cover.title == "Their year" && !model.canUndo, "the open book is the new one, and undo knows nothing of the old")
+        #expect(model.loose[7]?.count == 4)
+        model.edit { $0.cover.subtitle = "Now"; return [] }
+        #expect(desk.store.load(year: 2025).cover.title == "Their year", "an old copy never wins")
+        await model.open(trip)
+        #expect(model.year.cover.subtitle == "Theirs" && model.loose[1]?.count == 3)
+    }
+
     @Test func aYearWithoutMonthFoldersComesFromTheLibrary() async {
         let desk = await Desk(), model = desk.model
         #expect(model.years == [2025, 2023])

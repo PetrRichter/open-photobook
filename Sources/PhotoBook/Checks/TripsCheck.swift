@@ -3,7 +3,7 @@ import AppKit
 import BookCore
 
 /// Run with ./check.sh Trips: a book of two albums made in the sheet, in all four views; books by dates with 14 chapters and with one; a year
-/// from the library by date; changing between them, renaming, deleting and bringing back. Three windows: PART=Albums|Dates|Year picks one.
+/// from the library by date; changing between them, renaming, deleting and bringing back. books from another folder. Four windows: PART=Albums|Dates|Year|Others picks one.
 @MainActor func tripsCheck(_ run: CheckRun) async {
     let part = ProcessInfo.processInfo.environment["PB_PART"]
     let model = run.model, stage = run.stage, shelf = stage.shelf
@@ -94,6 +94,29 @@ import BookCore
         shelf.open(); shelf.from = day(7, 18); shelf.to = day(7, 18); await run.wait(0.1)
         await run.until("the day is counted") { shelf.canMake }
         shelf.make(); await opened("18 July 2025"); run.shot("09-one-chapter-empty"); await fillAll(within: 15); await views("10-one-chapter")
+    }
+    if part == "Others" {
+        // Another copy of the app with the same year, one more year and a book.
+        let books = URL(filePath: ProcessInfo.processInfo.environment["PB_BOOKS"]!), other = BookStore(folder: books.appending(path: "Other/PhotoBook"))
+        var theirs = year; theirs.cover.title = "From the Other App"
+        var parts: Set<YearPart> = [.cover]; try? other.save(theirs, &parts)
+        let own = OwnBook(number: 23_456, name: "Lake Days", chapters: [OwnBook.Chapter(name: "July", album: nil, from: day(7, 1), to: day(7, 24))])
+        try? other.save(own); try? other.save(Cover(year: 2019, months: []))
+        model.edit { $0.cover.title = "Made Here"; return [] }; await run.settle()
+
+        shelf.folder = books.appending(path: "Nothing"); shelf.bringIn()
+        run.expect("an empty folder is explained", model.problem?.contains("no books") == true); model.problem = nil; await run.wait(0.5)
+        shelf.folder = books.appending(path: "Other"); shelf.bringIn(); await run.wait(0.8)
+        run.expect("it asks about the year only", shelf.isReplacing && shelf.differing == "“2025”")
+        shelf.isReplacing = false; await run.wait(0.4); shelf.bringIn(replacing: false); await opened("2019")
+        run.expect("the new ones are here", model.years == [2025, 2024, 2019] && model.books.contains(own))
+        stage.changeYear(2025); await opened("2025")
+        run.expect("mine was kept", model.year.cover.title == "Made Here" && model.canUndo)
+        shelf.bringIn(); await run.wait(0.8); shelf.isReplacing = false; await run.wait(0.4); shelf.bringIn(replacing: true)
+        await run.until("theirs is on the stage") { model.year.cover.title == "From the Other App" }; await run.settle(); fits("theirs"); run.shot("15-brought-in")
+        run.expect("undo knows nothing of the old one", !model.canUndo)
+        shelf.bringIn(); run.expect("a second time there is nothing to do", model.problem?.contains("already") == true); model.problem = nil; await run.wait(0.5)
+        stage.changeYear(own.number); await opened("Lake Days"); run.expect("the book has its photos", !model.loose.isEmpty); run.shot("16-lake-days")
     }
     if part == "Year" {
         // A year without folders.

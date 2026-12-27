@@ -50,7 +50,10 @@ struct BookCommands: Commands {
     let model: BookModel, stage: Stage
 
     var body: some Commands {
-        CommandGroup(replacing: .newItem) { Button("New Book…") { stage.shelf.open() }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil) }
+        CommandGroup(replacing: .newItem) {
+            Button("New Book…") { stage.shelf.open() }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil)
+            Button("Bring In Books…") { stage.shelf.bringIn() }.disabled(!model.canChange || model.years == nil || stage.intro.scene != nil)
+        }
         CommandGroup(replacing: .saveItem) {
             Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(model.year.pages.isEmpty && model.year.unreadable.isEmpty)
             Button("Save for Printing…") { stage.desk.save() }.keyboardShortcut("p").disabled(!model.canExport)

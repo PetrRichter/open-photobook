@@ -151,3 +151,86 @@ private func open(_ own: OwnBook) -> YearBook { YearBook(cover: Cover(year: own.
         #expect(files() == before)
     }
 }
+
+@Suite struct BooksFromAnotherFolder {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    private var trash: URL { root.appending(path: "Trash") }
+    private var here: BookStore {
+        BookStore(folder: root.appending(path: "here")) { [trash] in
+            try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: $0, to: trash.appending(path: $0.lastPathComponent))
+        }
+    }
+    private var there: BookStore { BookStore(folder: root.appending(path: "there")) { _ in Issue.record("the other folder must stay as it is") } }
+    /// Every file with what is in it.
+    private func files(_ folder: URL) -> [String: Data] {
+        let names = FileManager.default.enumerator(atPath: folder.path)?.allObjects as? [String] ?? []
+        return Dictionary(uniqueKeysWithValues: names.compactMap { name in (try? Data(contentsOf: folder.appending(path: name))).map { (name, $0) } })
+    }
+    private func month(_ year: Int, _ month: Int, _ photo: String) -> MonthBook {
+        var book = MonthBook(year: year, month: month); book.pages = [Page(photos: [shot(photo, day(2025, 7, 14))])]; return book
+    }
+
+    @Test func yearsAndBooksComeOverWhole() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let own = trip(2)
+        try there.save(month(2025, 7, "a")); try there.savePrevious(month(2025, 7, "old")); try there.save(Cover(year: 2025, months: []))
+        try there.save(month(2024, 1, "b"))
+        try there.save(own); try there.save(month(own.number, 1, "c"))
+        try Data("mine".utf8).write(to: there.folder.appending(path: "notes.txt"))
+        try here.save(month(2023, 3, "z"))
+        let before = files(there.folder), found = here.books(in: there.folder)
+        #expect(found.map(\.name) == ["2025", "2024", "Trip"] && found.allSatisfy { $0.state == .new })
+        for book in found { try here.bring(book) }
+        #expect(files(there.folder) == before, "the other folder is only read")
+        var expected = before; expected["notes.txt"] = nil
+        #expect(files(here.folder).filter { $0.key != "2023-03.json" } == expected)
+        #expect(here.load(year: 2023).pages.count == there.load(year: 2024).pages.count && here.ownBooks().books == [own])
+        #expect(here.books(in: there.folder).allSatisfy { $0.state == .same })
+        #expect(!FileManager.default.fileExists(atPath: trash.path))
+    }
+
+    @Test func whatIsHereIsNeverLost() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try there.save(month(2025, 7, "theirs"))
+        try here.save(month(2025, 7, "mine")); try here.save(month(2025, 8, "mine too")); try here.save(month(2024, 1, "other"))
+        let mine = files(here.folder), found = here.books(in: there.folder)
+        #expect(found.map(\.state) == [.differs])
+        try here.bring(found[0])
+        #expect(here.load(year: 2025).pages.flatMap(\.placed).map(\.id) == ["theirs"], "August belonged to the book that was replaced")
+        #expect(here.load(year: 2024).pages.flatMap(\.placed).map(\.id) == ["other"])
+        let gone = files(trash)
+        #expect(Set(gone.values) == Set(mine.filter { $0.key.hasPrefix("2025") }.values) && gone.count == 2)
+    }
+
+    @Test func withoutATrashNothingChanges() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try there.save(month(2025, 7, "theirs")); try here.save(month(2025, 7, "mine"))
+        let mine = files(here.folder), stuck = BookStore(folder: here.folder) { _ in throw LayoutError("no Trash here") }
+        #expect(throws: (any Error).self) { try stuck.bring(stuck.books(in: there.folder)[0]) }
+        #expect(files(here.folder) == mine)
+    }
+
+    @Test func emptyMonthsAreNoBook() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try there.save(MonthBook(year: 2022, month: 2)); try there.save(month(2025, 7, "theirs")); try here.save(MonthBook(year: 2025, month: 7))
+        let found = here.books(in: there.folder)
+        #expect(found.map(\.name) == ["2025"] && found[0].state == .new, "an undone month is not worth a question")
+        try here.bring(found[0])
+        #expect(here.load(year: 2025).pages.count == there.load(year: 2025).pages.count)
+    }
+
+    @Test func aFolderCanBeWrong() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try there.save(month(2025, 7, "a"))
+        try Data("{broken".utf8).write(to: there.folder.appending(path: "2025-08.json"))
+        #expect(here.books(in: root.appending(path: "nothing")).isEmpty)
+        #expect(there.books(in: there.folder).allSatisfy { $0.state == .same }, "one's own folder")
+        let around = root.appending(path: "Application Support"); try FileManager.default.createDirectory(at: around, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: there.folder, to: around.appending(path: "PhotoBook"))
+        let found = here.books(in: around)
+        #expect(found.map(\.name) == ["2025"], "the folder around it will do")
+        try here.bring(found[0])
+        #expect(here.load(year: 2025).unreadable == [.month(8)], "a file that cannot be read comes along as it is")
+    }
+}

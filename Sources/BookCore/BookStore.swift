@@ -4,12 +4,12 @@ import Foundation
 public struct BookStore: Sendable {
     public let folder: URL
     /// Puts a deleted book into the Trash.
-    private let discard: @Sendable (URL) throws -> Void
+    let discard: @Sendable (URL) throws -> Void
     public init(folder: URL, discard: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
         self.folder = folder; self.discard = discard
     }
 
-    private func home(_ year: Int) -> URL { OwnBook.numbers.contains(year) ? folder.appending(path: "Book \(year)") : folder }
+    func home(_ year: Int) -> URL { OwnBook.numbers.contains(year) ? folder.appending(path: "Book \(year)") : folder }
     private func file(_ year: Int, _ month: Int) -> URL { home(year).appending(path: String(format: "%04d-%02d.json", year, month)) }
 
     public func save(_ book: MonthBook) throws {
