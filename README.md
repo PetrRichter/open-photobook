@@ -1,8 +1,6 @@
 <p align="center"><img src="Brand/icon.png" width="128" alt=""></p>
 <h1 align="center">Open Photobook</h1>
-<p align="center">Turns the photos on your Mac into a real printed book.<br>Free, open source, and your photos never leave your Mac.</p>
-
-<!-- Pictures and a video of the app go here once it is decided which photos may be shown. -->
+<p align="center">Turns the photos on your Mac into a real printed book.<br>Free to use, with all its code here, and your photos never leave your Mac.</p>
 
 ## What it does
 
@@ -53,6 +51,15 @@ PB_DEMO=~/sample-year ./check.sh Flow
 
 Some checks expect full months, about 40 photos and more. How the app is built and what to watch out for is in [CLAUDE.md](CLAUDE.md),
 written for people and for coding agents alike. What was found out about printers is in [docs/research.md](docs/research.md).
+
+## Licence
+
+Free for everyone to use, change and share, at home and at work. **Nobody may sell it:** not the app, not a changed version, not a paid service
+built on it. The exact words are in [LICENSE](LICENSE): Apache License 2.0 with the Commons Clause. Because of that one limit it is not
+"open source" in the strict sense of the word.
+
+The project belongs to its owner, [PetrRichter](https://github.com/PetrRichter), who may also sell it or hand it on. If you send in a change, you
+keep your rights to it and allow the owner, and whoever owns the project later, to use it in any way, also in a paid version.
 
 ## Not connected with
 

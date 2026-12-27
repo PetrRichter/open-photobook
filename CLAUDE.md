@@ -29,7 +29,7 @@ Swift + SwiftUI, built with SwiftPM from the command line. There is no Xcode pro
 - A trip or any other book is a `YearBook` with `own`: its number (10,000 and up) stands where a year has its year, its chapters 1...n where
   a year has months. Ask `year.numbers`, `name(_:)` and `title`; never write `1...12` or a month's name in a view.
 - `TreeLayouter` works out automatic pages and is our own work. Never read or copy the code of other layout programs for it (the AGPL
-  one used before was removed so that the licence is free to choose). Its weights were tuned on some 500 pages: change one only
+  one used before was removed; ours is Apache-2.0 with the Commons Clause, see `LICENSE`). Its weights were tuned on some 500 pages: change one only
   after looking at many pages of 1 to 12 photos.
 - A page is either automatic (`TreeLayouter`, photos whole) or uses a `LayoutTemplate` (photos cropped to its cells).
   Positions go stale when photos, text, border or template change; `Page.needsLayout` decides that in one place.
