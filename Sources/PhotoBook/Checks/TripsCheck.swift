@@ -100,6 +100,12 @@ import BookCore
         stage.changeYear(2024); await opened("2024")
         run.expect("a month's photos come by date", model.loose.count > 10 && model.canFill(3)); run.shot("11-year-by-date")
         await run.frames("flying over a year of 2,400 photos") { stage.fly(to: .month(6)); await run.wait(1.2); stage.fly(to: .all); await run.settle() }
+        // In flight only the layers of the buttons move.
+        run.expect("the buttons stand at their months after a flight", model.loose.keys.allSatisfy { month in
+            guard let button = stage.view.frame(ofPin: "make \(month)"), let room = stage.rect(of: .own("month \(month)")) else { return false }
+            return abs(button.maxX - room.maxX) <= 1 && abs(button.midY - room.midY) <= 1
+        })
+        stage.fly(to: .month(6)); await run.wait(0.25); run.shot("11a-flying"); stage.fly(to: .all); await run.settle()
         model.fill(3); await run.until("March is filled", within: 25) { model.fills.isEmpty }; await run.settle(); run.shot("12-march-by-date")
         stage.show(.live); await run.settle(); run.shot("13-year-by-date-live")
         stage.show(.flow); await run.settle(); (stage.placement(for: .flow) as! FlowPlacement).morph(to: -1, stage: stage); await run.settle(); await run.wait(1); run.shot("14-year-by-date-flow")

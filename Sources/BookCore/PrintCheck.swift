@@ -131,7 +131,7 @@ extension YearBook {
             return done(.shorten)
         case .softPhoto(let id, let pageID):
             guard let photo = problem.photo, let page = page(pageID) else { return nil }
-            if let sharp = page.sharp(photo) { new.change(pageID) { $0 = sharp }; return done(.makeSmaller) }
+            if let sharp = page.sharp(photo, scale: cover.format.scale) { new.change(pageID) { $0 = sharp }; return done(.makeSmaller) }
             new.edit(monthOf: pageID) { $0.remove(id) }
             return done(.takeOff, [pageID])
         case .softCover(let side):
@@ -196,7 +196,8 @@ private extension Page {
 
     /// This page with the photo small enough to be sharp: zoomed in less, or else in a smaller place of the ready-made layout that crops
     /// the photos least, or with a wider border. No other photo gets soft by it. nil when nothing helps.
-    func sharp(_ photo: Photo) -> Page? {
+    /// `photo` is already as large as in print, the others are not: `scale` is for them.
+    func sharp(_ photo: Photo, scale: Double) -> Page? {
         guard let at = placed.firstIndex(where: { $0.id == photo.id }) else { return nil }
         var page = self, mine = placed[at]
         mine.photo = photo; mine = mine.zoomedOut
@@ -223,7 +224,7 @@ private extension Page {
                     var order = Array(repeating: at, count: slots.count)
                     for (photo, place) in zip(others, cells.filter { $0 != cell }) { order[place] = photo }
                     let seated = zip(order, slots).map { Placed(photo: placed[$0].photo, slot: $1, focus: placed[$0].focus) }
-                    if zip(order, seated).contains(where: { $0 != at && $1.isSoft && !placed[$0].isSoft }) { continue }
+                    if zip(order, seated).contains(where: { $0 != at && $1.dpi < 150 * scale && placed[$0].dpi >= 150 * scale }) { continue }
                     let cost = seated.reduce(0) { $0 + abs(log($1.photo.aspect * $1.slot.height / $1.slot.width)) }
                     if cost < best?.cost ?? .infinity { best = (template.id, order, slots, cost) }
                 }

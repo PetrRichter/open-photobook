@@ -605,7 +605,7 @@ import SwiftUI
         if veilShown > 0 || veil.opacity > 0 { veil.opacity = Float(veilShown); veil.frame = window }
         if collects { pictures.wish(wishes); sinceWish = 0 } else { sinceWish += 1 }
         sceneChanged = false; picturesChanged = false; textChanged = false
-        placePins()
+        placePins(flies: isMoved)
         return isMoving || sinceWish > 0
     }
 
@@ -656,7 +656,8 @@ import SwiftUI
         placePins()
     }
 
-    private func placePins() {
+    /// While the camera flies only the layers move: a new frame makes AppKit lay out the window, up to 6 ms each time.
+    private func placePins(flies: Bool = false) {
         guard let stage else { return }
         for i in pins.indices {
             let (pin, host, isSmall) = pins[i]
@@ -669,7 +670,7 @@ import SwiftUI
             case .above: CGPoint(x: r.midX - size.width / 2, y: r.minY - size.height - 10)
             case .below: CGPoint(x: r.midX - size.width / 2, y: r.maxY + 10)
             case .trailing: CGPoint(x: r.maxX + 12, y: r.midY - size.height / 2)
-            case .end: CGPoint(x: r.maxX - size.width, y: r.midY - size.height / 2)
+            case .end: CGPoint(x: max(r.maxX - size.width, r.minX - 8), y: r.midY - size.height / 2)
             case .inside: CGPoint(x: clamp(r.midX - size.width / 2, 12, bounds.width - size.width - 12), y: clamp(r.maxY - size.height - 10, 60, bounds.height - size.height - 76))
             }
             let frame = CGRect(origin: CGPoint(x: at.x.rounded(), y: at.y.rounded()), size: size)
@@ -680,7 +681,9 @@ import SwiftUI
                 #endif
                 continue
             }
-            if host.frame != frame { host.frame = frame }
+            let isFlying = flies && !host.isHidden && host.frame.size == size
+            host.layer?.setAffineTransform(isFlying ? CGAffineTransform(translationX: frame.minX - host.frame.minX, y: frame.minY - host.frame.minY) : .identity)
+            if !isFlying, host.frame != frame { host.frame = frame }
             if host.isHidden { host.isHidden = false }
         }
     }

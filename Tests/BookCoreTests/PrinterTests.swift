@@ -158,6 +158,36 @@ import Testing
         #expect(try await kinds(year(132, .saal19)) == [.tooManyPages(extra: 2)])
     }
 
+    @Test func choosingAPrinterDoesNotMakeTheCoverEdited() async throws {
+        var year = YearBook(cover: Cover(year: 2025))
+        let july = try await self.year(26, .ceweXL).months[0]
+        year.put(july)
+        year.cover.product = PrintProduct.ceweXL.id; year.cover.template = Self.template(26)
+        var january = MonthBook(year: 2025, month: 1)
+        january.pages = [Page(title: "Snow", photos: [photo("first")]), Page()]
+        year.put(january)
+        #expect(year.cover.front?.photo.id == "first" && year.cover.product == PrintProduct.ceweXL.id && year.cover.template == Self.template(26))
+    }
+
+    @Test func makingAPhotoSmallerMakesNoOtherSoftInALargerBook() async throws {
+        var checked = 0
+        for (w, n) in stride(from: 400, through: 1500, by: 20).flatMap({ w in [2, 3, 4].map { (w, $0) } }) {
+            var year = try await year(26, .ceweXL)
+            var page = year.months[0].pages[3]
+            page = Page(title: "Day", photos: [photo("soft", w: 700, h: 525), photo("b", w: w, h: w * 3 / 4), photo("c", w: 4000, h: 3000), photo("d", w: 3000, h: 4000)].prefix(n) + [])
+            page = try await PrintChecks.arranged(page)
+            year.months[0].pages[3] = page
+            func soft(_ year: YearBook) -> Set<String> { Set(PrintCheck.problems(in: year).compactMap { if case .softPhoto(let id, _) = $0.kind { id } else { nil } }) }
+            let before = soft(year)
+            guard let problem = PrintCheck.problems(in: year).first(where: { if case .softPhoto("soft", _) = $0.kind { true } else { false } }), let fixed = year.fixing(problem), fixed.fix == .makeSmaller else { continue }
+            checked += 1
+            #expect(soft(fixed.year).isSubset(of: before.subtracting(["soft"])), "\(n) photos, \(w)")
+        }
+        #expect(checked > 0)
+    }
+
+    @Test func aYearHasNoNameForChapterFifteen() { #expect(YearBook(cover: Cover(year: 2025)).name(15) == "" && YearBook(cover: Cover(year: 2025)).name(0) == "") }
+
     @Test func cewesSizesAreAskedForAgainWhenTheBookGetsLonger() async throws {
         var year = try await year(32, .ceweXL)
         year.cover.template = Self.template(32); #expect(kinds(year).isEmpty)

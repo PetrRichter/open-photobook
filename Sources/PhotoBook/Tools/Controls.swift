@@ -41,11 +41,12 @@ struct ToolsLayer: View {
         .onChange(of: model.year) { tools.follow() }
     }
 
-    /// In the margin beside the page, slim if the margin is; without a margin on the line of the view switch, beside it.
+    /// In the margin beside the page, slim if the margin is; without a margin on the line of the view switch, beside it, or above that
+    /// line in Live and Flow, whose own controls stand there.
     private func beside(_ page: PageSpot) -> some View {
         let rect = tools.onScreen(page.place.rect), size = stage.size, inside = PlacedBeside.inside(size), isLeft = page.side == .left
         let margin = isLeft ? rect.minX : size.width - rect.maxX, isUpright = margin >= 60, side = margin >= 82 ? 46.0 : 36.0
-        let bar = CGRect(x: size.width / 2 - 195, y: size.height - 66, width: 390, height: 46)
+        let bar = CGRect(x: size.width / 2 - 195, y: size.height - (stage.kind == .live || stage.kind == .flow ? 120 : 66), width: 390, height: 46)
         let along = isUpright ? inside.height : bar.minX - 20 - (stage.kind.hasTray && !isLeft ? 95 : 0)
         return PlacedBeside(thing: isUpright ? rect : bar, sides: [isLeft ? .leading : .trailing], window: size, gap: margin >= 82 ? 14 : 4) {
             PageControl(tools: tools, page: page, isUpright: isUpright, side: side, length: min(along, 640))
@@ -164,7 +165,7 @@ struct PhotoControl: View {
                     Image(systemName: "photo").font(.system(size: 9)).foregroundStyle(.secondary)
                 } maximumValueLabel: { Image(systemName: "photo").font(.system(size: 14)).foregroundStyle(.secondary) }
                     .labelsHidden().controlSize(.small).frame(width: 150).accessibilityLabel("Zoom")
-                if let seat, seat.dpi < 150 * tools.sheet.scale {  // as in `PrintCheck`: a smaller book needs fewer
+                if let seat, seat.dpi < 150 * tools.model.year.cover.format.scale {  // as in `PrintCheck`: a smaller book needs fewer
                     HStack(spacing: 4) { Circle().fill(.orange).frame(width: 6, height: 6); Text("Soft") }.font(.system(size: 11, weight: .medium)).padding(.leading, 4)
                         .accessibilityElement(children: .combine).accessibilityLabel("Soft in print").help("This photo has too few pixels to be sharp at this size")
                 }

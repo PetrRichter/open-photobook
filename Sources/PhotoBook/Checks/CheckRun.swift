@@ -139,7 +139,7 @@ import QuartzCore
         guard let base = ci.createCGImage(whole, from: extent), let soft = ci.createCGImage(blurred, from: extent) else { return }
         context.draw(base, in: extent)
         let isFlipped = all.layer?.isGeometryFlipped ?? false || all.layer?.contentsAreFlipped() ?? false
-        func sliders(_ view: NSView) -> [CGRect] { ["Slider", "StripView", "MapView"].contains(where: "\(type(of: view))".contains) ? [view.convert(view.bounds, to: all)] : view.subviews.flatMap(sliders) }
+        func sliders(_ view: NSView) -> [CGRect] { ["Slider", "StripView", "MapView", "DatePicker"].contains(where: "\(type(of: view))".contains) ? [view.convert(view.bounds, to: all)] : view.subviews.flatMap(sliders) }
         ink(controls, isDark ? 245 : 28, in: glass.map { isFlipped == all.isFlipped ? $0 : CGRect(x: $0.minX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }, not: sliders(all) + smallPictures().map { stage.view.convert($0, to: all) }, isFlipped: all.isFlipped, scale)
         for r in glass {
             let rect = CGRect(x: r.minX * scale, y: (isFlipped ? size.height - r.maxY : r.minY) * scale, width: r.width * scale, height: r.height * scale)

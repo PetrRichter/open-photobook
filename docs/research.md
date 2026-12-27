@@ -96,6 +96,8 @@ https://www.saal-digital.eu/photo-book/professional-zone/ (choose the size, then
   and how the generator shows the spine (it was not downloaded).
 - Upload: https://www.cewe.de/cewe-fotobuch-von-pdf-konfigurator.html · https://www.cewe.ch/de/fotobuch/cewe-fotobuch-von-pdf-konfigurator.html ·
   https://www.cewe.co.uk/photo-books/photobook-from-pdf.html. The app opens the one of the Mac's region, otherwise the German one.
+- Templates: https://www.cewe.de/cewe-fotobuch-von-pdf-bestellen.html · https://www.cewe.ch/de/fotobuch/cewe-fotobuch-von-pdf-bestellen.html ·
+  https://www.cewe.co.uk/pdf2book.html (all open on 27 Dec 2026)
 
 [1]: https://dls.photoprintit.com/cops-de/de/default/User_Guide-CEWE_FOTOBUCH_mit_Adobe_InDesign_gestalten-3.pdf
 [2]: https://www.cewe.co.uk/pdf-to-book-user-guide.html

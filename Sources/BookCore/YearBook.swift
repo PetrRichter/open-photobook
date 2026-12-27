@@ -52,7 +52,12 @@ public struct YearBook: Hashable, Sendable {
         self.cover = cover; self.months = months; self.unreadable = unreadable; self.own = own
     }
     /// The cover as long as nobody changes it.
-    private var plainCover: Cover { Cover(year: year, name: own?.name, months: months) }
+    private var plainCover: Cover {
+        var plain = Cover(year: year, name: own?.name, months: months)
+        // Where it is printed is no change to the cover.
+        plain.product = cover.product; plain.template = cover.template
+        return plain
+    }
 
     // MARK: Looking things up
 

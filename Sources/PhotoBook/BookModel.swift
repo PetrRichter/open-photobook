@@ -287,10 +287,10 @@ import SwiftUI
     }
 
     private func makePages(_ month: Int) async throws {
-        fills[month]?.text = "Looking at photos…"
+        fills[month]?.text = "Looking…"  // no longer than "Make pages": it stands in the same room beside the month's name
         let sources = await photos(of: month, in: year.year)
         let analysed = try await analyse(Set(sources.flatMap(\.photos)).sorted { ($0.date, $0.id) < ($1.date, $1.id) }) { done in self.fills[month]?.progress = done * Fill.looking }
-        fills[month]?.text = "Making pages…"
+        fills[month]?.text = "Making…"
         let now = year, quality = analysed.mapValues(\.quality)
         var (book, events) = await Task.detached {
             now.fill(month: month, from: sources, quality: quality) { a, b in

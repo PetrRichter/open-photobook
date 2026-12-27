@@ -13,8 +13,8 @@ import BookCore
     func middle(_ spread: Spread) -> CGPoint { stage.rect(of: .spread(spread.id))?.middle ?? .zero }
 
     // Clicks through the window.
-    let pin = stage.rect(of: .loose(1))!.middle
-    run.realClick(pin); await run.wait(0.2)
+    let beside = stage.rect(of: .own("month 1"))!  // the button is at the right end, beside the name
+    run.realClick(CGPoint(x: beside.maxX - 30, y: beside.midY)); await run.wait(0.2)
     run.expect("the button on January works", model.isFilling(1))
     model.cancelFill(1)
     run.realClick(middle(july[2])); await run.settle()

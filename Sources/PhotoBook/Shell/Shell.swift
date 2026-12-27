@@ -9,7 +9,7 @@ struct Shell: View {
         ZStack {
             StageSurface(stage: stage).ignoresSafeArea()
             if model.access == false { NoAccess() }
-            else if model.years == [], model.books.isEmpty { ContentUnavailableView("No Photos Yet", systemImage: "photo.on.rectangle.angled", description: Text("Add photos to Apple Photos, then open Photo Book again.")) }
+            else if model.years == [], model.books.isEmpty { ContentUnavailableView("No Photos Yet", systemImage: "photo.on.rectangle.angled", description: Text("Add photos to Apple Photos, then open Open Photobook again.")) }
             else if model.years != nil {
                 stage.placement(for: stage.kind).overlay(stage: stage).ignoresSafeArea()
                 ToolsLayer(model: model, stage: stage)

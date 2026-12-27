@@ -77,7 +77,7 @@ extension YearBook {
     public var numbers: ClosedRange<Int> { Self.numbers(of: own) }
     public static func numbers(of own: OwnBook?) -> ClosedRange<Int> { 1...max(own?.chapters.count ?? 12, 1) }
     public func name(_ number: Int) -> String {
-        guard let own else { return monthNames[number - 1] }
+        guard let own else { return monthNames.indices.contains(number - 1) ? monthNames[number - 1] : "" }
         return own.chapters.indices.contains(number - 1) ? own.chapters[number - 1].name : ""
     }
     /// For where there is little room: "Jul", "3–9 Jul".

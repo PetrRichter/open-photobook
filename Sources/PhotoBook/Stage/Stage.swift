@@ -335,6 +335,13 @@ import SwiftUI
         }
         if let drag, let push = Drag.push(at: drag.point, size, kind) { camera.x += push.width * dt / camera.zoom; camera.y += push.height * dt / camera.zoom; moveDrag(to: drag.point) }
         camera = placement.settle(camera, content: scene.content, size: size, isFree: flight == nil && !isHeld && drag == nil && idle > 0.12, dt: dt)
+        // Seen twice, just after the start, cause unknown: an endless zoom, and drawing with it ends the app.
+        if !(camera.x + camera.y + camera.zoom).isFinite {
+            #if CHECKS
+            print("the camera got lost:", camera, "before:", before, "flight:", flight as Any, "zooming:", zooming as Any, "content:", scene.content, size)
+            #endif
+            camera = before; flight = nil; zooming = nil; speed = .zero; gliding = .zero
+        }
 
         look()
         let plays = placement.play(dt, stage: self)

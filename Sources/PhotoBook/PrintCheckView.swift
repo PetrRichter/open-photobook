@@ -197,7 +197,7 @@ import SwiftUI
         let panel = NSSavePanel()
         panel.title = "Save for printing"
         panel.message = "Creates a folder with two files: all pages, and the cover."
-        panel.nameFieldStringValue = "Photo Book \(model.year.fileName)"
+        panel.nameFieldStringValue = "\(model.year.fileName) for printing"
         return panel.runModal() == .OK ? panel.url : nil
     }
     func open(_ page: URL) { NSWorkspace.shared.open(page) }
@@ -229,7 +229,7 @@ extension PrintProblem {
         switch kind {
         case .tooFewPages: "\(product.printer) prints books from \(product.ownPages.lowerBound) pages"
         case .tooManyPages: "\(product.printer) prints books up to \(product.ownPages.upperBound) pages"
-        case .wrongStep: "\(product.printer)’s books grow by \(product.step) pages"
+        case .wrongStep: "This app makes \(product.printer) books in steps of \(product.step) pages"
         case .sizesNeeded: "Fill in the five numbers above"
         case .smallText(let points, let least): "\(points.formatted()) pt here, \(product.printer) advises \(least.formatted())"
         case .unreadable(.cover): "Its file is damaged, a plain one would be printed"
@@ -390,7 +390,7 @@ struct PrintPanel: View {
                 if desk.problems.isEmpty { Sign(kind: .fine, size: 28) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(desk.problems.isEmpty ? "Ready to Print" : "\(pages) Pages").font(.system(size: 15, weight: .semibold))
-                    Text(desk.problems.isEmpty ? "\(pages) pages" : "\(product.printer) prints \(steps) \(range.upperBound)").font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(desk.problems.isEmpty ? "\(pages) pages" : "For \(product.printer): \(steps) \(range.upperBound) pages").font(.system(size: 12)).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
                 Spacer()

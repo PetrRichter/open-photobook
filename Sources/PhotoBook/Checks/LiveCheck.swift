@@ -145,6 +145,17 @@ import QuartzCore
     live.setOnlyLoose(false, on: stage); await rest()
     run.expect("all are back", live.listing.photos.count == all && shown(open))
 
+    // A month without pages in the middle of the grid has its button above the book.
+    stage.fly(to: .month(4)); await run.settle()
+    let make = live.rect(of: "month 4", size: stage.size)
+    run.expect("one button, for the empty month in the middle", make != nil && model.year.numbers.filter { live.rect(of: "month \($0)", size: stage.size) != nil } == [4])
+    run.shot("19a-empty-month"); await run.dark(true); run.shot("19b-empty-month-dark"); await run.dark(false)
+    if let make {
+        run.realClick(CGPoint(x: make.midX, y: make.minY - 21)); await run.wait(0.4); run.shot("19c-filling")
+        run.expect("the button works", model.isFilling(4)); model.cancelFill(4)
+    }
+    stage.fly(to: .spread(open.id)); await run.settle()
+
     // The divider.
     let bar = CGPoint(x: frame().split, y: 300)
     await run.frames("moving the divider") { await run.drag(from: bar, to: CGPoint(x: 690, y: 300), seconds: 0.7); run.shot("20-divider") ; await run.wait(0.2); run.release(at: CGPoint(x: 690, y: 300)); await rest() }
