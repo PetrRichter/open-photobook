@@ -11,7 +11,8 @@
 - `./show.command` (or a double-click) plays the best moments for someone watching, then leaves the window to them; `Checks/Showcase.swift`
   holds the moments, `PB_PICTURES=1` saves pictures to `.build/show`. Something new worth seeing gets its moment there.
 - `PB_DEMO=<sample year> ./check.sh Pictures` fills a year and takes the pictures of all views, light and dark, for the README and the website.
-  `PB_COVER` (part of a file name) picks the cover photo, `PB_SPREAD` the open double page of July.
+  `PB_COVER` (part of a file name) picks the cover photo, `PB_SPREAD` the open double page of July,
+  `PB_PAGES` the photos on it (`a.jpeg,b.jpeg/c.jpeg`).
 - `./make-app.sh store` builds the App Store version into `.build/store`: in Apple's sandbox, with an id and books of its own. `SANDBOX=1 ./check.sh <Name>` runs a
   check in the same sandbox.
 

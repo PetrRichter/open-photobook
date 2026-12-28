@@ -20,9 +20,14 @@ import SwiftUI
     private var model: BookModel { tools.model }
 
     /// The open chapter, or for the cover the whole book.
-    var place: Place { chosen ?? tools.month.map { .chapter($0) } ?? .book }
+    var place: Place { chosen ?? open }
+    /// A photo that is dragged takes the selection off its page, and the double page stays open.
+    private var open: Place {
+        let stage = tools.stage
+        return (tools.month ?? stage.scene.pages.first { $0.spread == stage.focused.spread }?.month).map { .chapter($0) } ?? .book
+    }
     func choose(_ place: Place) {
-        chosen = place == tools.month.map { .chapter($0) } ?? .book ? nil : place
+        chosen = place == open ? nil : place
         withAnimation(Rail.spring) { isChoosing = false }
     }
     /// Another book has other chapters.

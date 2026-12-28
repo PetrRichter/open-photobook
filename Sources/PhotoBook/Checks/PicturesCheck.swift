@@ -3,7 +3,8 @@ import AppKit
 import BookCore
 
 /// Run with ./check.sh Pictures: fills all months and takes the pictures for the website and the README, light and dark. PB_DEMO names the photos,
-/// PB_COVER the photo on the cover (a part of its file name), PB_SPREAD which double page of July is open. KEEP=1 skips the filling.
+/// PB_COVER the photo on the cover (a part of its file name), PB_SPREAD which double page of July is open, PB_PAGES the photos on its two pages
+/// ("a.jpeg,b.jpeg/c.jpeg"). KEEP=1 skips the filling.
 @MainActor func picturesCheck(_ run: CheckRun) async {
     let model = run.model, stage = run.stage, env = ProcessInfo.processInfo.environment
     stage.isCalm = true; await run.dark(false)
@@ -14,6 +15,12 @@ import BookCore
     if let front { model.edit { $0.cover.setPhoto(front, on: .front); return [] } }
     stage.isCalm = false
     let july = model.year.spreads.filter { $0.month == 7 }, open = july[min(Int(env["PB_SPREAD"] ?? "") ?? 2, july.count - 1)]
+    if let wish = env["PB_PAGES"] {
+        put(wish.split(separator: "/").map { $0.split(separator: ",").map(String.init) }, on: [open.left, open.right], in: model)
+        await run.settle()
+        run.expect("the open pages hold the chosen photos", [open.left, open.right].compactMap { $0.flatMap { model.year.page($0.id) } }
+            .map { $0.placed.map { ($0.id as NSString).lastPathComponent }.joined(separator: ",") }.joined(separator: "/") == wish)
+    }
     if let film = env["PB_FILM"] { return await filmed(film, open, run) }
     func both(_ name: String) async { await run.settle(); run.shot(name); await run.dark(true); await run.settle(); run.shot(name + "-dark"); await run.dark(false) }
 
@@ -36,6 +43,22 @@ import BookCore
         run.press("\u{1b}", code: 53); await run.settle(); await run.wait(1.2); await both("book-closed")
     }
 }
+/// Exactly these photos on these pages, in this order. Each comes from wherever it is and leaves its place to the one it pushes away.
+@MainActor private func put(_ names: [[String]], on pages: [Page?], in model: BookModel) {
+    model.edit { year in
+        var waiting: Set<UUID> = []
+        for (page, names) in zip(pages.compactMap(\.?.id), names) {
+            waiting.formUnion(year.setCount(names.count, on: page, from: year.month(7)?.aside ?? []))
+            for (at, name) in names.enumerated() {
+                let all = year.months.flatMap { $0.pages.flatMap { $0.placed.map(\.photo) } + $0.aside } + model.loose.values.joined()
+                guard let photo = all.first(where: { $0.id.hasSuffix("/" + name) }), let there = year.page(page)?.placed, at < there.count else { continue }
+                if there[at].id != photo.id { waiting.formUnion(year.drop(photo, on: .swap(there[at].id))) }
+            }
+        }
+        return waiting
+    }
+}
+
 /// PB_FILM=flow|book, with the books of the pictures (KEEP=1): 48 pictures of photos leaving their pages, or of a page being turned, that
 /// `film.swift` of the website plays backwards and forwards. PB_DARK=1 takes them at night. One film a run, or 90 s are not enough.
 @MainActor private func filmed(_ film: String, _ open: Spread, _ run: CheckRun) async {

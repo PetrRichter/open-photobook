@@ -522,6 +522,19 @@ private final class NoLibrary: PhotoLibrary {
         menu.performActionForItem(at: menu.items.firstIndex { $0.title == "Take off the Cover" }!)
         #expect(desk.model.year.cover.back == nil && desk.model.year.cover.front != nil)
     }
+
+    @Test func theSideBarStaysWithTheChapterWhileAPhotoIsDraggedOut() async {
+        let desk = await Desk()
+        desk.stage.select(nil, page: desk.left)
+        #expect(desk.tools.browser.place == .chapter(7))
+        desk.tools.pickUp(desk.model.year.page(desk.right)!.placed[0].photo, at: CGPoint(x: 1000, y: 300))
+        #expect(desk.stage.drag != nil && desk.tools.browser.place == .chapter(7))
+    }
+
+    @Test func aPhotoFromTheSideBarDoesNotPushTheCanvas() {
+        let size = CGSize(width: 900, height: 700)
+        #expect(Drag.push(at: CGPoint(x: 1000, y: 690), size, .canvas) == nil && Drag.push(at: CGPoint(x: 890, y: 350), size, .canvas) != nil)
+    }
 }
 
 @MainActor @Suite struct HowManyOnThePage {

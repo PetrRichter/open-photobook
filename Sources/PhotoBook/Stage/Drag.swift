@@ -38,6 +38,7 @@ struct Drag {
 
     /// Near the edge of the window the space moves along, in points per second.
     static func push(at point: CGPoint, _ size: CGSize, _ kind: ViewKind) -> CGSize? {
+        if point.x > size.width { return nil }  // still over the side bar it comes from
         let edge = 64.0
         func speed(_ x: Double, _ length: Double) -> Double { x < edge ? -pow((edge - x) / edge, 1.5) * 1000 : x > length - edge ? pow((x - length + edge) / edge, 1.5) * 1000 : 0 }
         let push = CGSize(width: kind == .canvas ? speed(point.x, size.width) : 0, height: kind == .canvas || kind == .flow ? speed(point.y, size.height) : 0)

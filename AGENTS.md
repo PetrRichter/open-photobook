@@ -40,4 +40,5 @@ Ready recipes in `.agents/skills`: `see-it-run`, `add-a-design` (look, font, lay
 - `TreeLayouter` works out automatic pages and is our own work: write it from its own tests and from looking at pages, never from the code of other layout programs
   (licences). Its weights were tuned on some 500 pages; change one only after looking at many pages of 1 to 12 photos.
 - The look is the product: calm, glassy, like something Apple made. After a visible change, look at the pictures of a check, light and dark, before calling it done.
-- Licence: Apache-2.0 with the Commons Clause. Everyone may use, change and share it; nobody may sell it. A new dependency or font needs a licence that allows this.
+- Licence: AGPL-3.0, and the owner may also give the app out under other terms (App Store). So no code under the GPL or AGPL of others: a new dependency or font
+  needs a loose licence such as MIT, Apache-2.0 or OFL.
