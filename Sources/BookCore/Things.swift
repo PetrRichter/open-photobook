@@ -1,0 +1,130 @@
+import CoreGraphics
+import Vision
+
+
+/// What can be seen in family photos, by the names Apple's Vision has for it, and how a page speaks of it. Only what is in this list is ever
+/// suggested, so that no word comes onto a page that is not in the photos.
+struct Thing: Sendable {
+    let label: String
+    /// Beginnings of the words that may be used when it is there. The first German one is its name.
+    let en: [String], de: [String]
+    /// "By the lake", "Am See", "U jezera"
+    let scene: (en: String, de: String, cs: String)?
+
+    init(_ label: String, _ en: String, _ de: String, _ scene: (String, String, String)? = nil) {
+        self.label = label; self.en = en.split(separator: " ").map(String.init); self.de = de.split(separator: " ").map(String.init); self.scene = scene
+    }
+    func scene(in language: String) -> String? { language == "de" ? scene?.de : language == "cs" ? scene?.cs : scene?.en }
+    var name: String { label == "cityscape" ? "city" : label.replacing("_", with: " ") }
+
+    static let known = Dictionary(uniqueKeysWithValues: all.map { ($0.label, $0) })
+    static let all: [Thing] = [
+        // Out and about
+        Thing("lake", "lake shore water", "See Seen Ufer Wasser", ("By the lake", "Am See", "U jezera")),
+        Thing("beach", "beach sand sea shore coast", "Strand Sand Meer Küste", ("At the beach", "Am Strand", "Na pláži")),
+        Thing("ocean", "sea ocean coast shore water wave", "Meer Küste Ufer Wasser Welle", ("By the sea", "Am Meer", "U moře")),
+        Thing("shore", "shore water", "Ufer Wasser", ("By the water", "Am Wasser", "U vody")),
+        Thing("river", "river riverbank water", "Fluss Flüsse Ufer Wasser", ("By the river", "Am Fluss", "U řeky")),
+        Thing("waterfall", "waterfall water", "Wasserfall Wasserfälle Wasser", ("At the waterfall", "Am Wasserfall", "U vodopádu")),
+        Thing("island", "island", "Insel", ("On the island", "Auf der Insel", "Na ostrově")),
+        Thing("harbour", "harbour harbor port boat", "Hafen Häfen Boot", ("In the harbour", "Am Hafen", "V přístavu")),
+        Thing("lighthouse", "lighthouse", "Leuchtturm", ("At the lighthouse", "Am Leuchtturm", "U majáku")),
+        Thing("mountain", "mountain", "Berg Gebirge", ("In the mountains", "In den Bergen", "V horách")),
+        Thing("glacier", "glacier ice", "Gletscher Eis", ("At the glacier", "Am Gletscher", "U ledovce")),
+        Thing("canyon", "canyon", "Schlucht"),
+        Thing("cliff", "cliff rock", "Felsen Klippe"),
+        Thing("cave", "cave", "Höhle", ("In the cave", "In der Höhle", "V jeskyni")),
+        Thing("desert", "desert sand", "Wüste Sand", ("In the desert", "In der Wüste", "V poušti")),
+        Thing("forest", "forest wood tree", "Wald Wälder Baum Bäume", ("In the forest", "Im Wald", "V lese")),
+        Thing("snow", "snow", "Schnee", ("In the snow", "Im Schnee", "Na sněhu")),
+        Thing("rainbow", "rainbow", "Regenbogen", ("A rainbow", "Ein Regenbogen", "Duha")),
+        // Vision only knows "sunset_sunrise"; `PhotoFacts` finds out which.
+        Thing("sunset", "sunset sun sky", "Sonnenuntergang Sonne Himmel", ("Sunset", "Sonnenuntergang", "Západ slunce")),
+        Thing("sunrise", "sunrise sun sky", "Sonnenaufgang Sonne Himmel", ("Sunrise", "Sonnenaufgang", "Východ slunce")),
+        Thing("night_sky", "night sky star", "Nachthimmel Nacht Sterne", ("At night", "In der Nacht", "V noci")),
+        Thing("garden", "garden", "Garten Gärten", ("In the garden", "Im Garten", "Na zahradě")),
+        Thing("flower", "flower bloom blossom", "Blume Blüte", ("Among the flowers", "Zwischen Blumen", "Mezi květinami")),
+        Thing("park", "park", "Park", ("In the park", "Im Park", "V parku")),
+        Thing("vineyard", "vineyard vine", "Weinberg Reben", ("Among the vines", "In den Reben", "Na vinici")),
+        Thing("farm", "farm", "Bauernhof Hof", ("On the farm", "Auf dem Bauernhof", "Na farmě")),
+        // In town
+        Thing("cityscape", "city town street", "Stadt Straße", ("In the city", "In der Stadt", "Ve městě")),
+        Thing("street", "street town", "Straße Gasse"),
+        Thing("bridge", "bridge", "Brücke", ("By the bridge", "An der Brücke", "U mostu")),
+        Thing("castle", "castle", "Burg Schloss"),
+        Thing("tower", "tower", "Turm Türme"),
+        Thing("fountain", "fountain water", "Brunnen Wasser", ("At the fountain", "Am Brunnen", "U kašny")),
+        Thing("stairs", "stair step climb", "Treppe Stufe"),
+        Thing("museum", "museum", "Museum", ("In the museum", "Im Museum", "V muzeu")),
+        Thing("aquarium", "aquarium fish", "Aquarium Fisch", ("In the aquarium", "Im Aquarium", "V akváriu")),
+        Thing("zoo", "zoo animal", "Zoo Tier", ("At the zoo", "Im Zoo", "V zoo")),
+        Thing("playground", "playground play", "Spielplatz spiel Spiel", ("At the playground", "Auf dem Spielplatz", "Na hřišti")),
+        Thing("amusement_park", "ride amusement", "Freizeitpark Fahrt", ("A day of rides", "Im Freizeitpark", "V zábavním parku")),
+        // On the way, and moving
+        Thing("train", "train rail", "Zug Züge Bahn", ("By train", "Mit dem Zug", "Vlakem")),
+        Thing("airplane", "plane flight fly flew", "Flugzeug Flug geflogen", ("By plane", "Mit dem Flugzeug", "Letadlem")),
+        Thing("automobile", "car drive drove road", "Auto Fahrt gefahren", ("On the road", "Unterwegs", "Na cestě")),
+        Thing("motorcycle", "motorbike motorcycle ride rode", "Motorrad Fahrt gefahren", ("By motorbike", "Mit dem Motorrad", "Na motorce")),
+        Thing("bicycle", "bike biking bicycle cycl ride rode", "Fahrrad Rad Räder Fahrräder Fahrt gefahren", ("By bike", "Mit dem Rad", "Na kole")),
+        Thing("boat", "boat water", "Boot Wasser gefahren", ("Out on the water", "Auf dem Wasser", "Na vodě")),
+        Thing("sailboat", "sail boat water", "Segelboot Segel gesegelt Boot Wasser", ("Under sail", "Unter Segeln", "Pod plachtami")),
+        Thing("cruise_ship", "ship water", "Schiff Wasser", ("On the ship", "Auf dem Schiff", "Na lodi")),
+        Thing("kayak", "kayak paddl boat water", "Kajak Paddel paddel gepaddelt Boot Wasser", ("Out in the kayak", "Mit dem Kajak", "Na kajaku")),
+        Thing("canoe", "canoe paddl boat water", "Kanu Paddel paddel gepaddelt Boot Wasser", ("Out in the canoe", "Mit dem Kanu", "Na kánoi")),
+        Thing("chairlift", "chairlift lift", "Sessellift Lift Bahn", ("Up with the lift", "Mit dem Lift nach oben", "Lanovkou nahoru")),
+        Thing("cableway", "cable lift gondola", "Seilbahn Bahn Gondel", ("Up by cable car", "Mit der Seilbahn nach oben", "Lanovkou nahoru")),
+        Thing("hiking", "hik walk trail path", "Wanderung wander gewandert Weg", ("On a hike", "Auf Wanderung", "Na túře")),
+        Thing("rock_climbing", "climb rock", "Klettern kletter geklettert Felsen", ("Climbing", "Beim Klettern", "Na skále")),
+        Thing("camping", "camp tent", "Zelten Zelt gezeltet Camping", ("In the tent", "Im Zelt", "Pod stanem")),
+        Thing("tent", "tent camp", "Zelt Camping", ("In the tent", "Im Zelt", "Pod stanem")),
+        Thing("fishing", "fish", "Angeln Angel geangelt Fisch", ("Gone fishing", "Beim Angeln", "Na rybách")),
+        Thing("swimming", "swim swam water", "Schwimmen schwimm geschwommen Baden gebadet Wasser", ("In the water", "Im Wasser", "Ve vodě")),
+        Thing("pool", "pool swim swam water", "Pool Becken schwimm geschwommen Wasser", ("At the pool", "Am Pool", "U bazénu")),
+        Thing("underwater", "underwater water", "Unterwasser Wasser", ("Under water", "Unter Wasser", "Pod vodou")),
+        Thing("surfing", "surf board wave ride rode", "Surfen Surf surf Brett Wellen", ("On the board", "Auf dem Brett", "Na prkně")),
+        Thing("skiing", "ski slope snow", "Skifahren Ski Piste Schnee gefahren", ("On skis", "Auf Skiern", "Na lyžích")),
+        Thing("snowboarding", "snowboard slope snow", "Snowboard Piste Schnee gefahren", ("On the snowboard", "Auf dem Snowboard", "Na snowboardu")),
+        Thing("sledding", "sled snow", "Schlitten Schnee", ("On the sled", "Mit dem Schlitten", "Na sáňkách")),
+        Thing("snowman", "snowman snow", "Schneemann Schnee", ("The snowman", "Der Schneemann", "Sněhulák")),
+        Thing("ice_skating", "ice skat", "Schlittschuhe Eis", ("On the ice", "Auf dem Eis", "Na ledě")),
+        Thing("soccer", "football ball game match play", "Fußball Ball Spiel spiel", ("Football", "Fußball", "Fotbal")),
+        Thing("stadium", "stadium game match", "Stadion Spiel", ("At the stadium", "Im Stadion", "Na stadionu")),
+        // Celebrating, and eating
+        Thing("birthday_cake", "birthday cake party celebrat", "Geburtstagskuchen Geburtstag Kuchen Torte Fest feier gefeiert", ("Birthday", "Geburtstag", "Narozeniny")),
+        Thing("christmas_tree", "christmas tree", "Weihnachtsbaum Weihnacht Christbaum Baum", ("Christmas", "Weihnachten", "Vánoce")),
+        Thing("christmas_decoration", "christmas", "Weihnachtsschmuck Weihnacht", ("Christmas", "Weihnachten", "Vánoce")),
+        Thing("easter_egg", "easter egg", "Osterei Oster", ("Easter", "Ostern", "Velikonoce")),
+        Thing("jack_o_lantern", "halloween pumpkin", "Halloween Kürbis", ("Halloween", "Halloween", "Halloween")),
+        Thing("pumpkin", "pumpkin", "Kürbis"),
+        Thing("gift", "gift present wrapped unwrap", "Geschenk", ("Time for presents", "Zeit für Geschenke", "Čas na dárky")),
+        Thing("candle", "candle", "Kerze"),
+        Thing("balloon", "balloon", "Luftballon Ballon"),
+        Thing("wedding", "wedding", "Hochzeit", ("The wedding", "Die Hochzeit", "Svatba")),
+        Thing("wedding_dress", "wedding bride dress", "Brautkleid Hochzeit Braut", ("The wedding", "Die Hochzeit", "Svatba")),
+        Thing("graduation", "graduation", "Abschlussfeier Abschluss", ("Graduation", "Der Abschluss", "Promoce")),
+        Thing("concert", "concert music stage", "Konzert Musik Bühne", ("At the concert", "Im Konzert", "Na koncertě")),
+        Thing("fireworks", "firework", "Feuerwerk", ("Fireworks", "Feuerwerk", "Ohňostroj")),
+        Thing("restaurant", "restaurant table meal eat ate food", "Restaurant Tisch Essen essen gegessen", ("At the table", "Am Tisch", "U stolu")),
+        Thing("pizza", "pizza", "Pizza", ("Time for pizza", "Zeit für Pizza", "Čas na pizzu")),
+        Thing("grill", "barbecue grill", "Grill gegrillt", ("Barbecue", "Beim Grillen", "Grilování")),
+        Thing("ice_cream", "ice cream", "Eis", ("Time for ice cream", "Zeit für ein Eis", "Čas na zmrzlinu")),
+        Thing("cake", "cake", "Kuchen Torte", ("Time for cake", "Zeit für Kuchen", "Čas na dort")),
+        Thing("coffee", "coffee", "Kaffee", ("Time for coffee", "Zeit für Kaffee", "Čas na kávu")),
+        Thing("wine", "wine glass", "Wein", ("Cheers", "Zum Wohl", "Na zdraví")),
+        Thing("beer", "beer", "Bier", ("Cheers", "Zum Wohl", "Na zdraví")),
+        // Who was there
+        Thing("dog", "dog paw", "Hund Pfote", ("With the dog", "Mit dem Hund", "Se psem")),
+        Thing("cat", "cat paw", "Katze Pfote", ("The cat", "Die Katze", "Kočka")),
+        Thing("horse", "horse", "Pferd", ("With the horses", "Bei den Pferden", "U koní")),
+        Thing("cow", "cow", "Kuh Kühe"),
+        Thing("sheep", "sheep", "Schaf"),
+        Thing("bird", "bird", "Vogel Vögel"),
+        Thing("child", "child kid", "Kind"),
+        Thing("baby", "baby", "Baby"),  // not "people": nobody calls their family that
+    ]
+}
+
+/// What Apple's Vision sees in a picture, the surest first, only what it is sure of. It works on this Mac, and nothing leaves it.
+public func thingsSeen(in image: CGImage) async throws -> [String] {
+    try await ClassifyImageRequest().perform(on: image).filter { $0.hasMinimumRecall(0.01, forPrecision: 0.9) }.sorted { $0.confidence > $1.confidence }.map(\.identifier)
+}

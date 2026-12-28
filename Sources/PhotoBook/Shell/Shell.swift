@@ -16,12 +16,15 @@ struct Shell: View {
                     VStack(spacing: 0) {
                         TopBar(model: model, stage: stage)
                         Spacer()
-                        BottomBar(stage: stage)
+                        BottomBar(stage: stage).padding(.trailing, stage.inset)
                     }
                     .opacity(stage.isQuiet && stage.desk.panel == nil && !stage.shelf.isOpen ? 0 : 1).animation(.easeInOut(duration: stage.isQuiet ? 0.6 : 0.18), value: stage.isQuiet)
+                    .animation(Rail.spring, value: stage.inset)
                     .ignoresSafeArea()
                     PrintPanel(model: model, stage: stage).ignoresSafeArea()
-                    NewBookPanel(model: model, stage: stage).ignoresSafeArea()
+                    Bookshelf(model: model, stage: stage).ignoresSafeArea()
+                    ShopPanel(stage: stage).ignoresSafeArea()
+                    GuideLayer(stage: stage)
                 }
                 .opacity(intro.scene == nil ? 1 : 0).accessibilityHidden(intro.scene != nil)
                 .transition(.opacity)
@@ -30,8 +33,10 @@ struct Shell: View {
         }
         .animation(.smooth(duration: 0.4), value: model.years)
         .animation(.smooth(duration: 0.4), value: intro.scene)
+        .onChange(of: Reading.shared.isLarge) { stage.grew() }
         .onChange(of: intro.scene, initial: true) { if intro.scene != nil { stage.view.strew() } }
         .task { await intro.start() }
+        .task { await stage.shop.look() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await intro.lookAgain() } }
         .shelfQuestions(model, stage.shelf)
         .alert("Open Photobook", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {} message: { Text(model.problem ?? "") }
@@ -45,58 +50,73 @@ struct StageSurface: NSViewRepresentable {
 }
 
 struct TopBar: View {
+    static let height = 40.0
     let model: BookModel, stage: Stage
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             if !stage.isHome {
-                GlassButton("Back", "chevron.left") { stage.back() }
+                Button { stage.back() } label: { Label("Back", systemImage: "chevron.left").font(.ui(size: 13, weight: .semibold)).padding(.leading, ui(11)).padding(.trailing, ui(14)).frame(height: ui(TopBar.height)).contentShape(.capsule) }
+                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).help("Back").fixedSize()
             }
             if stage.isHome {
-                Menu { ShelfMenu(model: model, stage: stage) } label: { title }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(!model.canChange).accessibilityLabel("Book \(model.year.title)")
+                Button { stage.shelf.toggle() } label: { title.contentShape(.capsule) }
+                    .buttonStyle(.plain).disabled(!model.canChange).help("Your books, and new ones").accessibilityLabel("Your Books").accessibilityValue(model.year.title)
             } else { title }
             Spacer()
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     if model.canUndo || model.canRedo {
-                        HStack(spacing: 0) {
-                            Button("Undo", systemImage: "arrow.uturn.backward") { model.undo() }.disabled(!model.canUndo).help("Undo").frame(width: 38)
-                            if model.canRedo { Button("Redo", systemImage: "arrow.uturn.forward") { model.redo() }.help("Redo").frame(width: 38) }
-                        }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.primary).font(.system(size: 14, weight: .medium))
-                        .frame(height: 36).glassEffect(.regular.interactive(), in: .capsule)
+                        // The names are the first to go: a bar wider than the window would push everything in it aside.
+                        ViewThatFits(in: .horizontal) { steps(named: true); steps(named: false) }
+                        .buttonStyle(.plain).padding(.horizontal, ui(3)).glassEffect(.regular.interactive(), in: .capsule)
                     }
                     if !model.year.pages.isEmpty, let tools = stage.tools as? Tools { GlassButton("Looks", "paintpalette") { tools.showLooks() } }
-                    PrintCheckButton(model: model, stage: stage)
-                    if !model.year.pages.isEmpty { PrintButton(model: model, stage: stage) }
+                    HStack(spacing: 8) {
+                        PrintCheckButton(model: model, stage: stage)
+                        if !model.year.pages.isEmpty { PrintButton(model: model, stage: stage) }
+                    }
+                    .guideMark(.save, stage)
                 }
             }
+            .layoutPriority(1)
         }
-        .padding(.leading, 90).padding(.trailing, 18).padding(.top, 12)
+        .padding(.leading, 90).padding(.trailing, 18).padding(.top, 10)
         .animation(.smooth(duration: 0.3), value: model.canUndo)
         .animation(.smooth(duration: 0.3), value: model.canRedo)
+    }
+
+    private func steps(named: Bool) -> some View {
+        HStack(spacing: 0) {
+            Button { model.undo() } label: { step("Undo", "arrow.uturn.backward", named) }.opacity(model.canUndo ? 1 : 0.4).disabled(!model.canUndo).accessibilityLabel("Undo").help("Undo")
+            if model.canRedo { Button { model.redo() } label: { step("Redo", "arrow.uturn.forward", named) }.accessibilityLabel("Redo").help("Redo") }
+        }
+    }
+    private func step(_ name: LocalizedStringResource, _ icon: String, _ named: Bool) -> some View {
+        Group { if named { NamedIcon(name, icon) } else { Image(systemName: icon).font(.ui(size: 13, weight: .medium)).frame(width: ui(32)) } }.frame(height: ui(Self.height)).contentShape(.rect)
     }
 
     /// Changes at once: animating glass costs 5 to 10 ms a frame, and this changes in the middle of flights.
     private var title: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(stage.whereabouts.title).font(.system(size: 20, weight: .bold)).monospacedDigit().lineLimit(1).truncationMode(.middle).frame(maxWidth: 420).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
-            if !stage.whereabouts.detail.isEmpty { Text(stage.whereabouts.detail).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary).lineLimit(1) }
-            if stage.isHome { Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary).baselineOffset(2).accessibilityHidden(true) }
+            if stage.isHome { Image(systemName: "books.vertical").font(.ui(size: 14, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true) }
+            Text(stage.whereabouts.title).font(.ui(size: 20, weight: .bold)).monospacedDigit().lineLimit(1).truncationMode(.middle).frame(maxWidth: 420).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+            if !stage.whereabouts.detail.isEmpty { Text(stage.whereabouts.detail).font(.ui(size: 13, weight: .medium)).foregroundStyle(.secondary).lineLimit(1) }
+            if stage.isHome { Image(systemName: "chevron.down").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary).baselineOffset(2).accessibilityHidden(true) }
         }
-        .padding(.horizontal, 14).frame(height: 36)
+        .padding(.horizontal, ui(14)).frame(height: ui(Self.height))
         .glassEffect(.regular, in: .capsule)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     }
 }
 
 struct GlassButton: View {
-    let name: String, icon: String, action: () -> Void
-    init(_ name: String, _ icon: String, action: @escaping () -> Void) { self.name = name; self.icon = icon; self.action = action }
+    let name: LocalizedStringResource, icon: String, word: LocalizedStringResource?, action: () -> Void
+    /// `word` stands under the symbol where the whole name is too long for it.
+    init(_ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil, action: @escaping () -> Void) { self.name = name; self.icon = icon; self.word = word; self.action = action }
     var body: some View {
-        Button(action: action) { Image(systemName: icon).font(.system(size: 14, weight: .semibold)).frame(width: 36, height: 36).contentShape(.circle) }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel(name).help(name)
+        Button(action: action) { NamedIcon(word ?? name, icon).padding(.horizontal, ui(3)).frame(height: ui(TopBar.height)).contentShape(.capsule) }
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).accessibilityLabel(Text(name)).help(Text(name))
     }
 }
 
@@ -126,26 +146,52 @@ struct BottomBar: View {
                 }
             }
         }
+        // Over the bar, always at the same place, so that the words change under a pointer that goes along it.
+        .overlay(alignment: .top) {
+            if let view = stage.pointedView, !stage.guide.isOn { ViewWords(kind: view).padding(.bottom, ui(46) + 10).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
+        }
         .padding(.bottom, 20)
         .animation(.smooth(duration: 0.35), value: stage.kind)
+        .animation(.easeOut(duration: 0.12), value: stage.pointedView == nil)
+    }
+}
+
+/// What a view is for, while the pointer is on its button.
+private struct ViewWords: View {
+    let kind: ViewKind
+    var body: some View {
+        HStack(spacing: ui(9)) {
+            Text(kind.name).fontWeight(.bold)
+            Text(kind.words)
+            Text("⌘\(kind.rawValue + 1)").foregroundStyle(.secondary)
+        }
+        .font(.ui(size: 14)).lineLimit(1).fixedSize().padding(.horizontal, ui(16)).frame(height: ui(38))
+        // The strip of pages may lie under it.
+        .background { Capsule().fill(.background.opacity(0.88)) }
+        .background { Color.clear.glassEffect(.regular, in: .capsule) }
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
 struct ViewSwitch: View {
     let stage: Stage
     @Namespace private var space
+    /// How far the four names reach to each side of the middle.
+    static func reach(_ stage: Stage) -> Double { ui(stage.size.width < ui(800) ? 120 : 172) }
 
     var body: some View {
+        let isTight = stage.size.width < ui(800)
         HStack(spacing: 2) {
             ForEach(ViewKind.allCases) { kind in
                 let isOn = stage.kind == kind
-                Button { stage.show(kind) } label: {
-                    Label(kind.name, systemImage: kind.icon).labelStyle(.titleAndIcon)
-                        .font(.system(size: 13, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary)
-                        .padding(.horizontal, 15).frame(height: 36).contentShape(.capsule)
+                Button { stage.pointedView = nil; stage.show(kind) } label: {
+                    HStack(spacing: ui(6)) { if !isTight { Image(systemName: kind.icon) }; Text(kind.name) }.fixedSize()
+                        .font(.ui(size: 13, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary)
+                        .padding(.horizontal, ui(isTight ? 11 : 15)).frame(height: ui(36)).contentShape(.capsule)
                         .background { if isOn { Capsule().fill(.primary.opacity(0.09)).matchedGeometryEffect(id: "on", in: space) } }
                 }
-                .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : []).help("\(kind.name)  ⌘\(kind.rawValue + 1)")
+                .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(kind.words)
+                .onHover { if $0 { stage.pointedView = kind } else if stage.pointedView == kind { stage.pointedView = nil } }.guideMark(.view(kind), stage)
             }
         }
         .padding(5).glassEffect(.regular.interactive(), in: .capsule)
@@ -166,13 +212,13 @@ struct MakePages: View {
             HStack(spacing: 5) {
                 if let fill {
                     Ring(part: fill.progress).frame(width: 12, height: 12)
-                    if !isSmall { Text(fill.text).monospacedDigit(); Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary) }
+                    if !isSmall { Text(fill.text).monospacedDigit(); Image(systemName: "xmark").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary) }
                 } else {
                     Image(systemName: "sparkles")
                     if !isSmall { Text(saysMonth ? "Make pages for \(model.year.name(month))" : "Make pages") }
                 }
             }
-            .font(.system(size: 12, weight: .semibold)).padding(.horizontal, isSmall ? 6 : 9).frame(height: 22)
+            .font(.ui(size: 12, weight: .semibold)).padding(.horizontal, isSmall ? 6 : 9).frame(height: ui(22))
             .background { Capsule().fill(.primary.opacity(isPointed ? 0.12 : 0)) }.contentShape(.capsule)
         }
         .buttonStyle(.plain).foregroundStyle(isPointed || fill != nil ? .primary : .secondary).fixedSize().onHover { isPointed = $0 }

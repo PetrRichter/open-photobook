@@ -86,7 +86,7 @@ import BookCore
     }
 
     // Far away: the strip, a fan of leaves, the last page and the back.
-    stage.view.point(to: aside); book.strip.point(to: book.strip.bounds.width * 0.62); await run.wait(0.8); run.shot("11-strip")
+    stage.view.point(to: aside); book.strip.point(to: book.strip.bounds.width * 0.62); await run.wait(0.8); await run.real("11-strip")
     await frames("the strip under the pointer") { for i in 0..<60 { book.strip.point(to: book.strip.bounds.width * (0.2 + 0.01 * Double(i))); await run.wait(0.012) } }
     let first = book.strip.convert(CGPoint(x: book.strip.spots[1].x + 8, y: book.strip.bounds.height - 26), to: stage.view)
     run.realClick(first); book.strip.point(to: nil)
@@ -156,7 +156,7 @@ import BookCore
     run.expect("no problem came up", model.problem == nil)
 }
 
-private extension CheckRun {
+extension CheckRun {
     /// Compares the stage's own pages with the turner on top of them, pixel by pixel.
     func same(_ what: String, _ turner: BookTurner, _ area: CGRect) async {
         let below = stage.view.picture()

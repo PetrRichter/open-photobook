@@ -73,7 +73,23 @@ https://www.saal-digital.eu/photo-book/professional-zone/ (choose the size, then
 - Smallest text: 8 pt, serif fonts 10 pt. The book starts with the first double page, the inside of the cover is printed, two PDFs are accepted.
   https://www.saal-digital.eu/service/professional-zone/create-your-files-in-indesign
 - Published but not in the app: 15x15 (145 mm pages, 26–130 pages), because the page texts of 11 pt would shrink to 5.9 pt.
-  21x28, 28x19 (280 x 188 mm), 42x28, 21x15 and 15x21 are not square.
+  Of the books that are not square, 42x28, 21x15 and 15x21 are not in the app either.
+
+**Saal, landscape and portrait** (read 28 Dec 2026 in the same calculator, hardcover, cover glossy, unpadded, standard barcode;
+https://www.saal-digital.eu/photo-book/professional-zone/)
+
+| | 28x19 | 21x28 |
+|---|---|---|
+| Double page with bleed | 6730 x 2307 px at 302 dpi = 566 x 194 mm | 5031 x 3260 px at 300 dpi = 426 x 276 mm |
+| Finished page | 280 x 188 mm | 210 x 270 mm |
+| Bleed of the pages | 3 mm | 3 mm |
+| Pages | 26–160, steps of 2 | 26–160, steps of 2 |
+| Cover height with bleed | 206.0 mm (2449 px) | 288.0 mm (3402 px) |
+| Cover bleed, sides / top and bottom | 10.2 / 7.0 mm | 9.3 / 7.0 mm |
+| Cover width, spine, fold | one row per page count | one row per page count |
+
+- As for 19x19 the app uses the tenths of a mm from the links to the templates, and a test compares them with the pixels.
+- Papers compared: matte for both, silk for both, glossy for 28x19; all have the same table. Not compared: glossy for 21x28.
 
 **CEWE, hardcover, about 30x30 (XL Square) and about 21x21 (Square).**
 
@@ -105,9 +121,14 @@ https://www.saal-digital.eu/photo-book/professional-zone/ (choose the size, then
 [4]: https://www.cewe.de/cewe-fotobuch/quadratisch.html
 [5]: https://dls.photoprintit.com/cops-ch/cewe/pdf2book/User_Guide-CEWEFOTOBUCH_mit_Adobe_InDesign_gestalten.pdf
 
-**Landscape and portrait** are not in the app. `PageSize.trim` is both the width and the height of a page, and besides the page layout, the views, the
-page turning and the ready-made layouts count on squares. It would take a width and a height there, a shape per book, and arranging every page again
-when the shape changes. The files and `PrintProduct` are the small part.
+**CEWE, landscape and portrait.** "Large Landscape", about 28 x 21 cm, and "Large Portrait", about 21 x 28 cm, 26–202 pages, with a hardcover
+([formats][6], [Groß][7], [UK landscape][8], [UK portrait][9], read 28 Dec 2026). The exact sizes are not published here either, so the app also asks for the
+height of a page. Some of CEWE's pages name 178 pages as the most. Not in the app: the XXL sizes, 38 x 29 and 28 x 36 cm.
+
+[6]: https://www.cewe.de/cewe-fotobuch/formate.html
+[7]: https://www.cewe.de/cewe-fotobuch/gross.html
+[8]: https://www.cewe.co.uk/photo-books/large-landscape-photo-book.html
+[9]: https://www.cewe.co.uk/photo-books/large-portrait-photo-book.html
 
 ## Not checked
 

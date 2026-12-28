@@ -25,7 +25,7 @@ final class BookPlacement: Placement {
     func join(_ stage: Stage) {
         turner.prepare(stage)
         turner.wanted = { [unowned self] in place($0) }
-        turner.shapeOf = { [unowned self] in Self.shape($0.size, pages: (spreads($0.year).count - 1) * 2, $0.year.cover.format) }
+        turner.shapeOf = { [unowned self] in Self.shape($0.size, $0.year, pages: (spreads($0.year).count - 1) * 2) }
         turner.alongside = { [unowned self] dt, stage in peek(stage); return strip.step(dt, stage, spreads(stage.year), open: place(stage), turner.small) }
         strip.opens = { [unowned self, unowned stage] in open($0, stage) }
         strip.wakes = { [unowned stage] in stage.wake() }
@@ -33,17 +33,20 @@ final class BookPlacement: Placement {
 
     // MARK: Where things are
 
-    static func shape(_ size: CGSize, pages: Int, _ format: PrintFormat = PrintFormat(.saal28)) -> BookTurner.Shape {
-        let top = 60.0, room = max(size.height - top - 138, 100), side = max(min((size.width - 116) / 2, room), 100).rounded(.down), middle = (top + room / 2).rounded()
-        let front = CoverSheet(pages: pages, format).trimmedFront, height = (min(side, room) * 0.92).rounded(), width = (height * front.width / front.height * 2).rounded() / 2
-        return BookTurner.Shape(middle: CGPoint(x: (size.width / 2).rounded(), y: (middle - side / 2).rounded() + side / 2), side: side,
+    static func shape(_ size: CGSize, _ year: YearBook, pages: Int) -> BookTurner.Shape {
+        let top = 60.0, room = max(size.height - top - 138, 100), tall = year.tall
+        // Of the widths that nearly fit the one whose height is closest to whole points: the turner's pictures then lie pixel on pixel.
+        let most = max(min((size.width - 2 * Rail.room) / 2, room / tall), 100).rounded(.down)
+        let side = (0..<12).map { most - Double($0) }.min { abs($0 * tall - ($0 * tall).rounded()) < abs($1 * tall - ($1 * tall).rounded()) }!, high = (side * tall).rounded(), middle = (top + room / 2).rounded()
+        let front = CoverSheet(pages: pages, year.cover.format).trimmedFront, height = (min(high, room) * 0.92).rounded(), width = (height * front.width / front.height * 2).rounded() / 2
+        return BookTurner.Shape(middle: CGPoint(x: (size.width / 2).rounded(), y: (middle - high / 2).rounded() + high / 2), side: side, high: high,
                                 cover: CGRect(x: ((size.width - width) / 2).rounded(), y: (middle - height / 2).rounded(), width: width, height: height))
     }
 
     func scene(_ year: YearBook, loose: [Int: [Photo]], camera: Camera, size: CGSize, focus: Focused) -> StageScene {
         if let last, last.size == size, last.spread == focus.spread, last.year == year, last.loose == loose { return last.scene }
-        let shape = Self.shape(size, pages: year.pages.count, year.cover.format)
-        var scene = openSpread(year, loose, focus.spread, left: CGRect(x: shape.middle.x - shape.side, y: shape.middle.y - shape.side / 2, width: shape.side, height: shape.side))
+        let shape = Self.shape(size, year, pages: year.pages.count)
+        var scene = openSpread(year, loose, focus.spread, left: CGRect(x: shape.middle.x - shape.side, y: shape.middle.y - shape.high / 2, width: shape.side, height: shape.high))
         // The cover lies in the middle of the window.
         let cover = year.coverSpots(at: shape.cover)
         scene.pages[0].place.rect = cover.page.place.rect
@@ -100,9 +103,9 @@ final class BookPlacement: Placement {
 
     /// Which way the leaf under this point of the window goes, and where on its edge it is held.
     private func leaf(at p: CGPoint, corner: Double, edge: Double, beside: Double = 0) -> (forward: Bool, at: CGPoint)? {
-        let forward = p.x > turner.shape.middle.x, at = turner.onLeaf(p, forward: forward)
-        guard abs(at.y) < 0.5 + beside / 2, at.x < 1 + beside else { return nil }
-        return at.x > 1 - edge || at.x > 1 - corner && abs(at.y) > 0.5 - corner ? (forward, at) : nil
+        let forward = p.x > turner.shape.middle.x, at = turner.onLeaf(p, forward: forward), half = turner.leaves.tall / 2
+        guard abs(at.y) < half + beside / 2, at.x < 1 + beside else { return nil }
+        return at.x > 1 - edge || at.x > 1 - corner && abs(at.y) > half - corner ? (forward, at) : nil
     }
     private func isFree(_ stage: Stage) -> Bool { stage.drag == nil && stage.focused.photo == nil && stage.focused.page == nil }
 
@@ -111,7 +114,7 @@ final class BookPlacement: Placement {
         if isAtBack, stage.kind != .book { isAtBack = false }
         guard held == nil, swipe == nil else { return }
         let near = stage.view.pointer.flatMap { p in isFree(stage) && !turner.isClosed && !stage.reduceMotion && !stage.isHeld ? leaf(at: p, corner: 0.12, edge: 0.02) : nil }
-        if let near, abs(near.at.y) > 0.38, near.at.x <= 1 {
+        if let near, abs(near.at.y) > turner.leaves.tall / 2 - 0.12, near.at.x <= 1 {
             let isNew = turner.leaves.isResting && turner.lift(forward: near.forward, at: near.at.y, hand: .peeking)
             if isNew || turner.leaves.isPeeking, turner.leaves.leaves.last?.isForward == near.forward, let corner = turner.leaves.leaves.last?.corner, corner.y * near.at.y > 0 {
                 return turner.move(to: CGPoint(x: near.at.x - 0.07, y: near.at.y - (corner.y < 0 ? -0.06 : 0.06)))
@@ -202,7 +205,7 @@ final class BookPlacement: Placement {
         case .photo(let photo): stage.select(photo.id, page: photo.home.page ?? stage.scene.pages.first?.id)
         default:
             // Beside the book, a click turns the page.
-            if isFree(stage), !turner.isClosed, let p = stage.view.pointer, abs(p.y - turner.shape.middle.y) < turner.shape.side / 2 { _ = step(p.x > turner.shape.middle.x ? 1 : -1, stage: stage) }
+            if isFree(stage), !turner.isClosed, let p = stage.view.pointer, abs(p.y - turner.shape.middle.y) < turner.shape.high / 2 { _ = step(p.x > turner.shape.middle.x ? 1 : -1, stage: stage) }
             else { stage.select(nil, page: nil) }
         }
     }
@@ -220,7 +223,7 @@ struct CoverButton: View {
         if let cover = stage.model.year.spreads.first?.id, stage.focused.spread == cover {
             let isOn = stage.focused.page != nil || stage.focused.photo != nil
             Button { stage.select(nil, page: isOn ? nil : cover) } label: {
-                Label(isOn ? "Done" : "Edit Cover", systemImage: isOn ? "checkmark" : "pencil").font(.system(size: 13, weight: .medium)).padding(.horizontal, 15).frame(height: 46).contentShape(.capsule)
+                Label(isOn ? "Done" : "Edit Cover", systemImage: isOn ? "checkmark" : "pencil").font(.ui(size: 13, weight: .medium)).padding(.horizontal, ui(15)).frame(height: ui(46)).contentShape(.capsule)
             }
             .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
         }

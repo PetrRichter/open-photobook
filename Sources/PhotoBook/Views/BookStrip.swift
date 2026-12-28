@@ -9,12 +9,17 @@ struct StripLayout {
     let widths, gaps: [Double]
     let unit, width: Double
     private let starts: [Double]
-    static let largest = 88.0, smallest = 0.5
+    static let largest = 58.0, smallest = 0.6
+    /// How many double pages to each side grow with the one under the pointer. A narrow hill jumps from page to page; in a short book a wide one
+    /// would be the whole strip, and nothing could grow.
+    private var reach: Double { clamp(Double(widths.count) * 0.17, 1.1, 2.4) }
+    /// How high a page is that is 1 wide.
+    let tall: Double
 
-    init(widths: [Double], gaps: [Double], room: Double) {
-        self.gaps = gaps
+    init(widths: [Double], gaps: [Double], room: Double, tall: Double = 1) {
+        self.gaps = gaps; self.tall = tall
         let units = widths.reduce(0, +), space = gaps.reduce(0, +)
-        unit = clamp((room - space) / max(units, 1), 8, 52)
+        unit = clamp((room - space) / max(units, 1), 8, 52 / tall)
         self.widths = widths.map { [unit] in $0 * unit }
         var x = 0.0, starts: [Double] = []
         for (w, gap) in zip(self.widths, gaps) { x += gap; starts.append(x); x += w }
@@ -37,7 +42,7 @@ struct StripLayout {
         return spots[i].x + min(c - starts[i], widths[i]) * spots[i].scale + max(c - starts[i] - widths[i], 0)
     }
     private func grown(around c: Double, _ amount: Double) -> [Spot] {
-        let near = zip(starts, widths).map { exp(-pow(($0 + $1 / 2 - c) / (1.45 * unit), 2)) * amount }
+        let near = zip(starts, widths).map { exp(-pow(($0 + $1 / 2 - c) / (reach * unit), 2)) * amount }
         let all = widths.reduce(0, +), inside = zip(widths, near).reduce(0) { $0 + $1.0 * $1.1 }, outside = all - inside
         let most = max(min(2 * Self.largest / unit, inside > 0 ? (all - Self.smallest * outside) / inside : 1), 1), rest = outside > 0 ? (all - most * inside) / outside : 1
         var x = 0.0
@@ -61,7 +66,9 @@ final class StripView: NSView {
     private var items: [Item] = [], names: [(month: Int, layer: CATextLayer)] = [], mark = CALayer()
     private var spreads: [Spread] = [], arrivals = -1, open = -1, isOld = true
     private(set) var layout = StripLayout(widths: [], gaps: [], room: 1), spots: [StripLayout.Spot] = []
-    private var pointer: Double?, lastPointer = 0.0, amount = 0.0, speed = 0.0
+    private var pointer: Double?, lastPointer = 0.0, amount = 0.0, speed = 0.0, rested = 0.0
+    /// A pointer that only crosses the strip, on its way to the buttons below, moves nothing.
+    static let patience = 0.12
     var opens: (Int) -> Void = { _ in }, wakes: () -> Void = {}
 
     init() {
@@ -70,7 +77,7 @@ final class StripView: NSView {
         layer!.masksToBounds = false
         mark.borderWidth = 2; mark.cornerRadius = 3; mark.zPosition = 500
         layer!.addSublayer(mark)
-        setAccessibilityElement(true); setAccessibilityRole(.slider); setAccessibilityLabel("Pages")
+        setAccessibilityElement(true); setAccessibilityRole(.slider); setAccessibilityLabel(String(localized: "Pages"))
     }
     required init?(coder: NSCoder) { fatalError() }
     override var isFlipped: Bool { true }
@@ -78,10 +85,10 @@ final class StripView: NSView {
     override func viewDidChangeEffectiveAppearance() { isOld = true; arrivals = -1; wakes() }
 
     /// Width of the glass for this many spreads in this room.
-    static func layout(_ spreads: [Spread], room: Double) -> StripLayout {
+    static func layout(_ spreads: [Spread], room: Double, tall: Double) -> StripLayout {
         var gaps: [Double] = []
         for (i, spread) in spreads.enumerated() { gaps.append(i == 0 ? 0 : spread.month != spreads[i - 1].month ? 10 : 2) }
-        return StripLayout(widths: spreads.map { $0.month == nil ? 0.5 : 1 }, gaps: gaps, room: room)
+        return StripLayout(widths: spreads.map { $0.month == nil ? 0.5 : 1 }, gaps: gaps, room: room, tall: tall)
     }
 
     func step(_ dt: Double, _ stage: Stage, _ all: [Spread], open: Int, _ small: SmallPages?) -> Bool {
@@ -89,7 +96,7 @@ final class StripView: NSView {
         if all != spreads || isOld {
             if all.map(\.id) != spreads.map(\.id) { build(all, stage.year) }
             spreads = all; isOld = true; arrivals = -1
-            layout = Self.layout(all, room: bounds.width)
+            layout = Self.layout(all, room: bounds.width, tall: stage.year.tall)
         }
         if let small, small.arrivals != arrivals {
             arrivals = small.arrivals
@@ -98,21 +105,27 @@ final class StripView: NSView {
                 else { item.left.contents = small.picture(all[i].left?.id); item.right.contents = small.picture(all[i].right?.id) }
             }
         }
-        let to = pointer == nil ? 0.0 : 1
+        rested = pointer == nil ? 0 : rested + dt
+        let to = pointer == nil || amount == 0 && rested < Self.patience ? 0.0 : 1
         if amount != to || speed != 0 {
             if stage.reduceMotion { amount = to; speed = 0 } else {
-                let s = SpringStep(stiffness: 17, damping: 0.95, dt: dt), x = amount - to, v = speed
+                let s = SpringStep(stiffness: 8, damping: 0.99, dt: dt), x = amount - to, v = speed
                 amount = to + s.xx * x + s.xv * v; speed = s.vx * x + s.vv * v
                 if abs(amount - to) < 0.001, abs(speed) < 0.01 { amount = to; speed = 0 }
             }
             isOld = true
         }
-        if let pointer, pointer != lastPointer { lastPointer = pointer; isOld = true }
-        if open != self.open { self.open = open; isOld = true; setAccessibilityValue(all.indices.contains(open) && open > 0 ? "Pages \(open * 2 - 1) and \(open * 2)" : "Cover") }
-        if !isOld { return amount != to }
+        if let pointer, pointer != lastPointer {
+            // The hill glides after the pointer instead of jumping with it.
+            lastPointer = stage.reduceMotion || amount == 0 || abs(pointer - lastPointer) < 0.3 ? pointer : lastPointer + (pointer - lastPointer) * (1 - exp(-11 * dt))
+            isOld = true
+        }
+        if open != self.open { self.open = open; isOld = true; setAccessibilityValue(all.indices.contains(open) && open > 0 ? String(localized: "Pages \(open * 2 - 1) and \(open * 2)") : String(localized: "Cover")) }
+        let isMoving = amount != to || pointer.map { $0 != lastPointer || amount == 0 } ?? false
+        if !isOld { return isMoving }
         isOld = false
         spots = layout.spots(pointer: lastPointer, amount: clamp(amount, 0, 1))
-        let h = layout.unit / 2, ground = bounds.height - Self.foot
+        let h = layout.unit / 2 * layout.tall, ground = bounds.height - Self.foot
         for (i, item) in items.enumerated() {
             let spot = spots[i], w = layout.widths[i] * spot.scale, tall = h * spot.scale
             item.layer.frame = CGRect(x: spot.x, y: ground - tall, width: w, height: tall)
@@ -136,7 +149,7 @@ final class StripView: NSView {
                 name.foregroundColor = (all.indices.contains(open) && all[open].month == month ? NSColor.labelColor : NSColor.secondaryLabelColor).cgColor
             }
         }
-        return amount != to
+        return isMoving
     }
 
     private func build(_ all: [Spread], _ year: YearBook) {
@@ -192,7 +205,7 @@ struct BookStrip: View {
         let spreads = stage.model.year.spreads
         if spreads.count > 1 {
             GeometryReader { window in
-                let layout = StripView.layout(spreads, room: min(window.size.width - 60, 1240) - 28)
+                let layout = StripView.layout(spreads, room: min(window.size.width - 60, 1240) - 28, tall: stage.model.year.tall)
                 Color.clear.frame(width: layout.width + 28, height: StripView.glass)
                     .glassEffect(.regular, in: .rect(cornerRadius: 16))
                     .overlay(alignment: .bottom) { Strip(view: book.strip).frame(width: layout.width, height: StripView.height) }

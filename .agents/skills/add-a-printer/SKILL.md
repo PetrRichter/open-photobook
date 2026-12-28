@@ -1,0 +1,24 @@
+---
+name: add-a-printer
+description: Add a printing company, book size or paper to Open Photobook, or correct one. Use when someone wants to print at a printer or in a size that the app does not list, or when a printer rejected the PDF files.
+---
+
+# Add a printer
+
+A wrong millimetre is a ruined book, and nobody sees it before it is printed. So every number is **published**: read on the printer's own page or in its own template, with address and
+date. What cannot be found published stays empty, and the app asks the person for it.
+
+1. **Collect** for one product: the size of a finished page, bleed, page counts and steps, whether a sheet of the file is a double page or one page, smallest text size, the size of the
+   cover file and the spine **for each number of pages**, and how the cover folds. Put each with its address and the day into `docs/research.md`, in the way the others are there.
+   Done when every field below has a source or is known to be unpublished.
+2. **Write it down** in `Sources/BookCore/Printers.swift`, as a `PrintProduct` in `PrintProduct.all`:
+   - sizes published: like `saal28`, with `side`, `high` for a page that is not square, and a `CoverTable` whose rows begin at a number of pages;
+   - not published: like the `cewe` books, with `side: nil` and `covers: nil`; the app then asks for `TemplateSizes`.
+   - `id` is saved in books: choose it once. `step`, `pageCounts` and `hasSpreads` are as the printer counts.
+3. **Test** in `Tests/BookCoreTests/PrinterTests.swift` (`ShapeTests.swift` for landscape and portrait): the size of the page and cover files for at least two page counts, copied from the printer's own
+   template and not from the table you typed.
+4. **See it:** `./test.sh`, then `./check.sh Print` and, for a new shape, `./check.sh Shapes`. Words you added (`choice`, `note`) need German and Czech, in the printer's own product names.
+
+Tell the person at the end that nobody has printed this product yet, which numbers were not published, and that they should look at the printer's own preview before paying.
+
+A printer whose files are not one PDF for the pages and one for the cover needs changes in `Sources/BookCore/PrintPDF.swift`; settle that before typing in numbers.

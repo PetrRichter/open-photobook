@@ -7,6 +7,8 @@ extension Page {
     /// This page with a ready-made layout, its photos in the order that crops them least; nil is "Automatic", which still needs a layout.
     public func arranged(_ chosen: LayoutTemplate?) -> Page {
         if chosen?.id == template { return self }
+        // One for another number of photos: they changed while it was still offered.
+        if let chosen, !LayoutTemplate.all(for: placed.count).contains(where: { $0.id == chosen.id }) { return self }
         var page = self
         page.template = chosen?.id
         if let chosen, let best = LayoutTemplate.best(for: placed.map(\.photo), in: photoArea, among: [chosen]) { page.placed = best.order.map { placed[$0] } }
@@ -20,7 +22,8 @@ extension Page {
         arrangeAtOnce(keepingOrder: true, onlyChosen: true)
         guard needsLayout else { return }
         let area = photoArea
-        var slots = placed.map(\.slot)
+        // With the room their captions have.
+        var slots = placed.map { p in Slot(x: p.slot.x, y: p.slot.y, width: p.slot.width, height: p.slot.height + (p.captionHeight.map { $0 + 1.5 } ?? 0)) }
         if slots.contains(where: { $0.width <= 0 || $0.height <= 0 }) {
             guard let best = LayoutTemplate.best(for: placed.map(\.photo), in: area, keepingOrder: true) else { return }
             slots = best.template.slots(in: area, gap: PageSize.gap)
@@ -30,8 +33,7 @@ extension Page {
         let k = min(area.width / width, area.height / height)
         let dx = area.x + (area.width - width * k) / 2, dy = area.y + (area.height - height * k) / 2
         for (i, s) in slots.enumerated() {
-            let w = min(s.width, s.height * placed[i].photo.aspect) * k, h = w / placed[i].photo.aspect
-            placed[i].slot = Slot(x: dx + (s.x - x + s.width / 2) * k - w / 2, y: dy + (s.y - y + s.height / 2) * k - h / 2, width: w, height: h)
+            seat(i, in: Slot(x: dx + (s.x - x) * k, y: dy + (s.y - y) * k, width: s.width * k, height: s.height * k), isWhole: true)
         }
     }
 }
@@ -50,7 +52,7 @@ public struct TextFlow {
     private var lines: [Line] = []
     private let slot: Slot, turned: Bool
 
-    public init(_ string: String, font: String, size: Double, in slot: Slot, turned: Bool = false) {
+    public init(_ string: String, font: Lettering, size: Double, in slot: Slot, turned: Bool = false) {
         self.slot = slot; self.turned = turned
         let mm = PageText.mmPerPoint, width = (turned ? slot.height : slot.width) / mm, height = (turned ? slot.width : slot.height) / mm
         let setter = CTFramesetterCreateWithAttributedString(PageText.attributed(string, font: font, size: size))
@@ -67,8 +69,8 @@ public struct TextFlow {
         // An empty text, and the empty line after a last return, have no line of their own yet.
         let count = (string as NSString).length, last = lines.last
         if last == nil || last!.end == count && string.hasSuffix("\n") {
-            let font = Fonts.named(font, size), h = (CTFontGetAscent(font) + CTFontGetDescent(font)) * mm
-            lines.append(Line(line: nil, start: count, end: count, x: 0, top: last.map { $0.top + $0.height + CTFontGetLeading(font) * mm } ?? 0, height: h))
+            let x = font.align == .left ? 0 : font.align == .center ? width * mm / 2 : width * mm, font = Fonts.named(font.font, size), h = (CTFontGetAscent(font) + CTFontGetDescent(font)) * mm
+            lines.append(Line(line: nil, start: count, end: count, x: x, top: last.map { $0.top + $0.height + CTFontGetLeading(font) * mm } ?? 0, height: h))
         }
     }
 

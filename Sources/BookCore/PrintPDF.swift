@@ -10,11 +10,11 @@ import UniformTypeIdentifiers
 public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFormat(.saal28), progress: (Double) -> Void = { _ in },
                      image: @escaping (Photo, Int) async throws -> CGImage) async throws {
     let product = format.product
-    guard product.side != nil || format.sizes != nil else { throw LayoutError("\(product.printer)’s sizes are missing.") }
+    guard product.side != nil || format.sizes != nil else { throw LayoutError(String(localized: "\(product.printer)’s sizes are missing.")) }
     let pages = product.hasSpreads ? pages : [Page(id: UUID(), like: pages.first)] + pages + [Page(id: UUID(), like: pages.last)]
-    let sides = product.hasSpreads ? 2 : 1, bleed = product.bleed / format.scale, height = PageSize.trim + 2 * bleed
+    let sides = product.hasSpreads ? 2 : 1, bleed = product.bleed / format.scale, tall = format.pageHeight ?? PageSize.trim, height = tall + 2 * bleed
     /// How much of the sheet belongs to one page.
-    let part = product.hasSpreads ? bleed + PageSize.trim : height
+    let part = product.hasSpreads ? bleed + PageSize.trim : PageSize.trim + 2 * bleed
     let sheet = Sheet(width: Double(sides) * part, height: height, bleedX: bleed, bleedY: bleed, scale: format.scale, image: image)
     try await write(to: url, sheet, count: (pages.count + sides - 1) / sides, progress: progress) { pdf, i in
         for side in 0..<sides {
@@ -28,9 +28,17 @@ public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFo
             guard at < pages.count else { continue }
             let page = pages[at], left = side == 0 ? bleed : part
             func moved(_ s: Slot) -> Slot { Slot(x: s.x + left, y: s.y + bleed, width: s.width, height: s.height) }
-            for placed in page.placed { try await sheet.draw(placed.photo, focus: placed.focus, in: moved(placed.slot.reaching(bleed)), pdf) }
-            for case .text(let string, let font, let size, let slot, _) in page.words {
-                sheet.draw(string, font: font, size: size, ink: look.ink, in: moved(slot), pdf)
+            for (i, placed) in page.placed.enumerated() {
+                if page.edge(of: i) > 0 { sheet.fill(look.paper, moved(placed.slot.grown(page.edge(of: i))), pdf) }
+                try await sheet.draw(placed.photo, focus: placed.focus, in: moved(placed.slot.reaching(bleed, tall)), pdf)
+            }
+            for word in page.words {
+                switch word {
+                case .paper(let slot): sheet.fill(look.paper, moved(slot), pdf)
+                case .text(let string, let font, let size, let slot, _): sheet.draw(string, font: font, size: size, ink: look.ink, in: moved(slot), pdf)
+                case .note(let note): note.moved(x: left, y: bleed).draw(origin: .none, height: height, pdf)
+                case .photo: break
+                }
             }
         }
     }
@@ -39,7 +47,7 @@ public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFo
 /// The cover as one sheet: back, spine, front. The spine is as wide as a book of this many pages needs.
 public func writeCover(_ cover: Cover, pages: Int, to url: URL, image: @escaping (Photo, Int) async throws -> CGImage) async throws {
     let format = cover.format, size = CoverSheet(pages: pages, format)
-    if format.lacksSizes(pages: pages) { throw LayoutError("\(format.product.printer)’s sizes for this many pages are missing.") }
+    if format.lacksSizes(pages: pages) { throw LayoutError(String(localized: "\(format.product.printer)’s sizes for this many pages are missing.")) }
     let sheet = Sheet(width: size.width, height: size.height, bleedX: size.bleedX, bleedY: size.bleedY, scale: size.scale, image: image)
     try await write(to: url, sheet, count: 1) { pdf, _ in
         for item in cover.items(on: size) {
@@ -48,6 +56,7 @@ public func writeCover(_ cover: Cover, pages: Int, to url: URL, image: @escaping
             case .photo(let placed): try await sheet.draw(placed.photo, focus: placed.focus, in: placed.slot, pdf)
             case .text(let string, let font, let points, let slot, let turned):
                 sheet.draw(string, font: font, size: points, ink: cover.look.ink, in: slot, turned: turned, pdf)
+            case .note: break
             }
         }
     }
@@ -55,11 +64,11 @@ public func writeCover(_ cover: Cover, pages: Int, to url: URL, image: @escaping
 
 private extension Slot {
     /// Borderless photos end `PageSize.bleed` beyond the page. Printed larger or smaller that is not the printer's bleed, so they end where that does.
-    func reaching(_ bleed: Double) -> Slot {
+    func reaching(_ bleed: Double, _ tall: Double) -> Slot {
         if bleed == PageSize.bleed { return self }
-        func end(_ edge: Double) -> Double { edge < 0.001 - PageSize.bleed ? -bleed : edge > PageSize.trim + PageSize.bleed - 0.001 ? PageSize.trim + bleed : edge }
-        let left = end(x), top = end(y)
-        return Slot(x: left, y: top, width: end(x + width) - left, height: end(y + height) - top)
+        func end(_ edge: Double, _ page: Double) -> Double { edge < 0.001 - PageSize.bleed ? -bleed : edge > page + PageSize.bleed - 0.001 ? page + bleed : edge }
+        let left = end(x, PageSize.trim), top = end(y, tall)
+        return Slot(x: left, y: top, width: end(x + width, PageSize.trim) - left, height: end(y + height, tall) - top)
     }
 }
 
@@ -70,7 +79,7 @@ private func write(to url: URL, _ sheet: Sheet, count: Int, progress: (Double) -
     let real = CGAffineTransform(scaleX: sheet.scale, y: sheet.scale)
     var media = sheet.rect(Slot(x: 0, y: 0, width: sheet.width, height: sheet.height)).applying(real)
     var trim = sheet.rect(Slot(x: sheet.bleedX, y: sheet.bleedY, width: sheet.width - 2 * sheet.bleedX, height: sheet.height - 2 * sheet.bleedY)).applying(real)
-    guard let pdf = CGContext(draft as CFURL, mediaBox: &media, nil) else { throw LayoutError("Could not create the PDF.") }
+    guard let pdf = CGContext(draft as CFURL, mediaBox: &media, nil) else { throw LayoutError(String(localized: "Could not create the PDF.")) }
     let info = [kCGPDFContextTrimBox: NSData(bytes: &trim, length: MemoryLayout<CGRect>.size),
                 kCGPDFContextBleedBox: NSData(bytes: &media, length: MemoryLayout<CGRect>.size)] as CFDictionary
     for i in 0..<count {
@@ -116,7 +125,7 @@ private struct Sheet {
         pdf.restoreGState()
     }
 
-    func draw(_ string: String, font: String, size: Double, ink: Look.Ink, in slot: Slot, turned: Bool = false, _ pdf: CGContext) {
+    func draw(_ string: String, font: Lettering, size: Double, ink: Look.Ink, in slot: Slot, turned: Bool = false, _ pdf: CGContext) {
         PageText.draw(string, font: font, size: size, ink: ink, in: rect(slot), turned: turned, pdf)
     }
 }
@@ -124,7 +133,7 @@ private struct Sheet {
 extension PageText {
     /// Draws text into a box in points, measured from the bottom left. The PDF and the screen both use this, so lines break in the same
     /// places. `turned` text runs from top to bottom.
-    public static func draw(_ string: String, font: String, size: Double, ink: Look.Ink, in box: CGRect, turned: Bool = false, _ context: CGContext) {
+    public static func draw(_ string: String, font: Lettering, size: Double, ink: Look.Ink, in box: CGRect, turned: Bool = false, _ context: CGContext) {
         if string.isEmpty { return }
         var box = box
         context.saveGState()
@@ -140,12 +149,18 @@ extension PageText {
 }
 
 extension Page {
-    /// Title and text with their places in mm, as the screen and the PDF draw them.
+    /// Title, text, captions and notes with their places in mm, as the screen and the PDF draw them: over the photos.
     public var words: [Cover.Item] {
-        [Cover.Item.text(title, font: appearance.titleFont, size: PageText.titleSize(style), titleArea, turned: false),
-         .text(text, font: appearance.textFont, size: PageText.textSize, textArea, turned: false)].filter {
-            if case .text(let string, _, _, _, _) = $0 { !string.isEmpty } else { false }
+        var words: [Cover.Item] = []
+        if !title.isEmpty { words.append(.text(title, font: titleLettering, size: titlePoints, titleArea, turned: false)) }
+        if !text.isEmpty { words.append(.text(text, font: appearance.text(textStyle), size: textPoints, textArea, turned: false)) }
+        for (i, placed) in placed.enumerated() {
+            guard let caption = placed.caption, let area = captionArea(i) else { continue }
+            // Where it lies on another photo there is paper behind it.
+            if template != nil, self.placed.indices.contains(where: { $0 != i && self.placed[$0].slot.touches(area) }) { words.append(.paper(area.grown(1.5))) }
+            words.append(.text(caption, font: appearance.text(captionStyle), size: captionPoints, area, turned: false))
         }
+        return words + (notes ?? []).map { .note(drawn($0)) }
     }
 }
 
@@ -156,15 +171,15 @@ private func printReady(_ image: CGImage, longSide: Int) throws -> CGImage {
     let data = NSMutableData()
     guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-    else { throw LayoutError("A photo could not be prepared for printing.") }
+    else { throw LayoutError(String(localized: "A photo could not be prepared for printing.")) }
     c.interpolationQuality = .high
     c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
     guard let converted = c.makeImage(),
           let out = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)
-    else { throw LayoutError("A photo could not be prepared for printing.") }
+    else { throw LayoutError(String(localized: "A photo could not be prepared for printing.")) }
     CGImageDestinationAddImage(out, converted, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
     guard CGImageDestinationFinalize(out), let source = CGImageSourceCreateWithData(data, nil),
           let jpeg = CGImageSourceCreateImageAtIndex(source, 0, nil)
-    else { throw LayoutError("A photo could not be prepared for printing.") }
+    else { throw LayoutError(String(localized: "A photo could not be prepared for printing.")) }
     return jpeg
 }

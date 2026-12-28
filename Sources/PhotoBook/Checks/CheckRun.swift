@@ -12,7 +12,7 @@ import QuartzCore
 
     /// Packages 3 to 8 have their file ready, so nobody needs to edit this list.
     static let checks: [String: (CheckRun) async -> Void] = [
-        "Stage": stageCheck, "Hands": handsCheck, "Canvas": canvasCheck, "Flow": flowCheck, "Live": liveCheck, "Book": bookCheck, "Tools": toolsCheck, "Print": printCheck, "Trips": tripsCheck, "Pictures": picturesCheck, "Intro": introCheck,
+        "Stage": stageCheck, "Hands": handsCheck, "Canvas": canvasCheck, "Flow": flowCheck, "Live": liveCheck, "Book": bookCheck, "Tools": toolsCheck, "Print": printCheck, "Trips": tripsCheck, "Pictures": picturesCheck, "Intro": introCheck, "Shop": shopCheck, "Notes": notesCheck, "Shapes": shapesCheck, "Suggest": suggestCheck, "Guide": guideCheck, "Languages": languagesCheck,
         "Showcase": showcase, "ShowPrepare": showPrepare,
     ]
 
@@ -30,8 +30,15 @@ import QuartzCore
         await run.until("the year is open", within: 20) { stage.size.width > 100 && (name == "Intro" || model.years != nil && !model.loose.isEmpty) }
         run.window?.ignoresMouseEvents = true  // whoever works on this Mac meanwhile does not disturb the check
         run.stage.view.point(to: nil)
-        run.window?.setContentSize(CGSize(width: 1440, height: 900))
+        // PB_SIZE=1280x800 gives pictures of 2560 x 1600, which the App Store takes; 1440 x 900 does not fit under the menu bar of a small screen.
+        let sides = (env["PB_SIZE"] ?? "1440x900").split(separator: "x").compactMap { Double($0) }
+        run.window?.setContentSize(CGSize(width: sides[0], height: sides[1]))
+        // The turner's Metal layers stand still then, and the clock runs slower.
+        var wasCovered = false
+        let watch = Task { while !Task.isCancelled { if run.window?.occlusionState.contains(.visible) == false { wasCovered = true }; try? await Task.sleep(for: .seconds(0.5)) } }
         await check(run)
+        watch.cancel()
+        if wasCovered { print("The window was covered: do not trust the comparisons of Book and the frame times of this run.") }
         print(run.failed == 0 ? "all checks passed" : "\(run.failed) checks FAILED")
         exit(run.failed == 0 ? 0 : 1)
     }

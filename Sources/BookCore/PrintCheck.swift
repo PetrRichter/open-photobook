@@ -8,7 +8,7 @@ public struct PrintProblem: Hashable, Identifiable, Sendable {
         /// The printer does not publish the sizes for this many pages, somebody has to look them up.
         case sizesNeeded
         case unreadable(YearPart)
-        case titleIsCut(UUID), textIsCut(UUID), coverTextIsCut(Cover.Side)
+        case titleIsCut(UUID), textIsCut(UUID), captionIsCut(String, page: UUID), noteIsCut(UUID, page: UUID), coverTextIsCut(Cover.Side)
         case softPhoto(String, page: UUID), softCover(Cover.Side)
         case emptyPage(UUID), coverWithoutPhoto
         /// The pages' texts, smaller than the printer advises.
@@ -28,7 +28,7 @@ public struct PrintProblem: Hashable, Identifiable, Sendable {
     /// The printer would refuse it, or something would be missing in the book. The others are only worth a look.
     public var isMustFix: Bool {
         switch kind {
-        case .tooFewPages, .tooManyPages, .wrongStep, .sizesNeeded, .unreadable, .titleIsCut, .textIsCut, .coverTextIsCut: true
+        case .tooFewPages, .tooManyPages, .wrongStep, .sizesNeeded, .unreadable, .titleIsCut, .textIsCut, .captionIsCut, .noteIsCut, .coverTextIsCut: true
         case .softPhoto, .softCover, .emptyPage, .coverWithoutPhoto, .smallText: false
         }
     }
@@ -81,10 +81,17 @@ public enum PrintCheck {
                     found.append(PrintProblem(kind: kind, month: spread.month, page: number, place: spread.month.map(year.name), spread: spread.id, photo: photo))
                 }
                 if page.titleIsCut { add(.titleIsCut(page.id)) } else if !page.text.isEmpty, page.textIsCut { add(.textIsCut(page.id)) }
-                let points = PageText.textSize * format.scale, least = page.appearance.hasSerifs ? product.smallestSerif : product.smallestSans
-                if !page.text.isEmpty, points < least, !hasSmallText { hasSmallText = true; add(.smallText(points: (points * 10).rounded() / 10, least: least)) }
+                for (i, placed) in page.placed.enumerated() where page.captionIsCut(i) { add(.captionIsCut(placed.id, page: page.id)) }
+                // `drawn` keeps them clear of the edges, so only their words can get lost.
+                for note in page.notes ?? [] where page.drawn(note).isCut { add(.noteIsCut(note.id, page: page.id)) }
+                func serifs(_ style: TextStyle?) -> Bool { style?.face?.hasSerifs ?? page.appearance.hasSerifs }
+                let sizes = [(!page.title.isEmpty, page.titlePoints, serifs(page.titleStyle)), (!page.text.isEmpty, page.textPoints, serifs(page.textStyle)), (page.placed.contains { $0.caption != nil }, page.captionPoints, serifs(page.captionStyle))]
+                for (isThere, size, hasSerifs) in sizes + (page.notes ?? []).map({ (true, $0.points, $0.hasSerifs(page.appearance)) }) where isThere && !hasSmallText {
+                    let points = size * format.scale, least = hasSerifs ? product.smallestSerif : product.smallestSans
+                    if points < least { hasSmallText = true; add(.smallText(points: (points * 10).rounded() / 10, least: least)) }
+                }
                 if page.placed.isEmpty {
-                    if page.title.isEmpty, page.text.isEmpty, !fillers.contains(page.id) { add(.emptyPage(page.id)) }
+                    if page.title.isEmpty, page.text.isEmpty, page.notes == nil, !fillers.contains(page.id) { add(.emptyPage(page.id)) }
                 } else if !page.needsLayout {
                     for var placed in page.placed {
                         placed.photo = now(placed.photo)
@@ -119,6 +126,20 @@ extension YearBook {
         case .textIsCut(let id):
             new.change(id) { page in page.text = shortened(page.text) { text in var short = page; short.text = text; return !short.textIsCut } }
             return done(.shorten, [id])
+        case .captionIsCut(let id, let pageID):
+            new.change(pageID) { page in
+                guard let at = page.placed.firstIndex(where: { $0.id == id }) else { return }
+                func with(_ caption: String) -> Page { var new = page; new.placed[at].caption = caption; new.fitAtOnce(); return new }
+                page = with(shortened(page.placed[at].caption ?? "") { !with($0).captionIsCut(at) })
+            }
+            return done(.shorten, [pageID])
+        case .noteIsCut(let id, let pageID):
+            new.change(pageID) { page in
+                guard var note = page.note(id) else { return }
+                note.text = shortened(note.text) { text in var short = note; short.text = text; return !page.drawn(short).isCut }
+                page.put(note)
+            }
+            return done(.shorten)
         case .coverTextIsCut(let side):
             for field in side.texts {
                 new.cover[keyPath: field] = shortened(cover[keyPath: field]) { text in
@@ -191,7 +212,7 @@ private extension Cover {
 private extension Page {
     /// The title leaves no room for what is below it: photos get at least 40 mm, a text needs a line.
     var titleIsCut: Bool {
-        !title.isEmpty && titleArea.y + titleArea.height + (placed.isEmpty ? 0 : 45) + (text.isEmpty ? 0 : 10) > PageSize.trim - PageSize.margin
+        !title.isEmpty && PageSize.margin + titleArea.height + (placed.isEmpty ? 0 : 45) + (text.isEmpty ? 0 : 10) > tall - PageSize.margin
     }
 
     /// This page with the photo small enough to be sharp: zoomed in less, or else in a smaller place of the ready-made layout that crops
@@ -214,7 +235,7 @@ private extension Page {
                 mine.slot = Slot(x: area.x + (area.width - w) / 2, y: area.y + (area.height - h) / 2, width: w, height: h)
                 if !mine.isSoft { best = (nil, [at], [mine.slot], 0) }
             }
-            for template in others.isEmpty ? [] : LayoutTemplate.all(for: placed.count) {
+            for template in others.isEmpty ? [] : LayoutTemplate.plain(for: placed.count) {
                 let slots = template.slots(in: area, gap: PageSize.gap)
                 guard slots.allSatisfy({ $0.width > 0 && $0.height > 0 }) else { continue }
                 let cells = slots.indices.sorted { slots[$0].width / slots[$0].height < slots[$1].width / slots[$1].height }
@@ -230,9 +251,9 @@ private extension Page {
                 }
             }
             guard let best else { continue }
-            page.placed = zip(best.order, best.slots).map { i, slot in var new = page.placed[i]; new.slot = slot; return new }
+            page.placed = best.order.map { page.placed[$0] }
             page.template = best.template
-            page.arrangement = Arrangement(area: area, count: placed.count, template: best.template)
+            page.set(best.slots, in: area)
             return page
         }
         return nil

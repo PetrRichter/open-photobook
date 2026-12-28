@@ -12,11 +12,16 @@ import Testing
         return page.placed.allSatisfy { $0.slot.width > 1 && $0.slot.x > a.x - 0.01 && $0.slot.y > a.y - 0.01 && $0.slot.x + $0.slot.width < a.x + a.width + 0.01 && $0.slot.y + $0.slot.height < a.y + a.height + 0.01 }
     }
 
+    @Test func aLayoutForAnotherNumberOfPhotosChangesNothing() {
+        let page = Page(photos: [photo("a"), photo("b")])
+        for count in [1, 3, 12] { for layout in LayoutTemplate.all(for: count) { #expect(page.arranged(layout) == page) } }
+    }
+
     @Test func aTemplateTriedOnIsCompleteAndKeepsEveryPhoto() async throws {
         let page = try await page(4)
         for template in LayoutTemplate.all(for: 4) {
             let tried = page.arranged(template)
-            #expect(tried.template == template.id && !tried.needsLayout && fits(tried))
+            #expect(tried.template == template.id && !tried.needsLayout && (template.isFull || fits(tried)))
             #expect(Set(tried.placed.map(\.id)) == Set(page.placed.map(\.id)))
         }
         #expect(page.arranged(LayoutTemplate.all(for: 4)[0]).arranged(nil).needsLayout, "Automatic has to be worked out")
@@ -57,7 +62,7 @@ import Testing
 }
 
 @Suite struct LettersOnThePage {
-    let font = Look.white.titleFont, slot = Slot(x: 20, y: 30, width: 60, height: 80)
+    let font = Lettering(Look.white.titleFont), slot = Slot(x: 20, y: 30, width: 60, height: 80)
 
     @Test func theCursorMovesAlongTheLineAndToTheNext() {
         let text = "One two three four five six seven eight nine ten eleven twelve"
@@ -109,5 +114,44 @@ import Testing
         #expect(ink.allSatisfy { $0.0 > box.x - 0.5 && $0.0 < box.x + box.width + 0.5 && $0.1 > box.y - 0.5 && $0.1 < box.y + box.height + 0.5 })
         let long = turned ? ink.map(\.1).max()! - ink.map(\.1).min()! : ink.map(\.0).max()! - ink.map(\.0).min()!
         #expect(long > (turned ? box.height : box.width) * 0.8)
+    }
+}
+
+@Suite struct HowManyPhotos {
+    /// Six photos on a page, ten minutes apart, and a tray.
+    func july(tray: [Photo]) -> (year: YearBook, page: UUID) {
+        var year = YearBook(cover: Cover(year: 2025, months: [])), book = MonthBook(year: 2025, month: 7)
+        var page = Page(photos: (0..<6).map { photo("p\($0)", minute: $0 * 10) })
+        page.template = LayoutTemplate.all(for: 6)[0].id; page.fitAtOnce()
+        book.pages = [page]; book.aside = tray
+        _ = year.put(book)
+        return (year, page.id)
+    }
+    func photo(_ id: String, minute: Double) -> Photo { Photo(id: id, width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_750_000_000 + minute * 60)) }
+    func photo(_ id: String, minute: Int) -> Photo { photo(id, minute: Double(minute)) }
+
+    @Test func theSmallestGoToTheTray() {
+        var (year, id) = july(tray: [])
+        let page = year.page(id)!, sizes = page.placed.sorted { $0.slot.width * $0.slot.height > $1.slot.width * $1.slot.height }
+        year.setCount(4, on: id, from: [])
+        let least = sizes[3].slot.width * sizes[3].slot.height
+        #expect(year.page(id)!.placed.count == 4 && year.month(7)!.aside.count == 2)
+        #expect(year.month(7)!.aside.allSatisfy { gone in let slot = page.placed.first { $0.id == gone.id }!.slot; return slot.width * slot.height <= least + 0.01 })
+        #expect(year.page(id)!.template == nil, "it is arranged anew by itself")
+    }
+
+    @Test func theNearestJoinButNotTheTwins() {
+        let twin = photo("twin", minute: 0.1), near = photo("near", minute: 55), far = photo("far", minute: 9000)
+        var (year, id) = july(tray: [twin, far, near]), all = year
+        year.setCount(7, on: id, from: [twin, far, near])
+        #expect(year.page(id)!.placed.map(\.id).contains("near") && Set(year.month(7)!.aside.map(\.id)) == ["twin", "far"])
+        all.setCount(12, on: id, from: [twin, far, near])
+        #expect(all.page(id)!.placed.count == 9 && all.month(7)?.aside.isEmpty == true, "as many as there are")
+    }
+
+    @Test func nothingHappensForTheSameNumber() {
+        var (year, id) = july(tray: [photo("x", minute: 5)]); let before = year
+        year.setCount(6, on: id, from: [photo("x", minute: 5)])
+        #expect(year == before)
     }
 }

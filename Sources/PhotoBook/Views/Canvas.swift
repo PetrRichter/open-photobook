@@ -3,17 +3,15 @@ import BookCore
 import SwiftUI
 
 /// The whole year on one wall: the cover, then every month with its spreads and, after them, its loose photos.
-/// A page is 100 units wide. How a month fills itself, how a spread is carried and the small map are in files of their own.
+/// A page is 100 units wide, and `Wall.high` high. How a month fills itself, how a spread is carried and the small map are in files of their own.
 final class CanvasPlacement: Placement {
-    private static let spread = WallShape.spread
-
     struct Block {
         let month: Int, name: String, nameHeight: Double, isEmpty: Bool, pages: Int, spreads: [Spread], loose: [Photo]
-        let rect: CGRect, columns: Int, rows: Int, gap: Double
+        let rect: CGRect, columns: Int, rows: Int, gap: Double, high: Double
 
         func cell(_ i: Int) -> CGRect {
-            CGRect(x: rect.minX + Double(i % columns) * (WallShape.spread.width + gap), y: rect.minY + WallShape.title + Double(i / columns) * (WallShape.spread.height + WallShape.gapY),
-                   width: WallShape.spread.width, height: WallShape.spread.height)
+            CGRect(x: rect.minX + Double(i % columns) * (WallShape.wide + gap), y: rect.minY + WallShape.title + Double(i / columns) * (high + WallShape.gapY),
+                   width: WallShape.wide, height: high)
         }
         /// For a month without pages.
         var whole: CGRect { CGRect(x: rect.minX, y: rect.minY + WallShape.title, width: rect.width, height: rect.height - WallShape.title).insetBy(dx: 6, dy: 6) }
@@ -26,7 +24,7 @@ final class CanvasPlacement: Placement {
         }
     }
     struct Wall {
-        let year: YearBook, loose: [Int: [Photo]], shape: Double
+        let year: YearBook, loose: [Int: [Photo]], shape: Double, high: Double
         var cover = CGRect.zero, blocks: [Block] = [], content = CGRect.zero, lines: WallShape?
         var spreads: [(spread: Spread, rect: CGRect)] = []
         func block(_ month: Int?) -> Block? { blocks.first { $0.month == month } }
@@ -42,45 +40,47 @@ final class CanvasPlacement: Placement {
     /// Where the hand on the map sends the camera.
     var goal: CGPoint?
     var hasHand = false
+    /// What the side bar takes: the wall keeps its lines when it opens.
+    var inset = 0.0
     /// The first click of two already went somewhere.
     private var flew = false
 
     // MARK: The wall
 
     private func wall(_ year: YearBook, _ loose: [Int: [Photo]], _ size: CGSize) -> Wall {
-        let shape = max(size.width - 88, 100) / max(size.height - 176, 100)
+        let shape = max(size.width + inset - 88, 100) / max(size.height - 176, 100)
         if let wall, wall.shape == shape, wall.year == year, wall.loose == loose { return wall }
-        var new = Wall(year: year, loose: loose, shape: shape)
+        var new = Wall(year: year, loose: loose, shape: shape, high: WallShape.high * year.tall)
         let numbers = year.numbers.filter { !(year.month($0)?.pages.isEmpty ?? true) || !(loose[$0]?.isEmpty ?? true) || year.unreadable.contains(.month($0)) }
         let spreads = Dictionary(grouping: year.spreads, by: { $0.month ?? 0 })
         let places = numbers.map { WallShape.places(spreads: spreads[$0]?.count ?? 0, photos: (year.month($0)?.pages.map(\.placed.count).reduce(0, +) ?? 0) + (loose[$0]?.count ?? 0)) }
         // Within one book and window the wall keeps its lines if it can: here, and only here, it matters what was before.
-        let old = wall.flatMap { $0.shape == shape && $0.year.year == year.year && $0.blocks.map(\.month) == numbers ? $0.lines : nil }
-        let best = WallShape(places: places, shape: shape, keeping: old)
+        let old = wall.flatMap { $0.shape == shape && $0.high == new.high && $0.year.year == year.year && $0.blocks.map(\.month) == numbers ? $0.lines : nil }
+        let best = WallShape(places: places, shape: shape, high: new.high, keeping: old)
         new.lines = best
         var y = 0.0
         for line in best.lines {
             var x = 0.0
             for item in line.items {
                 if item == 0 {
-                    let side = WallShape.cover(line.rows)
-                    new.cover = CGRect(x: 0, y: y + WallShape.title, width: side, height: side)
+                    let high = WallShape.cover(line.rows, new.high), side = high / year.tall
+                    new.cover = CGRect(x: 0, y: y + WallShape.title, width: side, height: high)
                     new.spreads.append((spreads[0]![0], new.cover))
                     x = side
                 } else {
                     let month = numbers[item - 1], need = places[item - 1], columns = WallShape.columns(need, line.rows), rows = WallShape.columns(need, columns), gap = WallShape.gapX + line.stretch
-                    let width = Double(columns) * (Self.spread.width + gap) - gap, list = spreads[month] ?? []
+                    let width = Double(columns) * (WallShape.wide + gap) - gap, list = spreads[month] ?? []
                     // A long name of a chapter gets smaller, then shorter.
                     let name = year.name(month), nameHeight = 34 * clamp((width + 32) / PagePainter.nameWidth(name, height: 34), 0.62, 1)
                     let block = Block(month: month, name: PagePainter.fitted(name, width: width + 32, height: nameHeight), nameHeight: nameHeight, isEmpty: list.isEmpty, pages: list.count * 2, spreads: list, loose: loose[month] ?? [],
-                                      rect: CGRect(x: x, y: y, width: width, height: WallShape.title + WallShape.height(rows)), columns: columns, rows: rows, gap: gap)
+                                      rect: CGRect(x: x, y: y, width: width, height: WallShape.title + WallShape.height(rows, new.high)), columns: columns, rows: rows, gap: gap, high: new.high)
                     new.blocks.append(block)
                     for (i, spread) in list.enumerated() { new.spreads.append((spread, block.cell(i))) }
                     x += width
                 }
                 x += WallShape.betweenX + line.stretch * WallShape.monthStretch
             }
-            y += WallShape.title + WallShape.height(line.rows) + best.between
+            y += WallShape.title + WallShape.height(line.rows, new.high) + best.between
         }
         new.content = CGRect(x: 0, y: 0, width: best.width, height: y - best.between)
         wall = new; flat = nil
@@ -107,7 +107,7 @@ final class CanvasPlacement: Placement {
     // MARK: The scene
 
     func scene(_ year: YearBook, loose: [Int: [Photo]], camera: Camera, size: CGSize, focus: Focused) -> StageScene {
-        let wall = wall(year, loose, size), close = Self.closeZoom(size)
+        let wall = wall(year, loose, size), close = Self.closeZoom(size, year)
         // Selecting a photo or a page moves nothing.
         var key = focus; key.photo = nil; key.page = nil
         if !key.isClose { key.spread = nil }
@@ -219,7 +219,7 @@ final class CanvasPlacement: Placement {
         for block in wall.blocks {
             let isEmpty = block.isEmpty, isBroken = wall.year.unreadable.contains(.month(block.month))
             let title = min(block.nameHeight, 60 / z), isTight = wall.year.own != nil && PagePainter.nameWidth(block.name, height: title) > block.rect.width - 80
-            let detail = isTight && !isBroken ? "" : isBroken ? "cannot be read" : z > 0.85 || focus.isClose ? isEmpty ? "\(block.loose.count) photo\(block.loose.count == 1 ? "" : "s")" : "\(block.pages) pages" : ""
+            let detail = isTight && !isBroken ? "" : isBroken ? String(localized: "cannot be read") : z > 0.85 || focus.isClose ? isEmpty ? String(localized: "\(block.loose.count) photos") : String(localized: "\(block.pages) pages") : ""
             labels.append(LabelSpot(id: "month \(block.month)", text: block.name, detail: detail, weight: .bold, goal: .month(block.month),
                                     place: Place(rect: CGRect(x: block.rect.minX, y: block.rect.minY + WallShape.title - above - title, width: 0, height: title), opacity: quiet * (isEmpty ? 0.5 : 0.94), depth: 0.5)))
         }
@@ -242,33 +242,41 @@ final class CanvasPlacement: Placement {
         return labels
     }
 
+    // MARK: Dragging
+
+    /// A month without pages takes a photo among its own; on pages the drop is the same in every view.
+    func target(of drag: Drag, at point: CGPoint, stage: Stage) -> DropTarget? {
+        guard let block = place?.wall.blocks.first(where: { $0.isEmpty && $0.rect.contains(point) }), drag.from != .loose(block.month), !stage.model.isFilling(block.month) else { return nil }
+        return .loose(block.month)
+    }
+
     // MARK: The camera
 
     /// Up close a spread is this wide on screen.
-    static func openWidth(_ size: CGSize) -> Double { max(min(size.width * 0.8, (size.height - 290) * 2), 300) }
-    static func closeZoom(_ size: CGSize) -> Double { openWidth(size) / spread.width }
+    static func openWidth(_ size: CGSize, _ year: YearBook) -> Double { max(min(size.width * 0.8, (size.height - 290) * 2 / year.tall), 300) }
+    static func closeZoom(_ size: CGSize, _ year: YearBook) -> Double { openWidth(size, year) / WallShape.wide }
 
     private func all(_ content: CGRect, _ size: CGSize) -> Camera {
         func framed(_ most: Double) -> Camera { .framing(content.insetBy(dx: 0, dy: 8), in: CGRect(x: 44, y: 62, width: max(size.width - 88, 100), height: max(size.height - 160, 100)), of: size, atMost: most) }
         let home = framed(.infinity)
         // A book of one or two photos would fill the window so much that its cover counts as open.
         guard let wall, let eye = underTheEye(wall, home, size), eye.isClose else { return home }
-        return framed(Self.openWidth(size) / 2 * 0.66 / eye.height)
+        return framed(Self.openWidth(size, wall.year) / 2 * wall.year.tall * 0.66 / eye.height)
     }
 
     func camera(for goal: Goal, _ year: YearBook, loose: [Int: [Photo]], size: CGSize, from now: Camera) -> Camera {
-        let wall = wall(year, loose, size), width = Self.openWidth(size)
+        let wall = wall(year, loose, size), width = Self.openWidth(size, year), high = width / 2 * year.tall
         switch goal {
         case .all: break
         case .month(let number):
             guard let block = wall.blocks.first(where: { $0.month == number }) else { break }
-            return .framing(block.rect, in: CGRect(x: 90, y: 72, width: max(size.width - 180, 100), height: max(size.height - 180, 100)), of: size, atMost: Self.closeZoom(size) * 0.62)
+            return .framing(block.rect, in: CGRect(x: 90, y: 72, width: max(size.width - 180, 100), height: max(size.height - 180, 100)), of: size, atMost: Self.closeZoom(size, year) * 0.62)
         case .spread(let id):
             guard let open = wall.spreads.first(where: { $0.spread.id == id }) else { break }
-            return .framing(open.rect, in: CGRect(x: (size.width - width) / 2, y: 70 + max(size.height - 270 - width / 2, 0) / 2, width: width, height: width / 2), of: size)
+            return .framing(open.rect, in: CGRect(x: (size.width - width) / 2, y: 70 + max(size.height - 270 - high, 0) / 2, width: width, height: high), of: size)
         case .around(let id):
             guard let open = wall.spreads.first(where: { $0.spread.id == id }) else { break }
-            let home = all(wall.content, size), zoom = max(Self.closeZoom(size) * 0.4, home.zoom)
+            let home = all(wall.content, size), zoom = max(Self.closeZoom(size, year) * 0.4, home.zoom)
             return zoom < home.zoom * 1.1 ? home : Camera(x: open.rect.midX, y: open.rect.midY, zoom: zoom)
         }
         return all(wall.content, size)
@@ -283,12 +291,12 @@ final class CanvasPlacement: Placement {
         let middle = camera.toSpace(CGPoint(x: size.width / 2, y: 70 + (size.height - 270) / 2), size)
         func distance(_ r: CGRect) -> Double { hypot(max(0, abs(r.midX - middle.x) - r.width * 0.3), max(0, abs(r.midY - middle.y) - r.height * 0.34)) }
         guard let nearest = wall.spreads.min(by: { distance($0.rect) < distance($1.rect) }) else { return nil }
-        let height = nearest.rect.height * camera.zoom, full = Self.openWidth(size) / 2
+        let height = nearest.rect.height * camera.zoom, full = Self.openWidth(size, wall.year) / 2 * wall.year.tall
         return (nearest.spread.id, height > full * 0.7 && distance(nearest.rect) * camera.zoom < full * 0.55, Double(nearest.rect.height))
     }
 
     /// From far whole spreads rise and move, from nearer their photos do.
-    func isFar(_ camera: Camera) -> Bool { Self.spread.width * camera.zoom < 180 }
+    func isFar(_ camera: Camera) -> Bool { WallShape.wide * camera.zoom < 180 }
 
     func settle(_ camera: Camera, content: CGRect, size: CGSize, isFree: Bool, dt: Double) -> Camera {
         guard isFree else { return camera }
@@ -315,7 +323,7 @@ final class CanvasPlacement: Placement {
 
     private func zoomLimits(_ stage: Stage) -> ClosedRange<Double> {
         let lowest = all(stage.scene.content, stage.size).zoom
-        return lowest...max(Self.closeZoom(stage.size) * 3.2, lowest)
+        return lowest...max(Self.closeZoom(stage.size, stage.year) * 3.2, lowest)
     }
 
     func scroll(_ event: NSEvent, at point: CGPoint, stage: Stage) {

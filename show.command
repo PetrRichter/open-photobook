@@ -4,8 +4,9 @@
 set -eo pipefail
 cd "$(dirname "$0")"
 DEMO=${PB_DEMO:-$(cd .. && pwd)/demo-12}
-PROGRAM=".build/Open Photobook Check.app/Contents/MacOS/PhotoBook" SHOW="$PWD/.build/show" READY="$PWD/.build/show-ready"
+PROGRAM=".build/Open Photobook Check.app/Contents/MacOS/PhotoBook" SHOW="$PWD/.build/show"
 [ -d "$DEMO" ] || { echo "No demo photos at $DEMO"; exit 1; }
+READY="$PWD/.build/show-ready-$(printf %s "$DEMO" | cksum | cut -d" " -f1)"  # other photos, other book
 rm -rf "$SHOW"; mkdir -p "$SHOW/books"
 echo "Getting ready..."
 # If the newest version does not build, the show goes on with the last one that did.
@@ -17,11 +18,11 @@ lockf -s -t 0 9 || { echo "A test window is still open. The show starts when it 
 if [ ! -d "$READY" ]; then
   echo "First time: preparing a book, about half a minute. Its window closes by itself."
   rm -rf "$READY.new"; mkdir "$READY.new"
-  PB_DEMO="$DEMO" PB_BOOKS="$READY.new" PB_SHOTS="$SHOW" PB_ONLY=ShowPrepare "$PROGRAM" > "$SHOW/prepare.log" 2>&1 9>&- && mv "$READY.new" "$READY" || { echo "That did not work:"; tail -3 "$SHOW/prepare.log"; exit 1; }
+  PB_DEMO="$DEMO" PB_BOOKS="$READY.new" PB_SHOTS="$SHOW" PB_ONLY=ShowPrepare "$PROGRAM" -ApplePersistenceIgnoreState YES -AppleLanguages "(en)" > "$SHOW/prepare.log" 2>&1 9>&- && mv "$READY.new" "$READY" || { echo "That did not work:"; tail -3 "$SHOW/prepare.log"; exit 1; }
 fi
 cp -R "$READY/." "$SHOW/books/"
 echo "Showtime. To stop, press Command-Q in the window."
-PB_DEMO="$DEMO" PB_BOOKS="$SHOW/books" PB_SHOTS="$SHOW" PB_ONLY=Showcase "$PROGRAM" > "$SHOW/show.log" 2>&1 9>&- &
+PB_DEMO="$DEMO" PB_BOOKS="$SHOW/books" PB_SHOTS="$SHOW" PB_ONLY=Showcase "$PROGRAM" -ApplePersistenceIgnoreState YES -AppleLanguages "(en)" > "$SHOW/show.log" 2>&1 9>&- &
 APP=$!
 trap 'kill $APP 2>/dev/null || true' EXIT
 until [ -e "$SHOW/over" ] || ! kill -0 $APP 2>/dev/null; do sleep 1; done

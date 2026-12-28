@@ -171,6 +171,49 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         while model.year.own == nil { try? await Task.sleep(for: .milliseconds(5)) }
         #expect(model.year.title == "1 March – 31 May 2023" && model.loose.count == 3 && !shelf.isOpen)
     }
+
+    /// The print check looks through a book in the background, and needs its stage until it is done.
+    private static var stages: [Stage] = []
+    @Test func aNewBookHasTheChosenShape() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), shelf = stage.shelf
+        Self.stages.append(stage)
+        func make(_ shape: PrintProduct.Shape) async throws -> Int {
+            shelf.open(); shelf.pick(model.folders[0].children![0]); shelf.shape = shape
+            await shelf.count(); shelf.make()
+            let before = model.year.year
+            while model.year.year == before { try await Task.sleep(for: .milliseconds(5)) }
+            return model.year.year
+        }
+        let square = try await make(.square)
+        #expect(try model.year.cover.product == nil && desk.store.cover(year: square) == nil, "a square book is saved as ever")
+
+        let tall = try await make(.portrait)
+        #expect(tall != square && model.year.cover.format.product == .saal21x28 && !model.canUndo && shelf.shape == .square)
+        #expect(desk.store.load(year: tall, own: model.year.own) == model.year)
+        model.fill(1)
+        while model.isFilling(1) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!model.year.pages.isEmpty && model.year.pages.allSatisfy { $0.height == model.year.pageHeight && !$0.needsLayout })
+        #expect(model.year.cover.front != nil, "the first fill still makes the cover")
+    }
+
+    @Test func anotherShapeIsOneStep() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), print = stage.desk
+        Self.stages.append(stage)
+        _ = await desk.makeTrip()
+        model.fill(1)
+        while model.isFilling(1) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        let square = model.year
+        print.choose(.landscape)
+        while model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(print.product == .saal28x19 && model.year.pages.allSatisfy { $0.tall < PageSize.trim && !$0.needsLayout })
+        #expect(model.year.pages.map { $0.placed.map(\.id) } == square.pages.map { $0.placed.map(\.id) })
+        model.undo()
+        while model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.year == square && print.product == .saal28)
+        // Another book of the same printer.
+        print.choose(.ceweXL); print.choose(.portrait)
+        #expect(print.product == .cewePortrait)
+    }
 }
 
 @MainActor private func demoBook(_ chapters: Int) async throws -> (YearBook, [Int: [Photo]]) {

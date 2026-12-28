@@ -58,6 +58,9 @@ struct PhotoSpot: Equatable, Identifiable {
     var place: Place
     var crop = Crop()
     var mark = Mark()
+    var edge: Edge?
+    /// Paper around a photo that lies over others of its page, as wide as `width` where the photo is.
+    struct Edge: Equatable { var width: Double; let paper: Look.Ink, order: Int }
 }
 
 struct PageSpot: Equatable, Identifiable {
@@ -65,7 +68,7 @@ struct PageSpot: Equatable, Identifiable {
     let id: UUID
     let side: Side
     let paper, ink: Look.Ink
-    /// Title, text and the cover's bands, in mm from the page's top left.
+    /// Title, text, notes and the cover's bands, in mm from the page's top left.
     let words: [Cover.Item]
     /// Millimetres across.
     let width: Double
@@ -76,6 +79,7 @@ struct PageSpot: Equatable, Identifiable {
     var place: Place
     /// Lies in a book that a turner draws, which throws the shadow for it.
     var isBound = false
+    var notes: [Note.Drawn] { words.compactMap { if case .note(let note) = $0 { note } else { nil } } }
 }
 
 struct LabelSpot: Equatable, Identifiable {
@@ -101,8 +105,10 @@ struct StageScene: Equatable {
     var pages: [PageSpot] = []
     var labels: [LabelSpot] = []
     var lenses: [LensSpot] = []
-    /// How far everything with a depth below 2 fades into the background, 0 to 1.
+    /// How far everything below it fades into the background, 0 to 1.
     var veil = 0.0
+    /// Things with a lower depth than this fade under the veil.
+    var veilDepth = 2.0
     /// The page a click would use.
     var outline: CGRect?
     /// The colours of this photo, very soft, behind everything in this area.
@@ -112,6 +118,8 @@ struct StageScene: Equatable {
     var content = CGRect.zero
     /// How far what passes under the names at the top of the window fades there, 0 to 1.
     var edge = 0.0
+    /// The note in the hand: a little above its page.
+    var heldNote: UUID?
 }
 
 /// What the user looks at and points at. It stays the same when the view changes.
@@ -258,6 +266,15 @@ enum ViewKind: Int, CaseIterable, Identifiable {
     case canvas, flow, live, book
     var id: Int { rawValue }
     var name: String { ["Canvas", "Flow", "Live", "Book"][rawValue] }
+    /// What the view is for, in plain words.
+    var words: String {
+        switch self {
+        case .canvas: String(localized: "See everything at once")
+        case .flow: String(localized: "One row after the other, to tell the story")
+        case .live: String(localized: "All photos beside the open book, to choose from")
+        case .book: String(localized: "Turn the pages as in the printed book")
+        }
+    }
     @MainActor func makePlacement() -> Placement {
         switch self {
         case .canvas: CanvasPlacement()
@@ -294,16 +311,16 @@ func placedPhoto(_ placed: Placed, inside: Slot, rect: CGRect) -> (rect: CGRect,
     return (CGRect(x: rect.minX + (x0 - inside.x) * k, y: rect.minY + (y0 - inside.y) * k, width: w * k, height: h * k), crop)
 }
 
-let trimmedPage = Slot(x: 0, y: 0, width: PageSize.trim, height: PageSize.trim)
-
 extension Page {
-    /// This page and its photos at `rect`. Photos that wait for their first layout are left out.
+    /// All of the paper, in mm.
+    var trimmed: Slot { Slot(x: 0, y: 0, width: PageSize.trim, height: tall) }
+    /// This page and its photos at `rect`, which has the page's shape. Photos that wait for their first layout are left out.
     func spots(at rect: CGRect, side: PageSpot.Side, month: Int, spread: UUID, names: inout PhotoNames) -> (page: PageSpot, photos: [PhotoSpot]) {
-        let photos = placed.compactMap { placed -> PhotoSpot? in
+        let k = rect.width / PageSize.trim, photos = placed.enumerated().compactMap { i, placed -> PhotoSpot? in
             let id = names.next(placed.id)
             guard placed.slot != .none else { return nil }
-            let (inner, crop) = placedPhoto(placed, inside: trimmedPage, rect: rect)
-            return PhotoSpot(id: id, photo: placed.photo, home: .page(self.id), place: Place(rect: inner), crop: crop)
+            let (inner, crop) = placedPhoto(placed, inside: trimmed, rect: rect)
+            return PhotoSpot(id: id, photo: placed.photo, home: .page(self.id), place: Place(rect: inner), crop: crop, edge: edge(of: i) > 0 ? .init(width: edge(of: i) * k, paper: appearance.paper, order: i) : nil)
         }
         return (PageSpot(id: id, side: side, paper: appearance.paper, ink: appearance.ink, words: words, width: PageSize.trim, month: month, spread: spread, place: Place(rect: rect)), photos)
     }
@@ -322,7 +339,7 @@ extension YearBook {
                 return .paper(Slot(x: x, y: y, width: min(s.x + s.width, front.width) - x, height: min(s.y + s.height, front.height) - y))
             case .text(let string, let font, let size, let slot, let turned):
                 return slot.x >= sheet.front.x ? .text(string, font: font, size: size, moved(slot), turned: turned) : nil
-            case .photo: return nil
+            case .photo, .note: return nil
             }
         }
         let id = spreads[0].id

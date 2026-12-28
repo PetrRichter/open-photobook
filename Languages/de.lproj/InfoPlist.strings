@@ -1,0 +1,2 @@
+/* What macOS shows when it asks for access to the photos. */
+"NSPhotoLibraryUsageDescription" = "Open Photobook liest deine Alben und Fotos, um Bilder auszuwählen und in deinem Fotobuch anzuordnen. Das geschieht auf deinem Mac. Deine Mediathek wird nie verändert, und nichts wird irgendwohin gesendet.";

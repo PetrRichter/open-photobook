@@ -5,7 +5,8 @@ import Foundation
 /// It only depends on how much room every month needs. A month without pages gets the room its pages will take, so filling it moves
 /// no other month.
 struct WallShape: Equatable {
-    static let spread = CGSize(width: 200, height: 100), gapX = 14.0, gapY = 20.0, title = 52.0, betweenX = 46.0, betweenY = 44.0
+    /// `high` is a square page's height.
+    static let wide = 200.0, high = 100.0, gapX = 14.0, gapY = 20.0, title = 52.0, betweenX = 46.0, betweenY = 44.0
 
     /// `items` counts the cover as 0 and then the months. `stretch` is what every gap between two spreads gets on top, so that the line
     /// ends at the right edge; between two months it is `monthStretch` times as much.
@@ -18,26 +19,27 @@ struct WallShape: Equatable {
         // Measured: about 6 photos on a page, and 8 of 100 are near-identical.
         max(spreads, Int(((1 + Double(photos) / 6.5).rounded(.up) / 2).rounded(.up))) + 1
     }
-    static func height(_ rows: Int) -> Double { Double(rows) * (spread.height + gapY) - gapY }
-    static func cover(_ rows: Int) -> Double { min(height(rows), 340) }
+    static func height(_ rows: Int, _ high: Double = high) -> Double { Double(rows) * (high + gapY) - gapY }
+    /// How high the cover is: at most three rows.
+    static func cover(_ rows: Int, _ high: Double = high) -> Double { height(min(rows, 3), high) }
     static func columns(_ places: Int, _ rows: Int) -> Int { (places + rows - 1) / rows }
 
     /// What a line would look like. `ugly` is measured in units of height, like everything that is compared here.
     private struct Option {
-        let from: Int, rows: Int
-        var end: Int, width = 0.0, gaps = 0.0, wide = 0.0, tall = 0.0, waste = 0.0
-        var ugly: Double { 60 * wide + 90 * tall + 40 * waste }
-        var height: Double { title + WallShape.height(rows) + betweenY }
+        let from: Int, rows: Int, high: Double
+        var end: Int, width = 0.0, gaps = 0.0, ribbon = 0.0, tall = 0.0, waste = 0.0
+        var ugly: Double { 60 * ribbon + 90 * tall + 40 * waste }
+        var height: Double { title + WallShape.height(rows, high) + betweenY }
 
-        init(from: Int, rows: Int) { self.from = from; self.rows = rows; end = from }
+        init(from: Int, rows: Int, high: Double) { self.from = from; self.rows = rows; self.high = high; end = from }
         mutating func add(_ places: [Int]) {
             if end > from { width += betweenX; gaps += monthStretch }
-            if end == 0 { width += cover(rows) } else {
+            if end == 0 { width += cover(rows, high) * WallShape.high / high } else {
                 let need = places[end - 1], columns = WallShape.columns(need, rows), used = WallShape.columns(need, columns)
-                width += Double(columns) * (spread.width + gapX) - gapX; gaps += Double(columns - 1)
+                width += Double(columns) * (wide + gapX) - gapX; gaps += Double(columns - 1)
                 // A month should fill the window when the camera flies there: neither a ribbon nor a tower.
-                let aspect = Double(columns) * (spread.width + gapX) / (WallShape.height(rows) + title)
-                wide = max(wide, aspect - 3)
+                let aspect = Double(columns) * (wide + gapX) / (WallShape.height(rows, high) + title)
+                ribbon = max(ribbon, aspect - 3)
                 if need > 3 { tall = max(tall, 0.9 - aspect) }
                 waste = max(waste, 1 - Double(used) / Double(rows))
             }
@@ -49,7 +51,7 @@ struct WallShape: Equatable {
 
     /// `shape` is the width of the room on screen divided by its height. `old` is the wall until now: it keeps its lines as long as they
     /// are still nearly the best ones, so that a month that got more pages than expected does not throw the others about.
-    init(places: [Int], shape: Double, keeping old: WallShape? = nil) {
+    init(places: [Int], shape: Double, high: Double = high, keeping old: WallShape? = nil) {
         let count = places.count + 1
         var best = Double.infinity, chosen: [Option] = []
         func look(at lines: [Option], _ width: Double, favour: Double = 1) {
@@ -60,7 +62,7 @@ struct WallShape: Equatable {
 
         var ending: [[Option]] = Array(repeating: [], count: count + 1)
         for rows in 1...8 { for from in 0..<count {
-            var line = Option(from: from, rows: rows)
+            var line = Option(from: from, rows: rows, high: high)
             for _ in from..<count { line.add(places); ending[line.end].append(line) }
         } }
         // A book of many albums has thousands of widths; a part of them, evenly picked, gives a wall as good.
@@ -79,7 +81,7 @@ struct WallShape: Equatable {
             if end == 0 { look(at: lines, width) }
         }
         if let old, old.lines.last?.items.upperBound == count {
-            let lines = old.lines.map { line in var option = Option(from: line.items.lowerBound, rows: line.rows); for _ in line.items { option.add(places) }; return option }
+            let lines = old.lines.map { line in var option = Option(from: line.items.lowerBound, rows: line.rows, high: high); for _ in line.items { option.add(places) }; return option }
             look(at: lines, lines.map(\.width).max()!, favour: 0.7)
         }
         lines = chosen.map { Line(items: $0.from..<$0.end, rows: $0.rows, stretch: $0.gaps > 0 ? (width - $0.width) / $0.gaps : 0) }

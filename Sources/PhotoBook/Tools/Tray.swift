@@ -15,8 +15,8 @@ struct LooseTray: View {
         let stage = tools.stage, photos = stage.month.flatMap { tools.model.loose[$0] } ?? []
         if !photos.isEmpty {
             HStack(spacing: 10) {
-                if tools.isTrayOpen { row(photos, stage).transition(.opacity) }
-                Button { withAnimation(.smooth(duration: 0.25)) { tools.isTrayOpen.toggle() } } label: {
+                if tools.isTrayOpen { row(photos, stage).transition(stage.reduceMotion ? .opacity : .scale(scale: 0.15, anchor: .trailing).combined(with: .opacity)) }
+                Button { withAnimation(Rail.spring) { tools.isTrayOpen.toggle() } } label: {
                     HStack(spacing: 9) {
                         ZStack {
                             ForEach(Array(photos.prefix(3).enumerated().reversed()), id: \.element.id) { i, photo in
@@ -24,9 +24,9 @@ struct LooseTray: View {
                                     .rotationEffect(.degrees([0, 9, -9][i]))
                             }
                         }
-                        Text("\(photos.count)").font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                        Text("\(photos.count) in Tray").font(.ui(size: 13, weight: .semibold)).monospacedDigit()
                     }
-                    .padding(.leading, 12).padding(.trailing, 15).frame(height: 46).contentShape(.capsule)
+                    .padding(.leading, 12).padding(.trailing, 15).frame(height: ui(46)).contentShape(.capsule)
                 }
                 .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
                 .accessibilityLabel("Loose photos, \(photos.count)").accessibilityAddTraits(tools.isTrayOpen ? .isSelected : []).help("Loose Photos")

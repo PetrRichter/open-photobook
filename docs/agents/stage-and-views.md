@@ -1,0 +1,43 @@
+# The stage, the four views, the turning page
+
+Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intro.swift`, `Shell/Guide.swift`.
+
+## The stage
+
+- `Stage` shows the year, `Placement` (one per view, `Views/`) says where everything lies, `StageView` moves layers there.
+  `Stage/Scene.swift` is the contract. Views never touch layers; the book changes only through `BookModel.edit` and `drop`.
+- `Placement.scene` runs for every frame the camera moves: pure, and cached for whatever does not depend on the camera.
+  Name photos with `PhotoNames`, pages first, then loose, or they jump instead of flying when the view changes.
+- In Live a photo on a page is there twice: the page has its real name, the grid `PhotoID.inGrid`. Look photos up by id, not by
+  `photo.id`, and move only the real one. What stays in the window while the grid scrolls has `Place.isInWindow`.
+- A placement with a state of its own calls `stage.changed()` (things spring there) or `stage.again()` (straight, next frame too).
+- What a view plays by itself (`Placement.play`, `staged`: a month filling itself, a carried spread) is laid over the finished scene.
+  The book is changed first and never waits for it.
+- To dim much at once use `StageScene.veil`, not a thousand opacities.
+- Everything on the stage moves by `StageView.step(dt)`, never by its own clock or a Core Animation animation, so that it can
+  be stepped evenly for videos. Only the cross-fade for reduced motion is an exception.
+- A layer over the stage must take the size it is offered. One that asks for the stage's size makes the window grow.
+- SwiftUI glass that changes size costs 5 to 10 ms a frame. Do not animate it while the camera flies.
+
+## Single views
+
+- The Canvas wall (`WallShape`) gives a month without pages the room its pages will need, so filling moves no other month.
+- Flow's `camera.morph` is -1 for the wall, 0 for the rows, 1 for the pages, and 1 to 2 for the straight way from pages to the wall (2 is
+  the same picture as -1). `camera.rows` moves rows or wall only on the way and is 0 at rest; go through `FlowPlacement.moved`,
+  `setMorph` or `morph(to:)`, never set `morph` alone.
+- The opening (`Stage/Opening.swift`): photos stand as grey paper and get their colour in a wave from the middle; any click, key or scroll ends it.
+  The intro (`Shell/Intro.swift`) shows by itself only to someone without books and without the settings `year` and `introSeen`. Its grey photos
+  (`Stage/Scatter.swift`, drawn by `GreyPhoto`; never put a real photo into the app) lie on the stage, and `StageView.open` lets photos of the book take over from them.
+- The guide (`Shell/Guide.swift`) never blocks a click: it watches (`look`) and follows whoever goes on by themselves. A button it points at says where it is
+  with `guideMark`. `PB_DEMO=<few photos> ./check.sh Guide` tries a small book.
+
+## The turning page
+
+- `BookTurner` (`PageTurnerMetal.swift`), used by Book and Live, draws the book in one Metal layer that always holds the whole picture. At rest it lies under
+  the stage's pages, while something bends or leans it lies over them; the hand-over is only `zPosition`. That works because its page
+  textures are put together from the very pictures `StageView` shows. Change how a page looks there (fold, text, crop) and in
+  `PageTextures` and the page shader together; `./check.sh Book` compares the pixels.
+- The Metal layer appears in `CheckRun.shot` because `StageView.picture` hands the turners' layers to `CARenderer` beside `world`; it
+  shows what was presented last. To step the stage by itself, for a video, set `BookTurner.waits`, or frames may be left out: the
+  turner asks macOS for pictures in the background and never lets the window wait for one.
+- `LeavesTests` and `PageTurnerLeaves.swift` hold the whole logic of turning, in page sides, without Metal.

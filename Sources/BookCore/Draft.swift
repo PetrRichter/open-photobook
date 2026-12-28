@@ -18,26 +18,49 @@ public func monthNumber(_ folderName: String) -> Int? {
     return (1...12).contains(n) ? n : nil
 }
 
-func format(_ date: Date, _ pattern: String) -> String {
+/// The language of the app, "en", "de" or "cs". Whatever the app writes by itself, also into a new book, is in this one. Tests always run in English.
+public let appLanguage = Bundle.main.preferredLocalizations.first.map { String($0.prefix(2)) } ?? "en"
+
+/// Not the Mac's own region, so that a book looks the same wherever it was made.
+func locale(_ language: String) -> Locale { Locale(identifier: language == "de" ? "de_DE" : language == "cs" ? "cs_CZ" : "en_GB") }
+
+func format(_ date: Date, _ pattern: String, in language: String = appLanguage) -> String {
     let f = DateFormatter()
-    f.locale = Locale(identifier: "en_GB")
+    f.locale = locale(language)
     f.dateFormat = pattern
     return f.string(from: date)
 }
 
-let monthNames: [String] = {
+/// As they stand alone, with a capital letter also in Czech.
+public let monthNames: [String] = {
     let f = DateFormatter()
-    f.locale = Locale(identifier: "en_GB")
-    return f.standaloneMonthSymbols
+    f.locale = locale(appLanguage)
+    return f.standaloneMonthSymbols.map(\.capitalized)
 }()
 
 public func monthTitle(year: Int, month: Int) -> String { "\(monthNames[month - 1]) \(year)" }
 
-/// "3 July", "3–9 July" or "30 June – 2 July".
-func days(_ first: Date, _ last: Date) -> String {
-    let end = format(last, "d MMMM")
-    if format(first, "d MMMM") == end { return end }
-    return format(first, "MMMM") == format(last, "MMMM") ? "\(format(first, "d"))–\(end)" : "\(format(first, "d MMMM")) – \(end)"
+/// "Jul" for "July" and "čvc" for "července", in all languages: a book keeps the names it was made with. Other words stay as they are.
+public func shortMonth(_ word: String) -> String { shortMonths[word] ?? word }
+private let shortMonths: [String: String] = {
+    var all: [String: String] = [:]
+    for language in ["en", "de", "cs"] {
+        let f = DateFormatter()
+        f.locale = locale(language)
+        for month in 0..<12 {
+            // The first three letters of "červen" and "červenec" are the same.
+            let short = language == "cs" ? f.shortStandaloneMonthSymbols[month] : String(f.standaloneMonthSymbols[month].prefix(3))
+            for name in [f.standaloneMonthSymbols[month], f.monthSymbols[month]] { all[name] = short; all[name.capitalized] = short.capitalized }
+        }
+    }
+    return all
+}()
+
+/// "3 July", "3–9 July" or "30 June – 2 July"; "3.–9. Juli" and "3.–9. července".
+func days(_ first: Date, _ last: Date, in language: String = appLanguage) -> String {
+    let dot = language == "en" ? "" : ".", end = format(last, "d\(dot) MMMM", in: language)
+    if format(first, "d\(dot) MMMM", in: language) == end { return end }
+    return format(first, "M") == format(last, "M") ? "\(format(first, "d"))\(dot)–\(end)" : "\(format(first, "d\(dot) MMMM", in: language)) – \(end)"
 }
 
 func tripTitle(_ name: String, _ photos: [Photo]) -> String {

@@ -1,0 +1,226 @@
+import Foundation
+
+/// What is known about one photo without asking anyone.
+public struct PhotoFacts: Hashable, Sendable {
+    let date: Date, place: Town?, latitude: Double?, seen: [String]
+    /// `seen` is what Apple's Vision sees, by its own names, the surest first.
+    public init(date: Date, place: Town? = nil, latitude: Double? = nil, longitude: Double? = nil, seen: [String] = []) {
+        self.date = date; self.place = place; self.latitude = latitude
+        // Before noon by the sun over that place, or by this Mac's clock.
+        let hour = longitude.map { (date.timeIntervalSince1970 / 3600 + $0 / 15 + 24).truncatingRemainder(dividingBy: 24) } ?? Double(Calendar.current.component(.hour, from: date))
+        self.seen = seen.map { $0 == "sunset_sunrise" ? hour < 12 ? "sunrise" : "sunset" : $0 }
+    }
+}
+
+/// What is known about the photos a text is for, and what could be written there. Works in English, German and Czech ("en", "de", "cs").
+public struct PageFacts: Sendable {
+    public enum Kind: Sendable { case title, text, caption }
+    enum Season { case spring, summer, autumn, winter }
+
+    let kind: Kind
+    /// The first and the last photo, and how many days that is. nil when no photo has a date.
+    let days: (first: Date, last: Date, count: Int)?
+    /// Where most of the photos were taken comes first. A place with less than a fifth of them is left out.
+    public let places: [Town]
+    let things: [Thing], season: Season?
+    /// Album, chapter or book, as someone named it.
+    let names: [String]
+
+    public init(_ kind: Kind, _ photos: [PhotoFacts], names: [String] = []) {
+        self.kind = kind
+        let calendar = Calendar.current, dates = photos.map(\.date).filter { $0 != .distantPast }  // that is what a photo without a date has
+        days = dates.min().flatMap { first in dates.max().map { (first, $0, (calendar.dateComponents([.day], from: calendar.startOfDay(for: first), to: calendar.startOfDay(for: $0)).day ?? 0) + 1) } }
+        func most<T: Hashable>(_ all: [T]) -> [(T, Int)] {
+            var count: [T: (Int, Int)] = [:]
+            for (i, one) in all.enumerated() { count[one] = (count[one]?.0 ?? i, (count[one]?.1 ?? 0) + 1) }
+            return count.sorted { ($1.value.1, $0.value.0) < ($0.value.1, $1.value.0) }.map { ($0.key, $0.value.1) }
+        }
+        places = most(photos.compactMap(\.place)).filter { $0.1 * 5 >= photos.count }.prefix(3).map(\.0)
+        things = most(photos.flatMap(\.seen)).compactMap { Thing.known[$0.0] }.prefix(6).map { $0 }
+        let latitudes = photos.compactMap(\.latitude)
+        if let days, days.count <= 31, let latitude = latitudes.first, latitudes.allSatisfy({ abs($0) > 24 && ($0 > 0) == (latitude > 0) }) {
+            let quarter = { (date: Date) in (calendar.component(.month, from: date) % 12) / 3 }  // December to February is 0
+            let all: [Season] = latitude > 0 ? [.winter, .spring, .summer, .autumn] : [.summer, .autumn, .winter, .spring]
+            season = quarter(days.first) == quarter(days.last) ? all[quarter(days.first)] : nil
+        } else { season = nil }
+        self.names = names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
+    // MARK: Dates
+
+    /// "23 July 2025", "3–9 July 2025", "July 2025", "May–July 2025", "2025": as exact as it is worth saying.
+    func date(in language: String) -> String? {
+        guard let days else { return nil }
+        let style = Date.FormatStyle(locale: locale(language)), calendar = Calendar.current, year = { calendar.component(.year, from: $0) }
+        let isOneYear = year(days.first) == year(days.last)
+        // Not `Date.IntervalFormatStyle`: in Czech it says "3.–9. 7. 2025".
+        if days.count <= 14 {
+            if isOneYear { return "\(BookCore.days(days.first, days.last, in: language)) \(year(days.last))" }
+            return "\(days.first.formatted(style.day().month(.wide).year())) – \(days.last.formatted(style.day().month(.wide).year()))"
+        }
+        if let month = month(in: language) { return month }
+        if days.count > 120 { return isOneYear ? String(year(days.last)) : "\(year(days.first))–\(year(days.last))" }
+        return "\(days.first.formatted(isOneYear ? style.month(.wide) : style.month(.wide).year()))–\(days.last.formatted(style.month(.wide).year()))"
+    }
+    /// "July 2025", when all of them are from one month.
+    private func month(in language: String) -> String? {
+        guard let days, Calendar.current.isDate(days.first, equalTo: days.last, toGranularity: .month) else { return nil }
+        return days.last.formatted(Date.FormatStyle(locale: locale(language)).month(.wide).year())
+    }
+    private func season(in language: String) -> String? {
+        guard let season else { return nil }
+        let all: (String, String, String) = switch season { case .spring: ("Spring", "Frühling", "Jaro"); case .summer: ("Summer", "Sommer", "Léto"); case .autumn: ("Autumn", "Herbst", "Podzim"); case .winter: ("Winter", "Winter", "Zima") }
+        return language == "de" ? all.1 : language == "cs" ? all.2 : all.0
+    }
+    private var isWeekend: Bool { days.map { $0.count == 2 && Calendar.current.component(.weekday, from: $0.first) == 7 } ?? false }
+    /// "A weekend", "Three days". A Czech place would need another ending after it, so there is none in Czech.
+    private func span(in language: String) -> String? {
+        guard let days, language != "cs" else { return nil }
+        let isGerman = language == "de"
+        if isWeekend { return isGerman ? "Ein Wochenende" : "A weekend" }
+        return switch days.count {
+        case 1: isGerman ? "Ein Tag" : "A day"
+        case 2...6: isGerman ? "\(["Zwei", "Drei", "Vier", "Fünf", "Sechs"][days.count - 2]) Tage" : "\(["Two", "Three", "Four", "Five", "Six"][days.count - 2]) days"
+        case 7...8: isGerman ? "Eine Woche" : "A week"
+        default: nil
+        }
+    }
+
+    // MARK: From facts alone
+
+    /// Suggestions that need no model, the best first: place, date, what is there, the album's name.
+    public func plain(in language: String) -> [String] {
+        let place = places.first?.name(in: language), date = date(in: language), span = span(in: language), scenes = things.compactMap { $0.scene(in: language) }
+        let and = language == "de" ? "und" : language == "cs" ? "a" : "and"
+        let both = places.count > 1 ? "\(places[0].name(in: language)) \(and) \(places[1].name(in: language))" : nil
+        func joined(_ parts: String?...) -> String? { parts.contains { $0 == nil } ? nil : parts.compactMap { $0 }.joined(separator: ", ") }
+        func dated(_ text: String?) -> String? { text.map { $0 + "." } }
+        let stay = span.flatMap { span in place.map { "\(span) in \($0)" } }
+        var all: [String?]
+        switch kind {
+        case .title: all = [joined(both ?? place, month(in: language) ?? date), scenes.first, stay, names.first, both, scenes.dropFirst().first, place, date, season(in: language).flatMap { season in days.map { "\(season) \(Calendar.current.component(.year, from: $0.last))" } }]
+        case .caption: all = [joined(place, date), joined(scenes.first, place), scenes.first, scenes.dropFirst().first, place, date]
+        case .text:
+            // "Zeit für ein Eis" keeps its capital letter.
+            let second = scenes.dropFirst().first { language != "de" || !$0.hasPrefix("Zeit") && $0.contains(" ") && !$0.hasPrefix("D") }
+            let two = second.map { "\(scenes[0]), \($0.prefix(1).lowercased())\($0.dropFirst())." } ?? dated(scenes.first)
+            all = [two == nil ? nil : [dated(joined(place, date) ?? date ?? place), two].compactMap { $0 }.joined(separator: " "), dated(joined(stay ?? both ?? place, date)), two, dated(date)]
+        }
+        // An album's own name is as someone wrote it, everything else starts with a capital letter.
+        all = all.map { $0.flatMap { $0.isEmpty ? nil : names.contains($0) ? $0 : $0.prefix(1).uppercased() + $0.dropFirst() } }
+        var known: Set<String> = []
+        return all.compactMap { $0 }.filter { known.insert($0.lowercased()).inserted }
+    }
+
+    // MARK: From a model
+
+    /// What the model is told, in its own words for things: it understands them in every language.
+    func told(in language: String) -> String {
+        let isGerman = language == "de", locale = BookCore.locale(language)
+        var lines: [String] = []
+        let where_ = places.map { place in [place.name(in: language), locale.localizedString(forRegionCode: place.country)].compactMap { $0 }.joined(separator: ", ") }
+        if !where_.isEmpty { lines.append((isGerman ? "Ort: " : "Place: ") + where_.joined(separator: isGerman ? " und " : " and ")) }
+        if let days, let date = date(in: language) {
+            let day = days.count == 1 ? days.first.formatted(Date.FormatStyle(locale: locale).weekday(.wide)) + ", " : "", length = days.count > 1 ? span(in: language).map { " (\($0.prefix(1).lowercased())\($0.dropFirst()))" } ?? "" : ""
+            lines.append((isGerman ? "Datum: " : "Date: ") + day + date + length)
+        }
+        let seen = things.prefix(kind == .text ? 3 : 5).map { isGerman ? $0.de[0] : $0.name }
+        if !seen.isEmpty { lines.append((kind == .caption ? isGerman ? "Auf dem Foto: " : "In the photo: " : isGerman ? "Auf den Fotos: " : "In the photos: ") + seen.joined(separator: ", ")) }
+        return lines.joined(separator: "\n")
+    }
+
+    /// The lines of a model's answer that can be offered. Those that only count up what is there come last.
+    public func accepted(_ answer: String, in language: String) -> [String] {
+        var known: [Set<String>] = [], good: [(String, isDull: Bool)] = []
+        for line in answer.split(whereSeparator: \.isNewline) {
+            let text = Self.cleaned(String(line), kind)
+            guard fault(in: text, language) == nil else { continue }
+            // "Ice cream by the harbour" and "The harbour and the ice cream" are the same.
+            let words = Self.words(text), main = Set(words.filter { !Self.small(language).contains($0) })
+            if known.contains(main) { continue }
+            known.append(main)
+            good.append((text, main.count > 1 && words.contains(language == "de" ? "und" : "and") && words.count <= main.count + 3))
+        }
+        return good.filter { !$0.isDull }.map(\.0) + good.filter(\.isDull).map(\.0)
+    }
+
+    static func cleaned(_ line: String, _ kind: Kind) -> String {
+        var text = line.replacing(#/^\s*(?:\d+[.)]|[-–•*])\s+/#, with: "").replacing("**", with: "").trimmingCharacters(in: CharacterSet(charactersIn: " \t\"“”„«»"))
+        if kind != .text { while text.hasSuffix(".") { text.removeLast() } }
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+    static func words(_ text: String) -> [String] { text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init) }
+
+    /// Why this must not be offered; nil when it can. Every word has to come from the facts or from a short list of words that claim nothing.
+    /// So nothing invented is offered: no light, no weather, no feelings, no names, and none of the phrases that photo books are full of.
+    func fault(in text: String, _ language: String) -> String? {
+        let words = Self.words(text), isGerman = language == "de"
+        let (least, most, letters) = switch kind { case .title: (2, 7, 42); case .caption: (3, 11, 70); case .text: (6, 32, 200) }
+        guard words.count >= least, words.count <= most, text.count <= letters else { return "length" }
+        if text.contains(where: { ":;!?…()[]{}#*/_&".contains($0) }) { return "signs" }
+
+        // What the facts allow.
+        let names = Set(places.flatMap { [$0.name(in: language), locale(language).localizedString(forRegionCode: $0.country) ?? ""] }.flatMap(Self.words))
+        var allowed = names
+        if let days {
+            let style = Date.FormatStyle(locale: locale(language))
+            for date in [days.first, days.last] { allowed.formUnion(Self.words(date.formatted(style.month(.wide))) + [String(Calendar.current.component(.year, from: date))] + (days.count == 1 ? [date.formatted(style.weekday(.wide)).lowercased(), String(Calendar.current.component(.day, from: date))] : [])) }
+        }
+        allowed.formUnion((span(in: language) ?? "").isEmpty ? [] : Self.words(span(in: language)!))
+        if isWeekend { allowed.formUnion(isGerman ? ["samstag", "sonntag", "zwei", "tage", "tagen"] : ["saturday", "sunday", "two", "days"]) }
+        if days?.count ?? 1 > 1 { allowed.formUnion(isGerman ? ["tage", "tagen"] : ["days"]) } else if days != nil { allowed.formUnion(isGerman ? ["tag", "tages"] : ["day"]) }
+        if let season = season(in: language)?.lowercased() { allowed.insert(season) }
+        let roots = things.flatMap { isGerman ? $0.de : $0.en }.map { $0.lowercased() }
+        func isThere(_ word: String) -> Bool {
+            if names.contains(where: { $0.count > 2 && word == $0 + "s" }) { return true }
+            return roots.contains { root in word.hasPrefix(root) && word.count <= root.count + 4 || isGerman && root.count > 2 && word.hasSuffix(root) && roots.contains { word.hasPrefix($0) } }
+                || isGerman && roots.contains { word.hasPrefix($0) && $0.count > 2 } && roots.contains { word.hasSuffix($0) }
+        }
+        let small = Self.small(language)
+        if let odd = words.first(where: { !small.contains($0) && !allowed.contains($0) && !isThere($0) }) { return "invented: \(odd)" }
+        let main = words.filter { !small.contains($0) }
+        if main.isEmpty { return "says nothing" }
+
+        // No lists, and no telegrams.
+        if kind != .text {
+            if text.contains(",") { return "a list" }
+            if things.count(where: { thing in (isGerman ? thing.de : thing.en).contains { root in words.contains { $0.hasPrefix(root.lowercased()) } } }) > 3 { return "a list" }
+        }
+        if kind == .text {
+            if text.split(separator: ".").contains(where: { $0.count { $0 == "," } > 1 }) { return "a list" }
+            // "The lake had a dog": only people have things.
+            let had = isGerman ? ["hat", "hatte", "hatten"] : ["had", "has"]
+            if words.indices.contains(where: { had.contains(words[$0]) && !(isGerman ? words.contains("wir") : $0 > 0 && words[$0 - 1] == "we") }) { return "had" }
+        }
+        if words.count > 2, words.count(where: small.contains) * 4 < words.count { return "a list" }
+        if zip(main, main.dropFirst()).contains(where: ==) || kind != .text && Set(main).count < main.count { return "says it twice" }
+        if !isGerman { for sentence in text.split(separator: ".") { let first = Self.words(String(sentence)); if first.count > 1, Self.counted.contains(first[0]), !first[1].hasPrefix("view"), small.contains(first[1]) || first[1].hasSuffix("s") { return "no article" } } }
+        return nil
+    }
+    /// Things there can be several of: they need "the" or "a" before them.
+    private static let counted = Set("lake river beach island harbour lighthouse mountain cave forest garden park castle tower fountain museum bridge train plane car bike boat sailboat ship kayak canoe chairlift tent pool sled snowman ball stadium tree candle gift balloon dog cat horse cow bird child kid baby flower waterfall street town city".split(separator: " ").map(String.init))
+
+    static func small(_ language: String) -> Set<String> { language == "de" ? smallGerman : smallEnglish }
+    /// Words that claim nothing about a photo: none for how large, how far, how long or how good something was.
+    private static let smallEnglish = Set("""
+        a an the this that these those here there some any all every everyone everything someone both each one another other such own same
+        and or but so then than as if when while until after before again too also even just only still not no never yet already almost
+        of in on at by to from with without for into onto over under up down out off along across around among through between behind above below near beside past back inside outside about against towards
+        we us our ours it its they them their who what which where how be is are was were been being do did done does had has have having can could would will
+        go goes going gone went come comes came coming get gets got take takes took taking taken make makes made making find finds found look looks looked looking see sees saw seen seeing
+        walk walks walked walking stop stopped stopping stay stayed start started starting begin began end ended ending wait waits waited waiting watch watched stand stood standing sit sat sitting lie lay
+        follow followed cross crosses crossed crossing lead leads led leading climb climbed turn turned leave left spend spent enjoy visit visited try tried share shared like liked need needed want wanted keep kept meet met bring brought
+        trip tour way ways time times view views place places visit break stop part side edge middle top bottom end start moment day out way home lot
+        whole next many more most much few little
+        """.split { $0.isWhitespace }.map(String.init)).subtracting(["moment", "day", "home", "top", "climb", "climbed", "enjoy"])
+    private static let smallGerman = Set("""
+        der die das den dem des ein eine einen einem einer eines kein keine keinen dieser diese dieses diesen diesem jeder jede jedes alle allen alles beide beiden andere anderen
+        und oder aber so dann als wie wenn während bis nach vor wieder auch sogar nur noch nicht nie schon fast sehr ganz ganze ganzen ganzer etwas mehr viel viele vielen
+        in im ins an am ans auf aufs bei beim zu zum zur von vom mit ohne für über übers unter durch durchs zwischen hinter hinterm neben um ums entlang gegen aus hoch hinauf hinunter hinab runter rauf hinaus raus rein hinein herum rund zurück draußen drinnen unterwegs mitten dabei da dort hier los
+        wir uns unser unsere unserem unseren unserer es er sie ihr ihre ihren sein seine wer was wo man sich
+        ist sind war waren wird wurde wurden sein gewesen hat haben hatte hatten geht gehen ging gingen gegangen kommt kommen kam kamen gekommen macht machen machte gemacht nehmen nahmen genommen mitgenommen
+        sehen sieht sah sahen gesehen finden fand gefunden bleiben blieb geblieben stehen stand steht standen liegt lag lagen gab gibt gegeben wartet warten gewartet führt führte führen fuhren läuft nah nahe besucht spaziert laufen lief gelaufen verbracht probiert geteilt
+        blick aussicht ausflug reise tour weg wege zeit stopp pause besuch spaziergang runde teil seite rand mitte ende anfang stück
+        nächste nächsten einmal
+        """.split { $0.isWhitespace }.map(String.init))
+}

@@ -1,0 +1,121 @@
+#if CHECKS
+import AppKit
+import BookCore
+
+/// Every place with words, in a normal and in the smallest window, moved by code: PB_LANG=de|cs ./check.sh Languages, with PB_LARGE=1 for
+/// larger text. PART=Views|Panels|Guide|Shop picks one window. Look at the pictures: nothing cut off, no "…" that is not in the English, no English.
+@MainActor func languagesCheck(_ run: CheckRun) async {
+    let model = run.model, stage = run.stage
+    let wanted = ProcessInfo.processInfo.environment["PB_LANG"] ?? "en"
+    run.expect("the app speaks \(wanted)", appLanguage == wanted)
+    if model.year.month(7) == nil { model.fill(7) }
+    await run.until("July is filled", within: 45) { model.fills.isEmpty }
+    await run.settle()
+    NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))  // so that SwiftUI names its controls
+    run.keepSmallPictures()
+    let small = run.smallPictures
+    run.smallPictures = { small() + [run.control(String(localized: "Guide"))].compactMap { $0 } }  // as in `guideCheck`
+    await run.dark(false)
+    let before = model.year, part = ProcessInfo.processInfo.environment["PB_PART"] ?? "Views"
+    for (size, name) in [(CGSize(width: 1440, height: 900), "a"), (CGSize(width: 820, height: 560), "b-small")] {
+        run.window?.setContentSize(size); await run.settle()
+        switch part {
+        case "Panels": await panels(run, name)
+        case "Guide": await guide(run, name)
+        case "Shop": await shop(run, name)
+        default: await views(run, name)
+        }
+        stage.show(.canvas); stage.fly(to: .all); await run.settle()
+    }
+    while model.year != before, model.canUndo { model.undo() }
+    if part == "Views" { menus() }
+    run.expect("no problem came up", model.problem == nil)
+}
+
+@MainActor private func views(_ run: CheckRun, _ size: String) async {
+    let model = run.model, stage = run.stage
+    guard let tools = stage.tools as? Tools, let spread = model.year.spreads.first(where: { $0.month == 7 && $0.left?.placed.isEmpty == false && $0.right?.placed.isEmpty == false }) else { return run.expect("a double page with photos", false) }
+    for kind in [ViewKind.canvas, .flow, .live, .book] {
+        stage.show(kind); await run.settle()
+        stage.pointedView = kind; await run.wait(0.3); run.shot("\(size)-view-\(kind.name)"); stage.pointedView = nil
+    }
+    stage.show(.flow); await run.settle()
+    let flow = stage.placement(for: .flow) as! FlowPlacement
+    flow.morph(to: -1, stage: stage); await run.settle(); run.shot("\(size)-view-flow-wall"); flow.morph(to: 1, stage: stage); await run.settle()
+    stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
+    func bar(_ tab: Tools.Tab, _ name: String) async { tools.show(tab); await run.settle(); await run.wait(0.3); run.shot("\(size)-bar-\(name)") }
+    let page = spread.right!, photo = stage.scene.photos.first { $0.home.page == page.id }
+    stage.select(photo?.id, page: page.id); await run.settle(); await run.wait(0.3); run.shot("\(size)-photo")
+    for (i, tab) in Tools.Tab.allCases.enumerated() { await bar(tab, "\(i)") }
+    stage.select(nil, page: page.id); tools.show(.text)
+    for part in [Field.Part.title, .text, .captions, .notes] { tools.choose(part); await run.settle(); await run.wait(0.2); run.shot("\(size)-text-\(part)") }
+    if size == "a" {
+        tools.choose(.title); await run.settle(); await run.wait(0.5)
+        await run.press(control: String(localized: "Suggest")); await run.until("there are offers", within: 20) { !tools.suggester.isThinking && !tools.suggester.offers.isEmpty }
+        await run.wait(0.4); run.shot("\(size)-suggest"); print("offers:", tools.suggester.offers)
+    }
+    stage.fly(to: .spread(model.year.spreads[0].id)); await run.settle(); tools.select(.front)
+    for (i, tab) in Tools.Tab.allCases.enumerated() { await bar(tab, "cover-\(i)") }
+    tools.openCover(true); await run.settle(); run.shot("\(size)-cover-open"); tools.openCover(false); tools.show(nil); await run.settle()
+}
+
+@MainActor private func panels(_ run: CheckRun, _ size: String) async {
+    let model = run.model, stage = run.stage, desk = stage.desk, shelf = stage.shelf, before = model.year
+    desk.toggle(); await run.settle(); await run.wait(0.4); run.shot("\(size)-check"); desk.close()
+    // One of each: a photo zoomed in too far, a text that is too long, an empty page.
+    let filled = model.year.month(7)!.pages.filter { !$0.placed.isEmpty }, soft = filled[1].placed[0]
+    model.edit { new in
+        new.edit(month: 7) { book in
+            book.setFocus(soft.id, Focus(x: 0.4, y: 0.4, zoom: 4)); book.setText(filled[2].id, text: String(repeating: "A long day by the lake. ", count: 400)); book.addPage(after: nil)
+        }
+        return Set(new.pages.filter(\.needsLayout).map(\.id))
+    }
+    await run.settle(); await run.until("the problems are found") { desk.problems.count > 2 }
+    desk.toggle(); await run.wait(0.4); run.shot("\(size)-check-problems")
+    for (i, problem) in desk.problems.prefix(5).enumerated() { desk.show(problem); await run.wait(1.2); await run.settle(); run.shot("\(size)-note-\(i)") }
+    while model.year != before, model.canUndo { model.undo() }  // not further: the pages were made here too
+    // The sizes are asked for once the number of pages is right.
+    model.edit { new in new.edit(month: 7) { book in while book.pages.count < 32 { book.addPage(after: nil) } }; return [] }
+    desk.choose(.ceweXL); await run.settle(); desk.toggle(); await run.wait(0.5); run.shot("\(size)-check-sizes"); desk.close()
+    while model.year != before, model.canUndo { model.undo() }  // not further: the pages were made here too
+    await run.settle()
+    if size == "a" {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-languages-\(ProcessInfo.processInfo.processIdentifier)/Book")
+        desk.folder = folder; desk.save(anyway: true); await run.until("it is saved", within: 60) { desk.panel == .saved }
+        await run.wait(0.4); run.shot("\(size)-saved"); print("files:", model.saved.map(\.lastPathComponent)); desk.close()
+        try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+    }
+    shelf.toggle(); await run.wait(1.2); run.shot("\(size)-shelf")
+    shelf.unfolded = Set(model.folders.prefix(1).map(\.id)); shelf.open(); await run.wait(0.5)
+    if let first = model.folders.first?.albums.first, !shelf.has(first) { shelf.pick(first) }
+    await run.until("the photos are counted") { shelf.canMake }; run.shot("\(size)-new-albums")
+    shelf.kind = .dates; shelf.from = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 3))!; shelf.to = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 24))!
+    await run.wait(0.3); await run.until("the days are counted") { shelf.canMake }; run.shot("\(size)-new-dates"); print("name:", shelf.plan?.name ?? "")
+    shelf.kind = .albums; shelf.close(); await run.settle()
+    // The intro, and what stands there without photos.
+    stage.intro.open(); await run.wait(1.2); run.shot("\(size)-intro"); run.press("\r", code: 36); await run.wait(0.9); run.shot("\(size)-intro-views"); run.press("\r", code: 36); await run.wait(0.3); await run.until("the opening is over") { !stage.view.isOpening }; await run.settle()
+}
+
+@MainActor private func guide(_ run: CheckRun, _ size: String) async {
+    let stage = run.stage, guide = stage.guide
+    if size == "a" { UserDefaults.standard.set(false, forKey: Guide.offered); guide.offer(); await run.until("it is offered") { guide.isOffering }; await run.wait(0.5); run.shot("\(size)-guide-0"); guide.leave() }
+    guide.start()
+    while guide.isOn, let step = guide.step { await run.settle(); await run.wait(0.4); run.shot("\(size)-guide-\(step.rawValue)"); guide.next() }
+    await run.settle()
+}
+
+@MainActor private func shop(_ run: CheckRun, _ size: String) async {
+    let shop = run.stage.shop
+    await run.until("the price is known") { shop.price != nil }
+    shop.offer(); await run.wait(0.5); run.shot("\(size)-offer"); await shop.restore(); await run.wait(0.4); run.shot("\(size)-nothing-to-restore"); shop.close()
+}
+
+/// The menus cannot be drawn into a picture.
+@MainActor private func menus() {
+    func list(_ menu: NSMenu, _ depth: Int) {
+        menu.update()
+        for item in menu.items where !item.isSeparatorItem { print(String(repeating: "   ", count: depth) + item.title); if let sub = item.submenu { list(sub, depth + 1) } }
+    }
+    if let menu = NSApp.mainMenu { list(menu, 1) }
+}
+#endif

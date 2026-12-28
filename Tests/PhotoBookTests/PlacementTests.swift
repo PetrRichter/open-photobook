@@ -11,7 +11,7 @@ struct Grid: PageLayouter {
 }
 
 /// March and July have pages, July also loose photos; May has only photos.
-@MainActor func demoYear() async throws -> (YearBook, [Int: [Photo]]) {
+@MainActor func demoYear(_ product: PrintProduct = .saal28) async throws -> (YearBook, [Int: [Photo]]) {
     var year = YearBook(cover: Cover(year: 2025, months: [])), loose: [Int: [Photo]] = [:]
     func photos(_ month: Int, _ count: Int) -> [Photo] {
         (0..<count).map { i in
@@ -26,12 +26,15 @@ struct Grid: PageLayouter {
         year.put(book)
     }
     for i in [5, 20, 41] { year.drop(photos(7, 60)[i], on: .loose(7)) }
+    year.choose(product)
     for book in year.months { for page in book.pages where page.needsLayout { _ = year.take(try await page.laidOut(by: Grid()), for: page) } }
     loose[7] = year.month(7)!.aside
     loose[5] = photos(5, 30)
     return (year, loose)
 }
 
+/// One of each shape.
+nonisolated let shapes: [PrintProduct] = [.saal28, .saal28x19, .saal21x28]
 private let size = CGSize(width: 1440, height: 900)
 private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { abs(a.minX - b.minX) < by && abs(a.minY - b.minY) < by && abs(a.width - b.width) < by && abs(a.height - b.height) < by }
 
@@ -40,13 +43,13 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
     return scene.photos.allSatisfy { spot in
         if spot.place.opacity == 0 { return true }  // waits, unseen, where it will be needed
         guard case .page(let id) = spot.home, let page = pages[id], let placed = year.page(id)?.placed.first(where: { $0.id == spot.photo.id }) else { return true }
-        return isNear(spot.place.rect, placedPhoto(placed, inside: trimmedPage, rect: page.place.rect).rect)
+        return isNear(spot.place.rect, placedPhoto(placed, inside: year.page(id)!.trimmed, rect: page.place.rect).rect)
     }
 }
 
 @MainActor struct PlacementTests {
-    @Test func everyViewShowsEveryPhotoAndPageOnce() async throws {
-        let (year, loose) = try await demoYear()
+    @Test(arguments: shapes) func everyViewShowsEveryPhotoAndPageOnce(product: PrintProduct) async throws {
+        let (year, loose) = try await demoYear(product)
         let spreads = year.spreads, wanted = Set(year.pages.flatMap(\.placed).map(\.id) + loose.values.flatMap { $0 }.map(\.id))
         for kind in ViewKind.allCases {
             let view = kind.makePlacement(), focus = Focused(spread: spreads[2].id, isClose: true)
@@ -70,8 +73,8 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
 
     // MARK: Canvas
 
-    @Test func canvasCoversNothingAndFitsTheWindow() async throws {
-        let (year, loose) = try await demoYear()
+    @Test(arguments: shapes) func canvasCoversNothingAndFitsTheWindow(product: PrintProduct) async throws {
+        let (year, loose) = try await demoYear(product)
         let view = CanvasPlacement(), camera = view.camera(for: .all, year, loose: loose, size: size, from: Camera())
         let scene = view.scene(year, loose: loose, camera: camera, size: size, focus: Focused())
         for (i, a) in scene.pages.enumerated() { for b in scene.pages[(i + 1)...] { #expect(!a.place.rect.insetBy(dx: 0.01, dy: 0.01).intersects(b.place.rect)) } }
@@ -79,8 +82,8 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         #expect(scene.pages.allSatisfy { window.contains(camera.toScreen($0.place.rect, size)) })
     }
 
-    @Test func flyingToASpreadBringsItUnderTheEye() async throws {
-        let (year, loose) = try await demoYear()
+    @Test(arguments: shapes) func flyingToASpreadBringsItUnderTheEye(product: PrintProduct) async throws {
+        let (year, loose) = try await demoYear(product)
         let view = CanvasPlacement()
         for spread in year.spreads {
             let camera = view.camera(for: .spread(spread.id), year, loose: loose, size: size, from: Camera())
@@ -91,12 +94,16 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         #expect(view.underTheEye(year, loose: loose, camera: far, size: size)?.isClose == false)
     }
 
-    @Test func canvasRestsWhereFlyingEnds() async throws {
-        let (year, loose) = try await demoYear()
+    @Test(arguments: shapes) func canvasRestsWhereFlyingEnds(product: PrintProduct) async throws {
+        let (year, loose) = try await demoYear(product)
         let view = CanvasPlacement(), content = view.scene(year, loose: loose, camera: Camera(), size: size, focus: Focused()).content
         for goal in [Goal.all, .month(7), .spread(year.spreads[0].id), .spread(year.spreads.last!.id)] {
             let camera = view.camera(for: goal, year, loose: loose, size: size, from: Camera())
             let later = view.settle(camera, content: content, size: size, isFree: true, dt: 0.5)
+            if case .month = goal, product.shape == .portrait {  // so close to the whole wall that it glides to the wall's middle, with the month in sight
+                #expect(CGRect(origin: .zero, size: size).contains(later.toScreen(view.wall!.block(7)!.rect, size)))
+                continue
+            }
             #expect(hypot(later.x - camera.x, later.y - camera.y) * camera.zoom < 0.5 && abs(later.zoom / camera.zoom - 1) < 0.001, "\(goal) \(camera) \(later)")
         }
     }
@@ -106,22 +113,25 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
 
     @Test(arguments: books, [CGSize(width: 1440, height: 900), CGSize(width: 2200, height: 900), CGSize(width: 900, height: 900), CGSize(width: 820, height: 560)])
     func theWallFillsTheWindow(places: [Int], window: CGSize) {
-        let shape = (window.width - 88) / (window.height - 176), wall = WallShape(places: places, shape: shape)
+        for high in [100.0, 67, 129] { fillsTheWindow(places, window, high) }
+    }
+    private func fillsTheWindow(_ places: [Int], _ window: CGSize, _ high: Double) {
+        let shape = (window.width - 88) / (window.height - 176), wall = WallShape(places: places, shape: shape, high: high)
         #expect(wall.lines.flatMap { Array($0.items) } == Array(0...places.count))  // everything once, in reading order
         var height = -wall.between
         for line in wall.lines {
             var x = 0.0
             for item in line.items {
                 let gap = WallShape.gapX + line.stretch
-                x += item == 0 ? WallShape.cover(line.rows) : Double(WallShape.columns(places[item - 1], line.rows)) * (WallShape.spread.width + gap) - gap
+                x += item == 0 ? WallShape.cover(line.rows, high) * 100 / high : Double(WallShape.columns(places[item - 1], line.rows)) * (WallShape.wide + gap) - gap
                 if item + 1 < line.items.upperBound { x += WallShape.betweenX + line.stretch * WallShape.monthStretch }
             }
-            #expect(line.stretch >= 0 && line.stretch < 50, "\(line)")
+            #expect(line.stretch >= 0 && line.stretch < (high == 100 ? 50 : 150), "\(line)")
             #expect(abs(x - wall.width) < 0.01, "a line ends before the right edge: \(line)")
-            height += WallShape.title + WallShape.height(line.rows) + wall.between
+            height += WallShape.title + WallShape.height(line.rows, high) + wall.between
         }
         // The window is used: one direction is filled, the other nearly.
-        #expect(min(wall.width / height, shape) / max(wall.width / height, shape) > 0.55, "\(wall)")
+        #expect(min(wall.width / height, shape) / max(wall.width / height, shape) > (high == 100 ? 0.55 : 0.45), "\(wall)")
     }
 
     @Test func aMonthWithMorePagesThanExpectedKeepsTheLines() {
@@ -133,8 +143,8 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         } }
     }
 
-    @Test func fillingAMonthMovesNoOther() async throws {
-        let (before, loose) = try await demoYear()
+    @Test(arguments: shapes) func fillingAMonthMovesNoOther(product: PrintProduct) async throws {
+        let (before, loose) = try await demoYear(product)
         let view = CanvasPlacement()
         _ = view.scene(before, loose: loose, camera: Camera(), size: size, focus: Focused())
         let old = view.wall!
@@ -145,8 +155,8 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         #expect(old.blocks.map(\.rect) == view.wall!.blocks.map(\.rect) && old.cover == view.wall!.cover)
     }
 
-    @Test func theFillShowBeginsWithThePileAndEndsWithThePages() async throws {
-        let (before, loose) = try await demoYear()
+    @Test(arguments: shapes) func theFillShowBeginsWithThePileAndEndsWithThePages(product: PrintProduct) async throws {
+        let (before, loose) = try await demoYear(product)
         let photos = loose[5]!, twin = photos[4], best = photos[3]  // hours apart, so the first one stays
         let (book, events) = before.fill(month: 5, from: [Source(name: "Lake", photos: photos)], quality: [:]) { a, b in Set([a.id, b.id]) == [twin.id, best.id] ? 0 : 1 }
         #expect(events.contains(.leftOut(twin, twinOf: best)))
@@ -186,8 +196,8 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
     // MARK: Make pages
 
     /// Beside the month's name, never on its photos.
-    @Test func makePagesLiesBesideTheName() async throws {
-        let (year, loose) = try await demoYear()
+    @Test(arguments: shapes) func makePagesLiesBesideTheName(product: PrintProduct) async throws {
+        let (year, loose) = try await demoYear(product)
         let canvas = CanvasPlacement(), camera = canvas.camera(for: .all, year, loose: loose, size: size, from: Camera())
         let scene = canvas.scene(year, loose: loose, camera: camera, size: size, focus: Focused())
         let strip = try #require(canvas.rect(of: "month 5", size: size))
@@ -212,8 +222,8 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         }
     }
 
-    @Test func flowIsExactAtBothEnds() async throws {
-        let (year, loose) = try await demoYear()
+    @Test(arguments: shapes) func flowIsExactAtBothEnds(product: PrintProduct) async throws {
+        let (year, loose) = try await demoYear(product)
         let view = FlowPlacement()
         let rows = view.scene(year, loose: loose, camera: Camera(x: 720, y: 450, morph: 0), size: size, focus: Focused())
         let pages = view.scene(year, loose: loose, camera: Camera(x: 720, y: 450, morph: 1), size: size, focus: Focused())
@@ -250,24 +260,24 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         }
     }
 
-    @Test(arguments: [CGSize(width: 1440, height: 900), CGSize(width: 820, height: 560), CGSize(width: 2300, height: 900)])
-    func flowsWallShowsTheWholeYearInTheWindow(window: CGSize) async throws {
-        let (year, loose) = try await demoYear()
+    @Test(arguments: [CGSize(width: 1440, height: 900), CGSize(width: 820, height: 560), CGSize(width: 2300, height: 900)], shapes)
+    func flowsWallShowsTheWholeYearInTheWindow(window: CGSize, product: PrintProduct) async throws {
+        let (year, loose) = try await demoYear(product)
         let view = FlowPlacement(), camera = Camera(x: window.width / 2, y: window.height / 2, morph: -1)
         let scene = view.scene(year, loose: loose, camera: camera, size: window, focus: Focused())
         let photos = scene.photos.filter { if case .cover = $0.home { false } else { true } }, wanted = year.pages.flatMap(\.placed).count + loose.values.flatMap { $0 }.count
         #expect(photos.count == wanted && Set(photos.map(\.photo.id)).count == wanted)
         #expect(photos.allSatisfy { CGRect(origin: .zero, size: window).insetBy(dx: -0.01, dy: -0.01).contains($0.place.rect) && $0.place.rect.width > 2 && $0.place.opacity > 0 && $0.place.turn == 0 })
         for (i, a) in photos.enumerated() { for b in photos[(i + 1)...] { #expect(!a.place.rect.insetBy(dx: 0.01, dy: 0.01).intersects(b.place.rect)) } }
-        #expect(photos.allSatisfy { !$0.place.rect.intersects(FlowWall.cover(window)) })
+        #expect(photos.allSatisfy { !$0.place.rect.intersects(FlowWall.cover(window, year.tall)) })
         #expect(scene.pages.allSatisfy { ($0.side == .front) == ($0.place.opacity > 0) })
         // Both ways into the wall end at the same picture.
         let other = view.scene(year, loose: loose, camera: Camera(x: camera.x, y: camera.y, morph: 2), size: window, focus: Focused())
         #expect(zip(scene.photos, other.photos).allSatisfy { $0.id == $1.id && isNear($0.place.rect, $1.place.rect) && $0.place.opacity == $1.place.opacity })
     }
 
-    @Test func flowNeverJumps() async throws {
-        let (year, loose) = try await demoYear()
+    @Test(arguments: shapes) func flowNeverJumps(product: PrintProduct) async throws {
+        let (year, loose) = try await demoYear(product)
         let view = FlowPlacement()
         var camera = view.camera(for: .month(7), year, loose: loose, size: size, from: Camera(morph: 1))
         func onScreen(_ camera: Camera) -> [PhotoID: CGRect] {
@@ -286,8 +296,8 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         #expect(camera.morph > 1.9 && camera.zoom == 1)
     }
 
-    @Test func thePhotoUnderThePointerStays() async throws {
-        let (year, loose) = try await demoYear()
+    @Test(arguments: shapes) func thePhotoUnderThePointerStays(product: PrintProduct) async throws {
+        let (year, loose) = try await demoYear(product)
         let view = FlowPlacement(), start = view.camera(for: .spread(year.spreads.filter { $0.month == 7 }[3].id), year, loose: loose, size: size, from: Camera(morph: 1))
         let scene = view.scene(year, loose: loose, camera: start, size: size, focus: Focused())
         let photo = scene.photos.filter { $0.home.page != nil }.min { abs(start.toScreen($0.place.rect, size).midY - 400) < abs(start.toScreen($1.place.rect, size).midY - 400) }!
@@ -359,7 +369,7 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         let scene = view.scene(year, loose: loose, camera: camera, size: size, focus: Focused())
         let filled = year.month(7)!.pages.filter { $0.placed.count > 1 }, a = filled[0].placed[0], b = filled[1].placed[0]
         let from = scene.photos.first { $0.photo.id == a.id }!
-        var drag = Drag(photo: a.photo, id: from.id, from: from.home, base: year, point: .zero, start: scene)
+        var drag = Drag(photo: a.photo, id: from.id, from: from.home, base: year, point: .zero, start: scene, new: from)
         drag.goal = .swap(b.id)
         drag.preview = drag.previewed(dropping: .swap(b.id))
         let shown = drag.laid(over: scene)

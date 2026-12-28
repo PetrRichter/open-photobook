@@ -1,0 +1,2 @@
+/* What macOS shows when it asks for access to the photos. */
+"NSPhotoLibraryUsageDescription" = "Open Photobook čte vaše alba a fotky, aby vybral snímky a uspořádal je ve vaší fotoknize. Vše probíhá ve vašem Macu. Vaše knihovna se nikdy nemění a nic se nikam neodesílá.";

@@ -3,12 +3,14 @@ import Foundation
 // How the leaves of a book move, without any drawing. The places of a book: 0 is closed with the front up, 1 to `last` are its
 // double pages, and `last` + 1 is closed with the back up.
 
-/// A leaf on its way from one side to the other: a sheet of paper, or a board of the cover. Its own space counts in page sides
+/// A leaf on its way from one side to the other: a sheet of paper, or a board of the cover. Its own space counts in page widths
 /// from the middle of the spine, y pointing down, and is mirrored for a leaf that goes back: every leaf starts at x = 1 and ends at -1.
 struct Leaf {
     /// The places it lies between.
     let low, high: Int
     let isForward, isBoard: Bool
+    /// Half its height.
+    let half: Double
     /// The point of the flat leaf that is held, always on its outer edge, and where that point is now.
     let corner: CGPoint
     private(set) var at: CGPoint
@@ -29,8 +31,8 @@ struct Leaf {
     var hasLanded: Bool { hand == nil && time >= duration }
     fileprivate var end: CGPoint { CGPoint(x: turns ? -1 : corner.x, y: corner.y) }
 
-    fileprivate init(low: Int, high: Int, isForward: Bool, isBoard: Bool, corner y: Double) {
-        self.low = low; self.high = high; self.isForward = isForward; self.isBoard = isBoard
+    fileprivate init(low: Int, high: Int, isForward: Bool, isBoard: Bool, half: Double, corner y: Double) {
+        self.low = low; self.high = high; self.isForward = isForward; self.isBoard = isBoard; self.half = half
         corner = CGPoint(x: 1, y: y); at = corner; goal = corner
     }
 
@@ -38,7 +40,7 @@ struct Leaf {
     func reach(_ p: CGPoint) -> CGPoint {
         var p = p
         for _ in 0..<4 {
-            for end in [-0.5, 0.5] {
+            for end in [-half, half] {
                 let most = hypot(corner.x, corner.y - end), now = hypot(p.x, p.y - end)
                 if now > most { p = CGPoint(x: p.x * most / now, y: end + (p.y - end) * most / now) }
             }
@@ -86,7 +88,7 @@ struct Leaf {
         guard way > 0.0008, !isBoard else { return nil }
         let nx = dx / way, ny = dy / way, p = progress
         // The spine holds the leaf, so the line never crosses it; close to that limit the bend gets tighter, but never a crease.
-        let most = max(0, nx + corner.y * ny - abs(ny) / 2), easy = max(0.0006, 0.175 * pow(sin(.pi * p), 0.85) + 0.045 * (1 - p) * (1 - p))
+        let most = max(0, nx + corner.y * ny - abs(ny) * half), easy = max(0.0006, 0.175 * pow(sin(.pi * p), 0.85) + 0.045 * (1 - p) * (1 - p))
         let r = clamp((2 * most - way) / .pi, easy * 0.45, easy)
         // The length of paper beyond the line, so that the held point ends up exactly where it is held.
         var beyond: Double
@@ -107,10 +109,12 @@ struct Leaves {
     private(set) var place: Int
     /// All of them go the same way, the first one lands first.
     private(set) var leaves: [Leaf] = []
+    /// How high a page is that is 1 wide; leaves on their way keep theirs.
+    var tall: Double
     /// Asked for while leaves were going the other way.
     private var next: Int?
 
-    init(place: Int, last: Int) { self.last = last; self.place = last == 0 ? 0 : clamp(place, 0...last + 1) }
+    init(place: Int, last: Int, tall: Double = 1) { self.tall = tall; self.last = last; self.place = last == 0 ? 0 : clamp(place, 0...last + 1) }
 
     /// Where the book will lie once everything has landed.
     var goal: Int { next ?? landing }
@@ -131,7 +135,7 @@ struct Leaves {
     }
 
     /// Without moving.
-    mutating func jump(to place: Int, last: Int? = nil) { self = Leaves(place: place, last: last ?? self.last) }
+    mutating func jump(to place: Int, last: Int? = nil) { self = Leaves(place: place, last: last ?? self.last, tall: tall) }
 
     /// Turns to a place: one leaf for the next one, a quick fan of leaves for one further away.
     mutating func go(to wanted: Int) {
@@ -153,7 +157,7 @@ struct Leaves {
         if sheets > 0 { for i in 0..<sheets { spans.append((a + (b - a) * i / sheets, a + (b - a) * (i + 1) / sheets, false)) } }
         if high == last + 1 { spans.append((last, last + 1, true)) }
         for (i, span) in (isForward ? spans : spans.reversed()).enumerated() {
-            var leaf = Leaf(low: span.low, high: span.high, isForward: isForward, isBoard: span.isBoard, corner: 0.5)
+            var leaf = Leaf(low: span.low, high: span.high, isForward: isForward, isBoard: span.isBoard, half: tall / 2, corner: tall / 2)
             leaf.fall(turned: true)
             if sheets > 1, !span.isBoard { leaf.lift = 0.08 + 0.05 * Double(i % 3) } else if span.isBoard { leaf.duration = 1.1 }
             if let before = leaves.last {
@@ -165,12 +169,12 @@ struct Leaves {
     }
     private mutating func hurry() { for i in leaves.indices where leaves[i].hand == nil { leaves[i].duration *= 0.6; leaves[i].time *= 0.6; leaves[i].wait *= 0.3 } }
 
-    /// Lifts the next leaf at a height of its outer edge; false when there is none, or others are still moving.
+    /// Lifts the next leaf at a height of its outer edge, at a corner when that is near; false when there is none, or others are still moving.
     mutating func lift(forward: Bool, at y: Double, hand: Leaf.Hand) -> Bool {
         if isPeeking, hand == .holding, leaves[leaves.count - 1].isForward == forward { leaves[leaves.count - 1].hand = .holding; return true }
         let low = forward ? place : place - 1
         guard leaves.isEmpty, last > 0, low >= 0, low <= last else { return false }
-        var leaf = Leaf(low: low, high: low + 1, isForward: forward, isBoard: low == 0 || low == last, corner: abs(y) > 0.3 ? (y < 0 ? -0.5 : 0.5) : y)
+        var leaf = Leaf(low: low, high: low + 1, isForward: forward, isBoard: low == 0 || low == last, half: tall / 2, corner: abs(y) > 0.3 * tall ? (y < 0 ? -tall : tall) / 2 : y)
         leaf.hand = hand
         leaves = [leaf]
         return true

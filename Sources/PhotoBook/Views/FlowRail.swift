@@ -27,7 +27,7 @@ final class RailMapView: NSView {
         wantsLayer = true
         knob.cornerRadius = 4; knob.zPosition = 1
         layer!.addSublayer(knob)
-        setAccessibilityElement(true); setAccessibilityRole(.slider); setAccessibilityLabel("Place in the book")
+        setAccessibilityElement(true); setAccessibilityRole(.slider); setAccessibilityLabel(String(localized: "Place in the book"))
     }
     required init?(coder: NSCoder) { fatalError() }
     override var isFlipped: Bool { true }
@@ -70,7 +70,7 @@ final class RailMapView: NSView {
 
     static func name(_ stop: FlowPlacement.Stop) -> String {
         if stop.month == nil { return stop.name }
-        return stop.name + ", " + (stop.spread.map { "pages \($0.number * 2 - 1) and \($0.number * 2)" } ?? "\(stop.photos) photos")
+        return stop.name + ", " + (stop.spread.map { String(localized: "Pages \($0.number * 2 - 1) and \($0.number * 2)") } ?? String(localized: "\(stop.photos) photos"))
     }
 
     private func build(_ all: [FlowPlacement.Stop]) {
@@ -121,16 +121,16 @@ struct FlowRail: View {
 
     var body: some View {
         GeometryReader { window in
-            let height = RailMapView.height(window.size), top = (window.size.height - height) / 2
+            let height = RailMapView.height(window.size), tall = rail.stage?.model.year.tall ?? 1, high = 40 + RailPeek.high(tall), top = (window.size.height - height) / 2
             if rail.shown.isHere {
                 Color.clear.frame(width: RailMapView.width, height: height).glassEffect(.regular, in: .capsule)
                     .overlay { Surface(rail: rail) }
                     .padding(.trailing, 10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                     .transition(.opacity)
                 if let stop = rail.shown.stop {
-                    RailPeek(stop: stop, pictures: rail.shown.pictures)
-                        .frame(height: 170).padding(.trailing, 42)
-                        .offset(y: clamp(top + rail.shown.y - 85, 60, window.size.height - 240)).frame(maxWidth: .infinity, alignment: .trailing)
+                    RailPeek(stop: stop, pictures: rail.shown.pictures, tall: tall)
+                        .frame(height: high).padding(.trailing, 42)
+                        .offset(y: clamp(top + rail.shown.y - high / 2, 60, window.size.height - high - 70)).frame(maxWidth: .infinity, alignment: .trailing)
                         .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .trailing))).allowsHitTesting(false)
                 }
             }
@@ -147,20 +147,23 @@ struct FlowRail: View {
 
 /// The spread under the pointer in small, with its month, trip and pages.
 private struct RailPeek: View {
-    let stop: FlowPlacement.Stop, pictures: [IOSurface]
+    let stop: FlowPlacement.Stop, pictures: [IOSurface], tall: Double
+    /// A page in here.
+    static func high(_ tall: Double) -> Double { min(130 * tall, 150) }
 
     var body: some View {
+        let high = Self.high(tall), side = high / tall
         VStack(spacing: 0) {
-            if let spread = stop.spread { SpreadPicture(pictures: pictures, isCover: spread.month == nil).frame(width: spread.month == nil ? 130 : 260, height: 130).clipShape(.rect(cornerRadius: 11)) }
+            if let spread = stop.spread { SpreadPicture(pictures: pictures, isCover: spread.month == nil).frame(width: spread.month == nil ? side : 2 * side, height: high).clipShape(.rect(cornerRadius: 11)) }
             HStack(spacing: 6) {
                 Text(stop.name).fontWeight(.semibold).lineLimit(1).layoutPriority(1)
                 if let trip = stop.spread?.trip { Text(trip.components(separatedBy: " · ")[0]).foregroundStyle(.secondary).lineLimit(1) }
                 if stop.month != nil {
                     Spacer(minLength: 8)
-                    Text(stop.spread.map { "\($0.number * 2 - 1)–\($0.number * 2)" } ?? "\(stop.photos) photos").foregroundStyle(.secondary).monospacedDigit()
+                    Text(stop.spread.map { "\($0.number * 2 - 1)–\($0.number * 2)" } ?? String(localized: "\(stop.photos) photos")).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
-            .font(.system(size: 12, weight: .medium)).padding(.horizontal, 7).frame(width: stop.month == nil ? 130 : stop.spread == nil ? 180 : 260, height: 26)
+            .font(.ui(size: 12, weight: .medium)).padding(.horizontal, 7).frame(width: stop.month == nil ? side : stop.spread == nil ? 180 : 2 * side, height: 26)
         }
         .padding(7).glassEffect(.regular, in: .rect(cornerRadius: 18)).fixedSize()
         .accessibilityHidden(true)

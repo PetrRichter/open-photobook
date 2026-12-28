@@ -44,6 +44,9 @@ public struct Slot: Codable, Hashable, Sendable {
         self.x = x; self.y = y; self.width = width; self.height = height
     }
     public static let none = Slot(x: 0, y: 0, width: 0, height: 0)
+    public func grown(_ edge: Double) -> Slot { Slot(x: x - edge, y: y - edge, width: width + 2 * edge, height: height + 2 * edge) }
+
+    func touches(_ s: Slot) -> Bool { x < s.x + s.width - 0.01 && s.x < x + width - 0.01 && y < s.y + s.height - 0.01 && s.y < y + height - 0.01 }
 
     /// Where a picture of this shape lies so that it covers the whole slot; what sticks out is cropped.
     public func covered(byAspect aspect: Double, focus: Focus? = nil) -> Slot {
@@ -58,6 +61,9 @@ public struct Placed: Codable, Hashable, Identifiable, Sendable {
     public var slot: Slot
     /// nil shows the middle.
     public var focus: Focus?
+    public var caption: String?
+    /// What the caption takes under the photo, in mm.
+    var captionHeight: Double?
     public var id: String { photo.id }
 
     /// Enough of the photo is hidden to be worth moving it.
@@ -87,8 +93,18 @@ public struct Page: Codable, Hashable, Identifiable, Sendable {
     /// nil is white, as in books saved before there was a choice.
     public var look: Look?
     public var appearance: Look { look ?? .white }
-    /// What the current slots were worked out for.
-    struct Arrangement: Codable, Hashable, Sendable { let area: Slot, count: Int, template: String? }
+    /// `over`: at the lower edge of the photos, on them.
+    public enum TitlePlace: String, Codable, Sendable, CaseIterable { case above, below, over }
+    public var titlePlace: TitlePlace?
+    public var titleStyle: TextStyle?, textStyle: TextStyle?
+    /// For all captions of the page.
+    public var captionStyle: TextStyle?
+    /// From the lowest to the uppermost; nil when there are none. Change them with `put`.
+    public internal(set) var notes: [Note]?
+    /// In mm for a page `PageSize.trim` wide; nil is a square page, as in books saved before there were others. `YearBook` keeps it the same on all pages.
+    public internal(set) var height: Double?
+    /// What the current slots were worked out for. `captions` are all texts under the photos and how they are set; nil when there are none.
+    struct Arrangement: Codable, Hashable, Sendable { let area: Slot, count: Int, template: String?; var captions: [String]? }
     var arrangement: Arrangement?
 
     public init(style: Style = .normal, title: String = "", text: String = "", photos: [Photo] = []) {
@@ -101,14 +117,27 @@ public struct Page: Codable, Hashable, Identifiable, Sendable {
     init(id: UUID, like neighbour: Page?) {
         self.id = id
         style = .normal; title = ""; text = ""; placed = []
-        look = neighbour?.look; border = neighbour?.border ?? .thin
+        border = neighbour?.border ?? .thin
+        height = neighbour?.height
+        dress(like: neighbour)
+    }
+
+    /// The look and the fonts of another page. Each page keeps its sizes: a month's first title is larger than the others.
+    mutating func dress(like other: Page?) {
+        func style(_ theirs: TextStyle?, _ mine: TextStyle?) -> TextStyle? {
+            var new = theirs ?? TextStyle()
+            new.size = mine?.size
+            return new == TextStyle() ? nil : new
+        }
+        look = other?.look
+        titleStyle = style(other?.titleStyle, titleStyle); textStyle = style(other?.textStyle, textStyle); captionStyle = style(other?.captionStyle, captionStyle)
     }
 
     /// True when the slots no longer fit the page: photos came or went, text, border or template changed,
     /// or a swap put a photo into a slot of another shape (templates crop, so there it is fine).
     public var needsLayout: Bool {
         if placed.isEmpty { return false }
-        return arrangement != Arrangement(area: photoArea, count: placed.count, template: template) || placed.contains { $0.slot == .none || template == nil && abs($0.slot.width / $0.slot.height / $0.photo.aspect - 1) > 0.05 }
+        return arrangement != arrangement(in: photoArea) || placed.contains { $0.slot == .none || template == nil && abs($0.slot.width / $0.slot.height / $0.photo.aspect - 1) > 0.05 }
     }
 }
 

@@ -9,9 +9,9 @@ enum FlowWall {
     static let pale = 0.5
 
     static func hero(_ size: CGSize) -> CGRect { CGRect(x: 0, y: 0, width: size.width, height: (size.height * 0.4).rounded()) }
-    static func cover(_ size: CGSize) -> CGRect {
-        let hero = hero(size), side = (hero.height * 0.74).rounded()
-        return CGRect(x: (hero.midX - side / 2).rounded(), y: (hero.midY - side / 2 + 10).rounded(), width: side, height: side)
+    static func cover(_ size: CGSize, _ tall: Double = 1) -> CGRect {
+        let hero = hero(size), high = (hero.height * 0.74).rounded(), side = high / tall
+        return CGRect(x: (hero.midX - side / 2).rounded(), y: (hero.midY - high / 2 + 10).rounded(), width: side, height: high)
     }
 
     /// As many rows as give cells the shape of two photos side by side.
@@ -44,15 +44,15 @@ enum FlowWall {
     }
 
     /// A month's double pages in its cell, below its name, as large as they fit.
-    static func spreads(_ count: Int, in cell: CGRect) -> [CGRect] {
+    static func spreads(_ count: Int, in cell: CGRect, _ tall: Double = 1) -> [CGRect] {
         guard count > 0 else { return [] }
         let area = photos(cell).insetBy(dx: 10, dy: 5), gap = 8.0
         func side(_ columns: Int) -> Double {
             let rows = (count + columns - 1) / columns
-            return min((area.width - gap * Double(columns - 1)) / Double(columns) / 2, (area.height - gap * Double(rows - 1)) / Double(rows))
+            return min((area.width - gap * Double(columns - 1)) / Double(columns) / 2, (area.height - gap * Double(rows - 1)) / Double(rows) / tall)
         }
-        let columns = (1...count).max { side($0) < side($1) }!, s = max(side(columns), 1), rows = (count + columns - 1) / columns
-        let left = area.midX - (Double(columns) * (2 * s + gap) - gap) / 2, top = area.midY - (Double(rows) * (s + gap) - gap) / 2
-        return (0..<count).map { CGRect(x: left + Double($0 % columns) * (2 * s + gap), y: top + Double($0 / columns) * (s + gap), width: 2 * s, height: s) }
+        let columns = (1...count).max { side($0) < side($1) }!, s = max(side(columns), 1), h = s * tall, rows = (count + columns - 1) / columns
+        let left = area.midX - (Double(columns) * (2 * s + gap) - gap) / 2, top = area.midY - (Double(rows) * (h + gap) - gap) / 2
+        return (0..<count).map { CGRect(x: left + Double($0 % columns) * (2 * s + gap), y: top + Double($0 / columns) * (h + gap), width: 2 * s, height: h) }
     }
 }

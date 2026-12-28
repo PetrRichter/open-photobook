@@ -53,7 +53,7 @@ import BookCore
         run.expect("two chapters", shelf.plan?.chapters.map(\.name) == [short.name, long.name] && shelf.plan?.photos ?? 0 > 30)
         type("Summer"); await run.wait(0.3)
         run.expect("the name can be typed at once", shelf.name == "Summer")
-        run.shot("01-new-book"); await run.dark(true); run.shot("01-new-book-dark"); await run.dark(false)
+        await run.real("01-new-book"); await run.dark(true); await run.real("01-new-book-dark"); await run.dark(false)
         type("\r")
         await opened("Summer")
         fits("the new book"); run.shot("02-summer-empty")
@@ -62,6 +62,13 @@ import BookCore
         await views("03-summer")
         stage.fly(to: .month(2)); await run.settle(); run.shot("04-chapter")
         run.expect("the title says the chapter", stage.whereabouts.title == long.name); stage.fly(to: .all); await run.settle()
+
+        // All books, at the left.
+        shelf.toggle(); await run.until("the covers are there") { shelf.glances.count == 3 }; await run.wait(1.2)
+        run.expect("the new book has its pages, the year waits", shelf.glances[model.year.year]?.book.pages.isEmpty == false && shelf.glances[2024]?.photos.count == 9 && shelf.started.isDisjoint(with: model.years ?? []))
+        await run.real("05-shelf"); await run.dark(true); await run.real("05-shelf-dark"); await run.dark(false)
+        run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.wait(0.6); await run.real("05-shelf-small"); run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.wait(0.4)
+        stage.back(); run.expect("Escape folds it away", !shelf.isOpen); await run.settle()
 
         // Back to the year and here again, changed on both sides.
         model.edit { $0.cover.subtitle = "Two tours"; return [] }
@@ -86,7 +93,7 @@ import BookCore
         // By dates.
         shelf.open(); await run.wait(0.4); shelf.kind = .dates; shelf.from = day(7, 1); shelf.to = day(7, 24); await run.wait(0.1)
         await run.until("the days are counted") { shelf.canMake }; await run.wait(0.3)
-        run.expect("a chapter for each of 14 days", shelf.plan?.chapters.count == 14 && shelf.plan?.name == "1–24 July 2025"); run.shot("06-dates")
+        run.expect("a chapter for each of 14 days", shelf.plan?.chapters.count == 14 && shelf.plan?.name == "1–24 July 2025"); await run.real("06-dates")
         shelf.make(); await opened("1–24 July 2025")
         run.shot("07-days-empty")
         await fillAll(within: 25)
@@ -124,6 +131,7 @@ import BookCore
         run.expect("a month's photos come by date", model.loose.count > 10 && model.canFill(3)); run.shot("11-year-by-date")
         await run.frames("flying over a year of 2,400 photos") { stage.fly(to: .month(6)); await run.wait(1.2); stage.fly(to: .all); await run.settle() }
         // In flight only the layers of the buttons move.
+        await run.wait(0.3)  // a covered window lays its buttons out a moment later
         run.expect("the buttons stand at their months after a flight", model.loose.keys.allSatisfy { month in
             guard let button = stage.view.frame(ofPin: "make \(month)"), let room = stage.rect(of: .own("month \(month)")) else { return false }
             return abs(button.maxX - room.maxX) <= 1 && abs(button.midY - room.midY) <= 1

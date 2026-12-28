@@ -49,7 +49,7 @@ import SwiftUI
     await run.settle()
 
     stage.intro.open(); await run.until("the grey photos lie there", within: 3) { view.hasScatter }
-    await beat(2.2); shot("0-intro"); stage.intro.goOn(); await beat(0.45); shot("0b-opening")
+    await beat(2.2); shot("0-intro"); stage.intro.goOn(); await beat(2.2); stage.intro.goOn(); await beat(0.45); shot("0b-opening")
     await run.until("the book is open", within: 3) { !view.isOpening }
     say("One year. One book."); await beat(0.5); shot("1-year")
     for spread in model.year.spreads.dropFirst().prefix(12) { if let r = stage.rect(of: .spread(spread.id)) { await go(to: r.middle, 0.13) } }
@@ -62,6 +62,8 @@ import SwiftUI
         await beat(1); shot("2-filling")
         await run.until("July has its pages", within: 20) { model.fills.isEmpty && (stage.placement as? CanvasPlacement)?.fills.isEmpty != false }
     }
+
+    say("It shows you how"); stage.guide.start(); await beat(1.6); stage.guide.next(); await beat(1.6); shot("2b-guide"); stage.guide.leave()
 
     let july = model.year.spreads.filter { $0.month == 7 }
     guard july.count > 2, let left = july[2].left, let right = july[2].right, left.placed.count > 1, right.placed.count > 1 else { return await over() }
@@ -82,16 +84,47 @@ import SwiftUI
             for i in 0..<40 { tools.moveCrop(by: CGSize(width: 5 * cos(Double(i) / 6), height: 4 * sin(Double(i) / 6))); if i == 20 { shot("5-crop") }; await run.wait(0.01) }
             tools.endCrop(keep: true); await beat(0.3)
         }
-        say("Try layouts"); tools.showLayouts(); await beat(0.35)
+        say("Any photo you have"); if let spot = photo(left.placed[0].id) { await click(spot) }; tools.show(.photos); await beat(0.8)
+        for _ in 0..<2 {
+            guard let spare = run.control("Photo, not in the book") else { break }
+            await click(spare.middle); await beat(0.5); shot("5b-replace")
+        }
+        say("Try layouts"); tools.show(.layouts); await beat(0.6)
         let layouts = LayoutTemplate.all(for: now(left).placed.count).prefix(5)
         for (i, layout) in layouts.enumerated() { await visit("Layout \(i + 1)"); tools.hover(.layout(layout), true); await beat(0.5); if i == 2 { shot("6-layout") } }
         if let last = layouts.last { tools.keep(.layout(last)) }
-        say("Try looks"); tools.tab = .look; tools.scope = .month; await beat(0.2)
+        say("Try looks"); tools.show(.colours); tools.scope = .month; await beat(0.4)
         for look in Look.allCases.dropFirst() { await visit(look.name); tools.hover(.look(look), true); await beat(0.42) }
-        shot("7-look"); tools.hover(.look(.night), false); tools.scope = .page; await beat(0.25)
+        shot("7-look"); tools.hover(.look(.night), false); tools.scope = .page; tools.show(nil); await beat(0.4)
         say("Type on the page"); tools.type(.title(left.id)); await beat(0.2)
         for letter in "Our best days" { (run.window?.firstResponder as? NSTextView)?.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0)); await run.wait(0.045) }
-        await beat(0.3); shot("8-type"); tools.endTyping(); stage.select(nil, page: nil)
+        await beat(0.3); shot("8-type")
+        let title = Field.title(left.id)
+        say("In your own style"); tools.show(.text); await beat(0.6)
+        for face in [TextStyle.Face.futura, .typewriter, .script, .didot] { await visit(face.name); tools.hover(.text(title, .face(face)), true); await beat(0.42) }
+        tools.keep(.text(title, .face(.didot)))
+        for i in 0..<40 { tools.resize(title, to: 17 + 35 * smooth(Double(i) / 39)); await run.wait(0.012) }
+        tools.endResizing(); tools.keep(.text(title, .align(.center))); await beat(0.5); shot("8b-style"); tools.endTyping()
+        stage.select(nil, page: right.id); tools.choose(.title); await beat(0.4)
+        say("Ideas for a title"); await visit("Suggest"); tools.suggester.suggest(.title(right.id)); await run.until("there are ideas", within: 6) { !tools.suggester.isThinking }; await beat(0.3)
+        for words in tools.suggester.offers { await visit(words); tools.hover(.words(.title(right.id), words), true); await beat(0.6) }
+        shot("8d-ideas"); if let words = tools.suggester.offers.last { tools.keep(.words(.title(right.id), words)) }; await beat(0.4)
+        if let first = now(right).placed.first {
+            say("Words under a photo"); tools.type(.caption(right.id, first.id)); await beat(0.3)
+            for letter in "Lunch with a view" { (run.window?.firstResponder as? NSTextView)?.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0)); await run.wait(0.045) }
+            await beat(0.4); shot("8c-caption"); tools.endTyping()
+        }
+        say("Or a note, anywhere"); tools.show(nil); stage.select(nil, page: right.id); await beat(0.3); tools.addNote(); await beat(0.3)
+        for letter in "What a day!" { (run.window?.firstResponder as? NSTextView)?.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0)); await run.wait(0.045) }
+        tools.endTyping(); await beat(0.3)
+        if let field = tools.note, let (note, page) = tools.drawn(field) {
+            tools.keep(.noteKind(field, .bubble)); await beat(0.4)
+            let whole = tools.onScreen(page.place.rect), from = tools.onScreen(note.box, on: page).middle
+            await go(to: from); tools.grasp(field, .paper, at: from)
+            for i in 0..<50 { let t = smooth(Double(i) / 49); hand = CGPoint(x: mix(from.x, whole.midX, t), y: mix(from.y, whole.midY, t)); Caption.shared.hand = hand; tools.moveNote(to: hand); if i == 25 { shot("8d-note") }; await run.wait(0.01) }
+            tools.letGo(); await beat(0.7)
+        }
+        tools.show(nil); stage.select(nil, page: nil)
     }
 
     say("Flow"); stage.show(.flow); await arrive(); shot("9-flow")
@@ -128,6 +161,10 @@ import SwiftUI
         say("Close it"); run.press("\u{1b}", code: 53); await beat(1.1)
         await go(to: CGPoint(x: 1200, y: 250), 0.5); await go(to: CGPoint(x: 300, y: 650), 0.5); shot("15-closed")
     }
+
+    say("Square, landscape or portrait"); stage.show(.canvas); stage.fly(to: .month(7)); await arrive()
+    for shape in [PrintProduct.Shape.landscape, .portrait] { stage.desk.choose(shape); await beat(1.3); shot("15b-\(shape.rawValue)") }
+    model.undo(); model.undo(); await beat(0.7)
 
     say("Your cover"); stage.show(.canvas); stage.fly(to: .month(1)); await arrive()
     if let cover = stage.rect(of: .page(stage.year.spreads[0].id)), cover.minX < 60 { stage.pan(by: CGSize(width: 60 - cover.minX, height: 0)); await beat(0.25) }

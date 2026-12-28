@@ -7,7 +7,7 @@ import Testing
 @Suite struct Templates {
     @Test(arguments: 1...20)
     func everyTemplateHasOneCellPerPhotoAndFillsItsArea(count: Int) {
-        let all = LayoutTemplate.all(for: count)
+        let all = LayoutTemplate.plain(for: count)
         #expect(all.count >= (count == 1 ? 1 : 2))
         #expect(Set(all.map(\.id)).count == all.count, "ids are unique")
         for template in all {
@@ -24,7 +24,59 @@ import Testing
         }
     }
 
-    @Test func fourPhotosOfferARealChoice() { #expect(LayoutTemplate.all(for: 4).count >= 6) }
+    @Test(arguments: 1...12)
+    func thereIsMuchToChooseFrom(count: Int) {
+        let all = LayoutTemplate.all(for: count), area = Slot(x: 10, y: 20, width: 250, height: 200)
+        #expect(all.count >= (count == 1 ? 10 : 15), "\(count): \(all.count)")
+        #expect(Set(all.map(\.id)).count == all.count, "ids are unique")
+        #expect(Set(all.map(\.id)).isSuperset(of: LayoutTemplate.plain(for: count).map(\.id)) && all.first?.id == LayoutTemplate.plain(for: count).first?.id, "a plain one first, and none that a book may already have is gone")
+        for template in all {
+            let slots = template.slots(in: area, gap: 4)
+            #expect(slots.count == count && slots.allSatisfy { $0.width > 25 && $0.height > 20 && $0.x > 9.99 && $0.y > 19.99 && $0.x + $0.width < 260.01 && $0.y + $0.height < 220.01 }, "\(template.id)")
+        }
+    }
+
+    @Test func aFullPageGoesToTheEdgesOfThePaper() {
+        var p = page(2)
+        let full = LayoutTemplate.all(for: 2).first { $0.isFull }!
+        p = p.arranged(full)
+        #expect(p.border == .thin && !p.needsLayout && p.placed[0].slot == Slot(x: -3, y: -3, width: 276, height: 276))
+        #expect(p.edge(of: 0) == 0 && p.edge(of: 1) > 0, "the photo on top has paper around it")
+        p.title = "Sisikon"; p.fitAtOnce()
+        #expect(p.placed[0].slot.y > p.titleArea.y + p.titleArea.height, "a title keeps its room")
+    }
+
+    @Test func automaticNeverLaysPhotosOverEachOther() {
+        for count in 2...12 {
+            let photos = (0..<count).map { photo("p\($0)", w: $0 % 3 == 0 ? 3000 : 4000, h: $0 % 3 == 0 ? 4000 : 3000) }
+            let best = LayoutTemplate.best(for: photos, in: Slot(x: 0, y: 0, width: 250, height: 250))!
+            #expect(LayoutTemplate.plain(for: count).contains(best.template))
+        }
+    }
+
+    @Test func aDropGoesToTheUppermostPhoto() {
+        var year = YearBook(cover: Cover(year: 2025)), book = MonthBook(year: 2025, month: 7), p = page(2)
+        p = p.arranged(LayoutTemplate.all(for: 2).first { $0.isFull }!)
+        book.pages = [p]; year.put(book)
+        let top = p.placed[1].slot
+        #expect(year.dropTarget(for: "new", x: top.x + top.width / 2, y: top.y + top.height / 2, on: p.id) == .replace(p.placed[1].id))
+        #expect(year.dropTarget(for: "new", x: 60, y: 60, on: p.id) == .replace(p.placed[0].id))
+    }
+
+    @Test func thePDFPutsPaperAroundAPhotoOnTop() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let p = page(2).arranged(LayoutTemplate.all(for: 2).first { $0.isFull }!), top = p.placed[1].slot
+        try await writePDF([p], to: url) { _, _ in
+            let c = CGContext(data: nil, width: 40, height: 30, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            c.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
+            return c.makeImage()!
+        }
+        let image = try #require(PDFDocument(url: url)?.page(at: 0)?.thumbnail(of: CGSize(width: 1092, height: 552), for: .mediaBox))
+        let bitmap = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))), scale = Double(bitmap.pixelsWide) / 546
+        func green(_ x: Double, _ y: Double) -> Double { bitmap.colorAt(x: Int((x + 3) * scale), y: Int((y + 3) * scale))!.usingColorSpace(.sRGB)!.greenComponent }
+        #expect(green(top.x + 20, top.y + 20) < 0.3 && green(top.x - 1.2, top.y + 20) > 0.8 && green(top.x - 6, top.y + 20) < 0.3)
+    }
 
     func page(_ n: Int) -> Page { Page(photos: (0..<n).map { photo("p\($0)") }) }
 

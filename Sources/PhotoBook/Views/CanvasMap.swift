@@ -25,7 +25,7 @@ final class MapView: NSView {
         layer!.masksToBounds = true
         for new in [picture, frameLayer] { new.actions = ["position": NSNull(), "bounds": NSNull(), "contents": NSNull(), "hidden": NSNull()]; layer!.addSublayer(new) }
         frameLayer.borderWidth = 1.75; frameLayer.cornerRadius = 4
-        setAccessibilityElement(true); setAccessibilityRole(.image); setAccessibilityLabel("Map of the book")
+        setAccessibilityElement(true); setAccessibilityRole(.image); setAccessibilityLabel(String(localized: "Map of the book"))
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -121,15 +121,17 @@ private struct Minimap: View {
 
     var body: some View {
         GeometryReader { window in
-            let size = CanvasPlacement.mapSize(window.size)
-            if !stage.isHome {
+            let size = CanvasPlacement.mapSize(CGSize(width: window.size.width - stage.inset, height: window.size.height))
+            // In a small window the views come first.
+            if !stage.isHome, (window.size.width - stage.inset) / 2 > ViewSwitch.reach(stage) + size.width + 38 {
                 Surface(map: map).frame(width: size.width, height: size.height).clipShape(.rect(cornerRadius: 9)).padding(9)
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
-                    .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(16).padding(.trailing, stage.inset).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .transition(.opacity)
             }
         }
         .animation(.smooth(duration: 0.3), value: stage.isHome)
+        .animation(Rail.spring, value: stage.inset)
     }
     private struct Surface: NSViewRepresentable {
         let map: MapView

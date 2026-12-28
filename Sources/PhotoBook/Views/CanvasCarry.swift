@@ -33,7 +33,7 @@ extension CanvasPlacement {
     func carry(to point: CGPoint, stage: Stage) {
         guard let block = wall?.block(carried?.month), let now = carried else { return }
         // The middle of the spread decides, not the pointer; far beside its month it would go back.
-        let rect = Self.rect(of: now, at: stage.camera.toSpace(point, stage.size))
+        let rect = Self.rect(of: now, at: stage.camera.toSpace(point, stage.size), block.high)
         func far(_ i: Int) -> Double { hypot(block.cell(i).midX - rect.midX, (block.cell(i).midY - rect.midY) * 1.4) }
         let to = block.rect.insetBy(dx: -110, dy: -90).contains(rect.middle) ? block.spreads.indices.min { far($0) < far($1) } ?? now.from : now.from
         carried?.point = point; carried?.to = to
@@ -50,8 +50,8 @@ extension CanvasPlacement {
         } else { stage.redraw(springing: true) }
     }
 
-    private static func rect(of carried: Carried, at p: CGPoint) -> CGRect {
-        let w = WallShape.spread.width * raise, h = WallShape.spread.height * raise
+    private static func rect(of carried: Carried, at p: CGPoint, _ high: Double) -> CGRect {
+        let w = WallShape.wide * raise, h = high * raise
         return CGRect(x: p.x - carried.grip.x * w, y: p.y - carried.grip.y * h, width: w, height: h)
     }
 
@@ -60,7 +60,7 @@ extension CanvasPlacement {
         guard block.spreads.indices.contains(now.to), let from = block.spreads.firstIndex(where: { $0.id == now.spread }) else { return }
         var order = Array(block.spreads.indices)
         order.insert(order.remove(at: from), at: now.to)
-        let cell = block.cell(from), big = Self.rect(of: now, at: stage.camera.toSpace(now.point, stage.size)), k = big.width / cell.width
+        let cell = block.cell(from), big = Self.rect(of: now, at: stage.camera.toSpace(now.point, stage.size), block.high), k = big.width / cell.width
         var ways: [UUID: CGSize] = [:]
         for (new, old) in order.enumerated() where old != from { ways[block.spreads[old].id] = CGSize(width: block.cell(new).minX - block.cell(old).minX, height: block.cell(new).minY - block.cell(old).minY) }
         func moved(_ place: Place, _ flat: Place, _ spread: UUID?) -> Place {

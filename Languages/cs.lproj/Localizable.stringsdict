@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>%lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld strana</string>
+      <key>few</key><string>%lld strany</string>
+      <key>many</key><string>%lld strany</string>
+      <key>other</key><string>%lld stran</string>
+    </dict>
+  </dict>
+  <key>%lld Pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld strana</string>
+      <key>few</key><string>%lld strany</string>
+      <key>many</key><string>%lld strany</string>
+      <key>other</key><string>%lld stran</string>
+    </dict>
+  </dict>
+  <key>%lld photos</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld fotka</string>
+      <key>few</key><string>%lld fotky</string>
+      <key>many</key><string>%lld fotky</string>
+      <key>other</key><string>%lld fotek</string>
+    </dict>
+  </dict>
+  <key>%lld more pages needed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Chybí %lld strana</string>
+      <key>few</key><string>Chybí %lld strany</string>
+      <key>many</key><string>Chybí %lld strany</string>
+      <key>other</key><string>Chybí %lld stran</string>
+    </dict>
+  </dict>
+  <key>%lld pages too many</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld strana navíc</string>
+      <key>few</key><string>%lld strany navíc</string>
+      <key>many</key><string>%lld strany navíc</string>
+      <key>other</key><string>%lld stran navíc</string>
+    </dict>
+  </dict>
+  <key>%lld chapters, %lld photos</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%1$#@a@, %2$#@b@</string>
+    <key>a</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld kapitola</string>
+      <key>few</key><string>%lld kapitoly</string>
+      <key>many</key><string>%lld kapitoly</string>
+      <key>other</key><string>%lld kapitol</string>
+    </dict>
+    <key>b</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld fotka</string>
+      <key>few</key><string>%lld fotky</string>
+      <key>many</key><string>%lld fotky</string>
+      <key>other</key><string>%lld fotek</string>
+    </dict>
+  </dict>
+</dict></plist>

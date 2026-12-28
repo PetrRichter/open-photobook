@@ -59,7 +59,7 @@ final class TurnerKit: @unchecked Sendable {
         var matrix = matrix_identity_float4x4
         /// Half the window, and the middle of the open book from the window's middle.
         var view = SIMD4<Float>()
-        /// How far away the eye is, a page's side, 1 for dark, 1 when the window behind shows through.
+        /// How far away the eye is, a page's width, 1 for dark, a page's height.
         var more = SIMD4<Float>()
     }
     struct Paper {
@@ -193,7 +193,7 @@ fragment float4 boxColour(BoxOut in [[stage_in]], constant Box& b [[buffer(2)]],
 struct PaperOut { float4 position [[position]]; float2 on, over; float3 normal; float turn; };
 vertex PaperOut pageVertex(uint i [[vertex_id]], const device float2* grid [[buffer(0)]], constant World& w [[buffer(1)]], constant Paper& u [[buffer(2)]]) {
     float side = w.more.y, r = u.bend.w, angle = 0, z = 0;
-    float2 a = grid[i], p = float2(a.x * side, (a.y - 0.5) * side), n = u.bend.xy;
+    float2 a = grid[i], p = float2(a.x * side, (a.y - 0.5) * w.more.w), n = u.bend.xy;
     float along = dot(p, n), q = along - u.bend.z, to = along;
     if (r > 0 && q > 0) {
         if (q < M_PI_F * r) { angle = q / r; to = u.bend.z + r * sin(angle); z = r * (1 - cos(angle)); }
@@ -208,7 +208,7 @@ vertex PaperOut pageVertex(uint i [[vertex_id]], const device float2* grid [[buf
     return out;
 }
 // How dark it is under the leaves that are bent over this point of a flat page.
-static float shade(float2 p, constant Shades& s, float side) {
+static float shade(float2 p, constant Shades& s, float side, float high) {
     float light = 1;
     for (int i = 0; i < int(s.count.x); i++) {
         float4 b = s.bends[i];
@@ -216,7 +216,7 @@ static float shade(float2 p, constant Shades& s, float side) {
         if (r < 0.5) continue;
         float2 n = b.xy, q = float2(p.x * s.sides[i].x, p.y) - float2(0.1 * s.sides[i].x, 0.5) * r;
         float a = dot(q, n) - b.z, back = a < 0 ? -2 * a + M_PI_F * r : M_PI_F * r - r * asin(clamp(a / r, 0.0, 1.0)) - a;
-        float2 m = q + n * back, d = abs(m - float2(side / 2, 0)) - side / 2;
+        float2 m = q + n * back, d = abs(m - float2(side / 2, 0)) - float2(side, high) / 2;
         float far = max(length(max(d, 0.0)) + min(max(d.x, d.y), 0.0), a - r), soft = 8 + r * 1.5;
         light *= 1 - 0.46 * min(1.0, r / (0.035 * side)) * (1 - smoothstep(-soft * 0.55, soft, far));
     }
@@ -243,10 +243,10 @@ fragment float4 pageColour(PaperOut in [[stage_in]], bool isFront [[front_facing
         c *= mix(0.56, 1.0, clamp(bright, 0.0, 1.0));
         c += 0.1 * pow(max(dot(n, normalize(light + float3(0, 0, 1))), 0.0), 30.0) * smoothstep(0.05, 0.5, in.turn) * smoothstep(3.1, 2.6, in.turn);
         // The cut edge of thick paper catches the light.
-        float edge = min(1 - in.on.x, min(in.on.y, 1 - in.on.y)) * w.more.y;
+        float edge = min((1 - in.on.x) * w.more.y, min(in.on.y, 1 - in.on.y) * w.more.w);
         c = mix(c, float3(0.95), 0.6 * (1 - smoothstep(0.0, 1.3, edge)) * smoothstep(0.1, 0.6, in.turn));
     }
-    if (in.turn < 0.02 && s.count.x > 0) c *= shade(in.over, s, w.more.y);
+    if (in.turn < 0.02 && s.count.x > 0) c *= shade(in.over, s, w.more.y, w.more.w);
     return float4(c * u.look.x, 1);
 }
 

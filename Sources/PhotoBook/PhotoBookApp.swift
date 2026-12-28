@@ -9,7 +9,18 @@ struct PhotoBookApp: App {
     init() {
         let model = Self.makeModel()
         _model = State(initialValue: model)
-        _stage = State(initialValue: Stage(model: model))
+        _stage = State(initialValue: Stage(model: model, cashier: Self.makeCashier()))
+    }
+
+    /// Only the App Store version sells anything; the shop's own check has a stand-in.
+    static func makeCashier() -> Cashier? {
+        #if CHECKS
+        ProcessInfo.processInfo.environment["PB_ONLY"] == "Shop" || ProcessInfo.processInfo.environment["PB_PART"] == "Shop" ? PretendCashier() : nil
+        #elseif STORE
+        AppStoreCashier()
+        #else
+        nil
+        #endif
     }
 
     static func makeModel() -> BookModel {
@@ -19,7 +30,8 @@ struct PhotoBookApp: App {
         guard let demo = env["PB_DEMO"], let books = env["PB_BOOKS"] else { print("PB_DEMO and PB_BOOKS are missing"); exit(1) }
         UserDefaults.standard.removeObject(forKey: "year")  // every check starts with the same book
         // Only the intro's own check is someone's first time. These settings are the check build's own: it has another id than the real app.
-        for key in [Intro.seen, Intro.hinted] { UserDefaults.standard.set(env["PB_ONLY"] != "Intro", forKey: key) }
+        Reading.shared.isLarge = env["PB_LARGE"] != nil
+        for key in [Intro.seen, Intro.hinted, Guide.offered] { UserDefaults.standard.set(env["PB_ONLY"] != "Intro", forKey: key) }
         let trash = URL(filePath: books).appending(path: "Trash \(ProcessInfo.processInfo.processIdentifier)")
         let store = BookStore(folder: URL(filePath: books)) {
             try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
@@ -52,7 +64,11 @@ struct BookCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Book…") { stage.shelf.open() }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil)
+            Button("Your Books") { stage.shelf.toggle() }.keyboardShortcut("o").disabled(!model.canChange || model.years == nil || stage.intro.scene != nil)
             Button("Bring In Books…") { stage.shelf.bringIn() }.disabled(!model.canChange || model.years == nil || stage.intro.scene != nil)
+        }
+        CommandGroup(after: .appInfo) {
+            if stage.shop.isSelling { Button("All Extras…") { stage.shop.offer() }.disabled(model.years == nil || stage.intro.scene != nil) }
         }
         CommandGroup(replacing: .saveItem) {
             Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(model.year.pages.isEmpty && model.year.unreadable.isEmpty)
@@ -64,20 +80,24 @@ struct BookCommands: Commands {
         }
         CommandGroup(before: .toolbar) {
             ForEach(ViewKind.allCases) { kind in
-                Button(kind.name) { stage.show(kind) }.keyboardShortcut(KeyEquivalent(Character(String(kind.rawValue + 1)))).disabled(stage.kind == kind)
+                Button { stage.show(kind) } label: { Text(kind.name); Text(kind.words) }.keyboardShortcut(KeyEquivalent(Character(String(kind.rawValue + 1)))).disabled(stage.kind == kind)
             }
             Divider()
             Button("Zoom In") { stage.zoomStep(0.5) }.keyboardShortcut("+")
             Button("Zoom Out") { stage.zoomStep(-0.5) }.keyboardShortcut("-")
             Button("Whole Book") { stage.fly(to: .all) }.keyboardShortcut("0")
             Divider()
+            Toggle("Larger Text and Buttons", isOn: Bindable(Reading.shared).isLarge)
+            Divider()
         }
         ToolCommands(model: model, stage: stage)
         CommandGroup(replacing: .help) {
+            Button("Show Me How It Works") { stage.guide.start() }.disabled(!stage.guide.canStart)
             Button("Show the Intro Again") { stage.intro.open() }.disabled(stage.intro.scene != nil || model.years == nil)
             Divider()
             Button("Open Photobook Help") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook#readme")!) }
             Button("Ask a Question or Report a Problem") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook/issues")!) }
+            Button("Place Names by GeoNames (CC BY 4.0)") { stage.desk.open(URL(string: "https://www.geonames.org")!) }
             Button("Privacy") { stage.desk.open(URL(string: "https://open-photobook.com/privacy.html")!) }
         }
         CommandMenu(model.year.own == nil ? "Month" : "Chapter") {

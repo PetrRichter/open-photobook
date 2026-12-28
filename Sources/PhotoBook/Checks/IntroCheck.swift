@@ -25,6 +25,11 @@ import BookCore
 
     // No, then yes.
     library.isAllowed = false
+    run.press("\r", code: 36); await run.wait(0.9)
+    run.expect("the four views are explained, and still nobody has asked", intro.scene == .views && model.access == nil)
+    run.shot("02-views"); await run.dark(true); run.shot("02-views-dark"); await run.dark(false)
+    run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.wait(0.5); run.shot("02-views-small")
+    run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.wait(0.3)
     run.press("\r", code: 36)
     await run.until("no access is explained") { intro.scene == .noAccess }
     await run.wait(0.8); run.expect("the grey photos stay", view.hasScatter); run.shot("03-no-access"); await run.dark(true); run.shot("03-no-access-dark"); await run.dark(false)
@@ -72,7 +77,7 @@ import BookCore
     } else { run.expect("no hint without a Make pages", view.frame(ofPin: "hint") == nil) }
 
     // Again from the Help menu: the wave picture by picture, with all photos there.
-    func again() async { intro.open(); await run.wait(2.4); run.press("\r", code: 36); await run.until("the opening plays again") { view.isOpening } }
+    func again() async { intro.open(); await run.wait(2.4); run.press("\r", code: 36); run.press("\r", code: 36); await run.until("the opening plays again") { view.isOpening } }
     await again()
     for (i, time) in [0.02, 0.25, 0.45, 0.65, 0.85, 1.05, 1.3].enumerated() { await run.until("the wave runs") { view.wave?.time ?? 9 >= time }; run.shot("06-wave-\(i + 1)") }
     await run.dark(true); intro.open(); await run.wait(2.4); run.press("\u{1b}", code: 53)
@@ -81,7 +86,7 @@ import BookCore
     realKey("x", 7)
     run.expect("any key ends the opening at once", !view.isOpening && view.standing.0 == 0 && view.comingOver.isEmpty)
     await run.dark(false)
-    stage.isCalm = true; intro.open(); await run.wait(0.6); run.press("\r", code: 36); await run.wait(0.1)
+    stage.isCalm = true; intro.open(); await run.wait(0.6); run.press("\r", code: 36); run.press("\r", code: 36); await run.wait(0.1)
     run.expect("less motion: no wave", !view.isOpening && view.standing.0 == 0)
     stage.isCalm = false; await run.settle(); run.shot("07-at-rest")
 }

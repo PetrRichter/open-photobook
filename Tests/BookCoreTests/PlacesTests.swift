@@ -1,0 +1,58 @@
+import BookCore
+import Foundation
+import Testing
+
+@Suite struct FindingPlaces {
+    static let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Places/places.bin").standardized
+    let places = Places(file)!
+
+    @Test(arguments: [
+        ("Zermatt", 46.0200, 7.7486), ("Zermatt", 45.9833, 7.7844),  // in the village, and high above it
+        ("Zürich", 47.3500, 8.5450), ("Zürich", 47.4110, 8.5450),    // on the lake, and in a district with a name of its own
+        ("Kloten", 47.4580, 8.5550),                                 // a town beside a large one keeps its name
+        ("Paris", 48.8584, 2.2945), ("Versailles", 48.8049, 2.1204), ("Vienna", 48.1845, 16.3122), ("Prague", 50.0909, 14.4005), ("Karlštejn", 49.9394, 14.1881),
+        ("Sydney", -33.8910, 151.2770), ("Tokyo", 35.6595, 139.7005), ("San Francisco", 37.8199, -122.4783),
+    ]) func theTownSomeoneWouldName(name: String, latitude: Double, longitude: Double) {
+        #expect(places.nearest(latitude: latitude, longitude: longitude)?.name == name)
+    }
+
+    @Test func theSeaHasNoTownAndNeitherHasNonsense() {
+        for (latitude, longitude) in [(40.0, -40.0), (43.2, 15.0), (-60, 0), (90, 0), (-90, 180), (0, -180), (200, 10), (.nan, .nan)] { #expect(places.nearest(latitude: latitude, longitude: longitude) == nil) }
+    }
+
+    /// A file with one town just west of the date line, and the same file cut short.
+    @Test func acrossTheDateLineAndADamagedFile() throws {
+        func bytes<T: FixedWidthInteger>(_ number: T) -> Data { withUnsafeBytes(of: number.littleEndian) { Data($0) } }
+        let name = Data("Edge".utf8), row = bytes(Int32(-1_680_000)) + bytes(Int32(17_995_000)) + bytes(UInt32(0)) + Data("FJ".utf8) + Data([80, UInt8(name.count)])
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString), whole = bytes(UInt32(1)) + row + name
+        defer { try? FileManager.default.removeItem(at: file) }
+        try whole.write(to: file)
+        let one = try #require(Places(file))
+        #expect(one.nearest(latitude: -16.8, longitude: -179.98)?.name == "Edge" && one.nearest(latitude: -16.8, longitude: 179.9)?.name == "Edge")
+        #expect(one.nearest(latitude: -16.8, longitude: -179) == nil)
+        try whole.prefix(12).write(to: file)
+        #expect(Places(file) == nil)
+    }
+
+    @Test func itIsQuick() {
+        let start = ContinuousClock.now
+        for i in 0..<200 { _ = places.nearest(latitude: 45 + Double(i) * 0.03, longitude: 8 + Double(i % 7)) }  // where towns are densest
+        let each = (ContinuousClock.now - start) / 200
+        #expect(each < .milliseconds(5), "\(each)")
+    }
+
+    @Test func aDamagedFileIsNoList() throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(Places(file) == nil)
+        try Data([9, 9, 9, 9, 1]).write(to: file); #expect(Places(file) == nil)
+        try Data(contentsOf: Self.file).prefix(2_000_000).write(to: file); #expect(Places(file) == nil)
+    }
+
+    @Test func townsHaveTheirNameInEachLanguage() {
+        let prague = Town(name: "Prague", country: "CZ"), here = Town(name: "Zermatt", country: "CH")
+        #expect(["en", "de", "cs"].map(prague.name(in:)) == ["Prague", "Prag", "Praha"])
+        #expect(["en", "de", "cs"].map(here.name(in:)) == ["Zermatt", "Zermatt", "Zermatt"])
+        #expect(Town(name: "Paris", country: "US").name(in: "cs") == "Paris")
+    }
+}

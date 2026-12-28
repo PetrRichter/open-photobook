@@ -99,7 +99,9 @@ public struct BookStore: Sendable {
             catch { unreadable.insert(.month(month)) }
         }
         do { saved = try cover(year: year) } catch { unreadable.insert(.cover) }
-        return YearBook(cover: saved ?? Cover(year: year, name: own?.name, months: months), months: months, unreadable: unreadable, own: own)
+        var book = YearBook(cover: saved ?? Cover(year: year, name: own?.name, months: months), months: months, unreadable: unreadable, own: own)
+        book.fit()  // when the last change of its shape was not saved to all files
+        return book
     }
 
     /// Saves these parts and takes the saved ones out of `parts`; what could not be saved stays in it for the next time.
@@ -107,7 +109,7 @@ public struct BookStore: Sendable {
         var problem: Error?
         for part in parts {
             do {
-                if year.unreadable.contains(part) { throw LayoutError("The file on disk cannot be read, so it was not replaced.") }
+                if year.unreadable.contains(part) { throw LayoutError(String(localized: "The file on disk cannot be read, so it was not replaced.")) }
                 switch part {
                 case .cover: try save(year.cover)
                 case .name: if let own = year.own { try save(own) }

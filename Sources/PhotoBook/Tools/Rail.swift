@@ -1,0 +1,207 @@
+import BookCore
+import SwiftUI
+
+/// The side bar at the right edge: four symbols, out of which photos, layouts, texts and colours unfold. The symbols stay where they are.
+struct Rail: View {
+    static let edge = 12.0
+    static var width: Double { ui(62) }
+    static var content: Double { ui(264) }
+    /// What the folded bar needs beside the book.
+    static var room: Double { width + edge }
+    /// The spring of the stage while it makes room (`StageView.springs[4]`), so that bar and book move as one.
+    static let spring = Animation.spring(response: 2 * .pi / 12, dampingFraction: 0.9)
+    /// Flow has its map of the year at the edge.
+    static func trailing(_ kind: ViewKind) -> Double { kind == .flow ? edge + RailMapView.width + 8 : edge }
+    static func openRoom(in stage: Stage) -> Double { width + content + trailing(stage.kind) + 6 }
+
+    let tools: Tools
+
+    var body: some View {
+        let stage = tools.stage, open = tools.open, isTight = stage.window.width - stage.inset < 720
+        HStack(spacing: 0) {
+            if let open {
+                // It is as wide as ever from the start, and comes into sight behind the symbols.
+                content(open).padding(12).frame(width: Self.content).frame(maxHeight: .infinity).frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing).clipped()
+                    .transition(.opacity)
+            }
+            symbols(open).frame(width: Self.width)
+        }
+        .frame(width: open == nil ? Self.width : Self.width + Self.content, alignment: .trailing)
+        .frame(maxHeight: open == nil ? ui(270) : .infinity).clipShape(.rect(cornerRadius: 26))
+        .glassEffect(.regular, in: .rect(cornerRadius: 26))
+        .accessibilityElement(children: .contain).accessibilityLabel("Side Bar").guideMark(.sideBar, stage)
+        .padding(.top, max(60, ui(TopBar.height) + 20)).padding(.bottom, open != nil && isTight ? 84 : 20).padding(.trailing, Self.trailing(stage.kind))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+    }
+
+    @ViewBuilder private func content(_ tab: Tools.Tab) -> some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text(tools.name(of: tab)).font(.ui(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if tab == .colours || (tab == .layouts || tab == .text && tools.part != .notes) && tools.side == nil { ScopeMenu(tools: tools) }
+            }
+            .padding(.leading, 4).frame(height: ui(24))
+            switch tab {
+            case .photos: PhotosTab(tools: tools)
+            case .layouts: LayoutsTab(tools: tools)
+            case .text: TextTab(tools: tools)
+            case .colours: ColoursTab(tools: tools)
+            }
+        }
+        .id(tab).transition(.opacity)
+    }
+
+    private func symbols(_ open: Tools.Tab?) -> some View {
+        VStack(spacing: ui(6)) {
+            ForEach(Tools.Tab.allCases, id: \.self) { tab in ToolButton(tools.name(of: tab), tab.icon, word: tools.name(of: tab), isOn: tab == open) { tools.show(tab) }.guideMark(.tab(tab), tools.stage) }
+            Divider().frame(width: 28).padding(.vertical, 2)
+            PageMenu(tools: tools)
+        }
+    }
+}
+
+extension Tools.Tab {
+    var icon: String { switch self { case .photos: "photo.on.rectangle.angled"; case .layouts: "rectangle.3.group"; case .text: "textformat"; case .colours: "paintpalette" } }
+}
+extension Tools {
+    func name(of tab: Tab) -> LocalizedStringResource { switch tab { case .photos: "Photos"; case .layouts: side == nil ? "Layouts" : "Design"; case .text: "Text"; case .colours: "Colours" } }
+}
+
+/// What can be done with the page itself, or the cover.
+private struct PageMenu: View {
+    let tools: Tools
+    var body: some View {
+        if tools.side != nil || tools.month == nil && tools.stage.page(tools.stage.focused.page) != nil {
+            let word: LocalizedStringResource = tools.isCoverOpen ? "Close" : "Open"  // as an argument the compiler would not list "Open" for `Languages`
+            ToolButton(tools.isCoverOpen ? "Close the Cover" : "Spine and Back", "rectangle.split.3x1", word: word, isOn: tools.isCoverOpen) { tools.openCover(!tools.isCoverOpen) }
+        } else {
+            Menu {
+                Button("Add Note", systemImage: "note.text") { tools.addNote() }
+                Button("Add Empty Page", systemImage: "plus") { tools.addPage() }
+                Button("Move Back", systemImage: "arrow.left") { tools.movePage(-1) }.disabled(!tools.canMovePage(-1))
+                Button("Move Forward", systemImage: "arrow.right") { tools.movePage(1) }.disabled(!tools.canMovePage(1))
+                Button("Remove Page", systemImage: "trash") { tools.removePage() }.disabled(!tools.canRemovePage)
+            } label: { NamedIcon("Page", "ellipsis").frame(height: ui(40)).contentShape(.rect) }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(tools.page == nil).help("Page").accessibilityLabel("Page")
+        }
+    }
+}
+
+/// What a look, a border or a font is chosen for.
+private struct ScopeMenu: View {
+    let tools: Tools
+    var body: some View {
+        let isCover = tools.side != nil, name: LocalizedStringKey = switch tools.scope { case .book: "Book"; case .page: isCover ? "Cover" : "Page"; case .month: isCover ? "Cover" : tools.model.year.own != nil ? "Chapter" : "Month" }
+        Menu {
+            if isCover { Button("The Cover") { tools.scope = .page } } else {
+                Button("This Page") { tools.scope = .page }
+                if let month = tools.month { Button("All of \(tools.model.year.name(month))") { tools.scope = .month } }
+            }
+            Button("Whole Book") { tools.scope = .book }
+        } label: {
+            HStack(spacing: 4) { Text(name); Image(systemName: "chevron.down").font(.ui(size: 8, weight: .bold)) }.font(.ui(size: 12, weight: .semibold))
+                .padding(.horizontal, ui(10)).frame(height: ui(24)).background { Capsule().fill(.primary.opacity(0.07)) }.contentShape(.capsule)
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel("Applies to").accessibilityValue(Text(name))
+    }
+}
+
+struct Missing: View {
+    let text: LocalizedStringKey
+    init(_ text: LocalizedStringKey) { self.text = text }
+    var body: some View { Text(text).font(.ui(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: .infinity) }
+}
+
+/// Small pages in two columns, each with the real photos and words of the page it is for.
+private struct PageGrid<Content: View>: View {
+    static var side: Double { 104 }
+    /// For what grows under the pointer: a list cuts off what reaches over its edge.
+    static var air: Double { 5 }
+    @ViewBuilder let content: Content
+    var body: some View {
+        ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.side + 10), spacing: 4), count: 2), spacing: 6) { content }.padding(Self.air) }
+            .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity)
+    }
+}
+
+/// How the photos lie on the page, and the white around them; for the cover its design.
+struct LayoutsTab: View {
+    let tools: Tools
+    var body: some View {
+        switch tools.side {
+        case .front?:
+            PageGrid { ForEach(Cover.Design.allCases, id: \.self) { design in
+                ChoiceButton(tools: tools, choice: .design(design), name: design.name, corner: 4) { if let cover = tools.outcome(.design(design)).cover { SmallPage(tools, cover, 104) } }
+            } }
+        case .some: Missing("The design is chosen on the front.")
+        case nil:
+            if let page = tools.page {
+                HowMany(tools: tools, now: page.placed.count)
+                HStack(spacing: 4) { ForEach(Page.Border.allCases, id: \.self) { border($0) } }.padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
+                if page.placed.isEmpty { Missing("Put photos on this page, and their layouts are here.") } else {
+                    PageGrid {
+                        choice(.layout(nil), String(localized: "Automatic"), page).overlay(alignment: .topLeading) { Image(systemName: "sparkles").font(.ui(size: 10, weight: .bold)).foregroundStyle(.white).padding(4).background(.tint, in: .circle).padding(8).allowsHitTesting(false) }
+                        ForEach(Array(LayoutTemplate.all(for: page.placed.count).enumerated()), id: \.element.id) { i, template in choice(.layout(template), String(localized: "Layout \(i + 1)"), page) }
+                    }
+                }
+            } else { Missing("Click a page.") }
+        }
+    }
+    private func choice(_ choice: Choice, _ name: String, _ page: Page) -> some View {
+        ChoiceButton(tools: tools, choice: choice, name: name, corner: 4) { SmallPage(tools, tools.outcome(choice).pages.first { $0.id == page.id } ?? page, 104) }
+    }
+    private func border(_ border: Page.Border) -> some View {
+        let choice = Choice.border(border), isOn = tools.isChosen(choice)
+        return Button { tools.keep(choice) } label: {
+            Text(border.word).font(.ui(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary)
+                .frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Capsule().fill(.primary.opacity(0.1)) } }.contentShape(.capsule)
+        }
+        .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.help(border.name).accessibilityLabel(border.name).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// How many photos the page has: every number shows itself on the page while the pointer is on it.
+private struct HowMany: View {
+    let tools: Tools, now: Int
+
+    var body: some View {
+        let most = now + tools.free.count, last = max(9, now)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Photos on this page").font(.ui(size: 12, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 4)
+            HStack(spacing: 0) { ForEach(1...last, id: \.self) { number($0, isThere: $0 <= most) } }
+                .padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
+            if most < last { Text(most == now ? "No other photos are left here. Add some from Photos." : "Only \(most - now) more are left here. Add others from Photos.").font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain).accessibilityLabel("Photos on this page")
+    }
+    private func number(_ count: Int, isThere: Bool) -> some View {
+        let choice = Choice.count(count), isOn = count == now, isTried = tools.tried == choice
+        return Button { tools.keep(choice) } label: {
+            Text("\(count)").font(.ui(size: 13, weight: isOn ? .bold : .medium)).monospacedDigit().foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .frame(maxWidth: .infinity).frame(height: ui(26))
+                .background { if isOn { Capsule().fill(.tint) } else if isTried { Capsule().fill(.primary.opacity(0.1)) } }.contentShape(.rect)
+        }
+        .buttonStyle(.plain).onHover { if isThere, !isOn || !$0 { tools.hover(choice, $0) } }.disabled(!isThere).opacity(isThere ? 1 : 0.3)
+        .help("Photos on this page: \(count)").accessibilityLabel("Photos on this page: \(count)").accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Paper, ink and fonts, shown on the page itself.
+struct ColoursTab: View {
+    let tools: Tools
+    var body: some View {
+        PageGrid { ForEach(Look.allCases, id: \.self) { look in
+            let tried = tools.outcome(.look(look), quickly: true)
+            VStack(spacing: 2) {
+                ChoiceButton(tools: tools, choice: .look(look), name: look.name, corner: 4) {
+                    if tools.side == nil, let page = tried.pages.first(where: { $0.id == tools.stage.focused.page }) { SmallPage(tools, page, 104) }
+                    else if tools.side != nil, let cover = tried.cover { SmallPage(tools, cover, 104) }
+                    else { Swatch(look: look, side: 104) }
+                }
+                Text(look.name).font(.ui(size: 11, weight: .medium)).foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+        } }
+    }
+}

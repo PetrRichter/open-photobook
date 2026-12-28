@@ -1,0 +1,28 @@
+# The side bar, its tools, and every word on screen
+
+Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
+
+## Tools
+
+- What is tried on, cropped or typed first lies over the scene (`Tools.laid`); the book gets it in one `BookModel.edit`. The page
+  itself draws typed text, `Hands` only adds the cursor: do not lay a text field over it, it would never stand exactly the same.
+- The side bar (`Tools/Rail.swift`) takes its room with `Stage.makeRoom`: `stage.size` is the window without it, `stage.window` all of it. A placement
+  that fills the window needs `window`, everything about the book `size`. Bar and book move with the same spring (`Rail.spring`, `StageView.springs[4]`).
+- A photo from the side bar that is nowhere on the stage is dragged as `Drag.new`; it joins the book only with the drop.
+- **Suggest** (`Tools/Suggest.swift`): facts first (`PageFacts.plain`), then Apple's model on this Mac (`written`), whose answers pass `fault`: every word must come from the facts,
+  from `Thing` (what Vision sees) or from the short list of words that claim nothing. Loosen it only by adding words there. Tests never ask the real model. Czech always comes from facts.
+- Towns come from `Places/places.bin` (GeoNames, made by `Places/make-places.sh`), never from a network or `CLGeocoder`. Coordinates are read when needed and never saved in books.
+- Do not move the keyboard focus right in `onDisappear`: without animation the whole SwiftUI window then stops updating. Use a `Task`.
+
+## Words and sizes
+
+- Words: English in the code is the key, `Languages/{de,cs}.lproj` hold German (du) and Czech (vy), with the words of `GLOSSARY.md`; what counts something goes into the
+  `.stringsdict` of all three. Whole sentences only, nothing glued; a month or chapter name stands after a colon or in quotes, so that no case ending is wrong.
+  A helper that shows words takes `LocalizedStringKey` or `LocalizedStringResource`; a plain `String` stays English and no test notices. Never compare a shown word in code.
+  Checks find controls by English names, so they run in English unless `PB_LANG` says otherwise.
+- Heights and widths of the app's own controls go through `ui(_:)`, like fonts through `Font.ui`, or the words outgrow them with "Larger Text and Buttons".
+  `PB_LARGE=1` starts any check that way. A button that is only a symbol gets its name under it: `NamedIcon`, `ToolButton(word:)`; a cross that closes, plain arrows and text alignment need none.
+- The bookshelf (`Shell/Bookshelf.swift`, state in `Shell/Shelf.swift`) is where books are opened, made, renamed and thrown away. It looks at closed books through
+  `BookModel.glance`, which loads them without opening them.
+- What grows under the pointer in a list needs air around the list (`PageGrid.air`): a scroll view cuts off what reaches over its edge.
+- "Photos on this page" is `Choice.count`: the smallest photos go to the tray, the nearest in time join (`YearBook.setCount`).

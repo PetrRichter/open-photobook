@@ -214,7 +214,7 @@ import Testing
 }
 
 /// The colours of a page in a PDF, by mm from its top left.
-private struct Ink {
+struct Ink {
     let pixels: [UInt8], w: Int, h: Int, k: Double
     init(_ url: URL, page: Int) throws {
         let page = try #require(CGPDFDocument(url as CFURL)?.page(at: page)), box = page.getBoxRect(.mediaBox)

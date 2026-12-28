@@ -9,6 +9,8 @@ import SwiftUI
     /// True when the click or key was theirs.
     func click(_ hit: Hit?, at point: CGPoint, count: Int) -> Bool
     func key(_ event: NSEvent) -> Bool
+    /// One step back was theirs.
+    func back() -> Bool
 }
 
 /// The one place where the year is shown. It holds the camera and what the user looks at, asks the current `Placement` where things
@@ -29,14 +31,20 @@ import SwiftUI
     private(set) var isHome = true
     /// The pointer rests and nothing is selected: only the book shows.
     var isQuiet = false
+    /// The pointer rests on this view's button, which then says what the view is for.
+    var pointedView: ViewKind?
     /// The photo that is being dragged.
     @ObservationIgnored var drag: Drag?
     /// The print check.
     @ObservationIgnored private(set) lazy var desk = PrintDesk(self)
     /// The book menu's sheet.
     @ObservationIgnored private(set) lazy var shelf = BookShelf(self)
+    /// The extras of the App Store version.
+    @ObservationIgnored let shop: Shop
     /// What a person sees who opens the app for the first time, or has no photos to show.
     @ObservationIgnored private(set) lazy var intro = Intro(self)
+    /// The tour that explains the app.
+    @ObservationIgnored private(set) lazy var guide = Guide(self)
     /// Set once by the tools.
     var tools: StageTools?
     /// The camera moves, or everything glides to another view: controls at the things themselves wait until it is over.
@@ -49,7 +57,12 @@ import SwiftUI
     @ObservationIgnored private var placements: [ViewKind: Placement] = [:]
     var placement: Placement { placement(for: kind) }
     func placement(for kind: ViewKind) -> Placement { placements[kind]! }
-    var size: CGSize { view.bounds.size }
+    /// The part of the window the book has to itself, from its top left corner.
+    var size: CGSize { CGSize(width: window.width - inset, height: window.height) }
+    var window: CGSize { view.bounds.size }
+    /// What the open side bar takes at the right edge.
+    private(set) var inset = 0.0
+    @ObservationIgnored private var wantedInset = 0.0
 
     // How the camera moves by itself.
     @ObservationIgnored private var flight: (path: Flight, time: Double, level: Bool)?
@@ -66,7 +79,8 @@ import SwiftUI
     @ObservationIgnored private var looseSpots: [Int: CGRect] = [:]
     @ObservationIgnored private var hovering = false
 
-    init(model: BookModel) {
+    init(model: BookModel, cashier: Cashier? = nil) {
+        shop = Shop(cashier)
         self.model = model
         pictures = Pictures(library: model.library)
         view = StageView(pictures: pictures)
@@ -151,6 +165,8 @@ import SwiftUI
         let eye = CGPoint(x: camera.x, y: camera.y)
         func far(_ r: CGRect) -> Double { hypot(r.midX - eye.x, r.midY - eye.y) }
         let page = scene.pages.filter { $0.place.opacity > 0.5 || kind == .flow }.min { far($0.place.rect) < far($1.place.rect) }
+        // The open pages, not a photo of the tray that lies nearer: it may be the one that has just joined them.
+        if focused.isClose, let page, page.spread == focused.spread { return (.page(page.id), page.place.rect.middle) }
         let photo = scene.photos.filter(\.home.isLoose).min { far($0.place.rect) < far($1.place.rect) }
         if let page, photo.map({ far(page.place.rect) <= far($0.place.rect) }) ?? true { return (.page(page.id), page.place.rect.middle) }
         return photo.map { (.photo($0.id), $0.place.rect.middle) }
@@ -166,11 +182,14 @@ import SwiftUI
     private func makeScene() -> StageScene {
         var base = placement.staged(placement.scene(year, loose: loose, camera: camera, size: size, focus: focused), stage: self)
         if let tools { base = tools.laid(over: base) }
+        // A photo from the side bar that is nowhere on the stage yet.
+        if let drag, !base.photos.contains(where: { $0.id == drag.id }) { base.photos.append(drag.start.photos.first { $0.id == drag.id } ?? drag.new) }
         return drag.map { $0.laid(over: base, leavesUnseen: kind == .flow) } ?? base
     }
 
     /// The window has a size, or another one.
     func resized() {
+        _ = fitInset()
         guard size.width > 1, size.height > 1, model.years != nil, !model.isEmpty else { return }
         if !hasStarted {
             hasStarted = true
@@ -190,6 +209,37 @@ import SwiftUI
         }
         sceneChanged()
         wake()
+    }
+
+    /// The side bar opens or closes: everything glides to its place in the room that is left.
+    func makeRoom(_ new: Double) {
+        wantedInset = new
+        let old = size
+        guard hasStarted, fitInset() else { return }
+        let isGoing = flight != nil, goal: Goal = isGoing ? flightGoal : isHome ? .all : focused.isClose ? focused.spread.map { .spread($0) } ?? .all : focused.spread.map { .around($0) } ?? .all
+        stop()
+        // The same picture, counted from the middle of the new room.
+        var from = camera
+        from.x += (size.width - old.width) / 2 / camera.zoom
+        camera = isGoing || kind != .canvas || isHome || focused.isClose ? placement.camera(for: goal, year, loose: loose, size: size, from: from) : from
+        view.rebase(from: from, to: camera, size)
+        look()
+        scene = makeScene()
+        view.show(scene, moving: .makingRoom)
+        changesView = true; isMoving = true
+        sceneChanged()
+        idle = 1
+        wake()
+    }
+    /// The app's own words and buttons have another size now.
+    func grew() { if wantedInset > 0 { wantedInset = Rail.openRoom(in: self) }; resized() }
+    /// A narrow window keeps some room for the book. False when nothing changes.
+    private func fitInset() -> Bool {
+        let new = min(wantedInset, max(window.width - 460, 0))
+        if new == inset { return false }
+        inset = new
+        (placement(for: .canvas) as? CanvasPlacement)?.inset = new
+        return true
     }
 
     // MARK: Going places
@@ -228,9 +278,10 @@ import SwiftUI
     func back() {
         if drag != nil { return cancelDrag() }
         if placement.isCarrying { return placement.putDown(isDropped: false, stage: self) }
+        if shop.isOpen { return shop.close() }
         if desk.back() { return }
         if shelf.isOpen { return shelf.close() }
-        if intro.closeHint() { return }
+        if intro.closeHint() || tools?.back() == true { return }
         if focused.photo != nil || focused.page != nil && focused.isClose && kind != .canvas { return select(nil, page: nil) }
         placement.back(stage: self)
     }
@@ -426,9 +477,9 @@ import SwiftUI
                 new.detail = "\(spread.number * 2 - 1)–\(spread.number * 2)" + (spread.trip.map { "  ·  " + $0.components(separatedBy: " · ")[0] } ?? "")
             } else {
                 let count = year.month(month).map { yearPages([$0]).count } ?? 0
-                new.detail = count > 0 ? "\(count) pages" : "\(loose[month]?.count ?? 0) photos"
+                new.detail = count > 0 ? String(localized: "\(count) pages") : String(localized: "\(loose[month]?.count ?? 0) photos")
             }
-        } else if !showsYear, focused.isClose || kind != .canvas { new.title = "Cover" }
+        } else if !showsYear, focused.isClose || kind != .canvas { new.title = String(localized: "Cover") }
         if new != whereabouts { whereabouts = new }
     }
 
@@ -445,7 +496,7 @@ import SwiftUI
         view.setPins(pins.sorted { $0.key < $1.key }.flatMap(\.value))
     }
     /// While a photo is dragged, or one spread fills the Canvas, they would only be in the way.
-    var showsPins: Bool { drag == nil && !(kind == .canvas && focused.isClose) }
+    var showsPins: Bool { drag == nil && (tools as? Tools)?.closer == nil && !(kind == .canvas && focused.isClose) }
     @ObservationIgnored private var pinned: (months: [Int], kind: ViewKind, places: [Anchor])?
 
     private func sceneChanged() {
@@ -507,15 +558,16 @@ import SwiftUI
         select(nil, page: nil)
         stop()
         let photo = placement.pickedUp(photo, on: self)
-        drag = Drag(photo: photo.photo, id: photo.id, from: photo.home, base: model.year, point: point, start: scene)
+        drag = Drag(photo: photo.photo, id: photo.id, from: photo.home, base: model.year, point: point, start: scene, new: photo)
         moveDrag(to: point)
     }
     func moveDrag(to point: CGPoint) {
         guard var now = drag else { return }
         now.point = point
         var target = now.target(at: camera.toSpace(point, size), in: scene, model)
-        if case .loose = target, !placement.takesOff(at: point) { target = nil }
-        target = target ?? placement.target(of: now, at: camera.toSpace(point, size), stage: self)
+        let isOff = if case .loose = target { true } else { false }
+        if isOff, !placement.takesOff(at: point) { target = nil }
+        if isOff || target == nil { target = placement.target(of: now, at: camera.toSpace(point, size), stage: self) ?? target }
         if target != now.goal {
             now.goal = target
             now.preview = target.flatMap { now.previewed(dropping: $0) }

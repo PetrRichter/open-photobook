@@ -26,18 +26,18 @@ func corner(of size: CGSize, beside thing: CGRect, on sides: [Beside], inside: C
 /// Fills the window and puts its content beside something in it.
 struct PlacedBeside: Layout {
     let thing: CGRect, sides: [Beside], window: CGSize
-    var gap = 10.0
+    var gap = 10.0, avoiding: [CGRect] = []
 
     /// The window without its edges and the bar at the top.
     static func inside(_ window: CGSize) -> CGRect { CGRect(x: 6, y: 56, width: max(window.width - 12, 10), height: max(window.height - 68, 10)) }
     /// The bar at the bottom, which is only in the middle.
-    static func bottomBar(_ window: CGSize) -> CGRect { CGRect(x: window.width / 2 - 330, y: window.height - 72, width: 660, height: 72) }
+    static func bottomBar(_ window: CGSize) -> CGRect { let k = Reading.saved; return CGRect(x: window.width / 2 - 330 * k, y: window.height - 72 * k, width: 660 * k, height: 72 * k) }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions(by: .zero) }  // its own size would make the window grow
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
-            let at = corner(of: size, beside: thing, on: sides, inside: Self.inside(window), avoiding: [Self.bottomBar(window)], gap: gap)
+            let at = corner(of: size, beside: thing, on: sides, inside: Self.inside(window), avoiding: [Self.bottomBar(window)] + avoiding, gap: gap)
             view.place(at: CGPoint(x: bounds.minX + at.x, y: bounds.minY + at.y), proposal: ProposedViewSize(size))
         }
     }

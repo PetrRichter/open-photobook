@@ -1,0 +1,186 @@
+import BookCore
+import SwiftUI
+
+/// Every photo in Apple Photos, for the side bar: by chapter of the book, by date, or by album, as it is sorted there.
+@MainActor @Observable final class Browser {
+    enum Place: Hashable { case book, chapter(Int), year(Int), month(Int, Int), album(Album) }
+    struct Row: Identifiable { let id: String, name: String, icon: String, place: Place?, children: [Row] }
+
+    @ObservationIgnored private unowned let tools: Tools
+    /// What was chosen; nil follows the chapter that is open.
+    private(set) var chosen: Place?
+    private(set) var photos: [Photo] = []
+    /// The list of places is open.
+    var isChoosing = false
+    var unfolded: Set<String> = []
+    var onlyNew = false
+    private(set) var isLoading = false
+
+    init(_ tools: Tools) { self.tools = tools }
+    private var model: BookModel { tools.model }
+
+    /// The open chapter, or for the cover the whole book.
+    var place: Place { chosen ?? tools.month.map { .chapter($0) } ?? .book }
+    func choose(_ place: Place) {
+        chosen = place == tools.month.map { .chapter($0) } ?? .book ? nil : place
+        withAnimation(Rail.spring) { isChoosing = false }
+    }
+    /// Another book has other chapters.
+    func bookChanged() { switch chosen { case .chapter, .book: chosen = nil; default: break } }
+
+    func name(_ place: Place) -> String {
+        switch place {
+        case .book: String(localized: "All of \(model.year.title)")
+        case .chapter(let number): model.year.name(number)
+        case .year(let year): String(year)
+        case .month(let year, let month): monthTitle(year: year, month: month)
+        case .album(let album): album.name.trimmingCharacters(in: .whitespaces)
+        }
+    }
+
+    /// Everything that can be chosen.
+    var rows: [Row] {
+        func row(_ album: Album) -> Row { Row(id: album.id, name: name(.album(album)), icon: album.isFolder ? "folder" : "rectangle.stack", place: .album(album), children: (album.children ?? []).map(row)) }
+        let year = model.year, chapters = year.numbers.filter { !(model.offered[$0]?.isEmpty ?? true) || year.month($0) != nil }
+        let dates = (model.years ?? []).map { year in
+            Row(id: "year \(year)", name: String(year), icon: "calendar", place: .year(year), children: (1...12).map { Row(id: "month \(year) \($0)", name: monthNames[$0 - 1], icon: "calendar", place: .month(year, $0), children: []) })
+        }
+        return [Row(id: "book", name: String(localized: "This Book"), icon: "book", place: .book, children: chapters.map { Row(id: "chapter \($0)", name: year.name($0), icon: "book", place: .chapter($0), children: []) }),
+                Row(id: "dates", name: String(localized: "By Date"), icon: "calendar", place: nil, children: dates)] + model.folders.map(row)
+    }
+    /// The rows in sight, what is in something after it.
+    var shown: [(row: Row, depth: Int)] {
+        func all(_ rows: [Row], _ depth: Int) -> [(row: Row, depth: Int)] { rows.flatMap { [($0, depth)] + (unfolded.contains($0.id) ? all($0.children, depth + 1) : []) } }
+        return all(rows, 0)
+    }
+
+    func load() async {
+        let place = place, year = model.year, offered = model.offered
+        func inBook(_ number: Int) -> [Photo] { (offered[number] ?? []) + (year.month(number).map { $0.pages.flatMap(\.placed).map(\.photo) + $0.aside } ?? []) }
+        isLoading = true
+        var found: [Photo] = []
+        switch place {
+        case .book: found = year.numbers.flatMap(inBook)
+        case .chapter(let number): found = inBook(number)
+        case .year(let number): if let time = yearSpan(number) { found = await model.library.photos(from: time.start, to: time.end) }
+        case .month(let number, let month): if let time = yearSpan(number, month: month) { found = await model.library.photos(from: time.start, to: time.end) }
+        case .album(let album): for album in album.albums { found += await model.library.photos(in: album.id); if Task.isCancelled { return } }
+        }
+        if Task.isCancelled { return }
+        var seen: Set<String> = []
+        photos = found.filter { seen.insert($0.id).inserted }.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+        isLoading = false
+    }
+}
+
+/// The side bar's photos: where they come from on top, below it the photos, three in a row.
+struct PhotosTab: View {
+    let tools: Tools
+    private var browser: Browser { tools.browser }
+
+    var body: some View {
+        // The number of the page each photo is on, looked up once for all.
+        let year = tools.model.year, pages = Dictionary(year.pages.enumerated().flatMap { i, page in page.placed.map { ($0.id, i + 1) } }) { a, _ in a }
+        let photos = browser.onlyNew ? browser.photos.filter { pages[$0.id] == nil } : browser.photos
+        VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Button { withAnimation(Rail.spring) { browser.isChoosing.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Text(browser.name(browser.place)).font(.ui(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                        Image(systemName: "chevron.down").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary).rotationEffect(.degrees(browser.isChoosing ? 180 : 0))
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 12).frame(height: ui(32)).background { Capsule().fill(.primary.opacity(0.07)) }.contentShape(.capsule)
+                }
+                .buttonStyle(.plain).accessibilityLabel("Photos from").accessibilityValue(browser.name(browser.place)).help("Choose an album, a month or a year")
+                Toggle(isOn: Binding(get: { browser.onlyNew }, set: { browser.onlyNew = $0 })) { Text("Not in Book").font(.ui(size: 12, weight: .medium)).lineLimit(1).fixedSize().padding(.horizontal, ui(11)).frame(height: ui(32)).background { Capsule().fill(.primary.opacity(browser.onlyNew ? 0.14 : 0.07)) }.contentShape(.capsule) }
+                    .toggleStyle(.button).buttonStyle(.plain).foregroundStyle(browser.onlyNew ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).accessibilityLabel("Hide Photos in the Book").help("Hide photos that are in the book")
+            }
+            ZStack(alignment: .top) {
+                if browser.isChoosing {
+                    ScrollView { LazyVStack(spacing: 0) { ForEach(browser.shown, id: \.row.id) { PlaceRow(row: $0.row, depth: $0.depth, browser: browser) } } }
+                        .scrollEdgeEffectStyle(.soft, for: .all).transition(.move(edge: .top).combined(with: .opacity))
+                } else { grid(photos, pages).transition(.opacity) }
+            }
+            .frame(maxHeight: .infinity).clipped()
+            Text(hint).font(.ui(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(2).frame(maxWidth: .infinity)
+        }
+        .task(id: Asked(place: browser.place, book: year.year)) { await browser.load() }
+        .onChange(of: year.year) { browser.bookChanged() }
+    }
+    private struct Asked: Equatable { let place: Browser.Place, book: Int }
+    private var hint: LocalizedStringKey {
+        if browser.isChoosing { return "Everything in Apple Photos" }
+        if tools.side == .spine { return "The spine has no photo" }
+        if tools.side != nil { return "Click a photo for the cover" }
+        return tools.stage.focused.photo != nil ? "Click a photo to replace the selected one" : "Click or drag a photo onto the page"
+    }
+
+    @ViewBuilder private func grid(_ photos: [Photo], _ pages: [String: Int]) -> some View {
+        if photos.isEmpty {
+            Group { if browser.isLoading { ProgressView().controlSize(.small) } else { Text(browser.photos.isEmpty ? "No photos here" : "All of them are in the book").font(.ui(size: 13)).foregroundStyle(.secondary) } }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            let air = 4.0, side = (Rail.content - 24 - 8 - 2 * air) / 3  // air: a photo grows under the pointer, and a list cuts off what reaches over its edge
+            ScrollViewReader { scroll in
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(side), spacing: 4), count: 3), spacing: 4) {
+                        ForEach(photos) { BrowserPhoto(tools: tools, photo: $0, page: pages[$0.id], side: side) }
+                    }
+                    .padding(air)
+                }
+                .scrollIndicators(.automatic).scrollEdgeEffectStyle(.soft, for: .all)
+                .onChange(of: browser.photos.first?.id, initial: true) { if let id = tools.selectedPhoto?.photo.id { scroll.scrollTo(id, anchor: .center) } }
+            }
+        }
+    }
+}
+
+private struct BrowserPhoto: View {
+    let tools: Tools, photo: Photo, page: Int?, side: Double
+    @State private var isHovered = false
+    @State private var isHeld = false
+
+    var body: some View {
+        let isSelected = tools.stage.focused.photo?.photo == photo.id
+        SmallPhoto(tools: tools, photo: photo, width: side, height: side).clipShape(.rect(cornerRadius: 6))
+            .overlay(alignment: .bottomTrailing) {
+                if let page { Text("\(page)").font(.ui(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(height: 16).background(.black.opacity(0.55), in: .capsule).padding(4) }
+            }
+            .overlay { if isSelected { RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 3) } }
+            .opacity(isHeld ? 0.3 : 1).scaleEffect(isHovered && !isHeld ? 1.05 : 1).zIndex(isHovered ? 1 : 0).animation(.snappy(duration: 0.18), value: isHovered)
+            .contentShape(.rect).onHover { isHovered = $0 }
+            .gesture(DragGesture(minimumDistance: 5, coordinateSpace: .named("stage")).onChanged { drag in
+                if !isHeld { isHeld = true; tools.pickUp(photo, at: drag.location) }
+                tools.stage.moveDrag(to: drag.location)
+            }.onEnded { _ in isHeld = false; tools.stage.drop() })
+            .onTapGesture { tools.use(photo) }
+            .accessibilityElement().accessibilityLabel(page.map { "Photo, on page \($0)" } ?? "Photo, not in the book").accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.use(photo) }
+            .help(photo.date.formatted(date: .long, time: .shortened))
+    }
+}
+
+private struct PlaceRow: View {
+    let row: Browser.Row, depth: Int, browser: Browser
+
+    var body: some View {
+        let isOpen = browser.unfolded.contains(row.id), isChosen = row.place == browser.place
+        HStack(spacing: 2) {
+            Button { fold(isOpen) } label: {
+                Image(systemName: "chevron.right").font(.ui(size: 10, weight: .bold)).foregroundStyle(.secondary).rotationEffect(.degrees(isOpen ? 90 : 0)).frame(width: 18, height: ui(32)).contentShape(.rect)
+            }
+            .opacity(row.children.isEmpty ? 0 : 1).disabled(row.children.isEmpty).accessibilityHidden(row.children.isEmpty).accessibilityLabel(isOpen ? "Close \(row.name)" : "Open \(row.name)")
+            Button { if let place = row.place { browser.choose(place) } else { fold(isOpen) } } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: row.icon).font(.ui(size: 12)).foregroundStyle(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(width: 18)
+                    Text(row.name).font(.ui(size: 13, weight: isChosen ? .semibold : .medium)).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 0)
+                }
+                .frame(height: ui(32)).contentShape(.rect)
+            }
+            .accessibilityLabel(row.name).accessibilityAddTraits(isChosen ? .isSelected : [])
+        }
+        .buttonStyle(.plain).padding(.leading, Double(depth) * 14)
+    }
+    private func fold(_ isOpen: Bool) { withAnimation(Rail.spring) { if isOpen { browser.unfolded.remove(row.id) } else { browser.unfolded.insert(row.id) } } }
+}

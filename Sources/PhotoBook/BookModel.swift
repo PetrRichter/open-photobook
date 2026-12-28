@@ -88,7 +88,7 @@ import SwiftUI
         let all = known + books.map(\.number)
         if let first = all.first { years = nil; await open(all.first { $0 == UserDefaults.standard.integer(forKey: "year") } ?? first) }
         years = known
-        if !own.unreadable.isEmpty { problem = "\(own.unreadable.formatted()) in the app's folder cannot be read. It was left as it is." }
+        if !own.unreadable.isEmpty { problem = String(localized: "This cannot be read in the app’s folder and was left as it is: \(own.unreadable.formatted())") }
     }
 
     func open(_ number: Int) async {
@@ -112,8 +112,8 @@ import SwiftUI
         sortLoose()
         UserDefaults.standard.set(number, forKey: "year")
         if !year.unreadable.isEmpty {
-            let names = year.unreadable.map { part in switch part { case .cover: "the cover"; case .month(let month): year.name(month); case .name: "the name" } }.sorted()
-            problem = "The saved book for \(names.formatted()) cannot be read. It was left as it is."
+            let names = year.unreadable.map { part in switch part { case .cover: String(localized: "Cover"); case .month(let month): year.name(month); case .name: String(localized: "Name") } }.sorted()
+            problem = String(localized: "This part of the saved book cannot be read and was left as it is: \(names.formatted())")
         }
         arrange(Set(year.pages.filter(\.needsLayout).map(\.id)))
     }
@@ -152,6 +152,24 @@ import SwiftUI
         if new != loose { loose = new }
     }
 
+    // MARK: The shelf
+
+    /// A book as it stands on the shelf: with some of its photos while it has no pages.
+    struct Glance { let book: YearBook, photos: [Photo], count: Int }
+    func glance(_ number: Int) async -> Glance {
+        let store = store, own = books.first { $0.number == number }
+        let book: YearBook
+        if isOpen(number) { book = year } else if let known = opened[number]?.year { book = known } else { book = await Task.detached { store.load(year: number, own: own) }.value }
+        if !book.pages.isEmpty { return Glance(book: book, photos: [], count: 0) }
+        var all: [Photo] = []
+        if own != nil { for chapter in YearBook.numbers(of: own) { all += await photos(of: chapter, in: number).flatMap(\.photos) } }
+        else if let time = yearSpan(number) { all = await library.photos(from: time.start, to: time.end) }
+        let step = max(1, all.count / 9)
+        return Glance(book: book, photos: stride(from: 0, to: all.count, by: step).prefix(9).map { all[$0] }, count: all.count)
+    }
+    /// Years with pages.
+    var started: Set<Int> { Set(store.saved().map(\.year) + opened.filter { !$0.value.year.pages.isEmpty }.keys + (year.pages.isEmpty ? [] : [year.year])).subtracting(year.pages.isEmpty ? [year.year] : []) }
+
     // MARK: Books of their own
 
     /// Another book can be opened, made or deleted.
@@ -159,9 +177,16 @@ import SwiftUI
     private func sortBooks() { books.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
 
     /// Makes a book and returns its number, to open it.
-    func make(_ name: String, _ chapters: [OwnBook.Chapter]) -> Int? {
+    func make(_ name: String, _ chapters: [OwnBook.Chapter], for product: PrintProduct = .saal28) -> Int? {
         let book = OwnBook(number: store.freeNumber(), name: name, chapters: chapters)
-        do { try store.save(book) } catch { problem = "The book could not be made. (\(error.localizedDescription))"; return nil }
+        do {
+            try store.save(book)
+            if product != .saal28 {
+                var cover = Cover(year: book.number, name: name)
+                cover.product = product.id
+                do { try store.save(cover) } catch { _ = try? store.delete(book.number); throw error }  // or it would come back as a square one
+            }
+        } catch { problem = String(localized: "The book could not be made. (\(error.localizedDescription))"); return nil }
         books.append(book); sortBooks()
         return book.number
     }
@@ -178,7 +203,7 @@ import SwiftUI
             books.removeAll { $0.number == own.number }
         } catch {
             opened[own.number] = book
-            problem = "“\(book.year.title)” could not be moved to the Trash. (\(error.localizedDescription))"
+            problem = String(localized: "“\(book.year.title)” could not be moved to the Trash. (\(error.localizedDescription))")
         }
     }
     /// The last deleted book.
@@ -186,7 +211,7 @@ import SwiftUI
     /// Returns its number, to open it.
     func bringBack() -> Int? {
         guard let last = deleted.last, let own = last.book.year.own else { return nil }
-        do { try store.bringBack(own.number, from: last.copy) } catch { problem = "“\(own.name)” could not be brought back. It is in the Trash. (\(error.localizedDescription))"; return nil }
+        do { try store.bringBack(own.number, from: last.copy) } catch { problem = String(localized: "“\(own.name)” could not be brought back. It is in the Trash. (\(error.localizedDescription))"); return nil }
         deleted.removeLast()
         opened[own.number] = last.book
         books.append(own); sortBooks()
@@ -201,7 +226,7 @@ import SwiftUI
         var here: [Int] = []
         for book in found {
             do { try store.bring(book); here.append(book.number) }
-            catch { problem = "“\(book.name)” could not be brought in. What you have here is as before. (\(error.localizedDescription))" }
+            catch { problem = String(localized: "“\(book.name)” could not be brought in. What you have here is as before. (\(error.localizedDescription))") }
         }
         // What was known of a replaced book, in memory or to bring back, is out of date.
         for number in here { opened[number] = nil }
@@ -252,7 +277,7 @@ import SwiftUI
 
     private func save() {
         do { try store.save(year, &unsaved) }
-        catch { problem = "Your last change is not saved yet. Keep the app open, fix the cause, then change anything to save again. (\(error.localizedDescription))" }
+        catch { problem = String(localized: "Your last change is not saved yet. Keep the app open, fix the cause, then change anything to save again. (\(error.localizedDescription))") }
         // What another year could not save tries again too; it had its message when it failed.
         for (number, other) in opened where !other.unsaved.isEmpty { try? store.save(other.year, &opened[number]!.unsaved) }
     }
@@ -271,7 +296,7 @@ import SwiftUI
             arranging += 1
             Task {
                 do { try await arrange(page) }
-                catch { problem = "A page could not be arranged. Undo, or choose a ready-made layout for it. (\(error.localizedDescription))" }
+                catch { problem = String(localized: "A page could not be arranged. Undo, or choose a ready-made layout for it. (\(error.localizedDescription))") }
                 arranging -= 1
                 arrange([])
             }
@@ -297,7 +322,7 @@ import SwiftUI
     /// Makes the pages of a month. One month at a time; the others wait in line.
     func fill(_ month: Int) {
         guard canFill(month) else { return }
-        fills[month] = Fill(text: "Waiting…", progress: 0)
+        fills[month] = Fill(text: String(localized: "Waiting…"), progress: 0)
         waiting.append(month)
         fillNext()
     }
@@ -311,7 +336,7 @@ import SwiftUI
         waiting.removeFirst()
         filling = (month, Task {
             do { try await makePages(month) }
-            catch { if !Task.isCancelled { problem = "The pages for \(year.name(month)) could not be made. (\(error.localizedDescription))" } }
+            catch { if !Task.isCancelled { problem = String(localized: "The pages for \(year.name(month)) could not be made. (\(error.localizedDescription))") } }
             if !Task.isCancelled { fills[month] = nil }
             filling = nil
             fillNext()
@@ -319,10 +344,10 @@ import SwiftUI
     }
 
     private func makePages(_ month: Int) async throws {
-        fills[month]?.text = "Looking…"  // no longer than "Make pages": it stands in the same room beside the month's name
+        fills[month]?.text = String(localized: "Looking…")  // no longer than "Make pages": it stands in the same room beside the month's name
         let sources = await photos(of: month, in: year.year)
         let analysed = try await analyse(Set(sources.flatMap(\.photos)).sorted { ($0.date, $0.id) < ($1.date, $1.id) }) { done in self.fills[month]?.progress = done * Fill.looking }
-        fills[month]?.text = "Making…"
+        fills[month]?.text = String(localized: "Making…")
         let now = year, quality = analysed.mapValues(\.quality)
         var (book, events) = await Task.detached {
             now.fill(month: month, from: sources, quality: quality) { a, b in
@@ -404,7 +429,7 @@ import SwiftUI
                 try await arrangeAll()  // an error here names the real reason
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let book = year, load = { @Sendable [library] (photo: Photo, pixels: Int) in try await library.image(photo.id, pixels: pixels) }
-                let pages = folder.appending(path: "\(book.fileName) pages.pdf"), cover = folder.appending(path: "\(book.fileName) cover.pdf")
+                let pages = folder.appending(path: String(localized: "\(book.fileName) pages.pdf")), cover = folder.appending(path: String(localized: "\(book.fileName) cover.pdf"))
                 try await writePDF(book.pages, to: pages, format: book.cover.format, progress: { if !Task.isCancelled { self.exporting = $0 * 0.98 } }, image: load)
                 try await writeCover(book.cover, pages: book.pages.count, to: cover, image: load)
                 saved = [pages, cover]

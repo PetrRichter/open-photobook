@@ -6,7 +6,7 @@ import SwiftUI
 /// over the year changes a single value per frame. What moves by itself (an edit, another view) is a spring that pulls the distance
 /// between the shown and the wanted place to zero; what follows a hand (camera, morph) goes straight to its place.
 @MainActor final class StageView: NSView {
-    enum Moving { case none, quickly, arriving, gliding }
+    enum Moving { case none, quickly, arriving, gliding, makingRoom }
 
     weak var stage: Stage?
     private(set) var pointer: CGPoint?
@@ -29,7 +29,7 @@ import SwiftUI
     /// Seconds each frame took on the main thread, kept while a check asks for them.
     var frameTimes: [Double]?
 
-    /// Where something is: middle x and y, width, height, turn, opacity, corner, lift, crop x, y and zoom, the three marks, a page's shadow.
+    /// Where something is: middle x and y, width, height, turn, opacity, corner, lift, crop x, y and zoom, the three marks, a page's shadow, paper around a photo (for a note: what a millimetre is).
     private typealias Values = SIMD16<Double>
     @MainActor private class Body {
         var goal = Values(), away = Values(), speed = Values(), shown = Values()
@@ -49,10 +49,12 @@ import SwiftUI
         var arriving = 0.0
         /// The grey paper under it until then.
         var tile: CALayer?
+        /// The paper around it, while it lies over other photos.
+        var edge: CALayer?
         /// It comes out of the intro: the grey picture it was there, and the moment of the wave at which it gets its colour.
         var before: (picture: CGImage, colours: Double)?
         init(_ spot: PhotoSpot) { self.spot = spot }
-        override var layers: [CALayer] { [shadow, layer] + (tile.map { [$0] } ?? []) }
+        override var layers: [CALayer] { [shadow, layer] + [tile, edge].compactMap { $0 } }
     }
     private final class PageBody: Body {
         var spot: PageSpot
@@ -62,10 +64,43 @@ import SwiftUI
         var drawnArea: Slot?
         init(_ spot: PageSpot) { self.spot = spot; super.init(); read() }
         func read() {
-            text = PagePainter.area(of: spot.words).map { (.words(spot.words, paper: spot.paper, ink: spot.ink, area: $0), $0) }
+            text = PagePainter.texts(of: spot).map { ($0.text, $0.area) }
             isDrawn = false; isPlaced = false
         }
         override var layers: [CALayer] { [shadow, paper, words, fold] }
+    }
+    /// It lies on its page like a photo, so it can be moved and turned without being drawn again. Its rectangle is the paper around the words.
+    private final class NoteBody: Body {
+        let id: UUID
+        let layer = CALayer(), shadow = CALayer()
+        var note: Note.Drawn
+        var text: (PagePainter.Text, area: Slot), isDrawn = false, scale = 0.0
+        /// The note the picture shows, and the last one that was asked for.
+        var drawn: (note: Note.Drawn, area: Slot)?, asked: (text: PagePainter.Text, note: Note.Drawn, area: Slot)?
+        init(_ id: UUID, _ note: Note.Drawn) { self.id = id; self.note = note; let new = PagePainter.text(of: note); text = (new.text, new.area) }
+        /// Words that need another line, or a wider note, do not glide: `goal` is where it belongs at once then.
+        func take(_ new: Note.Drawn, _ goal: Values) {
+            if new == note { return }
+            if new.slot.width != note.slot.width || new.slot.height != note.slot.height { for i in 0..<5 { self.goal[i] = goal[i] } }
+            note = new; isPlaced = false
+            let text = PagePainter.text(of: new)
+            if text.text != self.text.0 { self.text = (text.text, text.area); isDrawn = false }
+        }
+        override var layers: [CALayer] { [shadow, layer] }
+    }
+    private struct NoteSpot: Identifiable {
+        let note: Note.Drawn, unit: Double, place: Place
+        var id: UUID { note.id }
+        /// Fold and shadow of the page do not touch it, but it lies over the page's words, the last one on top.
+        init(_ note: Note.Drawn, on page: PageSpot, order: Int) {
+            self.note = note
+            unit = page.place.rect.width / page.width
+            var place = page.place
+            let box = note.box
+            place.rect = CGRect(x: page.place.rect.minX + box.x * unit, y: page.place.rect.minY + box.y * unit, width: box.width * unit, height: box.height * unit)
+            place.turn = note.turn; place.lift = 0; place.corner = 0; place.depth += Double(order) * 0.0005
+            self.place = place
+        }
     }
     private final class LabelBody: Body {
         var spot: LabelSpot
@@ -80,16 +115,18 @@ import SwiftUI
         override var layers: [CALayer] { [layer] }
     }
     private var lenses: [LensBody] = [], shownLenses: [LensSpot] = []
-    private var photos: [PhotoBody] = [], pages: [PageBody] = [], labels: [LabelBody] = [], leaving: [Body] = []
-    private var shownPhotos: [PhotoSpot] = [], shownPages: [PageSpot] = [], shownLabels: [LabelSpot] = []
-    private var picturesChanged = false, textChanged = false, sinceWish = 0, lastCamera: Camera?
+    private var photos: [PhotoBody] = [], pages: [PageBody] = [], notes: [NoteBody] = [], labels: [LabelBody] = [], leaving: [Body] = []
+    private var shownPhotos: [PhotoSpot] = [], shownPages: [PageSpot] = [], shownHeld: UUID?, shownLabels: [LabelSpot] = []
+    private var picturesChanged = false, textChanged = false, sinceWish = 0, lastCamera: Camera?, lastSize = CGSize.zero, isRebased = false
     /// Springs: (stiffness, damping), by `Body.spring`.
-    private static let springs = [(13.0, 0.86), (12.0, 0.84), (9.0, 0.92), (26.0, 0.9)]
+    static let springs = [(13.0, 0.86), (12.0, 0.84), (9.0, 0.92), (26.0, 0.9), (12.0, 0.9)]
     private var pins: [(pin: Pin, host: PinHost, isSmall: Bool)] = []
     /// Measuring a SwiftUI view for every frame is too slow, so it is only done when its size may have changed.
     private final class PinHost: NSHostingView<AnyView> {
         private var known: CGSize?
         var isTouchable = true
+        /// How wide it is with its words, which differ in every language.
+        var wide = 0.0
         override func hitTest(_ point: NSPoint) -> NSView? { isTouchable ? super.hitTest(point) : nil }
         var size: CGSize { if let known { return known }; let new = fittingSize; known = new; return new }
         func show(_ view: AnyView) { rootView = view; known = nil }
@@ -116,7 +153,7 @@ import SwiftUI
         pictures.arrived = { [weak self] _ in self?.picturesChanged = true; self?.arrivals += 1; self?.wake() }
         painter.arrived = { [weak self] in self?.textChanged = true; self?.arrivals += 1; self?.wake() }
         paint()
-        setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel("Photo book")
+        setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel(String(localized: "Photo book"))
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -217,6 +254,7 @@ import SwiftUI
     private func textAgain() {
         for body in labels { body.text = nil }
         for body in pages { body.isDrawn = false; body.isPlaced = false }
+        for body in notes { body.isDrawn = false; body.isPlaced = false }
         for body in photos { body.isPlaced = false }
         textChanged = true; lastCamera = nil
         wake()
@@ -327,28 +365,28 @@ import SwiftUI
 
     // MARK: Taking over a scene
 
-    private static func values(_ place: Place, _ crop: Crop = Crop(), _ mark: Mark = Mark()) -> Values {
+    private static func values(_ place: Place, _ crop: Crop = Crop(), _ mark: Mark = Mark(), edge: Double = 0) -> Values {
         var v = Values()
         v[0] = place.rect.midX; v[1] = place.rect.midY; v[2] = place.rect.width; v[3] = place.rect.height
         v[4] = place.turn; v[5] = place.opacity; v[6] = place.corner; v[7] = place.lift
         v[8] = crop.x; v[9] = crop.y; v[10] = crop.zoom
-        v[11] = mark.book; v[12] = mark.ring; v[13] = mark.badge; v[14] = 1
+        v[11] = mark.book; v[12] = mark.ring; v[13] = mark.badge; v[14] = 1; v[15] = edge
         return v
     }
 
     /// The camera jumps: everything is put where it looks the same as before.
     func rebase(from old: Camera, to new: Camera, _ size: CGSize) {
         let k = old.zoom / new.zoom
-        lastShown = new
+        lastShown = new; isRebased = true
         func moved(_ v: Values) -> Values {
             var v = v
             v[0] = (v[0] - old.x) * k + new.x; v[1] = (v[1] - old.y) * k + new.y
-            v[2] *= k; v[3] *= k; v[6] *= k
+            v[2] *= k; v[3] *= k; v[6] *= k; v[15] *= k
             return v
         }
-        for body in photos as [Body] + pages + labels + lenses + leaving {
+        for body in photos as [Body] + pages + notes + labels + lenses + leaving {
             body.goal = moved(body.goal); body.shown = moved(body.shown); body.isPlaced = false
-            for i in [0, 1, 2, 3, 6] { body.away[i] *= k; body.speed[i] *= k }
+            for i in [0, 1, 2, 3, 6, 15] { body.away[i] *= k; body.speed[i] *= k }
         }
     }
 
@@ -360,7 +398,7 @@ import SwiftUI
         if let now = stage?.camera {
             let dx = now.x - (lastShown?.x ?? now.x), dy = now.y - (lastShown?.y ?? now.y)
             func along(_ body: Body) { body.goal[0] += dx; body.goal[1] += dy; body.isPlaced = false }
-            if dx != 0 || dy != 0 { for body in pages where body.isInWindow { along(body) }; for body in photos where body.isInWindow { along(body) }; for body in labels where body.isInWindow { along(body) } }
+            if dx != 0 || dy != 0 { for body in pages where body.isInWindow { along(body) }; for body in notes where body.isInWindow { along(body) }; for body in photos where body.isInWindow { along(body) }; for body in labels where body.isInWindow { along(body) } }
             lastShown = now
         }
         func aim(_ body: Body, _ goal: Values, _ depth: Double, _ isInWindow: Bool, isInGrid: Bool = false) {
@@ -385,7 +423,7 @@ import SwiftUI
             }
             if !isStill, body.goal != goal {
                 body.away += body.goal - goal
-                body.spring = moving == .gliding ? 2 : moving == .arriving ? 1 : 0
+                body.spring = moving == .makingRoom ? 4 : moving == .gliding ? 2 : moving == .arriving ? 1 : 0
                 body.isMoving = true
                 if moving == .arriving { changed.append(body) }
             }
@@ -408,8 +446,10 @@ import SwiftUI
                 else { body.isLeaving = true; body.away[5] += body.goal[5]; body.goal[5] = 0; body.isMoving = true; body.wait = 0; leaving.append(body) }
             }
         }
-        // Lists that did not change share their memory, so comparing them costs nothing.
-        if scene.pages != shownPages {
+        // Lists that did not change share their memory, so comparing them costs nothing. After `rebase` even the same places are new ones.
+        let isAll = isRebased
+        isRebased = false
+        if isAll || scene.pages != shownPages {
             match(&pages, scene.pages, id: \.spot.id) { PageBody($0) }
             for (body, spot) in zip(pages, scene.pages) {
                 let isSame = body.spot.words == spot.words && body.spot.paper == spot.paper && body.spot.ink == spot.ink
@@ -419,19 +459,31 @@ import SwiftUI
                 if spot.isBound { goal[14] = 0 }
                 aim(body, goal, spot.place.depth, spot.place.isInWindow)
             }
-            shownPages = scene.pages
         }
-        if scene.photos != shownPhotos || held != stage?.drag?.id {
+        if isAll || scene.pages != shownPages || scene.heldNote != shownHeld {
+            let all = scene.pages.flatMap { page in page.notes.enumerated().map { NoteSpot($1, on: page, order: $0) } }
+            match(&notes, all, id: \.id) { NoteBody($0.id, $0.note) }
+            for (body, spot) in zip(notes, all) {
+                var place = spot.place
+                if spot.id == scene.heldNote { place.lift = 0.5 }
+                let goal = Self.values(place, edge: spot.unit)
+                body.take(spot.note, goal)
+                aim(body, goal, place.depth, place.isInWindow)
+            }
+            shownPages = scene.pages; shownHeld = scene.heldNote
+        }
+        if isAll || scene.photos != shownPhotos || held != stage?.drag?.id {
             match(&photos, scene.photos, id: \.spot.id) { PhotoBody($0) }
             held = stage?.drag?.id
             for (body, spot) in zip(photos, scene.photos) {
+                if body.spot.edge != spot.edge { body.isPlaced = false }  // the same place, but other paper around it
                 body.spot = spot
                 if spot.id == held, !body.isNew { continue }  // follows the pointer
-                aim(body, Self.values(spot.place, spot.crop, spot.mark), spot.place.depth, spot.place.isInWindow, isInGrid: spot.id.isInGrid)
+                aim(body, Self.values(spot.place, spot.crop, spot.mark, edge: spot.edge?.width ?? 0), spot.place.depth, spot.place.isInWindow, isInGrid: spot.id.isInGrid)
             }
             shownPhotos = scene.photos
         }
-        if scene.labels != shownLabels {
+        if isAll || scene.labels != shownLabels {
             match(&labels, scene.labels, id: \.spot.id) { LabelBody($0) }
             for (body, spot) in zip(labels, scene.labels) {
                 if body.spot.text != spot.text || body.spot.detail != spot.detail { body.text = nil }
@@ -440,7 +492,7 @@ import SwiftUI
             }
             shownLabels = scene.labels
         }
-        if scene.lenses != shownLenses {
+        if isAll || scene.lenses != shownLenses {
             match(&lenses, scene.lenses, id: \.spot.id) { LensBody($0) }
             for (body, spot) in zip(lenses, scene.lenses) { aim(body, Self.values(spot.place), spot.place.depth, false) }
             shownLenses = scene.lenses
@@ -450,7 +502,7 @@ import SwiftUI
             let list = changed.compactMap { $0 as? PhotoBody }.filter { hypot($0.away[0], $0.away[1]) > 4 }
             for (i, body) in list.enumerated() { body.wait = Double(i) / Double(list.count) * min(0.5, Double(list.count) * 0.012) }
         }
-        veilGoal = scene.veil; outlineGoal = scene.outline; glowGoal = scene.glow
+        veilGoal = scene.veil; if veilGoal > 0 { veil.zPosition = scene.veilDepth * 10 - 2 }; outlineGoal = scene.outline; glowGoal = scene.glow
         if isStill { veilShown = veilGoal }
         sceneChanged = true
         wake()
@@ -518,8 +570,9 @@ import SwiftUI
     }
 
     private func draw(_ camera: Camera, _ dt: Double) -> Bool {
-        let size = bounds.size, scale = window?.backingScaleFactor ?? 2, isMoved = camera != lastCamera
+        let size = stage?.size ?? bounds.size, scale = window?.backingScaleFactor ?? 2, isMoved = camera != lastCamera || size != lastSize
         if isMoved {
+            lastSize = size
             surface.layer!.sublayerTransform = CATransform3DIdentity
             world.setAffineTransform(CGAffineTransform(a: camera.zoom, b: 0, c: 0, d: camera.zoom, tx: size.width / 2 - camera.x * camera.zoom, ty: size.height / 2 - camera.y * camera.zoom))
             lastCamera = camera
@@ -528,7 +581,8 @@ import SwiftUI
         wave?.time += dt
         if let wave { papers.step(dt, wave) }
         let steps = Self.springs.map { SpringStep(stiffness: $0.0, damping: $0.1, dt: dt) }
-        let window = camera.visible(size).insetBy(dx: -30 / camera.zoom, dy: -30 / camera.zoom), pixels = camera.zoom * scale
+        // Also what lies under the side bar.
+        let window = CGRect(origin: camera.toSpace(.zero, size), size: CGSize(width: bounds.width / camera.zoom, height: bounds.height / camera.zoom)).insetBy(dx: -30 / camera.zoom, dy: -30 / camera.zoom), pixels = camera.zoom * scale
         let everything = isMoved || sceneChanged || picturesChanged || textChanged
         var isMoving = false, wishes: [Pictures.Wish] = []
         let middle = CGPoint(x: camera.x, y: camera.y), collects = !isMoved && !picturesChanged || sinceWish >= 6
@@ -591,7 +645,15 @@ import SwiftUI
                 layer.setAffineTransform(v[4] == 0 && k == 1 ? .identity : CGAffineTransform(rotationAngle: v[4]).scaledBy(x: k, y: k))
                 layer.opacity = Float(clamp(v[5], 0, 1) * (1 - (body.tile == nil ? body.arriving : smooth(body.arriving))))
                 layer.cornerRadius = max(v[6], 0); layer.masksToBounds = v[6] > 0.01
-                layer.zPosition = body.depth * 10 + 2
+                // Photos of one page lie over each other in their order.
+                let z = body.depth * 10 + 2 + Double(body.spot.edge?.order ?? 0) * 0.02
+                layer.zPosition = z
+                if v[15] > 0.01, let paper = body.spot.edge?.paper {
+                    let edge = body.edge ?? CALayer()
+                    if body.edge == nil { edge.delegate = Quiet.shared; body.edge = edge; world.addSublayer(edge) }
+                    edge.isHidden = false; edge.backgroundColor = .ink(paper); edge.opacity = layer.opacity; edge.zPosition = z - 0.01
+                    edge.bounds = layer.bounds.insetBy(dx: -v[15], dy: -v[15]); edge.position = layer.position; edge.setAffineTransform(layer.affineTransform())
+                } else if let edge = body.edge { edge.removeFromSuperlayer(); body.edge = nil }
                 layer.contentsRect = w > 0 && h > 0 ? Crop(x: v[8], y: v[9], zoom: max(v[10], 1)).part(of: aspect, in: CGSize(width: w, height: h)) : CGRect(x: 0, y: 0, width: 1, height: 1)
                 if let tile = body.tile {
                     tile.bounds = layer.bounds; tile.position = layer.position; tile.setAffineTransform(layer.affineTransform()); tile.cornerRadius = layer.cornerRadius
@@ -669,6 +731,40 @@ import SwiftUI
             }
         }
 
+        func drawNote(_ body: NoteBody) {
+            guard step(body) || !body.isPlaced && body.isVisible else { return }
+            guard isSeen(body) else { return rest(body) }
+            isMoving = isMoving || body.isMoving
+            let v = body.shown, k = v[15], perMM = k * pixels
+            if !body.isVisible { body.isVisible = true; body.isDrawn = false; body.asked = nil; body.layer.isHidden = false }
+            // One picture after the other: a hand is faster than they are drawn.
+            if !body.isDrawn || textChanged || abs(perMM / body.scale - 1) > 0.02, body.asked.map({ !painter.isDrawing($0.text) }) ?? true {
+                let now = (text: body.text.0, note: body.note, area: body.text.area)
+                for asked in [body.asked, now].compactMap({ $0 }) where asked.text == now.text || !body.isDrawn {
+                    guard let picture = painter.picture(of: asked.text, scale: perMM) else { continue }
+                    body.layer.contents = picture; body.drawn = (asked.note, asked.area); body.scale = perMM; body.isPlaced = false
+                    body.isDrawn = asked.text == now.text
+                }
+                body.asked = now
+            }
+            guard !body.isPlaced, let drawn = body.drawn else { return }
+            body.isPlaced = !body.isMoving
+            // Until the picture of another width or tip is there, the old one stays where it was. The same note only moves and turns.
+            let isSame = drawn.note.slot.width == body.note.slot.width && drawn.note.slot.height == body.note.slot.height
+            let from = isSame ? CGVector.zero : CGVector(dx: (drawn.note.middle.x - body.note.middle.x) * k, dy: (drawn.note.middle.y - body.note.middle.y) * k)
+            let z = body.depth * 10 + 3.1
+            body.layer.bounds = CGRect(x: 0, y: 0, width: drawn.area.width * k, height: drawn.area.height * k)
+            body.layer.position = CGPoint(x: v[0] + from.dx, y: v[1] + from.dy)
+            let turn = v[4] - drawn.note.turn
+            body.layer.setAffineTransform(abs(turn) < 1e-9 ? .identity : CGAffineTransform(rotationAngle: turn))
+            body.layer.opacity = Float(clamp(v[5], 0, 1)); body.layer.zPosition = z
+            if v[7] > 0.02, body.note.kind != .plain {
+                body.shadow.isHidden = false
+                Self.cast(body.shadow, under: body.rect, turn: v[4], lift: v[7], opacity: v[5], isDark)
+                body.shadow.zPosition = z - 0.005
+            } else if !body.shadow.isHidden { body.shadow.isHidden = true }
+        }
+
         func drawLabel(_ body: LabelBody) {
             guard step(body) else { return }
             isMoving = isMoving || body.isMoving
@@ -696,12 +792,13 @@ import SwiftUI
         }
 
         for body in pages { drawPage(body) }
+        for body in notes { drawNote(body) }
         for body in photos { drawPhoto(body) }
         for body in labels { drawLabel(body) }
         for body in lenses { drawLens(body) }
         if !leaving.isEmpty {
             for body in leaving {
-                if let body = body as? PhotoBody { drawPhoto(body) } else if let body = body as? PageBody { drawPage(body) } else if let body = body as? LabelBody { drawLabel(body) } else if let body = body as? LensBody { drawLens(body) }
+                if let body = body as? PhotoBody { drawPhoto(body) } else if let body = body as? PageBody { drawPage(body) } else if let body = body as? NoteBody { drawNote(body) } else if let body = body as? LabelBody { drawLabel(body) } else if let body = body as? LensBody { drawLens(body) }
             }
             leaving.removeAll { body in
                 if body.isMoving { return false }
@@ -717,7 +814,7 @@ import SwiftUI
         }
         if stage?.scene.edge ?? 0 > 0 || edge.opacity > 0 {
             edge.opacity = Float(stage?.scene.edge ?? 0)
-            edge.frame = CGRect(origin: camera.toSpace(.zero, size), size: CGSize(width: size.width / camera.zoom, height: Self.edgeHeight / camera.zoom))
+            edge.frame = CGRect(origin: camera.toSpace(.zero, size), size: CGSize(width: bounds.width / camera.zoom, height: Self.edgeHeight / camera.zoom))
         }
         if veilShown > 0 || veil.opacity > 0 { veil.opacity = Float(veilShown); veil.frame = window }
         if collects { pictures.wish(wishes); sinceWish = 0 } else { sinceWish += 1 }
@@ -745,7 +842,7 @@ import SwiftUI
     private func outline(_ camera: Camera, _ dt: Double) -> Bool {
         guard let stage else { return false }
         let px = 1 / camera.zoom
-        if let id = stage.focused.photo, let body = photos.first(where: { $0.spot.id == id }), body.isVisible, stage.drag == nil {
+        if let id = stage.focused.photo, let body = photos.first(where: { $0.spot.id == id }), body.isVisible, stage.drag == nil, body.depth < 50 {  // not around a photo that is looked at closely
             selection.isHidden = false
             selection.bounds = CGRect(x: 0, y: 0, width: body.shown[2] + 6 * px, height: body.shown[3] + 6 * px)
             selection.position = CGPoint(x: body.shown[0], y: body.shown[1])
@@ -791,7 +888,8 @@ import SwiftUI
         for i in pins.indices {
             let (pin, host, isSmall) = pins[i]
             guard scatter == nil, stage.showsPins || pin.staysInDrag, let r = stage.rect(of: pin.anchor), r.intersects(bounds.insetBy(dx: -60, dy: -60)) else { if !host.isHidden { host.isHidden = true }; continue }
-            let small = pin.side == .middle && r.width < 170 || pin.side == .end && r.width < 100
+            if !isSmall { host.wide = host.size.width }
+            let small = pin.side == .middle && r.width < max(170, host.wide) || pin.side == .end && r.width < max(100, host.wide - 8)
             if small != isSmall { host.show(pin.view(small)); pins[i].isSmall = small }
             let size = host.size
             let at: CGPoint = switch pin.side {
@@ -860,7 +958,7 @@ import SwiftUI
         if !now.isDragging {
             guard hypot(p.x - now.at.x, p.y - now.at.y) > 4 else { return }
             now.isDragging = true
-            if stage.placement.pickUp(now.hit, at: now.at, stage: stage) {} else if case .photo(let photo) = now.hit, stage.placement.canDrag(stage.camera, size: bounds.size) { stage.pickUp(photo, at: p) }
+            if stage.placement.pickUp(now.hit, at: now.at, stage: stage) {} else if case .photo(let photo) = now.hit, stage.placement.canDrag(stage.camera, size: stage.size) { stage.pickUp(photo, at: p) }
         }
         if stage.drag != nil { stage.moveDrag(to: p) }
         else if stage.placement.isCarrying { stage.placement.carry(to: p, stage: stage) }
@@ -906,6 +1004,12 @@ import SwiftUI
         if stage.kind == .canvas, stage.focused.isClose { stage.back() } else { stage.placement.click(stage.hit(point(event)), stage: stage) }
     }
 
+    /// A click with Control, or with two fingers. A note has its own menu in `Hands`.
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let stage, press == nil else { return nil }
+        return (stage.tools as? Tools)?.menu(for: stage.hit(point(event)))
+    }
+
     override func keyDown(with event: NSEvent) {
         guard let stage else { return }
         if stage.intro.scene != nil { return stage.intro.key(event) }
@@ -919,7 +1023,7 @@ import SwiftUI
         case .carriageReturn, .enter: if stage.desk.press() {} else if let id = stage.focused.spread { stage.fly(to: .spread(id)) }
         default:
             switch event.charactersIgnoringModifiers {
-            case "\u{1b}": stage.back()
+            case "\u{1b}": if !stage.guide.leave() { stage.back() }
             case "+", "=": stage.zoomStep(0.35)
             case "-": stage.zoomStep(-0.35)
             case "0": stage.fly(to: .all)
@@ -946,15 +1050,19 @@ import SwiftUI
         }
         let inSight = Set(stage.scene.pages.filter { $0.place.opacity > 0 }.map(\.spread))
         let spreads = stage.year.spreads.filter { inSight.contains($0.id) }.compactMap { spread in
-            element(spread.month == nil ? "Cover" : "Pages \(spread.number * 2 - 1) and \(spread.number * 2)" + (spread.trip.map { ", " + $0 } ?? ""), stage.rect(of: .spread(spread.id))) { stage.fly(to: .spread(spread.id)) }
+            element(spread.month == nil ? String(localized: "Cover") : String(localized: "Pages \(spread.number * 2 - 1) and \(spread.number * 2)") + (spread.trip.map { ", " + $0 } ?? ""), stage.rect(of: .spread(spread.id))) { stage.fly(to: .spread(spread.id)) }
         }
         // Close up, the open pages and their photos, so that the tools can be reached.
         let open = stage.focused.isClose ? stage.scene.pages.filter { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 } : [], numbers = stage.year.pages.map(\.id)
+        let tools = stage.tools as? Tools
         let things = open.flatMap { page -> [NSAccessibilityElement?] in
-            let number = numbers.firstIndex(of: page.id).map { "page \($0 + 1)" } ?? "the cover"
+            let number = numbers.firstIndex(of: page.id).map { $0 + 1 }
             let mine = stage.scene.photos.filter { $0.home == .page(page.id) || page.month == nil && $0.home == .cover(.front) }
-            return [element(number.prefix(1).uppercased() + number.dropFirst(), stage.rect(of: .page(page.id))) { stage.select(nil, page: page.id) }]
-                + mine.enumerated().map { i, photo in element("Photo \(i + 1) of \(mine.count) on \(number)", stage.rect(of: .photo(photo.id))) { stage.select(photo.id, page: page.id) } }
+            let notes = page.notes.map { note -> NSAccessibilityElement? in
+                element(String(localized: "Note on page \(number ?? 0): \(note.string)"), tools?.onScreen(note.around, on: page)) { tools?.select(note: .note(page.id, note.id)) }
+            }
+            return [element(number.map { String(localized: "Page \($0)") } ?? String(localized: "Cover"), stage.rect(of: .page(page.id))) { stage.select(nil, page: page.id) }]
+                + mine.enumerated().map { i, photo in element(number.map { String(localized: "Photo \(i + 1) of \(mine.count) on page \($0)") } ?? String(localized: "Photo \(i + 1) of \(mine.count) on the cover"), stage.rect(of: .photo(photo.id))) { stage.select(photo.id, page: page.id) } } + notes
         }.compactMap { $0 }
         let own = stage.placement.elements(on: stage).compactMap { element($0.name, $0.rect, $0.press) }
         return months + spreads + things + own + pins.filter { !$0.host.isHidden }.map(\.host)

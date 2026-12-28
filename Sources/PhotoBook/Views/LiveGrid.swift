@@ -17,13 +17,13 @@ struct Listing: Sendable {
     }
     /// Any photos, by the month they were taken in.
     static func byDate(_ photos: [Photo]) -> Listing {
-        let calendar = Calendar.current, names = DateFormatter()
-        names.dateFormat = "MMM yyyy"
+        let calendar = Calendar.current
+        func name(_ date: Date) -> String { "\(shortMonth(monthNames[calendar.component(.month, from: date) - 1])) \(calendar.component(.year, from: date))" }
         var months: [(name: String, month: Int?, photos: [Photo])] = [], end = Date.distantPast
         for photo in photos.sorted(by: { ($0.date, $0.id) < ($1.date, $1.id) }) {
             if months.isEmpty || photo.date >= end {
                 end = calendar.dateInterval(of: .month, for: photo.date)?.end ?? .distantFuture
-                months.append((photo.date.timeIntervalSince1970 < -3_000_000_000 ? "" : names.string(from: photo.date), nil, []))
+                months.append((photo.date.timeIntervalSince1970 < -3_000_000_000 ? "" : name(photo.date), nil, []))
             }
             months[months.count - 1].photos.append(photo)
         }
@@ -52,10 +52,12 @@ struct LiveFrame: Equatable {
     /// The grid's part of the window's width.
     let share: Double
     let count: Int
+    /// How high a page is that is 1 wide.
+    let tall: Double
     let columns: Int, cell: Double, left: Double
 
-    init(size: CGSize, share: Double, count: Int) {
-        self.size = size; self.share = share; self.count = count
+    init(size: CGSize, share: Double, count: Int, tall: Double = 1) {
+        self.size = size; self.share = share; self.count = count; self.tall = tall
         // A narrow grid keeps its photos large and slides out to the left.
         let width = min(max(share * size.width, 300), max(size.width, 300))
         columns = max(3, Int((width / (width > 820 ? 146 : 118)).rounded()))
@@ -85,11 +87,11 @@ struct LiveFrame: Equatable {
 
     /// The left page. When the grid takes the whole width, the book becomes a small one in the corner.
     var page: CGRect {
-        let rest = max(size.width - split, 10), t = smooth((share - 0.74) / 0.2), small = min(300, size.width * 0.3)
-        let large = max(120, min((rest - 76) / 2, size.height - 276)), side = mix(large, small / 2, t)
+        let rest = max(size.width - split - Rail.room + 38, 10), t = smooth((share - 0.74) / 0.2), small = min(300, size.width * 0.3)
+        let large = max(120, min((rest - 76) / 2, (size.height - 276) / tall)), side = mix(large, small / 2, t)
         let x = min(mix(split + rest / 2, size.width - small / 2 - 26, t), size.width - side - 16)
-        let y = mix((size.height - 66) / 2 + 2, size.height - small / 4 - 108, t)
-        return CGRect(x: x - side, y: y - side / 2, width: side, height: side)
+        let y = mix((size.height - 66) / 2 + 2, size.height - small * tall / 4 - 108, t)
+        return CGRect(x: x - side, y: y - side * tall / 2, width: side, height: side * tall)
     }
     var isSmall: Bool { share > 0.82 }
 

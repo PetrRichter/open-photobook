@@ -277,7 +277,7 @@ private func temporaryStore() -> BookStore { BookStore(folder: FileManager.defau
             let best = LayoutTemplate.best(for: photos, in: square)!
             #expect(best.order.sorted() == Array(photos.indices))
             let cost = hidden(best.order.map { photos[$0] }, best.template.slots(in: square, gap: PageSize.gap))
-            for template in LayoutTemplate.all(for: photos.count) { for order in orders(photos.count) {
+            for template in LayoutTemplate.plain(for: photos.count) { for order in orders(photos.count) {
                 #expect(cost <= hidden(order.map { photos[$0] }, template.slots(in: square, gap: PageSize.gap)) + 0.000001)
             } }
         }

@@ -27,15 +27,17 @@ final class FlowPlacement: Placement {
     private var sheet: Sheet?
     static let dimmed = 0.42
 
-    static func pageSide(_ size: CGSize) -> Double { max(min((size.width - 170) / 2, (size.height - 190) * 0.8), 120).rounded() }
-    private static func coverSide(_ size: CGSize) -> Double { (pageSide(size) * 0.86).rounded() }
+    /// How wide a page is.
+    static func pageSide(_ size: CGSize, _ tall: Double = 1) -> Double { max(min((size.width - 170) / 2, (size.height - 190) * 0.8 / tall), 120).rounded() }
+    /// How high the cover is.
+    private static func coverHeight(_ size: CGSize, _ tall: Double) -> Double { (pageSide(size, tall) * tall * 0.86).rounded() }
 
     // MARK: The places
 
     private func sheet(_ year: YearBook, _ loose: [Int: [Photo]], _ size: CGSize) -> Sheet {
         if let sheet, sheet.size == size, sheet.year == year, sheet.loose == loose { return sheet }
         var new = Sheet(year: year, loose: loose, size: size)
-        let side = Self.pageSide(size), left = (size.width / 2 - side).rounded(), base = clamp(size.width * 0.17, 150, 250)
+        let tall = year.tall, side = Self.pageSide(size, tall), high = side * tall, left = (size.width / 2 - side).rounded(), base = clamp(size.width * 0.17, 150, 250)
         var names = PhotoNames(), row = 96.0, page = 86.0
 
         /// Rows from edge to edge, each photo whole.
@@ -68,13 +70,13 @@ final class FlowPlacement: Placement {
         }
 
         // The cover.
-        let big = Self.coverSide(size), small = min(size.height * 0.36, big)
-        let cover = year.coverSpots(at: CGRect(x: size.width / 2 - big / 2, y: page, width: big, height: big))
-        let shrunk = year.coverSpots(at: CGRect(x: size.width / 2 - small / 2, y: row, width: small, height: small))
-        let shut = year.coverSpots(at: FlowWall.cover(size))
+        let big = Self.coverHeight(size, tall), small = min(size.height * 0.36, big)
+        let cover = year.coverSpots(at: CGRect(x: size.width / 2 - big / tall / 2, y: page, width: big / tall, height: big))
+        let shrunk = year.coverSpots(at: CGRect(x: size.width / 2 - small / tall / 2, y: row, width: small / tall, height: small))
+        let shut = year.coverSpots(at: FlowWall.cover(size, tall))
         new.pages.append(Leaf(spot: cover.page, row: shrunk.page.place.rect, wall: shut.page.place.rect))
         for (photo, before) in zip(cover.photos, shrunk.photos) { new.photos.append(Way(spot: photo, row: before.place.rect, month: 0, wall: shut.photos[0].place.rect)) }
-        new.stops.append(Stop(spread: year.spreads[0], month: nil, name: "Cover", photos: 0, row: 0, page: 0))
+        new.stops.append(Stop(spread: year.spreads[0], month: nil, name: String(localized: "Cover"), photos: 0, row: 0, page: 0))
         new.spreads.append((cover.page.spread, shrunk.page.place.rect, cover.page.place.rect))
         page += big + 44; row += small + 20
 
@@ -84,7 +86,7 @@ final class FlowPlacement: Placement {
             if spreads.isEmpty && aside.isEmpty && !isBroken { continue }
             row += 74; page += 104
             new.months[month] = (row, page)
-            let title = LabelSpot(id: "month \(month)", text: year.name(month), detail: isBroken ? "cannot be read" : spreads.isEmpty ? "\(aside.count) photos" : "", weight: .bold, goal: .month(month), place: Place(rect: .zero))
+            let title = LabelSpot(id: "month \(month)", text: year.name(month), detail: isBroken ? String(localized: "cannot be read") : spreads.isEmpty ? String(localized: "\(aside.count) photos") : "", weight: .bold, goal: .month(month), place: Place(rect: .zero))
             new.names.append(Name(spot: title, row: CGRect(x: 20, y: row - 44, width: 0, height: 26), page: CGRect(x: left, y: page - 50, width: 0, height: 28), width: Self.width(of: title.text, 1)))
             if spreads.isEmpty {
                 new.stops.append(Stop(spread: nil, month: month, name: year.name(month), photos: aside.count, row: row, page: page))
@@ -125,23 +127,23 @@ final class FlowPlacement: Placement {
                     for (leaf, side2) in [(spread.left, PageSpot.Side.left), (spread.right, .right)] {
                         guard let leaf else { continue }
                         var unused = PhotoNames()
-                        let rect = CGRect(x: left + (side2 == .right ? side : 0), y: page, width: side, height: side)
+                        let rect = CGRect(x: left + (side2 == .right ? side : 0), y: page, width: side, height: high)
                         let spots = leaf.spots(at: rect, side: side2, month: month, spread: spread.id, names: &unused)
                         var middle = CGPoint.zero
                         for photo in spots.photos {
                             let index = leaf.placed.firstIndex { $0.id == photo.photo.id }!, before = rows[photo.photo.id] ?? rect
-                            new.photos.append(Way(spot: PhotoSpot(id: ids[leaf.id]![index], photo: photo.photo, home: photo.home, place: photo.place, crop: photo.crop), row: before, month: month))
+                            new.photos.append(Way(spot: PhotoSpot(id: ids[leaf.id]![index], photo: photo.photo, home: photo.home, place: photo.place, crop: photo.crop, edge: photo.edge), row: before, month: month))
                             middle.x += before.midX / Double(spots.photos.count); middle.y += before.midY / Double(spots.photos.count)
                             box = box.union(before)
                         }
                         if spots.photos.isEmpty { middle = CGPoint(x: size.width / 2, y: row) }
                         let seed = side * 0.54
-                        new.pages.append(Leaf(spot: spots.page, row: CGRect(x: middle.x - seed / 2, y: middle.y - seed / 2, width: seed, height: seed)))
+                        new.pages.append(Leaf(spot: spots.page, row: CGRect(x: middle.x - seed / 2, y: middle.y - seed * tall / 2, width: seed, height: seed * tall)))
                     }
-                    new.stops.append(Stop(spread: spread, month: month, name: year.name(month), photos: 0, row: box.isNull ? row : box.midY, page: page + side / 2))
-                    new.spreads.append((spread.id, box.isNull ? CGRect(x: 0, y: row, width: size.width, height: 1) : box, CGRect(x: left, y: page, width: 2 * side, height: side)))
+                    new.stops.append(Stop(spread: spread, month: month, name: year.name(month), photos: 0, row: box.isNull ? row : box.midY, page: page + high / 2))
+                    new.spreads.append((spread.id, box.isNull ? CGRect(x: 0, y: row, width: size.width, height: 1) : box, CGRect(x: left, y: page, width: 2 * side, height: high)))
                     let left = beside[spread.id] ?? []
-                    page += side
+                    page += high
                     if left.isEmpty { page += 54 } else {
                         page += 34
                         for (photo, rect) in zip(left, line(left, height: (size.height * 0.112).rounded())) {
@@ -172,11 +174,11 @@ final class FlowPlacement: Placement {
             for (i, rect) in zip(mine, FlowWall.mosaic(mine.map { sheet.photos[$0].spot.photo.aspect }, in: FlowWall.photos(cell))) { sheet.photos[i].wall = rect }
             var small: [PhotoID: PhotoSpot] = [:]
             let spreads = sheet.stops.compactMap(\.spread).filter { $0.month == month }
-            for (spread, rect) in zip(spreads, FlowWall.spreads(spreads.count, in: cell)) {
+            for (spread, rect) in zip(spreads, FlowWall.spreads(spreads.count, in: cell, sheet.year.tall)) {
                 for (page, side) in [(spread.left, PageSpot.Side.left), (spread.right, .right)] {
                     guard let page, let leaf = sheet.pages.firstIndex(where: { $0.spot.id == page.id }) else { continue }
                     var unused = PhotoNames()
-                    sheet.pages[leaf].wall = CGRect(x: side == .left ? rect.minX : rect.midX, y: rect.minY, width: rect.height, height: rect.height)
+                    sheet.pages[leaf].wall = CGRect(x: side == .left ? rect.minX : rect.midX, y: rect.minY, width: rect.width / 2, height: rect.height)
                     for spot in page.spots(at: sheet.pages[leaf].wall, side: side, month: month, spread: spread.id, names: &unused).photos { small[PhotoID(photo: spot.photo.id)] = spot }
                 }
             }
@@ -247,6 +249,7 @@ final class FlowPlacement: Placement {
             if !isCover {
                 spot.crop = Crop(x: mix(0.5, spot.crop.x, onPage), y: mix(0.5, spot.crop.y, onPage), zoom: mix(1, spot.crop.zoom, onPage))
                 spot.place.corner = spot.place.corner * onPage
+                spot.edge?.width *= onPage
             }
             if p > 0, p < 1, !isCover {  // photos fly in a slight arc, lifted off the table
                 let dx = b.midX - a.midX, dy = b.midY - a.midY - camera.rows, length = max(hypot(dx, dy), 1)
@@ -515,8 +518,8 @@ final class FlowPlacement: Placement {
         real.prepare(stage)
         book.prepare(stage, sharing: real.small)
         book.shapeOf = { stage in
-            let r = stage.scene.pages.first.map { stage.camera.toScreen($0.place.rect, stage.size) } ?? .zero, big = Self.coverSide(stage.size)
-            return BookTurner.Shape(middle: r.middle, side: r.height / 0.92, cover: r, picture: CGSize(width: big * r.width / max(r.height, 1), height: big))
+            let r = stage.scene.pages.first.map { stage.camera.toScreen($0.place.rect, stage.size) } ?? .zero, big = Self.coverHeight(stage.size, stage.year.tall), high = r.height / 0.92
+            return BookTurner.Shape(middle: r.middle, side: high / stage.year.tall, high: high, cover: r, picture: CGSize(width: big * r.width / max(r.height, 1), height: big))
         }
         rail.flow = self; rail.stage = stage
     }
@@ -634,13 +637,14 @@ final class FlowPlacement: Placement {
     func rect(of own: String, size: CGSize) -> CGRect? { sheet.flatMap { sheet in sheet.cells.first { "month \($0.key)" == own }.map { FlowWall.button($0.value, after: sheet.year.name($0.key)) } } }
 
     func elements(on stage: Stage) -> [(name: String, rect: CGRect, press: () -> Void)] {
-        if isAtWall { return [("Open the book", FlowWall.cover(stage.size), { [weak self, weak stage] in if let stage { self?.openBook(stage) } })] }
+        if isAtWall { return [(String(localized: "Open the book"), FlowWall.cover(stage.size), { [weak self, weak stage] in if let stage { self?.openBook(stage) } })] }
         let window = CGRect(x: 0, y: 56, width: stage.size.width, height: stage.size.height - 56)
         return stage.scene.photos.compactMap { spot in
             let r = stage.camera.toScreen(spot.place.rect, stage.size)
             guard window.contains(r.middle), stage.camera.morph == stage.camera.morph.rounded() else { return nil }
             let number = spot.home.page.flatMap { id in stage.year.pages.firstIndex { $0.id == id } }
-            return ("Photo, \(spot.photo.date.formatted(date: .long, time: .shortened)), " + (number.map { "page \($0 + 1)" } ?? (spot.home.isLoose ? "not in the book" : "on the cover")), r, { [weak stage] in stage?.select(spot.id, page: spot.home.page) })
+            let date = spot.photo.date.formatted(date: .long, time: .shortened)
+            return (number.map { String(localized: "Photo, \(date), page \($0 + 1)") } ?? (spot.home.isLoose ? String(localized: "Photo, \(date), not in the book") : String(localized: "Photo, \(date), on the cover")), r, { [weak stage] in stage?.select(spot.id, page: spot.home.page) })
         }
     }
 
@@ -723,20 +727,20 @@ final class FlowPlacement: Placement {
 struct FlowControl: View {
     let stage: Stage, flow: FlowPlacement
     @State private var start: Double?
-    private static let width = 58.0
+    private static var width: Double { ui(58) }
 
     var body: some View {
         let place = stage.morph > 1 ? 3 - 2 * stage.morph : stage.morph
         HStack(spacing: 0) {
-            ForEach([("Year", "square.grid.3x3.fill", -1.0), ("Photos", "photo.on.rectangle", 0), ("Pages", "book.pages", 1)], id: \.0) { name, icon, goal in
+            ForEach([("Year", "square.grid.3x3.fill", -1.0), ("Photos", "photo.on.rectangle", 0), ("Pages", "book.pages", 1)] as [(LocalizedStringResource, String, Double)], id: \.2) { name, icon, goal in
                 let isOn = abs(place - goal) < 0.5
                 Button { flow.morph(to: goal, stage: stage) } label: {
-                    Image(systemName: icon).font(.system(size: 15, weight: .medium)).foregroundStyle(isOn ? .primary : .secondary).frame(width: Self.width, height: 36).contentShape(.capsule)
+                    NamedIcon(name, icon).foregroundStyle(isOn ? .primary : .secondary).frame(width: Self.width, height: ui(36)).contentShape(.capsule)
                 }
-                .buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(isOn ? .isSelected : []).help(name)
+                .buttonStyle(.plain).accessibilityLabel(Text(name)).accessibilityAddTraits(isOn ? .isSelected : []).help(Text(name))
             }
         }
-        .background(alignment: .leading) { Capsule().fill(.primary.opacity(0.09)).frame(width: Self.width, height: 36).offset(x: (place + 1) * Self.width) }
+        .background(alignment: .leading) { Capsule().fill(.primary.opacity(0.09)).frame(width: Self.width, height: ui(36)).offset(x: (place + 1) * Self.width) }
         .highPriorityGesture(DragGesture(minimumDistance: 3).onChanged { drag in
             if start == nil { start = place; stage.select(nil, page: nil) }
             flow.setMorph(clamp((start ?? 0) + drag.translation.width / Self.width, -1, 1), stage: stage)

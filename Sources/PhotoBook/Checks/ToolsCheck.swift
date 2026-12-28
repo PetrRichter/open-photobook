@@ -13,10 +13,14 @@ import BookCore
     run.keepSmallPictures()
     let part = ProcessInfo.processInfo.environment["PB_PART"]
     for kind in [ViewKind.canvas, .flow] {
-        if part == kind.name || part == "Cover" { stage.show(kind); await run.settle() }
-        if part == kind.name { await photoAndPage(run, tools, kind); await words(run, tools, kind) }
+        if part == kind.name || part != "Canvas" && part != "Flow" { stage.show(kind); await run.settle() }
+        if part == "Replace" { await replace(run, tools, kind) }
+        if part == kind.name { await photoAndPage(run, tools, kind) }
+        if part == "Words" { await words(run, tools, kind) }
         if part == "Cover" { await cover(run, tools, kind) }
     }
+    if part == "Layouts" { await layouts(run, tools) }
+    if part == "Texts" { await texts(run, tools) }
     if part == "Cover" { await tray(run, tools) }
     run.expect("no problem came up", model.problem == nil)
 }
@@ -29,6 +33,119 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     while run.model.year != before, run.model.canUndo, count < steps + 3 { run.model.undo(); count += 1 }
     run.expect("\(what): undone in \(steps), it took \(count)", run.model.year == before && count == steps)
     await run.settle()
+}
+
+/// Photos to the edges and over each other look the same in every view, and while the page turns.
+@MainActor private func layouts(_ run: CheckRun, _ tools: Tools) async {
+    let model = run.model, stage = run.stage, before = model.year
+    let spread = model.year.spreads.first { $0.month == 7 && (3...4).contains($0.left!.placed.count) && (3...4).contains($0.right!.placed.count) }!
+    func all(_ page: Page) -> [LayoutTemplate] { LayoutTemplate.all(for: page.placed.count) }
+    stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
+    stage.select(nil, page: spread.left!.id); tools.show(.layouts); await run.settle(); await run.wait(0.6); run.shot("Layouts-1")
+    tools.keep(.layout(all(spread.left!).first { $0.id.hasPrefix("full") }!)); await run.settle()
+    stage.select(nil, page: spread.right!.id); tools.keep(.layout(all(spread.right!).first { $0.id.hasPrefix("p(") }!)); await run.settle(); run.shot("Layouts-2-canvas")
+    run.expect("both pages have their layout", [spread.left!.id, spread.right!.id].allSatisfy { model.year.page($0)?.template != nil && !model.year.page($0)!.needsLayout })
+    let two = Choice.count(2), five = Choice.count(5)
+    tools.hover(two, true); await run.settle(); run.shot("Layouts-2b-two-tried"); tools.hover(two, false)
+    tools.keep(two); await run.until("two are arranged") { !model.year.page(spread.right!.id)!.needsLayout }; await run.settle(); run.shot("Layouts-2c-two")
+    run.expect("two photos on the page, the others in the tray", model.year.page(spread.right!.id)!.placed.count == 2)
+    if model.loose[7]?.count ?? 0 >= 3 { tools.keep(five); await run.until("five are arranged") { !model.year.page(spread.right!.id)!.needsLayout }; await run.settle(); run.shot("Layouts-2d-five"); run.expect("five photos on the page", model.year.page(spread.right!.id)!.placed.count == 5); model.undo() }
+    model.undo(); await run.settle()
+    tools.keep(.look(.night)); await run.settle(); run.shot("Layouts-3-night"); model.undo(); await run.settle()
+    tools.show(nil); await run.settle()
+    for kind in [ViewKind.flow, .live, .book] { stage.show(kind); await run.settle(); await run.wait(0.3); run.shot("Layouts-4-\(kind.name)") }
+    stage.select(nil, page: nil); run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.3); run.shot("Layouts-5-turning"); await run.settle()
+    await undo(run, "the layouts", to: before, steps: 2)
+}
+
+/// Fonts, size, colour and place of the texts, and words under photos: chosen in the side bar, the same in every view.
+@MainActor private func texts(_ run: CheckRun, _ tools: Tools) async {
+    let model = run.model, stage = run.stage
+    let spread = model.year.spreads.first { $0.month == 7 && !$0.left!.title.isEmpty && $0.left!.placed.count > 1 && $0.right!.placed.count > 1 }!, left = spread.left!, right = spread.right!, title = Field.title(left.id)
+    func type(_ text: String) async { for letter in text { (run.window?.firstResponder as? NSTextView)?.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0)); await run.wait(0.02) } }
+    stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
+    let before = model.year
+    tools.type(title); await run.settle(); await run.wait(0.4); run.shot("Texts-1-typing")
+    await run.press(control: "Style"); await run.settle(); await run.wait(0.4)
+    run.expect("the side bar has the texts, the title is still typed", tools.open == .text && tools.typing == title && tools.field == title)
+    run.shot("Texts-2-side-bar")
+    tools.hover(.text(title, .face(.didot)), true); await run.settle(); run.shot("Texts-3-font-tried")
+    run.expect("a font is only tried on", model.year == before)
+    tools.hover(.text(title, .face(.didot)), false)
+    await run.press(control: "Didot"); await run.settle()
+    run.expect("the font is in the book", model.year.page(left.id)?.titleStyle == TextStyle(face: .didot))
+    await run.frames("the title grows") { for size in stride(from: 18.0, through: 58, by: 1) { tools.resize(title, to: size); await run.wait(0.016) } }
+    tools.endResizing(); await run.settle()
+    await run.press(control: "Centred"); await run.press(control: "Gold"); await run.settle(); await run.until("the page is arranged") { !model.year.page(left.id)!.needsLayout }; await run.settle(); run.shot("Texts-4-set")
+    await run.press(control: "On the Photos"); await run.press(control: "Automatic Colour"); await run.settle(); await run.wait(0.4); run.shot("Texts-5-on-photos")
+    await run.press(control: "Under the Photos"); await run.settle(); await run.wait(0.4); run.shot("Texts-6-under")
+    run.expect("size, side and place are in the book", model.year.page(left.id)?.titleStyle == TextStyle(face: .didot, size: 58, align: .center) && model.year.page(left.id)?.titlePlace == .below)
+    tools.endTyping()
+
+    // Words under two photos: one from the side bar, one from the photo itself.
+    stage.select(nil, page: right.id); await run.settle(); tools.choose(.captions); await run.wait(0.4); run.shot("Texts-7-captions")
+    await run.press(control: "Add Caption"); await run.settle()
+    run.expect("the first photo's caption is typed", tools.typing == .caption(right.id, right.placed[0].id))
+    await run.frames("typing a caption") { await type("On the way to the top, before the rain") }
+    tools.endTyping(); await run.until("the page is arranged again") { !model.year.page(right.id)!.needsLayout }; await run.settle()
+    tools.show(nil); await run.settle()
+    let second = model.year.page(right.id)!.placed.first { $0.caption == nil }!
+    stage.select(stage.scene.photos.first { $0.photo.id == second.id && $0.home == .page(right.id) }!.id, page: right.id); await run.wait(0.5); run.shot("Texts-8-photo")
+    await run.press(control: "Add Caption"); await run.settle(); await type("Lunch"); run.shot("Texts-9-typing-caption")
+    tools.endTyping(); await run.until("and again") { !model.year.page(right.id)!.needsLayout }; await run.settle()
+    run.expect("both captions are in the book", model.year.page(right.id)!.placed.filter { $0.caption != nil }.count == 2 && model.year.page(right.id)!.placed.indices.allSatisfy { !model.year.page(right.id)!.captionIsCut($0) })
+    // Words over another photo: the first page gets a caption for its large photo and a layout that goes to the edges.
+    stage.select(nil, page: left.id); tools.type(.caption(left.id, left.placed[0].id)); await run.settle(); await type("The whole lake to ourselves"); tools.endTyping()
+    tools.keep(.layout(LayoutTemplate.all(for: left.placed.count).first { $0.id.hasPrefix("full") }!)); await run.settle(); run.shot("Texts-10-full")
+    for kind in [ViewKind.flow, .live, .book] { stage.show(kind); await run.settle(); await run.wait(0.3); run.shot("Texts-11-\(kind.name)") }
+    stage.select(nil, page: nil); run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.3); run.shot("Texts-12-turning"); await run.settle()
+
+    // The cover.
+    stage.fly(to: .spread(model.year.spreads[0].id)); await run.settle()
+    tools.select(.front); tools.show(.text); await run.settle()
+    tools.keep(.text(.coverTitle, .face(.bodoni))); tools.keep(.text(.coverTitle, .align(.center))); tools.keep(.text(.coverTitle, .colour(.red))); await run.settle(); await run.wait(0.4); run.shot("Texts-13-cover")
+    await run.dark(true); run.shot("Texts-14-cover-dark"); await run.dark(false)
+    tools.choose(.spine); await run.settle(); await run.wait(0.4); run.shot("Texts-15-spine")
+    run.expect("the spine is in sight", tools.isCoverOpen && tools.field == .spine)
+    tools.openCover(false); tools.show(nil); await run.settle()
+    await undo(run, "the texts", to: before, steps: 14)
+}
+
+/// Another photo for the selected one: from the side bar, by click and by hand.
+@MainActor private func replace(_ run: CheckRun, _ tools: Tools, _ kind: ViewKind) async {
+    let model = run.model, stage = run.stage, name = kind.name, browser = tools.browser
+    let spread = model.year.spreads.first { $0.month == 7 && $0.left!.placed.count > 1 && $0.right!.placed.count > 1 }!, page = spread.left!, old = page.placed[0].photo
+    stage.fly(to: .spread(spread.id)); await run.settle(); await run.wait(0.4)
+    run.shot("\(name)-0-folded")
+    let before = model.year
+    stage.select(stage.scene.photos.first { $0.photo.id == old.id && $0.home == .page(page.id) }!.id, page: page.id); await run.wait(0.4)
+    await run.press(control: "Replace"); await run.settle()
+    await run.until("\(name): the month's photos are listed") { !browser.photos.isEmpty }; await run.wait(1.2)
+    run.shot("\(name)-0b-photos")
+    run.expect("\(name): the book lies beside the side bar", stage.rect(of: .page(spread.right!.id))!.maxX < stage.window.width - stage.inset)
+    await run.press(control: "Photos from"); await run.wait(0.5); browser.unfolded = ["book", "dates"]; await run.wait(0.5); run.shot("\(name)-0c-places")
+    if let year = model.years?.min() { browser.choose(.year(year)) }
+    await run.until("\(name): a whole year is listed") { browser.photos.count > (model.offered[7]?.count ?? 0) }; await run.wait(1); run.shot("\(name)-0d-year")
+    browser.onlyNew = true; await run.wait(0.8); run.shot("\(name)-0e-not-in-the-book")
+    if run.window?.isKeyWindow == true { await run.press(control: "Photo, not in the book") } else {
+        print("the click in the side bar was left out: SwiftUI only takes a tap while the app is in front")
+        tools.use(browser.photos.first { model.year.page(of: $0.id) == nil }!)
+    }
+    await run.settle()
+    let new = stage.focused.photo?.photo
+    run.expect("\(name): a click replaces the photo", model.year.page(of: old.id) == nil && new != old.id && model.year.page(page.id)?.placed.contains { $0.id == new } == true && model.year.page(page.id)?.placed.count == page.placed.count)
+    run.shot("\(name)-0f-replaced")
+    await undo(run, "\(name): replacing a photo", to: before)
+    if run.window?.isKeyWindow == true, let from = run.control("Photo, not in the book"), let to = stage.rect(of: .page(spread.right!.id)) {
+        await run.realDrag(from: from.middle, to: CGPoint(x: to.minX + 14, y: to.midY)) { run.shot("\(name)-0g-dragged") }
+        await run.settle()
+        run.expect("\(name): a photo dragged out of the side bar is on the page", model.year.page(spread.right!.id)!.placed.contains { photo in !before.pages.contains { $0.placed.contains { $0.id == photo.id } } })
+        await undo(run, "\(name): the drag from the side bar", to: before)
+    } else { print("the drag from the side bar was left out: SwiftUI only takes it while the app is in front") }
+    browser.onlyNew = false; browser.choose(.chapter(7))
+    run.press("\u{1b}", code: 53); await run.settle()
+    run.expect("\(name): Escape folds the side bar", tools.open == nil && stage.inset == 0 && stage.focused.isClose)
+    await run.wait(0.4); stage.select(nil, page: nil); await run.settle()
 }
 
 @MainActor private func photoAndPage(_ run: CheckRun, _ tools: Tools, _ kind: ViewKind) async {
@@ -64,7 +181,9 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
 
     // Layouts: shown on the page while the pointer is on them, kept with a click.
     stage.select(spot().id, page: page.id); await run.wait(0.4)
-    await run.press(control: "Layouts of This Page"); await run.wait(0.8)
+    run.shot("\(name)-5a-photo")
+    await run.frames("\(name): the side bar unfolds") { await run.press(control: "Layouts"); await run.wait(0.12); run.shot("\(name)-5b-unfolding"); await run.settle() }
+    await run.wait(0.6)
     run.expect("\(name): layouts are there", run.control("Automatic") != nil && run.control("Layout 2") != nil)
     run.shot("\(name)-5-layouts")
     let templates = LayoutTemplate.all(for: page.placed.count), other = templates[2], was = spot().place.rect
@@ -76,18 +195,18 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     await run.press(control: "Layout 3"); await run.settle()
     run.expect("\(name): a click keeps it", model.year.page(page.id)?.template == other.id)
     await run.press(control: "Automatic"); await run.settle()
-    run.expect("\(name): Automatic comes back", model.year.page(page.id)?.template == nil && !model.year.page(page.id)!.needsLayout)
-    await undo(run, "\(name): the layouts", to: before, steps: 2)
+    run.expect("\(name): Automatic brings the same page back", model.year == before)
+    model.undo(); await run.settle(); run.expect("\(name): undo goes back to the layout", model.year.page(page.id)?.template == other.id)
+    await undo(run, "\(name): the layouts", to: before)
 
     // Borders and looks.
-    await run.press(control: "Border"); await run.wait(0.3)
     tools.hover(.border(.wide), true); await run.settle(); run.shot("\(name)-7-border-tried")
     run.expect("\(name): a border is only tried on", model.year == before)
     tools.hover(.border(.wide), false)
     await run.press(control: "No Border"); await run.settle()
     run.expect("\(name): the border is off", model.year.page(page.id)?.border == Page.Border.none && !model.year.page(page.id)!.needsLayout)
     await undo(run, "\(name): the border", to: before)
-    await run.press(control: "Look"); await run.wait(0.3)
+    await run.press(control: "Colours"); await run.wait(0.5)
     tools.hover(.look(.forest), true); await run.settle(); run.shot("\(name)-8-look-page")
     tools.hover(.look(.forest), false)
     tools.scope = .month
@@ -105,12 +224,14 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     tools.scope = .page
 
     // The looks from the top of the window, from far away and close.
-    stage.fly(to: .all); await run.settle()
+    stage.fly(to: .all); await run.settle(); await run.wait(0.4)
+    if kind == .flow { tools.show(nil); await run.settle() }  // its start is the cover, which is close
+    run.expect("\(name): far away there is no side bar", tools.open == nil && stage.inset == 0)
     await run.press(control: "Looks"); await run.settle(); await run.wait(0.4)
-    run.expect("\(name): the looks open for the whole book", stage.focused.isClose && tools.tab == .look && tools.scope == .book && run.control("Forest") != nil)
+    run.expect("\(name): the looks open for the whole book", stage.focused.isClose && tools.open == .colours && tools.scope == .book && run.control("Forest") != nil)
     run.shot("\(name)-9b-looks-from-afar")
     await run.press(control: "Looks"); await run.wait(0.4)
-    run.expect("\(name): and close again", stage.focused.page == nil && run.control("Forest") == nil)
+    run.expect("\(name): and close again", tools.open == nil && run.control("Forest") == nil)
     tools.scope = .page
     stage.fly(to: .spread(spread.id)); await run.settle()
 
@@ -153,7 +274,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     run.expect("\(name): Tab goes from the page to its photo", first.page == spread.left!.id && first.photo == nil && second.photo != nil)
     let corner = stage.rect(of: .page(page.id))!
     run.realClick(CGPoint(x: corner.maxX - 6, y: corner.maxY - 6)); await run.wait(0.4)
-    run.expect("\(name): a click on the paper selects the page", stage.focused.page == page.id && stage.focused.photo == nil && run.control("Look") != nil)
+    run.expect("\(name): a click on the paper selects the page", stage.focused.page == page.id && stage.focused.photo == nil && run.control("Colours") != nil)
     await run.dark(true); run.shot("\(name)-12-page-dark")
     stage.select(spot().id, page: page.id); await run.wait(0.4); run.shot("\(name)-13-photo-dark")
     tools.zoomCrop(to: 2.2); await run.wait(0.4); run.shot("\(name)-14-crop-dark"); run.press("\u{1b}")
@@ -190,18 +311,19 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     stage.fly(to: .spread(spread.id)); await run.settle()
     stage.select(nil, page: plain.id); await run.wait(0.4)
     let clean = model.year
-    await run.press(control: "Add Title"); await run.settle(); run.shot("\(name)-24-new-title")
+    await run.press(control: "Text"); await run.settle(); await run.press(control: "Add Title"); await run.settle(); run.shot("\(name)-24-new-title")
     run.expect("\(name): nothing is in the book before the first letter", model.year == clean && tools.typing == .title(plain.id))
     await type("Über den Pass"); await run.wait(0.1); run.shot("\(name)-25-new-title-typed"); await run.settle()
-    tools.keep(.titleSize(.month)); await run.settle(); run.shot("\(name)-26-large-title")
+    tools.keep(.text(.title(plain.id), .size(44))); await run.settle(); run.shot("\(name)-26-large-title")
     tools.type(.text(plain.id)); await run.settle()
     await type("A long way up, and a longer way down.\nWe were tired and happy."); await run.settle(); run.shot("\(name)-27-text")
-    run.expect("\(name): title and text are in the book", model.year.page(plain.id)?.title == "Über den Pass" && model.year.page(plain.id)?.text.hasSuffix("happy.") == true && model.year.page(plain.id)?.style == .month)
+    run.expect("\(name): title and text are in the book", model.year.page(plain.id)?.title == "Über den Pass" && model.year.page(plain.id)?.text.hasSuffix("happy.") == true && model.year.page(plain.id)?.titleStyle?.size == 44)
     (run.window?.firstResponder as? NSTextView)?.insertText(String(repeating: " And so on, and on, and on, up and down the hills.", count: 110), replacementRange: NSRange(location: NSNotFound, length: 0))
     await run.settle(); run.shot("\(name)-28-too-long")
     run.expect("\(name): a text that does not fit says so", tools.isCut(.text(plain.id)))
     tools.endTyping(); await run.settle()
     await undo(run, "\(name): title, size and text", to: clean, steps: 3)
+    tools.show(nil); await run.settle()
     stage.select(nil, page: nil)
 }
 
@@ -212,12 +334,13 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     tools.hover(.design(.framed), true); await run.settle(); run.shot("\(name)-31-design-tried")
     run.expect("\(name): a design is only tried on", model.year == before)
     tools.hover(.design(.framed), false)
-    tools.tab = .design; await run.wait(0.3)
+    tools.show(.layouts); await run.settle(); await run.wait(0.4); run.shot("\(name)-31b-designs")
     await run.press(control: "Framed"); await run.settle()
-    tools.tab = .photo; await run.wait(0.8); run.shot("\(name)-32-cover-photos")
+    tools.show(.photos); await run.settle(); await run.wait(0.8); run.shot("\(name)-32-cover-photos")
     let photo = model.year.month(7)!.pages[3].placed[0].photo
     tools.keep(.photo(photo)); await run.settle()
     run.expect("\(name): design and photo are in the book", model.year.cover.design == .framed && model.year.cover.front?.photo == photo)
+    tools.show(nil); await run.settle()
     tools.type(.subtitle); await run.settle()
     (run.window?.firstResponder as? NSTextView)?.insertText("Mountains and lakes", replacementRange: NSRange(location: NSNotFound, length: 0)); await run.settle(); run.shot("\(name)-33-subtitle")
     tools.endTyping()
@@ -258,10 +381,13 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
         } else { print("the drag from the tray was left out: SwiftUI only takes it while the app is in front") }
         // Little room beside the page.
         tools.isTrayOpen = false; stage.select(nil, page: page.id); await run.wait(0.8); run.shot("Book-45-page")
-        tools.tab = .look; await run.wait(0.4); run.shot("Book-46-look")
+        await run.frames("Book: the side bar unfolds") { tools.show(.colours); await run.wait(0.12); run.shot("Book-46a-unfolding"); await run.settle() }
+        await run.wait(0.4); run.shot("Book-46-look"); tools.show(nil); await run.settle()
         tools.type(.title(page.id)); await run.settle(); await run.wait(0.5); run.shot("Book-47-title"); tools.endTyping()
         // Hardly any room: Live fills the window.
         stage.show(.live); await run.settle(); stage.select(nil, page: page.id); await run.wait(0.6); run.shot("Live-48-page")
+        await run.frames("Live: the side bar unfolds") { tools.show(.photos); await run.settle() }
+        await run.wait(0.6); run.shot("Live-49-photos"); tools.show(nil); await run.settle()
     } else { run.expect("July has loose photos", false) }
 }
 
@@ -303,7 +429,7 @@ extension CheckRun {
     func control(_ name: String) -> CGRect? { controls { $0 == name }.first }
     /// The swatches and thumbnails on the tool strip keep their colours in `shot`, and the pointer over them its white edge.
     func keepSmallPictures() {
-        smallPictures = { self.controls { $0.hasPrefix("Layout ") || $0.hasPrefix("Photo ") || $0 == "Loose photo" || smallNames.contains($0) }.map { $0.insetBy(dx: $0.height > 40 ? 4 : 0, dy: $0.height > 40 ? 4 : 0) }.filter { $0.height > 34 } }
+        smallPictures = { self.controls { name in ["Photo, ", "Foto, ", "Fotka, "].contains { name.hasPrefix($0) } } + self.controls { $0.hasPrefix("Layout ") || $0.hasPrefix("Rozvržení ") || $0.hasPrefix("Photo ") || $0 == String(localized: "Loose photo") || smallNames.contains($0.replacing(", an extra", with: "")) }.map { $0.insetBy(dx: $0.height > 40 ? 4 : 0, dy: $0.height > 40 ? 4 : 0) }.filter { $0.height > 34 } }
     }
     /// Clicks a control through the window.
     func press(control name: String) async {

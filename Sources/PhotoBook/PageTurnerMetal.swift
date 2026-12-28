@@ -23,9 +23,9 @@ import simd
     private var textures: PageTextures?
     private static let kit = Task.detached(priority: .userInitiated) { try? TurnerKit() }
 
-    /// Where the open book lies in the window: the middle of its spine, a page's side, and the front of the cover when it is closed.
+    /// Where the open book lies in the window: the middle of its spine, how wide and high a page is, and the front of the cover when it is closed.
     /// `picture` is the size to draw the cover for, when it changes its own all the time.
-    struct Shape: Equatable { var middle = CGPoint.zero, side = 0.0, cover = CGRect.zero, picture: CGSize? }
+    struct Shape: Equatable { var middle = CGPoint.zero, side = 0.0, high = 0.0, cover = CGRect.zero, picture: CGSize? }
     private(set) var shape = Shape()
     private var year: YearBook?, spreads: [Spread] = []
     /// Which place the book should lie open at, asked for every frame.
@@ -131,7 +131,7 @@ import simd
         if year == now { return }
         let open = spreads.indices.contains(leaves.place) ? spreads[leaves.place].id : nil, wasBack = !spreads.isEmpty && leaves.place == leaves.last + 1
         let old = spreads.map(\.id)
-        year = now; spreads = now.spreads; yearCount += 1
+        year = now; spreads = now.spreads; yearCount += 1; leaves.tall = now.tall
         if spreads.map(\.id) != old {  // pages came, went or moved: the open ones stay open
             let last = spreads.count - 1
             leaves.jump(to: wasBack ? last + 1 : open.flatMap { id in spreads.firstIndex { $0.id == id } } ?? 0, last: last)
@@ -183,7 +183,7 @@ import simd
         }
         age += dt
         read(stage)
-        shape = shapeOf(stage)
+        let isAside = follow(shapeOf(stage), dt, stage)
         small?.want(stage.year, around: leaves.place)
 
         // Where it should lie open: whoever changes the spread under the eye makes the pages turn.
@@ -225,11 +225,29 @@ import simd
         for i in 0..<96 { let d = wash[i] - colours[i]; colours[i] += d * part; far = max(far, abs(d.x), abs(d.y), abs(d.z)) }
         if far < 0.002 { colours = wash }
 
-        let new = Signature(shape: shape, size: stage.size, scale: scale(stage), isDark: isDark(stage), year: yearCount, arrivals: (small?.arrivals ?? 0) + stage.view.arrivals, grown: grown, leanX: leanX, leanY: leanY, position: leaves.position)
+        let new = Signature(shape: shape, size: stage.window, scale: scale(stage), isDark: isDark(stage), year: yearCount, arrivals: (small?.arrivals ?? 0) + stage.view.arrivals, grown: grown, leanX: leanX, leanY: leanY, position: leaves.position)
         if new != drawn || far >= 0.002 || moves || isLate { drawn = new; show(stage, textures) }
         let waits = rests(dt, stage, isWorkedOn)
-        return moves || others || leans || isLate || far >= 0.002 || grown < 1 && stands == nil || stands != nil && shownFrames < 3 || shown < 1 || isUp && !isBent || waits
+        return moves || others || leans || isAside || isLate || far >= 0.002 || grown < 1 && stands == nil || stands != nil && shownFrames < 3 || shown < 1 || isUp && !isBent || waits
     }
+
+    /// When the side bar opens, the case glides aside with the stage's pages, on the same spring. True while it does.
+    private func follow(_ new: Shape, _ dt: Double, _ stage: Stage) -> Bool {
+        func numbers(_ s: Shape) -> SIMD8<Double> { SIMD8(s.middle.x, s.middle.y, s.side, s.cover.minX, s.cover.minY, s.cover.width, s.cover.height, s.high) }
+        if inset != stage.inset {
+            if grown > 0, shape.side > 0, !stage.reduceMotion { drift = numbers(shape) - numbers(new) }
+            inset = stage.inset
+        }
+        shape = new
+        if drift == .zero { return false }
+        let s = SpringStep(stiffness: StageView.springs[4].0, damping: StageView.springs[4].1, dt: dt), away = drift
+        drift = s.xx * away + s.xv * driftSpeed; driftSpeed = s.vx * away + s.vv * driftSpeed
+        if (0..<8).allSatisfy({ abs(drift[$0]) < 0.1 && abs(driftSpeed[$0]) < 2 }) { drift = .zero; driftSpeed = .zero; return true }
+        shape.middle.x += drift[0]; shape.middle.y += drift[1]; shape.side += drift[2]; shape.high += drift[7]
+        shape.cover = CGRect(x: new.cover.minX + drift[3], y: new.cover.minY + drift[4], width: new.cover.width + drift[5], height: new.cover.height + drift[6])
+        return true
+    }
+    private var inset = 0.0, drift = SIMD8<Double>(), driftSpeed = SIMD8<Double>()
 
     /// Whether everything on the open pages has a picture; until then the turner's small ones look better than gaps.
     private func isReady(_ stage: Stage) -> Bool {
@@ -240,8 +258,8 @@ import simd
 
     private func lean(_ stage: Stage) -> (x: Double, y: Double) {
         let mirrored = leaves.place > 0 ? -1.0 : 1.0
-        guard !stage.reduceMotion, let p = stage.view.pointer, stage.size.width > 0 else { return (0.13, 0.4 * mirrored) }
-        let x = clamp((p.x / stage.size.width - 0.5) * 2, -1, 1), y = clamp((p.y / stage.size.height - 0.5) * 2, -1, 1)
+        guard !stage.reduceMotion, let p = stage.view.pointer, stage.window.width > 0 else { return (0.13, 0.4 * mirrored) }
+        let x = clamp((p.x / stage.window.width - 0.5) * 2, -1, 1), y = clamp((p.y / stage.window.height - 0.5) * 2, -1, 1)
         return (0.12 - y * 0.12, 0.3 * mirrored + x * 0.2)
     }
 
@@ -250,7 +268,7 @@ import simd
         let p = stage.view.pointer
         if p != lastPointer || isWorkedOn || !leaves.isResting || stage.isHeld { lastPointer = p; quietFor = 0; if stage.isQuiet { stage.isQuiet = false } }
         // On the controls it only waits for the next click.
-        let isBusy = isClosed || isWorkedOn || grown < 1 || p.map { $0.y < 60 || $0.y > shape.middle.y + shape.side / 2 + 10 } ?? false
+        let isBusy = isClosed || stage.guide.isOn || isWorkedOn || grown < 1 || p.map { $0.y < 60 || $0.y > shape.middle.y + shape.high / 2 + 10 } ?? false
         if isBusy || stage.isQuiet { return false }
         quietFor += dt
         if quietFor > 2.8 { stage.isQuiet = true }
@@ -266,7 +284,7 @@ import simd
             let beyond = bend.x + leaf.corner.y * bend.y - bend.line
             z = bend.radius * (1 - cos(min(beyond / bend.radius, Double.pi)))
         }
-        let k = (Self.eye - z) / Self.eye / shape.side
+        let k = (eye - z) / eye / shape.side
         return CGPoint(x: (p.x - shape.middle.x) * k * (forward ? 1 : -1), y: (p.y - shape.middle.y) * k)
     }
     func lift(forward: Bool, at y: Double, hand: Leaf.Hand) -> Bool { textures != nil && grown == 1 && leaves.lift(forward: forward, at: y, hand: hand) }
@@ -277,8 +295,8 @@ import simd
 
     // MARK: Drawing
 
-    /// The eye is this many page sides away.
-    private static let eye = 3.6
+    /// The eye is this many page widths away.
+    private var eye: Double { 3.6 * max(shape.high / max(shape.side, 1), 1) }
     private func scale(_ stage: Stage) -> Double { Double(stage.view.window?.backingScaleFactor ?? 2) }
     private func isDark(_ stage: Stage) -> Bool { stage.view.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 
@@ -286,7 +304,7 @@ import simd
     private var isLate = false
     /// Makes the layer as large as the window; false when there is none.
     private func fit(_ stage: Stage) -> Bool {
-        let size = stage.size, scale = scale(stage), pixels = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        let size = stage.window, scale = scale(stage), pixels = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
         guard pixels.width > 0, pixels.height > 0 else { return false }
         metal.bounds = CGRect(origin: .zero, size: size); metal.position = .zero; metal.contentsScale = scale
         if metal.drawableSize != pixels { metal.drawableSize = pixels }
@@ -305,7 +323,7 @@ import simd
     private func show(_ stage: Stage, _ textures: PageTextures) {
         let old = metal.drawableSize
         guard fit(stage) else { return }
-        let size = stage.size, scale = scale(stage), pixels = metal.drawableSize, isResized = old != pixels
+        let size = stage.window, scale = scale(stage), pixels = metal.drawableSize, isResized = old != pixels
         // With a picture of an earlier turn in it, the first new one has to be there before the layer shows.
         var isFirst = !hasCase && drawn == nil && !isEmpty
         #if CHECKS
@@ -365,15 +383,15 @@ import simd
         guard let e = work.makeRenderCommandEncoder(descriptor: pass) else { return }
         defer { e.endEncoding() }
 
-        let S = Float(shape.side), size = stage.size, isDark = isDark(stage)
+        let S = Float(shape.side), H = Float(shape.high), size = stage.window, isDark = isDark(stage)
         let mm = S / Float(PageSize.trim), sheetSize = year?.sheet ?? CoverSheet(pages: 0)
         let board = 2.6 * mm, thick = max(Float(sheetSize.spine) - 5.2, 6) * mm
         let coverSize = SIMD2(Float(sheetSize.trimmedFront.width), Float(sheetSize.trimmedFront.height)) * mm
-        let mirror: Float = flips ? -1 : 1, far = Float(Self.eye) * S
+        let mirror: Float = flips ? -1 : 1, far = Float(eye) * S
 
         var world = TurnerKit.World()
         world.view = SIMD4(Float(size.width / 2), Float(size.height / 2), Float(shape.middle.x - size.width / 2), Float(shape.middle.y - size.height / 2))
-        world.more = SIMD4(far, S, isDark ? 1 : 0, 0)
+        world.more = SIMD4(far, S, isDark ? 1 : 0, H)
         if hasCase, open < 1 {
             let shut = 1 - open, kx = mix(Double(shape.cover.width) / Double(coverSize.x), 1, open), ky = mix(Double(shape.cover.height) / Double(coverSize.y), 1, open)
             // A little further away while the cover stands up, or it would fill the window.
@@ -445,7 +463,7 @@ import simd
             /// The piles spread a little when the book lies open, so that their edges show beside the page, more where there are more pages.
             func fan(_ pile: Float) -> Float { o * (g * pile * 0.24 + S * pile / far) }
             func rim(_ pile: Float) -> (x: Float, y: Float) {
-                (S + (coverSize.x - S) * g + fan(pile) + o * S * board / far, S / 2 + (coverSize.y - S) / 2 * g + o * S / 2 * (pile + board) / far)
+                (S + (coverSize.x - S) * g + fan(pile) + o * S * board / far, H / 2 + (coverSize.y - H) / 2 * g + o * H / 2 * (pile + board) / far)
             }
             let base = rim(here), other = rim(there)
 
@@ -470,8 +488,8 @@ import simd
             }
             // The pages, the board they lie on, the board that opens, and the spine between the two.
             let paper = SIMD4<Float>(0.972, 0.97, 0.965, 1)
-            if here > 0.5 { box(SIMD3(0, -S / 2, -here), SIMD3(S, S / 2, -0.35), 2, colour: paper, spreadX: fan(here), spreadY: o * S / 2 * here / far, sheets: max(here / (0.42 * mm), 1)) }
-            if there > 0.5, open >= 1 { box(SIMD3(0, -S / 2, -there), SIMD3(S, S / 2, -0.35), 2, matrix: scaled(SIMD3(-1, 1, 1)), colour: paper, spreadX: fan(there), spreadY: S / 2 * there / far, sheets: max(there / (0.42 * mm), 1)) }
+            if here > 0.5 { box(SIMD3(0, -H / 2, -here), SIMD3(S, H / 2, -0.35), 2, colour: paper, spreadX: fan(here), spreadY: o * H / 2 * here / far, sheets: max(here / (0.42 * mm), 1)) }
+            if there > 0.5, open >= 1 { box(SIMD3(0, -H / 2, -there), SIMD3(S, H / 2, -0.35), 2, matrix: scaled(SIMD3(-1, 1, 1)), colour: paper, spreadX: fan(there), spreadY: H / 2 * there / far, sheets: max(there / (0.42 * mm), 1)) }
             let trimmed = Float(sheetSize.trimmed.width), backPart = Float(sheetSize.trimmedBack.width) / trimmed, spinePart = Float(sheetSize.spine) / trimmed
             box(SIMD3(0, -base.y, -here - board), SIMD3(base.x, base.y, -here), 0, colour: cloth, picture: flips ? SIMD4(backPart + spinePart, 1, 0, 0) : SIMD4(backPart, 0, 0, 0), sheet)
             let turn = moved(SIMD3(0, 0, -there * o)) * turned(y: -Float(angle))
@@ -489,11 +507,11 @@ import simd
 
     private func texture(_ place: Int, _ side: PageSpot.Side, isSmall: Bool, _ stage: Stage, _ textures: PageTextures, _ work: MTLCommandBuffer) -> MTLTexture? {
         guard spreads.indices.contains(place), let page = side == .left ? spreads[place].left : spreads[place].right, let month = spreads[place].month else { return textures.blank }
-        let picture = small?.picture(page.id), scale = scale(stage), pixels = Int((shape.side * scale).rounded())
+        let picture = small?.picture(page.id), scale = scale(stage), pixels = Int((shape.side * scale).rounded()), high = Int((shape.high * scale).rounded())
         if isSmall, let picture { return textures.wrap(picture) }
-        let full = textures.full(page.id, .page(page), width: pixels, height: pixels, scale: scale, stage: stage, work) {
+        let full = textures.full(page.id, .page(page), width: pixels, height: high, scale: scale, stage: stage, work) {
             var names = PhotoNames()
-            return page.spots(at: CGRect(x: 0, y: 0, width: shape.side, height: shape.side), side: side, month: month, spread: spreads[place].id, names: &names)
+            return page.spots(at: CGRect(x: 0, y: 0, width: shape.side, height: shape.high), side: side, month: month, spread: spreads[place].id, names: &names)
         }
         return full ?? picture.flatMap(textures.wrap) ?? textures.blank
     }

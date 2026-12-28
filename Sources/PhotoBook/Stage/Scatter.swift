@@ -26,7 +26,7 @@ import BookCore
         Tile(picture: .hills(1), aspect: 1.5, x: 0.43, y: 0.41, long: 0.52, turn: -0.03),
     ]
     /// How much of the left the words take.
-    static let words = 500.0
+    nonisolated static var words: Double { 500 * Reading.saved }
 
     /// Where the tiles lie in a window. What a narrow one has no room for runs off its right edge.
     nonisolated static func places(in size: CGSize) -> [Place] {

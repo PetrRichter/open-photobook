@@ -52,7 +52,7 @@ public struct OwnBook: Codable, Hashable, Identifiable, Sendable {
             if groups.count > 14, unit != .year { continue }
             func names(withYear: Bool) -> [String] {
                 groups.map { group in
-                    let name = switch unit { case .month: format(group.first, "MMMM"); case .year: format(group.first, "y"); default: days(group.first, group.last) }
+                    let name = switch unit { case .month: monthNames[calendar.component(.month, from: group.first) - 1]; case .year: format(group.first, "y"); default: days(group.first, group.last) }
                     return withYear && unit != .year ? "\(name) \(format(group.first, "y"))" : name
                 }
             }
@@ -71,7 +71,7 @@ extension YearBook {
     /// The same as a file's name.
     public var fileName: String {
         let name = title.replacing(#/[\/:]/#, with: "-").trimmingCharacters(in: CharacterSet(charactersIn: ". "))
-        return name.isEmpty ? "Book" : String(name.prefix(100))
+        return name.isEmpty ? String(localized: "Book") : String(name.prefix(100))
     }
     /// The months, or a book's chapters.
     public var numbers: ClosedRange<Int> { Self.numbers(of: own) }
@@ -82,7 +82,7 @@ extension YearBook {
     }
     /// For where there is little room: "Jul", "3–9 Jul".
     public func shortName(_ number: Int) -> String {
-        name(number).split(separator: " ").map { monthNames.contains(String($0)) ? String($0.prefix(3)) : String($0) }.joined(separator: " ")
+        name(number).split(separator: " ").map { shortMonth(String($0)) }.joined(separator: " ")
     }
 
     /// The cover's title and spine go along as long as they are the name.

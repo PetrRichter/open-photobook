@@ -27,7 +27,7 @@ import IOSurface
                 let surface = Self.draw(text, scale: pow(2, Double(step) / 2))
                 DispatchQueue.main.async { MainActor.assumeIsolated {
                     self.running.remove(key)
-                    if let surface { self.kept[text, default: [:]][step] = (surface, self.clock) }
+                    if let surface { self.kept[text, default: [:]][step] = (surface, self.clock); self.makeRoom(surface.allocationSize) }
                     if self.kept.count > 400 { self.kept = self.kept.filter { $0.value.values.contains { $0.used > self.clock - 2000 } } }
                     if self.kept[text]?.count ?? 0 > 4 { self.kept[text]!.min { $0.value.used < $1.value.used }.map { self.kept[text]![$0.key] = nil } }
                     self.arrived()
@@ -37,10 +37,37 @@ import IOSurface
         return kept[text]?.min { abs($0.key - step) < abs($1.key - step) }?.value.surface
     }
 
+    /// Typing, or a hand that changes a note, leaves a picture behind with every letter and every frame.
+    private var bytes = 0
+    private func makeRoom(_ new: Int) {
+        bytes += new
+        guard bytes > 300_000_000 else { return }
+        bytes = kept.values.reduce(0) { $0 + $1.values.reduce(0) { $0 + $1.surface.allocationSize } }
+        for old in kept.sorted(by: { ($0.value.values.map(\.used).max() ?? 0) < ($1.value.values.map(\.used).max() ?? 0) }) where bytes > 200_000_000 {
+            bytes -= old.value.values.reduce(0) { $0 + $1.surface.allocationSize }
+            kept[old.key] = nil
+        }
+    }
+    func isDrawing(_ text: Text) -> Bool { running.contains { $0.text == text } }
+
+    /// Title, text and captions of a page in one picture; each note has its own.
+    static func texts(of page: PageSpot) -> (text: Text, area: Slot)? {
+        let texts = page.words.filter { if case .note = $0 { false } else { true } }
+        return area(of: texts).map { (.words(texts, paper: page.paper, ink: page.ink, area: $0), $0) }
+    }
+    /// The same picture wherever the note lies: it counts from the note's middle.
+    static func text(of note: Note.Drawn) -> (text: Text, area: Slot) {
+        func exact(_ mm: Double) -> Double { (mm * 1000).rounded() / 1000 }
+        var still = note
+        still.slot = Slot(x: exact(-note.slot.width / 2), y: exact(-note.slot.height / 2), width: exact(note.slot.width), height: exact(note.slot.height))
+        still.tip = note.tip.map { Note.Point(x: exact($0.x - note.middle.x), y: exact($0.y - note.middle.y)) }
+        return (.words([.note(still)], paper: Look.white.paper, ink: Look.white.ink, area: still.reach), still.reach)
+    }
+
     /// The part of the page that words need, with room for letters that lean out of their box.
     static func area(of words: [Cover.Item]) -> Slot? {
         let slots = words.compactMap { item -> Slot? in
-            switch item { case .paper(let slot): slot; case .text(_, _, _, let slot, _): slot; case .photo: nil }
+            switch item { case .paper(let slot): slot; case .text(_, _, _, let slot, _): slot; case .note(let note): note.reach; case .photo: nil }
         }
         guard let x = slots.map(\.x).min(), let y = slots.map(\.y).min(), let right = slots.map({ $0.x + $0.width }).max(), let bottom = slots.map({ $0.y + $0.height }).max() else { return nil }
         return Slot(x: x - 2, y: y - 2, width: right - x + 4, height: bottom - y + 4)
@@ -103,30 +130,32 @@ import IOSurface
             case .paper(let slot):
                 context.setFillColor(.ink(paper)); context.fill(box(slot))
             case .text(let string, let font, let size, let slot, let turned): PageText.draw(string, font: font, size: size, ink: ink, in: box(slot), turned: turned, context)
+            case .note(let note): note.draw(origin: origin, height: height, context)
             case .photo: break
             }
         }
     }
 
-    /// A whole page as one picture, the same as on the stage and in the PDF: for page turners and small previews.
+    /// A whole page as one picture, the same as on the stage and in the PDF: for page turners and small previews. `pixels` is its width.
     nonisolated static func picture(of page: Page, pixels: Int, from library: PhotoLibrary) async -> IOSurface? {
-        let k = Double(pixels) / PageSize.trim
-        var photos: [(CGImage, Placed)] = []
-        for placed in page.placed where placed.slot != .none {
+        let k = Double(pixels) / PageSize.trim, high = Int((page.tall * k).rounded())
+        var photos: [(CGImage, Placed, Double)] = []
+        for (i, placed) in page.placed.enumerated() where placed.slot != .none {
             let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.focus)
-            if let image = try? await library.image(placed.id, pixels: Int(max(whole.width, whole.height) * k)) { photos.append((image, placed)) }
+            if let image = try? await library.image(placed.id, pixels: Int(max(whole.width, whole.height) * k)) { photos.append((image, placed, page.edge(of: i))) }
         }
-        return drawnSurface(pixels, pixels, opaque: true) { context in
-            context.setFillColor(.ink(page.appearance.paper)); context.fill(CGRect(x: 0, y: 0, width: pixels, height: pixels))
+        return drawnSurface(pixels, high, opaque: true) { context in
+            context.setFillColor(.ink(page.appearance.paper)); context.fill(CGRect(x: 0, y: 0, width: pixels, height: high))
             context.interpolationQuality = .high
-            func box(_ s: Slot) -> CGRect { CGRect(x: s.x * k, y: (PageSize.trim - s.y - s.height) * k, width: s.width * k, height: s.height * k) }
-            for (image, placed) in photos {
+            func box(_ s: Slot) -> CGRect { CGRect(x: s.x * k, y: (page.tall - s.y - s.height) * k, width: s.width * k, height: s.height * k) }
+            for (image, placed, edge) in photos {
+                if edge > 0 { context.fill(box(placed.slot.grown(edge))) }
                 context.saveGState(); context.clip(to: box(placed.slot))
                 context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.focus)))
                 context.restoreGState()
             }
             context.scaleBy(x: k * PageText.mmPerPoint, y: k * PageText.mmPerPoint)
-            draw(page.words, paper: page.appearance.paper, ink: page.appearance.ink, origin: Slot(x: 0, y: 0, width: PageSize.trim, height: PageSize.trim), height: PageSize.trim, context)
+            draw(page.words, paper: page.appearance.paper, ink: page.appearance.ink, origin: page.trimmed, height: page.tall, context)
         }
     }
 

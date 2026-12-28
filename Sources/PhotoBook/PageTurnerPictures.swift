@@ -5,6 +5,7 @@ import Metal
 
 /// Small pictures of all pages and one of the whole cover: for the strip, for leaves that fly by, and for the background's colours.
 @MainActor final class SmallPages {
+    /// As wide as a page is drawn.
     static let pixels = 384
     private let library: PhotoLibrary
     private var kept: [UUID: (page: Page, picture: IOSurface)] = [:]
@@ -78,6 +79,7 @@ import Metal
                     context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.focus)))
                     context.restoreGState()
                 case .text(let string, let font, let points, let slot, let turned): PageText.draw(string, font: font, size: points, ink: cover.look.ink, in: box(slot), turned: turned, context)
+                case .note: break
                 }
             }
         }
@@ -144,9 +146,12 @@ import Metal
             pictures.append(best)
         }
         let page = entry.page, k = page.place.rect.width / page.width
-        let area = PagePainter.area(of: page.words)
-        let words = area.flatMap { stage.view.painter.picture(of: .words(page.words, paper: page.paper, ink: page.ink, area: $0), scale: k * scale) }
-        let made = pictures.map { ObjectIdentifier($0.surface) } + (words.map { [ObjectIdentifier($0)] } ?? [])
+        // The words, then every note where it lies.
+        var words: [(IOSurface, CGRect)] = []
+        for (text, at) in [PagePainter.texts(of: page)].compactMap({ $0 }).map({ ($0.text, $0.area) }) + page.notes.map({ note in let new = PagePainter.text(of: note); return (new.text, Slot(x: note.middle.x + new.area.x, y: note.middle.y + new.area.y, width: new.area.width, height: new.area.height)) }) {
+            if let picture = stage.view.painter.picture(of: text, scale: k * scale) { words.append((picture, CGRect(x: at.x * k, y: at.y * k, width: at.width * k, height: at.height * k))) }
+        }
+        let made = pictures.map { ObjectIdentifier($0.surface) } + words.map { ObjectIdentifier($0.0) }
         if let texture = entry.texture, made == entry.made { return texture }
 
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: true)
@@ -168,9 +173,17 @@ import Metal
         }
         for (spot, picture) in zip(entry.photos, pictures) {
             let r = spot.place.rect
+            if let edge = spot.edge {
+                let o = r.insetBy(dx: -edge.width, dy: -edge.width)
+                var p = TurnerKit.Picture(rect: SIMD4(Float(o.minX * scale), Float(o.minY * scale), Float(o.maxX * scale), Float(o.maxY * scale)), part: .zero, size: SIMD4(Float(width), Float(height), 0, 0))
+                p.colour = paper
+                draw.setVertexBytes(&p, length: MemoryLayout<TurnerKit.Picture>.stride, index: 1); draw.setFragmentBytes(&p, length: MemoryLayout<TurnerKit.Picture>.stride, index: 1)
+                draw.setFragmentTexture(blank, index: 0)
+                draw.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            }
             if r.width > 0, r.height > 0 { put(picture.surface, r, Crop(x: spot.crop.x, y: spot.crop.y, zoom: max(spot.crop.zoom, 1)).part(of: spot.photo.aspect, in: r.size), isPhoto: true) }
         }
-        if let words, let area { put(words, CGRect(x: area.x * k, y: area.y * k, width: area.width * k, height: area.height * k), CGRect(x: 0, y: 0, width: 1, height: 1), isPhoto: false) }
+        for (picture, rect) in words { put(picture, rect, CGRect(x: 0, y: 0, width: 1, height: 1), isPhoto: false) }
         draw.endEncoding()
         if let blit = work.makeBlitCommandEncoder() { blit.generateMipmaps(for: texture); blit.endEncoding() }
         return texture

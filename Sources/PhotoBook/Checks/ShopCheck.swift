@@ -1,0 +1,64 @@
+#if CHECKS
+import AppKit
+import BookCore
+
+/// Stands in for the App Store: sells at once, to nobody.
+@MainActor final class PretendCashier: Cashier {
+    private var owned = false
+    func price() async throws -> String { "€14.99" }
+    func buy() async throws -> Purchase { owned = true; return .bought }
+    func restore() async throws {}
+    func owns() async -> Bool { owned }
+    func watch(_ changed: @escaping @MainActor () async -> Void) {}
+}
+
+/// Run with ./check.sh Shop: the offer as someone meets it in the App Store version, with a look and with a second book, and what goes on after it.
+@MainActor func shopCheck(_ run: CheckRun) async {
+    let model = run.model, stage = run.stage, shop = stage.shop, shelf = stage.shelf
+    // The looks' small squares, at the page and in the offer.
+    NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+    run.keepSmallPictures()
+    let besideThePage = run.smallPictures
+    run.smallPictures = {
+        let middle = CGPoint(x: stage.window.width / 2, y: stage.window.height / 2)
+        return shop.isOpen ? [CGRect(x: middle.x - 110, y: middle.y - 194, width: 220, height: 78), CGRect(x: middle.x - 60, y: middle.y + 94, width: 120, height: 42)] : besideThePage()
+    }
+    await run.settle()
+    await run.until("the price is known") { shop.price != nil }
+    model.fill(7)
+    await run.until("July is filled", within: 30) { model.fills.isEmpty }; await run.settle()
+    guard let tools = stage.tools as? Tools, let spread = model.year.spreads.first(where: { $0.month == 7 }), let page = spread.left?.id ?? spread.right?.id else { return run.expect("July has pages", false) }
+    stage.fly(to: .spread(spread.id)); await run.settle()
+    stage.select(nil, page: page); tools.show(.colours); await run.settle(); await run.wait(0.4)
+    run.shot("01-locks"); await run.dark(true); run.shot("01-locks-dark"); await run.dark(false)
+    tools.hover(.look(.forest), true); await run.settle(); run.shot("02-tried-on")
+    tools.keep(.look(.forest)); await run.wait(0.5)
+    run.expect("the look is offered, not taken", shop.isOpen && model.year.page(page)?.appearance == .white)
+    run.shot("03-offer"); await run.dark(true); run.shot("03-offer-dark"); await run.dark(false)
+    await shop.restore(); await run.wait(0.4); run.shot("04-nothing-to-restore")
+    run.press("\u{1b}", code: 53); await run.wait(0.4)
+    run.expect("Escape closes the offer", !shop.isOpen)
+
+    tools.keep(.look(.forest)); await run.wait(0.4)
+    // Beside the panel: the page under it must not take the click.
+    run.realClick(CGPoint(x: 200, y: 450)); await run.wait(0.4)
+    run.expect("a click beside it only closes the offer", !shop.isOpen && stage.focused.page == page)
+
+    if let photo = model.year.page(page)?.placed.first {
+        tools.show(.text); tools.choose(.captions); await run.wait(0.4); run.shot("04b-captions")
+        tools.type(.caption(page, photo.id)); await run.wait(0.4)
+        run.expect("words under a photo are offered, not taken", shop.isOpen && tools.typing == nil)
+        run.press("\u{1b}", code: 53); await run.wait(0.4); tools.show(nil); await run.settle()
+    }
+
+    shelf.open(); await run.wait(0.4)
+    run.expect("the first book is free", shelf.isOpen && !shop.isOpen)
+    shelf.kind = .dates; shelf.from = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 1))!; shelf.to = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 24))!
+    await run.until("the photos are counted") { shelf.canMake }
+    shelf.make(); await run.until("the book is open") { model.year.own != nil && model.canChange }; await run.settle()
+    shelf.open(); await run.wait(0.4)
+    run.expect("the second book is offered", !shelf.isOpen && shop.isOpen); run.shot("05-second-book")
+    await shop.buy(); await run.wait(0.5)
+    run.expect("after the purchase the new book goes on by itself", shelf.isOpen && !shop.isOpen && !shop.isSelling); run.shot("06-bought")
+}
+#endif

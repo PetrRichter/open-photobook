@@ -102,6 +102,24 @@ struct LeavesTests {
         #expect(abs(book.leaves[0].reach(CGPoint(x: 0.6, y: 0.3)).x - 0.6) < 1e-9)
     }
 
+    /// Held at any place, paper of any shape neither stretches nor tears off at the spine.
+    @Test(arguments: [0.67, 1, 1.34]) func leavesBendInTheirOwnShape(tall: Double) {
+        for y in [-0.5, 0.1, 0.5] {
+            var book = Leaves(place: 5, last: 20, tall: tall)
+            let isLifted = book.lift(forward: true, at: y, hand: .holding)
+            #expect(isLifted && abs(book.leaves[0].corner.y) <= tall / 2 && (abs(y) < 0.2 || abs(book.leaves[0].corner.y) == tall / 2), "the hand has the corner")
+            for part in stride(from: 0.02, through: 0.98, by: 0.04) {
+                book.move(to: part); for _ in 0..<200 { _ = book.step(1 / 60) }
+                guard let bend = book.leaves[0].bend else { continue }
+                #expect([-tall / 2, tall / 2].allSatisfy { bend.y * $0 <= bend.line + 1e-6 }, "\(y) \(part)")
+            }
+            book.letGo(turned: true); for _ in 0..<200 { _ = book.step(1 / 60) }
+            #expect(book.place == 6 && book.leaves.isEmpty)
+            book.go(to: 9); _ = book.step(0.2)
+            #expect(book.leaves.allSatisfy { $0.corner.y == tall / 2 })
+        }
+    }
+
     @Test func landingDoesNotDependOnTheFrameRate() {
         func after(_ dt: Double) -> CGPoint {
             var book = Leaves(place: 5, last: 20)
@@ -141,9 +159,21 @@ struct StripTests {
         return year
     }
 
+    @Test func otherShapesFitAnyWindowToo() throws {
+        for product in shapes.dropFirst() {
+            var year = YearBook(cover: Cover(year: 2025)); year.choose(product)
+            for size in [CGSize(width: 1000, height: 640), CGSize(width: 1440, height: 900), CGSize(width: 2560, height: 1300)] {
+                let shape = BookPlacement.shape(size, year, pages: 60)
+                let open = CGRect(x: shape.middle.x - shape.side, y: shape.middle.y - shape.high / 2, width: 2 * shape.side, height: shape.high)
+                #expect(CGRect(x: 40, y: 56, width: size.width - 80, height: size.height - 56 - 132).contains(open), "\(size) \(open)")
+                #expect(shape.high == shape.high.rounded() && abs(shape.high - shape.side * year.tall) < 0.1 && abs(open.minY - open.minY.rounded()) < 1e-9 && open.contains(shape.cover.insetBy(dx: 1, dy: 1)))
+            }
+        }
+    }
+
     @Test func theBookFitsAnyWindowAndMeetsThePixels() {
         for size in [CGSize(width: 820, height: 560), CGSize(width: 1000, height: 640), CGSize(width: 1440, height: 900), CGSize(width: 2560, height: 1300), CGSize(width: 1441, height: 811)] {
-            let shape = BookPlacement.shape(size, pages: 60)
+            let shape = BookPlacement.shape(size, YearBook(cover: Cover(year: 2025)), pages: 60)
             let open = CGRect(x: shape.middle.x - shape.side, y: shape.middle.y - shape.side / 2, width: 2 * shape.side, height: shape.side)
             #expect(CGRect(x: 40, y: 56, width: size.width - 80, height: size.height - 56 - 132).contains(open), "\(size) \(open)")
             #expect(CGRect(origin: .zero, size: size).contains(shape.cover))
@@ -153,7 +183,7 @@ struct StripTests {
 
     @Test func onlyTheOpenSpreadShowsAndItsNeighboursWait() async throws {
         let year = try await year(), all = year.spreads, view = BookPlacement(), size = CGSize(width: 1440, height: 900)
-        let shape = BookPlacement.shape(size, pages: year.pages.count)
+        let shape = BookPlacement.shape(size, year, pages: year.pages.count)
         for (i, spread) in all.enumerated() {
             let scene = view.scene(year, loose: [:], camera: Camera(), size: size, focus: Focused(spread: spread.id))
             let shown = scene.pages.filter { $0.place.opacity > 0.05 }

@@ -4,10 +4,17 @@
 
 ## What it does
 
-- **Any book:** a trip, a few albums, a span of days, or a whole year with its months as chapters.
+- **Any book:** a trip, a few albums, a span of days, or a whole year with its months as chapters; square, landscape or portrait.
 - **It makes the first version.** Near-identical shots are found and the best one stays, the rest are grouped by trip and date and laid out on pages. Whatever is left out waits beside the book, nothing is lost.
+- **Any photo, any layout.** Click a photo and take another one from all your albums, try dozens of layouts with your own photos in them, choose font, size and
+  colour of every text, and write under your photos.
+- **Notes anywhere:** plain words, a paper note or a speech bubble, on the page or right on a photo.
+- **Words when you ask for them.** "Suggest" offers titles and captions from the place, the date and what is in your photos, "Add Place" writes the town.
+  Both work on your Mac alone: the app brings its own list of towns, and Apple's model in macOS finds the words, if it is switched on. Nothing is written without your click.
 - **You change everything by dragging.** Swap photos, move them to another page, carry whole double pages, crop, try a layout or a cover before you choose it.
 - **Four views of the same book:** *Canvas* shows every page at once, *Flow* scrolls from a wall of photos into finished pages, *Live* puts your library beside the open book, and *Book* lets you leaf through it.
+- **It shows you around.** A guide leads through your own first book and can be called again from the Help menu. There are words under the symbols, larger text and buttons if you want them, and the keys you know from Apple Photos.
+- **English, German and Czech,** whichever your Mac speaks.
 - **Checked before printing:** photos too small for their place, text that does not fit, empty pages, wrong page counts.
 - **PDF files for printers** such as Saal Digital and CEWE. You upload and order there yourself.
 
@@ -27,30 +34,34 @@ This makes `Open Photobook.app` in the same folder. Open it and allow access to 
 
 ## Printing
 
-Choose the printer in the print check, at the top right.
+Choose the shape of the pages and the printer in the print check, at the top right. A new book has its shape from the start; changing
+it later lays the pages out anew.
 
 | Printer | Books | What to know |
 |---|---|---|
-| Saal Digital | 28 x 28 cm, 19 x 19 cm | The app knows all sizes. |
-| CEWE | 30 x 30 cm, 21 x 21 cm | CEWE does not publish its exact sizes. The app asks for five numbers from CEWE's own template, which opens in Adobe InDesign. |
+| Saal Digital | 28 x 28 cm, 19 x 19 cm, landscape 28 x 19 cm, portrait 21 x 28 cm | The app knows all sizes. |
+| CEWE | 30 x 30 cm, 21 x 21 cm, landscape 28 x 21 cm, portrait 21 x 28 cm | CEWE does not publish its exact sizes. The app asks for five numbers (six when the pages are not square) from CEWE's own template, which opens in Adobe InDesign. |
 
 No book has been printed from this app yet. Look at the printer's own preview before you order, and please report how it went.
 
-## Working on it
+## Make it yours
+
+You do not need to program. Open this folder with a coding agent such as Claude Code or Codex and say what you want. It finds
+[AGENTS.md](AGENTS.md), which explains how the app is built and what to leave alone, and four recipes:
+
+- **"Show me that it works"** lets the app play by itself with a folder of your photos, without touching your library or your books.
+- **"Add a dark blue page colour"**, another font or a layout with one big photo.
+- **"I want to print at ..."** another printer or in another size, from the printer's own published numbers.
+- **"Translate it into French"**, or improve the German and Czech.
+
+By hand: `./test.sh` runs all tests, `./show.command` plays the best moments, and `./check.sh <name>` tries the real window without a person.
+The last two need a folder of your photos, as `<year>/<number>-<Month>/<Album>/<photo>.jpeg`, about 40 a month:
 
 ```bash
-./test.sh
+PB_DEMO=~/my-year ./show.command
 ```
 
-runs all tests. `./check.sh <name>` opens the real window with sample photos and tries it out without a person. For that you need
-sample photos of your own, as folders `<year>/<number>-<Month>/<Album>/<photo>.jpeg`:
-
-```bash
-PB_DEMO=~/sample-year ./check.sh Flow
-```
-
-Some checks expect full months, about 40 photos and more. How the app is built and what to watch out for is in [CLAUDE.md](CLAUDE.md),
-written for people and for coding agents alike. What was found out about printers is in [docs/research.md](docs/research.md).
+What was found out about printers is in [docs/research.md](docs/research.md). Changes that others could use are welcome here.
 
 ## Licence
 
@@ -60,6 +71,10 @@ built on it. The exact words are in [LICENSE](LICENSE): Apache License 2.0 with 
 
 The project belongs to its owner, [PetrRichter](https://github.com/PetrRichter), who may also sell it or hand it on. If you send in a change, you
 keep your rights to it and allow the owner, and whoever owns the project later, to use it in any way, also in a paid version.
+
+## Place names
+
+By [GeoNames](https://www.geonames.org) (places with more than 500 people), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), made smaller for the app by `Places/make-places.sh`.
 
 ## Not connected with
 

@@ -32,7 +32,10 @@ protocol PhotoLibrary: AnyObject, Sendable {
     func image(_ id: String, pixels: Int) async throws -> CGImage
     /// Whatever is on this Mac right now, often smaller than asked for; nil when there is nothing.
     func quick(_ id: String, pixels: Int) async -> CGImage?
+    /// Where it was taken, if that is known.
+    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)?
 }
+extension PhotoLibrary { func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil } }
 
 final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
     /// Looking a photo up by its id is slow, so every photo that was listed once is remembered.
@@ -55,7 +58,7 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
             var list: [Album] = []
             found.enumerateObjects { item, _, _ in
                 let folder = item as? PHCollectionList
-                list.append(Album(id: item.localIdentifier, name: item.localizedTitle ?? "Untitled",
+                list.append(Album(id: item.localIdentifier, name: item.localizedTitle ?? String(localized: "Untitled"),
                                   children: folder.map { walk(PHCollection.fetchCollections(in: $0, options: nil)) }))
             }
             return list
@@ -113,14 +116,15 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
     }
 
     func image(_ id: String, pixels: Int) async throws -> CGImage {
-        guard let asset = asset(id) else { throw LibraryError(errorDescription: "A photo is no longer in Apple Photos.") }
+        guard let asset = asset(id) else { throw LibraryError(errorDescription: String(localized: "A photo is no longer in Apple Photos.")) }
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat  // exactly one answer
         options.resizeMode = pixels > 1600 ? .exact : .fast
         options.isNetworkAccessAllowed = true
         let (image, reason) = await request(asset, pixels, options)
         if let image { return image }
-        throw LibraryError(errorDescription: "A photo from \(asset.creationDate?.formatted() ?? "an unknown date") could not be loaded: \(reason ?? "it may still be in iCloud")")
+        let why = reason ?? String(localized: "it may still be in iCloud")
+        throw LibraryError(errorDescription: asset.creationDate.map { String(localized: "A photo from \($0.formatted()) could not be loaded: \(why)") } ?? String(localized: "A photo without a date could not be loaded: \(why)"))
     }
 
     func quick(_ id: String, pixels: Int) async -> CGImage? {
@@ -132,6 +136,8 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
         return await request(asset, pixels, options).0
     }
 
+    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { asset(id)?.location.map { ($0.coordinate.latitude, $0.coordinate.longitude) } }
+
     private func request(_ asset: PHAsset, _ pixels: Int, _ options: PHImageRequestOptions) async -> (CGImage?, String?) {
         let running = Running()
         return await withTaskCancellationHandler {
@@ -140,7 +146,7 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
                     guard running.finish() else { return }
                     done.resume(returning: (image?.cgImage(forProposedRect: nil, context: nil, hints: nil), (info?[PHImageErrorKey] as? Error)?.localizedDescription))
                 }
-                running.start(number) { if running.finish() { done.resume(returning: (nil, "it was cancelled")) } }
+                running.start(number) { if running.finish() { done.resume(returning: (nil, String(localized: "it was cancelled"))) } }
             }
         } onCancel: { running.cancel() }
     }
@@ -172,7 +178,7 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
 
     private func list(_ url: URL) -> [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: url.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)) ?? [])
-            .filter { !$0.lastPathComponent.hasPrefix(".") }.sorted { $0.path < $1.path }
+            .filter { !$0.lastPathComponent.hasPrefix(".") }.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }
 
     func albums() async -> [Album] {
@@ -220,6 +226,13 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
     }
 
     func quick(_ id: String, pixels: Int) async -> CGImage? { try? await image(id, pixels: pixels) }
+
+    /// Invented, never the ones in the files: ten days each in one of these towns.
+    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? {
+        guard let source = CGImageSourceCreateWithURL(URL(filePath: String(id.prefix { $0 != "#" })) as CFURL, nil), let p = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let taken = (p[kCGImagePropertyExifDictionary] as? [CFString: Any])?[kCGImagePropertyExifDateTimeOriginal] as? String, let day = Int(taken.dropFirst(8).prefix(2)) else { return nil }
+        return [(46.0200, 7.7486), (42.6407, 18.1077), (50.0880, 14.4207), (55.6761, 12.5683)][day / 10]
+    }
 
     /// Apple Photos has small pictures ready. Here all months hold the same photos, so each one only needs to be read once.
     private let small = NSCache<NSString, CGImage>()

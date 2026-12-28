@@ -1,14 +1,14 @@
 #!/bin/bash
 # Builds "Open Photobook.app" next to this script. With "check" it builds the self-check instead, into .build: optimised like the
 # real app, but it only starts with demo photos and never sees real books. "store" builds the App Store version, also into .build: it runs in
-# Apple's sandbox under an id of its own, so its books lie in a place of their own. SANDBOX=1 puts the self-check into the same sandbox.
+# Apple's sandbox under an id of its own, so its books lie in a place of their own, and it sells the extras (Shell/Shop.swift). SANDBOX=1 puts the self-check into the same sandbox.
 set -e
 cd "$(dirname "$0")"
 if [ "$1" = check ]; then
   BUILD=(-c release --scratch-path .build/check -Xswiftc -DCHECKS); APP=".build/Open Photobook Check.app"; ID=local.photobook.check
   [ -z "$SANDBOX" ] || ID=$ID.sandbox
 elif [ "$1" = store ]; then
-  BUILD=(-c release); APP=".build/store/Open Photobook.app"; ID=com.open-photobook.app
+  BUILD=(-c release --scratch-path .build/store/build -Xswiftc -DSTORE); APP=".build/store/Open Photobook.app"; ID=com.open-photobook.app
 else
   BUILD=(-c release); APP="Open Photobook.app"; ID=local.photobook.app # the old id: macOS ties the Photos permission to it
 fi
@@ -18,7 +18,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $ID" "$APP/Contents/Info.plist"
 cp "$(swift build "${BUILD[@]}" --show-bin-path)/PhotoBook" "$APP/Contents/MacOS/"
-cp Brand/AppIcon.icns "$APP/Contents/Resources/"
+cp -R Brand/AppIcon.icns Places/places.bin Languages/*.lproj "$APP/Contents/Resources/"
 RIGHTS=()
 if [ "$1" = store ] || { [ "$1" = check ] && [ -n "$SANDBOX" ]; }; then
   cp Store.entitlements .build/rights.plist; RIGHTS=(--entitlements .build/rights.plist)

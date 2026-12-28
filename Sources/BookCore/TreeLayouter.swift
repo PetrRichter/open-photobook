@@ -16,7 +16,7 @@ public struct TreeLayouter: PageLayouter {
         for gap in [1, 0.5, 0.25, 0.1, 0].map({ $0 * PageSize.gap }) {
             if let slots = best(aspects, width, height, gap) { return slots }
         }
-        throw LayoutError("There is no room for the photos on this page.")
+        throw LayoutError(String(localized: "There is no room for the photos on this page."))
     }
 
     /// The first photo opens the page and may be a little larger.

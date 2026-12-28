@@ -10,7 +10,7 @@ final class LivePlacement: Placement {
     /// What the controls show.
     @MainActor @Observable final class Shown {
         var source = Source.year
-        var sourceName = "This Year"
+        var sourceName = ""
         var isLoading = false
         var isOnlyLoose = false
         /// The controls on the stage wait until the book has arrived from another view.
@@ -53,7 +53,7 @@ final class LivePlacement: Placement {
     private func book(_ year: YearBook, _ loose: [Int: [Photo]]) -> Book {
         if let book, book.year == year, book.loose == loose { return book }
         var new = Book(year: year, loose: loose, spreads: year.spreads), names = PhotoNames()
-        let unit = CGRect(x: 0, y: 0, width: 1, height: 1), byMonth = Dictionary(grouping: new.spreads, by: { $0.month ?? 0 })
+        let unit = CGRect(x: 0, y: 0, width: 1, height: year.tall), byMonth = Dictionary(grouping: new.spreads, by: { $0.month ?? 0 })
         let cover = year.coverSpots(at: unit)
         new.leaves.append((cover.page, cover.photos))
         for month in year.numbers {
@@ -97,7 +97,7 @@ final class LivePlacement: Placement {
     private var still: (key: Key, scene: StageScene, moving: [Int])?
     private var tiles: (key: Key, part: Int, photos: [PhotoSpot], labels: [LabelSpot])?
 
-    func frame(_ size: CGSize) -> LiveFrame { LiveFrame(size: size, share: share, count: listing.photos.count) }
+    func frame(_ size: CGSize) -> LiveFrame { LiveFrame(size: size, share: share, count: listing.photos.count, tall: (book?.year ?? stage?.year)?.tall ?? 1) }
 
     func scene(_ year: YearBook, loose: [Int: [Photo]], camera: Camera, size: CGSize, focus: Focused) -> StageScene {
         let book = book(year, loose), frame = frame(size), top = camera.y - size.height / 2
@@ -136,6 +136,7 @@ final class LivePlacement: Placement {
             page.place = Place(rect: placed(page.place.rect), opacity: isOpen || isPeek ? 1 : 0, lift: isPeek ? 1 : 0, depth: isPeek ? 5 : 2, isInWindow: true)
             scene.pages.append(page)
             for var photo in leaf.photos {
+                photo.edge?.width *= side
                 if isOpen || isPeek {
                     photo.place = Place(rect: placed(photo.place.rect), depth: page.place.depth, isInWindow: true)
                     let id = photo.photo.id
@@ -402,7 +403,7 @@ final class LivePlacement: Placement {
         guard let all = book?.spreads, let from = all.firstIndex(where: { $0.id == stage.focused.spread }), let to = all.firstIndex(where: { $0.id == id }), from != to else { return }
         turner.turn(to: to - from, on: stage)
     }
-    private func numbers(_ spread: Spread) -> String { spread.month == nil ? "Cover" : "\(spread.number * 2 - 1) – \(spread.number * 2)" }
+    private func numbers(_ spread: Spread) -> String { spread.month == nil ? String(localized: "Cover") : "\(spread.number * 2 - 1) – \(spread.number * 2)" }
     private func describe(_ book: Book) {
         guard let at = book.spreads.firstIndex(where: { $0.id == seen }) else { return }
         shown.pages = numbers(book.spreads[at]); shown.isFirst = at == 0; shown.isLast = at == book.spreads.count - 1
@@ -444,10 +445,10 @@ final class LivePlacement: Placement {
     }
     private func showPeek(_ id: String, _ there: Where, _ top: Double, _ frame: LiveFrame, _ book: Book) {
         guard let i = listing.index[id], let spread = book.spreads.first(where: { $0.id == there.spread }) else { return }
-        let side = 148.0, tile = frame.rect(i).offsetBy(dx: 0, dy: -top)
+        let side = 148 / frame.tall.squareRoot(), high = side * frame.tall, tile = frame.rect(i).offsetBy(dx: 0, dy: -top)
         var x = tile.maxX + 20
         if x + 2 * side > frame.size.width - 12 { x = tile.minX - 20 - 2 * side }
-        peek = Peek(photo: id, spread: there.spread, left: CGRect(x: x, y: clamp(tile.midY - side / 2, 72, frame.size.height - side - 150), width: side, height: side))
+        peek = Peek(photo: id, spread: there.spread, left: CGRect(x: x, y: clamp(tile.midY - high / 2, 72, frame.size.height - high - 150), width: side, height: high))
         shown.peek = (spread.trip?.components(separatedBy: " · ")[0] ?? book.year.name(spread.month ?? 1), numbers(spread))
     }
 
@@ -468,7 +469,7 @@ final class LivePlacement: Placement {
     }
     func join(_ stage: Stage) {
         turner.prepare(stage)
-        turner.shapeOf = { [unowned self] stage in let left = frame(stage.size).page; return BookTurner.Shape(middle: CGPoint(x: left.maxX, y: left.midY), side: left.width) }
+        turner.shapeOf = { [unowned self] stage in let left = frame(stage.size).page; return BookTurner.Shape(middle: CGPoint(x: left.maxX, y: left.midY), side: left.width, high: left.height) }
     }
     func step(_ step: Int, stage: Stage) -> Bool { turner.turn(to: step, on: stage); return true }
     func leave(_ stage: Stage) {
@@ -726,7 +727,8 @@ final class LivePlacement: Placement {
         return frame.rows(from: lastTop, to: lastTop + stage.size.height).compactMap { i in
             let photo = listing.photos[i], r = frame.rect(i).offsetBy(dx: 0, dy: -lastTop), page = book?.pages[photo.id]
             guard window.contains(r.middle) else { return nil }
-            return ("Photo, \(photo.date.formatted(date: .long, time: .shortened)), " + (page.map { "page \($0.number)" } ?? "add to the open page"), r, { [weak self, weak stage] in
+            let date = photo.date.formatted(date: .long, time: .shortened)
+            return (page.map { String(localized: "Photo, \(date), page \($0.number)") } ?? String(localized: "Photo, \(date), add to the open page"), r, { [weak self, weak stage] in
                 guard let self, let stage, let spot = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home.isLoose }) else { return }
                 clickInGrid(spot, stage)
             })

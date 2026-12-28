@@ -11,6 +11,8 @@ struct Drag {
     var point: CGPoint
     /// The scene when the photo was picked up, for its old place.
     let start: StageScene
+    /// The photo as it was picked up.
+    let new: PhotoSpot
     var goal: DropTarget?
     /// Off every page there is no place to show.
     var isLeavingItsPage: Bool { if case .loose = goal { true } else { false } }
@@ -71,7 +73,7 @@ struct Drag {
                 guard let id = names[spot.photo.id] else { continue }
                 var place = spot.place
                 place.opacity = page.place.opacity; place.depth = page.place.depth; place.isInWindow = page.place.isInWindow
-                placed[id] = PhotoSpot(id: id, photo: spot.photo, home: spot.home, place: place, crop: spot.crop)
+                placed[id] = PhotoSpot(id: id, photo: spot.photo, home: spot.home, place: place, crop: spot.crop, edge: spot.edge)
             }
         }
         for i in scene.photos.indices {

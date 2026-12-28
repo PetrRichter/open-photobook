@@ -3,7 +3,7 @@ public enum Look: String, Codable, Sendable, CaseIterable {
     case white, warm, sky, forest, night
 
     public struct Ink: Hashable, Sendable { public let red, green, blue: Double }
-    private static func hex(_ v: Int) -> Ink { Ink(red: Double(v >> 16) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
+    static func hex(_ v: Int) -> Ink { Ink(red: Double(v >> 16) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
 
     public var paper: Ink {
         switch self {

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Checks the real window without a person: ./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro>
-# Opens a window with demo photos for at most 90 s. Pictures land in .build/shots/<Name>. KEEP=1 keeps the books of the last run.
+# Checks the real window without a person: ./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages>
+# Opens a window with demo photos for at most 90 s (Languages: 240 s). Pictures land in .build/shots/<Name>. KEEP=1 keeps the books of the last run.
+# The checks find controls by their English names, so the app runs in English whatever the Mac is set to; PB_LANG=de or cs starts it in that language.
 set -eo pipefail
 cd "$(dirname "$0")"
 NAME=${1:?which check?}
@@ -14,18 +15,22 @@ if [ -z "$BUILT" ]; then
 fi
 [ -n "$KEEP" ] || rm -rf "$BOOKS"
 rm -rf "$SHOTS"; mkdir -p "$BOOKS" "$SHOTS"
-# The tools and the trips have too much to show for one window, so they open several, one after the other.
-PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Canvas Flow Cover}
+# The tools, the trips, the shapes and the guide have too much to show for one window, so they open several, one after the other.
+PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Replace Layouts Texts Canvas Flow Words Cover}
 [ "$NAME" != Trips ] || PARTS=${PART:-Albums Dates Year Others}
-CODE=0
+[ "$NAME" != Shapes ] || PARTS=${PART:-Landscape Portrait New}
+[ "$NAME" != Guide ] || PARTS=${PART:-Tour Others Familiar}
+[ "$NAME" != Languages ] || PARTS=${PART:-Views Panels Guide Shop}
+CODE=0 LIMIT=90; [ "$NAME" != Languages ] || LIMIT=240
 for P in $PARTS; do
-  PB_DEMO="$DEMO" PB_BOOKS="$BOOKS" PB_SHOTS="$SHOTS" PB_ONLY="$NAME" PB_PART="$P" ".build/Open Photobook Check.app/Contents/MacOS/PhotoBook" 2>&1 &
+  # After a crash macOS asks at the next start whether to reopen the windows, and every check would wait for that answer.
+  PB_DEMO="$DEMO" PB_BOOKS="$BOOKS" PB_SHOTS="$SHOTS" PB_ONLY="$NAME" PB_PART="$P" ".build/Open Photobook Check.app/Contents/MacOS/PhotoBook" -ApplePersistenceIgnoreState YES -AppleLanguages "(${PB_LANG:-en})" 2>&1 &
   APP=$!
-  ( sleep 90; kill $APP ) >/dev/null 2>&1 &
+  ( sleep $LIMIT; kill $APP ) >/dev/null 2>&1 &
   TIMER=$!
   wait $APP || CODE=$?
   kill $TIMER 2>/dev/null || true; wait $TIMER 2>/dev/null || true
-  [ $CODE != 143 ] || echo "stopped after 90 s"
+  [ $CODE != 143 ] || echo "stopped after $LIMIT s"
 done
 # macOS stops updating Metal layers then, so the turner's picture stays old and the comparisons of Book fail.
 if ioreg -n Root -d1 | grep '"CGSSessionScreenIsLocked"=Yes' >/dev/null; then echo "The screen is locked: do not trust the pictures and times of this run."; fi

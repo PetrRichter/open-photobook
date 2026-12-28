@@ -1,0 +1,28 @@
+# Glossary
+
+The words of Open Photobook, for the app, the code and the talk about it. In brackets the German and the Czech word; the app uses only these.
+
+- **Book:** a year, or a book of one's own: a trip, some albums, a span of days. *(Buch · kniha (photo book: Fotobuch · fotokniha))*
+- **Your Books (bookshelf):** the panel on the left with all books by their covers, where a new one begins. *(Deine Bücher · Vaše knihy)*
+- **Chapter:** a part of a book. In a year it is a month. *(Kapitel · kapitola)*
+- **Double page (spread):** the left and the right page that lie open together. *(Doppelseite · dvojstrana)*
+- **Tray:** where a chapter's photos wait that are on no page. *(Ablage · odkladiště)*
+- **View:** one of the four ways to see the same book. The names stay; plain words stand beside them. *(Ansicht · zobrazení)*
+  - **Canvas:** see everything.
+  - **Flow:** one row after the other, to tell the story.
+  - **Live:** all photos beside the open book, to choose from.
+  - **Book:** turn the pages as in the printed book.
+- **Side bar:** photos, layouts, text and colours, beside the book. *(Seitenleiste · boční panel)*
+- **Layout:** where the photos of a page lie. *Automatic* leaves it to the app. *(Layout · rozvržení. Automatic: Automatisch · Automaticky)*
+- **Look:** the colours and fonts of a page, a chapter or the book. *(Stil · vzhled)*
+- **Title / Text:** the heading and the longer words of a page. A page has at most one of each. *(Titel, Text · nadpis, text)*
+- **Caption:** words under a photo. They go where the photo goes. *(Bildtext · popisek)*
+- **Note:** words laid anywhere on a page, also over a photo: plain, a paper note or a speech bubble. Not a caption: it belongs to the page. *(Notiz (Notizzettel, Sprechblase) · poznámka (papírek, bublina))*
+- **Place:** the name of the nearest town to where a photo was taken, found on the Mac itself. *(Ort · místo)*
+- **Suggest:** the app proposes a title or a caption when asked. It never writes by itself. *(Vorschlagen · Navrhnout)*
+- **Guide:** the tour through the running app that explains it. The **intro** is what comes before the first book. *(Rundgang, Einführung · průvodce, úvod)*
+- **Shape:** square, landscape or portrait. *(Format: Quadrat, Querformat, Hochformat · formát: čtverec, na šířku, na výšku)*
+- **Extras:** what the App Store version unlocks for one payment. *(Extras · doplňky)*
+- **Cover, front, back, spine:** the outside of the book. *(Einband, Vorderseite, Rückseite, Rücken · obálka, přední strana, zadní strana, hřbet)*
+- **Border:** the paper around the photos of a page. *(Rand · okraj)*
+- **Bleed, template:** the printer's words for the paper that is cut off, and for the file with a book's sizes. *(Beschnitt, Vorlage · spadávka, šablona)*

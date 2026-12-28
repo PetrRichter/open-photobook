@@ -7,9 +7,13 @@ public struct CoverSheet: Hashable, Sendable {
     /// The hinge on each side of the spine, where the cover bends.
     public let fold: Double
     public let scale: Double
+    /// As high as the book's pages.
+    let tall: Double
 
-    /// Other page counts get the nearest size the printer has. Until the sizes are known that a printer does not publish, it is Saal's 28 x 28.
+    /// Other page counts get the nearest size the printer has. Until the sizes are known that a printer does not publish, it is Saal's 28 x 28,
+    /// as high as this book needs it.
     public init(pages: Int, _ format: PrintFormat = PrintFormat(.saal28)) {
+        tall = format.pageHeight ?? PageSize.trim
         if let sizes = format.sizes {
             let k = format.scale
             scale = k
@@ -22,9 +26,12 @@ public struct CoverSheet: Hashable, Sendable {
             func mm(_ units: Int) -> Double { Double(units) * table.mm / k }
             scale = k
             width = mm(row[1]); spine = mm(row[2]); fold = mm(row[3])
-            height = mm(table.height); bleedX = mm(table.bleedX); bleedY = mm(table.bleedY)
+            height = mm(table.height) + (format.product.covers == nil ? tall - PageSize.trim : 0); bleedX = mm(table.bleedX); bleedY = mm(table.bleedY)
         }
     }
+
+    /// 1, or how much lower the pages are than square ones.
+    var low: Double { min(tall / PageSize.trim, 1) }
 
     // With bleed:
     public var back: Slot { Slot(x: 0, y: 0, width: (width - spine) / 2, height: height) }
@@ -54,6 +61,7 @@ public struct Cover: Codable, Hashable, Sendable {
     public var spine: String
     /// On the back.
     public var text = ""
+    public var titleStyle: TextStyle?, subtitleStyle: TextStyle?, spineStyle: TextStyle?, textStyle: TextStyle?
     public var front: Picture?
     public var back: Picture?
     /// The `PrintProduct` the book is made for; nil is Saal's 28 x 28, as in books saved before there was a choice.
@@ -78,11 +86,16 @@ public struct Cover: Codable, Hashable, Sendable {
         }
     }
 
+    /// The largest size of each text, in points, until another one is chosen.
+    public static let titleSize = 48.0, subtitleSize = 16.0, spineSize = 24.0, textSize = 12.0
+
     public enum Item: Hashable, Sendable {
         case paper(Slot)
         case photo(Placed)
         /// `turned` text runs down the spine: its lines are as long as the slot is high.
-        case text(String, font: String, size: Double, Slot, turned: Bool)
+        case text(String, font: Lettering, size: Double, Slot, turned: Bool)
+        /// Only on pages.
+        case note(Note.Drawn)
     }
 
     /// Everything to draw, from back to front.
@@ -97,18 +110,19 @@ public struct Cover: Codable, Hashable, Sendable {
 
     private func frontPhoto(_ sheet: CoverSheet) -> Slot {
         if design == .full { return sheet.front }
-        let board = sheet.trimmedFront
-        return Slot(x: board.x + sheet.fold + 25, y: board.y + 25, width: board.width - sheet.fold - 50, height: 175)
+        let board = sheet.trimmedFront, k = sheet.low
+        return Slot(x: board.x + sheet.fold + 25, y: board.y + 25 * k, width: board.width - sheet.fold - 50, height: 175 + sheet.tall - PageSize.trim + 61 * (1 - k))
     }
     private func backPhoto(_ sheet: CoverSheet) -> Slot {
-        Slot(x: sheet.bleedX + (sheet.trimmedBack.width - sheet.fold - 120) / 2, y: sheet.bleedY + 60, width: 120, height: 120)
+        let side = 120 * sheet.low
+        return Slot(x: sheet.bleedX + (sheet.trimmedBack.width - sheet.fold - side) / 2, y: sheet.bleedY + 60 * sheet.low + max(sheet.tall - PageSize.trim, 0) / 2, width: side, height: side)
     }
 
     private func layout(_ sheet: CoverSheet) -> (items: [Item], cut: Set<Side>) {
         var items = [Item.paper(Slot(x: 0, y: 0, width: sheet.width, height: sheet.height))], cut: Set<Side> = []
         let least = 10 / sheet.scale  // Saal asks for at least 8 pt, or 10 pt in a serif font.
         /// The largest size that fits.
-        func fit(_ string: String, _ font: String, upTo largest: Double, width: Double, height: Double, _ side: Side) -> (size: Double, height: Double) {
+        func fit(_ string: String, _ font: Lettering, upTo largest: Double, width: Double, height: Double, _ side: Side) -> (size: Double, height: Double) {
             let size = stride(from: largest, to: least, by: -1).first { PageText.height(string, font: font, size: $0, width: width) <= height } ?? least
             let needed = PageText.height(string, font: font, size: size, width: width)
             if needed > height { cut.insert(side) }
@@ -118,32 +132,33 @@ public struct Cover: Codable, Hashable, Sendable {
         // Front: the photo, then title and subtitle, centred in the height they have.
         if let photo = placed(.front, on: sheet) { items.append(.photo(photo)) }
         let board = sheet.trimmedFront, bottom = board.y + board.height
-        let band = design == .full ? Slot(x: sheet.front.x, y: bottom - 80, width: sheet.front.width, height: 50)
-                                   : Slot(x: sheet.front.x, y: bottom - 69, width: sheet.front.width, height: 54)
+        let less = 1 - sheet.low  // a low cover has less room around the words
+        let band = design == .full ? Slot(x: sheet.front.x, y: bottom - 80 + 48 * less, width: sheet.front.width, height: 50 - 18 * less)
+                                   : Slot(x: sheet.front.x, y: bottom - 69 + 36 * less, width: sheet.front.width, height: 54 - 18 * less)
         if design == .full, front != nil, !(title + subtitle).isEmpty { items.append(.paper(band)) }
         let x = board.x + sheet.fold + 25, width = board.width - sheet.fold - 50
-        let big = fit(title, look.titleFont, upTo: 48, width: width, height: 28, .front)
-        let small = fit(subtitle, look.textFont, upTo: 16, width: width, height: 14, .front)
+        let big = fit(title, look.title(titleStyle), upTo: titleStyle?.size ?? Self.titleSize, width: width, height: 28, .front)
+        let small = fit(subtitle, look.text(subtitleStyle), upTo: subtitleStyle?.size ?? Self.subtitleSize, width: width, height: 14, .front)
         let top = band.y + (band.height - big.height - small.height) / 2
-        if !title.isEmpty { items.append(.text(title, font: look.titleFont, size: big.size, Slot(x: x, y: top, width: width, height: big.height), turned: false)) }
+        if !title.isEmpty { items.append(.text(title, font: look.title(titleStyle), size: big.size, Slot(x: x, y: top, width: width, height: big.height), turned: false)) }
         if !subtitle.isEmpty {
-            items.append(.text(subtitle, font: look.textFont, size: small.size, Slot(x: x, y: top + big.height, width: width, height: small.height), turned: false))
+            items.append(.text(subtitle, font: look.text(subtitleStyle), size: small.size, Slot(x: x, y: top + big.height, width: width, height: small.height), turned: false))
         }
 
         // Spine: one line, clear of both edges.
         if !spine.isEmpty {
             let length = sheet.trimmed.height - 50
-            let line = fit(spine, look.titleFont, upTo: 24, width: length, height: sheet.spine * 0.75, .spine)
-            items.append(.text(spine, font: look.titleFont, size: line.size,
+            let line = fit(spine, look.title(spineStyle), upTo: spineStyle?.size ?? Self.spineSize, width: length, height: sheet.spine * 0.75, .spine)
+            items.append(.text(spine, font: look.title(spineStyle), size: line.size,
                                Slot(x: (sheet.width - line.height) / 2, y: sheet.bleedY + 25, width: line.height, height: length), turned: true))
         }
 
         // Back: the text ends well above the corner where Saal may print its barcode.
         if let photo = placed(.back, on: sheet) { items.append(.photo(photo)) }
         if !text.isEmpty {
-            let photo = backPhoto(sheet), y = photo.y + photo.height + 8
-            let block = fit(text, look.textFont, upTo: 12, width: photo.width, height: bottom - 25 - y, .back)
-            items.append(.text(text, font: look.textFont, size: block.size, Slot(x: photo.x, y: y, width: photo.width, height: block.height), turned: false))
+            let photo = backPhoto(sheet), y = photo.y + photo.height + 8, width = 120.0
+            let block = fit(text, look.text(textStyle), upTo: textStyle?.size ?? Self.textSize, width: width, height: bottom - 25 - y, .back)
+            items.append(.text(text, font: look.text(textStyle), size: block.size, Slot(x: photo.x - (width - photo.width) / 2, y: y, width: width, height: block.height), turned: false))
         }
         return (items, cut)
     }
