@@ -24,10 +24,20 @@ import BookCore
     // A title: thinking, offers, one tried on, others, one kept.
     var most = 0.0, last = CACurrentMediaTime()
     let watch = Task { while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(4)); let now = CACurrentMediaTime(); most = max(most, now - last); last = now } }
-    let start = CACurrentMediaTime()
-    await run.press(control: "Suggest"); await run.wait(0.1); let slow = most; run.shot("2-thinking")
-    run.expect("it shows that it thinks", suggester.isThinking)
-    most = 0; last = CACurrentMediaTime()
+    // The model's answer, or that there is no model, is held back until the sign was looked for: how long a thought takes says nothing about whether it shows.
+    let write = suggester.write
+    var isAsked = false, isHeld = true
+    suggester.write = { facts in
+        isAsked = true
+        while isHeld, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
+        return await write(facts)
+    }
+    await run.press(control: "Suggest"); await run.until("the model is asked", within: 20) { isAsked }; await run.wait(0.1); let slow = most
+    await run.expectSoon("it shows that it thinks") { suggester.isThinking && run.control("Thinking…") != nil }
+    run.expect("one idea is there at once", suggester.offers.count == 1)
+    run.shot("2-thinking")
+    isHeld = false; suggester.write = write
+    let start = CACurrentMediaTime(); most = 0; last = start
     await run.until("there are offers", within: 20) { !suggester.isThinking }
     watch.cancel()
     print(String(format: "offers after %.1f s; the window waited %.0f ms at most", CACurrentMediaTime() - start, max(slow, most) * 1000))
