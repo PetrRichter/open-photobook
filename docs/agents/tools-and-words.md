@@ -4,7 +4,9 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 
 ## Tools
 
-- What is tried on, cropped or typed first lies over the scene (`Tools.laid`); the book gets it in one `BookModel.edit`. The page
+- `Tools.swift` holds what is stored, what is selected and the side bar's state. The rest of the type is beside it: `Trying.swift` (try on and keep), `Laying.swift`, `PhotosAndPages.swift`
+  (use, crop, remove, move), `Typing.swift`, `Clicks.swift` (and keys), and what `Notes.swift`, `Texts.swift`, `ByKey.swift` and others add for their own part.
+- What is tried on, cropped or typed first lies over the scene (`Tools.laid`, in `Tools/Laying.swift`); the book gets it in one `BookModel.edit`. The page
   itself draws typed text, `Hands` only adds the cursor: do not lay a text field over it, it would never stand exactly the same.
 - The side bar (`Tools/Rail.swift`) takes its room with `Stage.makeRoom`: `stage.size` is the window without it, `stage.window` all of it. A placement
   that fills the window needs `window`, everything about the book `size`. Bar and book move with the same spring (`Rail.spring`, `StageView.springs[4]`).

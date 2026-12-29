@@ -5,6 +5,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 ## The stage
 
 - `Stage` shows the year, `Placement` (one per view, `Views/`) says where everything lies, `StageView` moves layers there.
+  Its files are one type: `StageView.swift` holds what is stored, `StageViewBodies.swift` what lies there, `StageViewScene.swift` takes over a scene, `StageViewFrame.swift` draws each
+  frame, and beside them are `StageViewOpening`, `StageViewPins` (controls that stick to something), `StageViewHands` (pointer and keys) and `StageViewPicture` (for checks).
   `Stage/Scene.swift` is the contract. Views never touch layers; the book changes only through `BookModel.edit` and `drop`.
 - `Placement.scene` runs for every frame the camera moves: pure, and cached for whatever does not depend on the camera.
   Name photos with `PhotoNames`, pages first, then loose, or they jump instead of flying when the view changes.

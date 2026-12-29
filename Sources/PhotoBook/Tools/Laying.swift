@@ -1,0 +1,124 @@
+import AppKit
+import BookCore
+import SwiftUI
+
+/// What is laid over the scene and is not in the book: what is tried on, the crop, the note in the hand and the opened cover.
+extension Tools {
+    // MARK: Laid over the scene
+
+    func laid(over scene: StageScene) -> StageScene {
+        let isEmptyText = if case .words = tried { false } else { typing.map { string($0).isEmpty } ?? false }
+        guard trial != nil || cropping != nil || isCoverOpen || isEmptyText || held != nil || closer != nil else { return scene }
+        var scene = scene, pages = Dictionary(trial?.result.pages.map { ($0.id, $0) } ?? []) { a, _ in a }
+        let known = stage.year.cover
+        var cover = trial?.result.cover ?? known
+        if isEmptyText, let typing {  // room for the first letter
+            switch typing {
+            case .title(let id): if var page = pages[id] ?? stage.year.page(id) { page.title = " "; page.fitAtOnce(); pages[id] = page }
+            case .text(let id): if var page = pages[id] ?? stage.year.page(id) { page.text = " "; page.fitAtOnce(); pages[id] = page }
+            case .caption(let id, let photo): if var page = pages[id] ?? stage.year.page(id), let at = page.placed.firstIndex(where: { $0.id == photo }) { page.placed[at].caption = " "; page.fitAtOnce(); pages[id] = page }
+            case .note: break  // `held`
+            case .coverTitle: cover.title = " "
+            case .subtitle: cover.subtitle = " "
+            case .spine: cover.spine = " "
+            case .back: cover.text = " "
+            }
+        }
+        if let held, pages[held.page]?.note(held.note.id) == nil, var page = pages[held.page] ?? stage.year.page(held.page) { page.lay(held.note); pages[held.page] = page }
+        if grasp?.grip == .paper { scene.heldNote = held?.note.id }
+        if let cropping {
+            switch cropping.home {
+            case .page(let id):
+                if var page = pages[id] ?? stage.year.page(id), let at = page.placed.firstIndex(where: { $0.id == cropping.photo.photo }) { page.placed[at].focus = cropping.placed.focus; pages[id] = page }
+            case .cover(.front): cover.front?.focus = cropping.placed.focus
+            case .cover: cover.back?.focus = cropping.placed.focus
+            case .loose: break
+            }
+        }
+        if !pages.isEmpty { scene.lay(pages, in: stage.year) }
+        if isCoverOpen || cover != known { layCover(cover, over: &scene) }
+        if let cropping, let at = scene.photos.firstIndex(where: { $0.id == cropping.photo }) {
+            // The hidden part shows faintly around the frame.
+            var ghost = scene.photos[at].whole
+            ghost.place.opacity = 0.32; ghost.place.depth += 0.2
+            scene.photos[at].place.depth += 0.25
+            scene.photos.append(ghost)
+        }
+        layCloser(over: &scene)
+        return scene
+    }
+
+    /// The cover in another state, and opened out: back, spine and front side by side, as they are printed.
+    private func layCover(_ cover: Cover, over scene: inout StageScene) {
+        guard let at = scene.pages.firstIndex(where: { $0.month == nil }) else { return }
+        var year = stage.year, place = scene.pages[at].place
+        let sheet = year.sheet, spread = scene.pages[at].spread
+        year.cover = cover
+        if isCoverOpen {
+            place.rect = Self.openedFront(place.rect, sheet, stage.camera.visible(stage.size), margin: 44 / stage.camera.zoom)
+            place.depth = 5
+        }
+        var new = year.coverSpots(at: place.rect, isFitted: !isCoverOpen)
+        new.page.place = place
+        let old = scene.photos.first { $0.home == .cover(.front) }
+        new.photos = new.photos.map { var photo = $0; photo.place.opacity = old?.place.opacity ?? place.opacity; photo.place.depth = place.depth; return photo }
+        scene.pages[at] = new.page
+        scene.photos.removeAll { if case .cover = $0.home { true } else { false } }
+        scene.photos += new.photos
+        guard isCoverOpen else { return }
+
+        let k = place.rect.height / sheet.trimmed.height
+        for (id, board) in [(Self.backID, sheet.trimmedBack), (Self.spineID, sheet.trimmedSpine)] {
+            let rect = CGRect(x: place.rect.minX + (board.x - sheet.trimmedFront.x) * k, y: place.rect.minY, width: board.width * k, height: place.rect.height)
+            let words = cover.items(on: sheet).compactMap { item -> Cover.Item? in
+                guard case .text(let string, let font, let size, let s, let turned) = item, s.x >= board.x, s.x < board.x + board.width else { return nil }
+                return .text(string, font: font, size: size, Slot(x: s.x - board.x, y: s.y - board.y, width: s.width, height: s.height), turned: turned)
+            }
+            scene.pages.append(PageSpot(id: id, side: .front, paper: cover.look.paper, ink: cover.look.ink, words: words, width: board.width, month: nil, spread: spread,
+                                        place: Place(rect: rect, opacity: place.opacity, depth: place.depth - 1)))  // the front lies on top while it moves
+            if id == Self.backID, let placed = cover.placed(.back, on: sheet) {
+                let (inner, crop) = placedPhoto(placed, inside: board, rect: rect)
+                scene.photos.append(PhotoSpot(id: PhotoNames.cover(.back, placed.id), photo: placed.photo, home: .cover(.back), place: Place(rect: inner, opacity: place.opacity, depth: place.depth - 1), crop: crop))
+            }
+        }
+    }
+    /// Where the front lies once the cover is opened: where it was if there is room beside it, otherwise the whole cover is in the middle of the window.
+    static func openedFront(_ front: CGRect, _ sheet: CoverSheet, _ window: CGRect, margin: Double) -> CGRect {
+        let k = front.height / sheet.trimmed.height, beside = (sheet.trimmedFront.x - sheet.trimmed.x) * k, room = window.insetBy(dx: margin, dy: 0)
+        if front.minX - beside >= room.minX, front.maxX <= room.maxX { return front }
+        let s = min(1, room.width / (sheet.trimmed.width * k)), whole = sheet.trimmed.width * k * s, h = front.height * s
+        return CGRect(x: window.midX - whole / 2 + beside * s, y: front.midY - h / 2, width: front.width * s, height: h)
+    }
+    func openCover(_ open: Bool) {
+        endTyping(); endCrop(keep: true)
+        isCoverOpen = open
+        stage.select(nil, page: coverID)
+        stage.toolsChanged()
+    }
+}
+
+extension StageScene {
+    /// Lays other versions of these pages over the ones that are shown. Pages stay where they are, photos keep their names.
+    mutating func lay(_ changed: [UUID: Page], in year: YearBook) {
+        let changed = year.shown(with: changed)
+        var placed: [UUID: [String: PhotoSpot]] = [:], across: [UUID: [String: PhotoSpot]] = [:], beside: [UUID: UUID] = [:]
+        for i in pages.indices {
+            let old = pages[i]
+            guard let page = changed[old.id], let month = old.month else { continue }
+            var unused = PhotoNames()
+            let new = page.spots(at: old.place.rect, side: old.side, month: month, spread: old.spread, number: old.number, names: &unused)
+            pages[i] = new.page
+            pages[i].place = old.place
+            placed[old.id] = Dictionary(new.photos.map { ($0.photo.id, $0) }) { a, _ in a }
+            if page.isAcross { beside[old.id] = old.spread; if old.side == .left { across[old.spread] = placed[old.id] } }
+        }
+        for i in photos.indices {
+            guard case .page(let page) = photos[i].home else { continue }
+            // It may come from the right page, and the others of both pages go to the tray.
+            let spread = beside[page]
+            guard let new = (spread.flatMap { across[$0] } ?? placed[page])?[photos[i].photo.id] else { if spread != nil { photos[i].place.opacity = 0 }; continue }
+            photos[i].place.rect = new.place.rect
+            photos[i].crop = new.crop
+        }
+    }
+}
