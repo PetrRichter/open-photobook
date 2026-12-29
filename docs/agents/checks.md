@@ -5,7 +5,8 @@
   It opens a window for at most 90 s, or `PB_LIMIT=<seconds>`. `KEEP=1` keeps the books of the last run, which skips the filling.
   Tools, Trips, Shapes and Guide open several windows in turn; `PART=Replace|Layouts|Across|Texts|Numbers|Canvas|Flow|Words|Cover`, `PART=Albums|Dates|Year|Others`,
   `PART=Landscape|Portrait|New|Sizes` or `PART=Tour|Others|Familiar` picks one.
-  `PB_LANG=de|cs|fr|it|es ./check.sh Languages` (`PART=Views|Panels|Guide|Shop`, up to 240 s each) shows every place with words, normal and in the smallest window; look at the pictures.
+  `PB_LANG=de|cs|fr|it|es ./check.sh Languages` (`PART=Views|Panels|Guide|Shop`, up to 240 s each) shows every place with words, normal and in the smallest window; look at the pictures in
+  `.build/shots/Languages-<language>`. At GitHub a commit with `[languages]` in its message runs it in all five and keeps `shots-languages-<language>`.
   Intro plays someone's first time; run it with few photos, a full year and an empty folder as `PB_DEMO`. Every other check starts with the intro seen.
   Gallery is for whoever touches `TreeLayouter`: 840 automatic pages (1 to 12 photos, three shapes of paper, mixes of photo shapes, with words, with a favourite) as
   tinted rectangles on sheets, `gallery-square-07.png` with 7 photos each, from 13 on with the shapes of the photos in `PB_DEMO`, and every place in `gallery.txt`. Run it before,

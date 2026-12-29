@@ -182,6 +182,7 @@
 "Move Forward" = "Mover adelante";
 "Remove Page" = "Eliminar página";
 "Page Numbers" = "Números de página";
+"Page Numbers in the Whole Book" = "Números de página en todo el libro";
 "At the foot of every page, on the outer side" = "Al pie de cada página, en el lado exterior";
 "Applies to" = "Se aplica a";
 "The Cover" = "La cubierta";
@@ -347,7 +348,8 @@
 
 /* Checking and saving for printing */
 "Save for Printing" = "Guardar para imprimir";
-"Save Anyway…" = "Guardar igualmente…";
+"Save for Printing Anyway…" = "Guardar igualmente para imprimir…";
+"To look at on a screen, not for printing" = "Para ver en pantalla, no para imprimir";
 "Stop saving" = "Dejar de guardar";
 "Stop Saving" = "Dejar de guardar";
 "Creates a folder with two files: all pages, and the cover." = "Crea una carpeta con dos archivos: todas las páginas y la cubierta.";
@@ -366,6 +368,7 @@
 "Size and Printer" = "Tamaño e imprenta";
 "Decide Later" = "Decidir más tarde";
 "Only the shape for now. You can choose the printer at any time." = "De momento, solo el formato. Puedes elegir la imprenta cuando quieras.";
+"The real page size, and below it the printer’s name for it" = "El tamaño real de la página y, debajo, el nombre que le da la imprenta";
 "Switzerland only" = "Solo Suiza";
 "%@ × %@ cm" = "%@ × %@ cm";
 "Shape of the Pages" = "Formato de las páginas";
@@ -390,7 +393,7 @@
 "The cover has no photo" = "La cubierta no tiene foto";
 "%@ prints books from %lld pages" = "%@: a partir de %lld páginas";
 "%@ prints books up to %lld pages" = "%@: %lld páginas como máximo";
-"This app makes %@ books in steps of %lld pages" = "Los libros para %@ van en pasos de %lld páginas";
+"%@ books go in steps of %lld pages" = "Los libros para %@ van en pasos de %lld páginas";
 "Fill in the five numbers above" = "Rellena los cinco números de arriba";
 "Fill in the six numbers above" = "Rellena los seis números de arriba";
 "%@ pt here, %@ advises %@" = "Aquí %@ pt, %@ aconseja %@";

@@ -1,6 +1,7 @@
 # The app plays itself in a real window on a Mac at GitHub, with painted pictures in place of photos, and keeps the pictures it takes.
 # It takes long, so it runs only when asked: by hand (Actions, Window checks, Run workflow), or for a push whose last commit message
 # holds [checks]. With [baseline] the same checks also run on main, to tell what a change broke from what never worked on these Macs.
+# [languages] shows every place with words in each language, side by side; alone it runs nothing else.
 name: Window checks
 on:
   push:
@@ -12,7 +13,7 @@ permissions:
 jobs:
   groups:
     # Which window checks run.
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[checks]') || contains(github.event.head_commit.message, '[baseline]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[checks]') || contains(github.event.head_commit.message, '[baseline]') || contains(github.event.head_commit.message, '[languages]')
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
@@ -24,6 +25,10 @@ jobs:
           LIST='{"group":"views","checks":"Stage Hands Canvas Flow Live Book Gallery","code":""},{"group":"tools","checks":"Tools Notes Suggest Print","code":""},{"group":"books","checks":"Trips Shapes Intro Shop Guide","code":""}'
           case "$MESSAGE" in *"[baseline]"*)
             LIST="$LIST"',{"group":"views-main","checks":"Stage Hands Canvas Flow Live Book","code":"main"},{"group":"tools-main","checks":"Tools Notes Suggest Print","code":"main"},{"group":"books-main","checks":"Trips Shapes Intro Shop Guide","code":"main"}';;
+          esac
+          case "$MESSAGE" in *"[languages]"*)
+            case "$MESSAGE" in *"[checks]"*|*"[baseline]"*) ;; *) LIST="";; esac
+            for CODE in de cs fr it es; do LIST="${LIST:+$LIST,}{\"group\":\"languages-$CODE\",\"checks\":\"Languages\",\"code\":\"\",\"language\":\"$CODE\"}"; done;;
           esac
           echo "matrix={\"include\":[$LIST]}" >> "$GITHUB_OUTPUT"
 
@@ -55,7 +60,10 @@ jobs:
       - name: Build the app that checks itself
         run: ./make-app.sh check
       - name: ./check.sh ${{ matrix.checks }}
+        env:
+          PB_LANG: ${{ matrix.language }}
         run: |
+          [ -n "$PB_LANG" ] || unset PB_LANG
           # GitHub's Macs are set to reduce motion; the checks want to see things fly.
           defaults write com.apple.universalaccess reduceMotion -bool false || true
           for CHECK in ${{ matrix.checks }}; do
