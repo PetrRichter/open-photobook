@@ -124,7 +124,7 @@ final class BookPlacement: Placement {
         if turner.leaves.isPeeking { _ = turner.letGo(turned: false) }
     }
 
-    private var held: (forward: Bool, start: CGPoint, offset: CGVector, isLifted: Bool, hasMoved: Bool)?
+    private var held: (forward: Bool, start: CGPoint, offset: CGVector, isLifted: Bool, hasMoved: Bool, way: HandWay)?
 
     func press(_ phase: NSEvent.Phase, at point: CGPoint, time: Double, stage: Stage) -> Bool {
         if phase == .began {
@@ -139,19 +139,21 @@ final class BookPlacement: Placement {
             stage.select(nil, page: nil)
             let isLifted = !stage.reduceMotion && turner.lift(forward: forward, at: on.y, hand: .holding)
             let now = turner.leaves.leaves.last?.at ?? on, from = isShut ? turner.onLeaf(point, forward: forward) : on
-            held = (forward, point, CGVector(dx: now.x - from.x, dy: now.y - from.y), isLifted, false)
+            var way = HandWay(); way.add(now.x, at: time)
+            held = (forward, point, CGVector(dx: now.x - from.x, dy: now.y - from.y), isLifted, false, way)
             return true
         }
         guard var now = held else { return false }
         if hypot(point.x - now.start.x, point.y - now.start.y) > 4 { now.hasMoved = true }
+        let p = turner.onLeaf(point, forward: now.forward)
+        now.way.add(p.x + now.offset.dx, at: time)
         held = now
         if phase == .changed, now.isLifted, now.hasMoved {
-            let p = turner.onLeaf(point, forward: now.forward)
             turner.move(to: CGPoint(x: p.x + now.offset.dx, y: p.y + now.offset.dy))
         }
         if phase == .ended {
             held = nil
-            if now.isLifted { land(turner.letGo(turned: now.hasMoved ? nil : true), stage) }
+            if now.isLifted { land(turner.letGo(turned: !now.hasMoved || now.way.turns), stage) }
             else if !now.hasMoved { _ = step(now.forward ? 1 : -1, stage: stage) }
         }
         return true

@@ -67,6 +67,25 @@ struct LeavesTests {
         book.run(); #expect(book.place == 6 && book.isResting)
     }
 
+    @Test func aFlickCountsAsTheHandMadeItHoweverFewFramesThereWere() {
+        /// From the edge to `end` within `seconds`, seen so many times, then held still.
+        func turns(to end: Double, seconds: Double, seen: Int, still: Double = 0) -> Bool {
+            var way = HandWay()
+            for i in 0...seen { let t = Double(i) / Double(seen); way.add(1 + (end - 1) * t, at: 5 + seconds * t) }
+            way.add(end, at: 5 + seconds + still)
+            return way.turns
+        }
+        for seen in [1, 2, 5, 40] {
+            #expect(turns(to: 0.55, seconds: 0.14, seen: seen), "a flick, seen \(seen) times")
+            #expect(!turns(to: 0.45, seconds: 0.5, seen: seen, still: 0.3), "not far enough, and held still")
+            #expect(turns(to: -0.25, seconds: 0.6, seen: seen, still: 0.3), "past the middle")
+        }
+        var back = HandWay()
+        for i in 0...10 { back.add(1 - 0.12 * Double(i), at: Double(i) * 0.02) }
+        for i in 1...6 { back.add(-0.2 + 0.1 * Double(i), at: 0.2 + Double(i) * 0.02) }
+        #expect(!back.turns, "taken back again")
+    }
+
     @Test func aPageLetGoFallsWhereItIsNearerOrWhereItIsThrown() {
         func turned(_ way: Double, seconds: Double, thenStill: Bool) -> Bool {
             var book = Leaves(place: 5, last: 20)

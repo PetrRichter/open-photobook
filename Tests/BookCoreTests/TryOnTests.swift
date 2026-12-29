@@ -27,6 +27,20 @@ import Testing
         #expect(page.arranged(LayoutTemplate.all(for: 4)[0]).arranged(nil).needsLayout, "Automatic has to be worked out")
     }
 
+    @Test func automaticBringsTheSamePageBackAfterAnyLayout() async throws {
+        // Of so different shapes that the ready-made layouts put them in another order.
+        let shapes = [(4000, 3000), (4000, 1600), (3000, 4000), (4000, 2250), (3000, 3000), (2000, 3000)]
+        let photos = shapes.enumerated().map { i, s in Photo(id: "p\(i)", width: s.0, height: s.1, date: Date(timeIntervalSince1970: 1_750_000_000 + Double(i) * 3600)) }
+        let before = try await Page(photos: photos).laidOut(by: TreeLayouter())
+        var isReordered = false
+        for template in LayoutTemplate.all(for: 6) {
+            let tried = before.arranged(template), back = try await tried.arranged(nil).laidOut(by: TreeLayouter())
+            isReordered = isReordered || tried.placed.map(\.id) != before.placed.map(\.id)
+            #expect(back == before, "\(template.id)")
+        }
+        #expect(isReordered)
+    }
+
     @Test func roomForATextIsMadeAtOnceAndPhotosStayWhole() async throws {
         var page = try await page(3)
         let before = page.placed.map(\.slot)

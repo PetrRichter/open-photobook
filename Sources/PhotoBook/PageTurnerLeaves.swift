@@ -102,6 +102,22 @@ struct Leaf {
     }
 }
 
+/// Where a hand has held a leaf across its own space (1 to -1), and when. The leaf follows on a spring, one frame after the other; when a frame comes late
+/// it has hardly left yet as the hand lets go, and a quick flick would fall back. The hand itself tells what was meant.
+struct HandWay {
+    private var seen: [(x: Double, time: Double)] = []
+    /// The last tenth of a second counts, from where the hand was as it began.
+    mutating func add(_ x: Double, at time: Double) {
+        seen.append((x, time))
+        while seen.count > 2, seen[1].time <= time - 0.1 { seen.removeFirst() }
+    }
+    /// How far it is and how fast decide whether the leaf falls onto the other side.
+    var turns: Bool {
+        guard let a = seen.first, let b = seen.last else { return false }
+        return (1 - b.x) / 2 - (b.x - a.x) / max(b.time - a.time, 0.02) * 0.2 > 0.5
+    }
+}
+
 struct Leaves {
     /// How many double pages there are.
     private(set) var last: Int

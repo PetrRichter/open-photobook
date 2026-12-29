@@ -52,6 +52,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
   textures are put together from the very pictures `StageView` shows. Change how a page looks there (fold, text, crop) and in
   `PageTextures` and the page shader together; `./check.sh Book` compares the pixels.
 - Everything the turner has a texture of has whole points for its size, the cover too (`coverSpots(at:isFitted:)`): half a point is invisible on a Retina screen and a blur on others.
+- Whether a page let go falls over is asked of the hand (`HandWay`, with the times of its events), not of the leaf: the leaf follows on a spring from frame to frame, and after one
+  late frame a quick flick fell back.
 - A page's number is not in the `Page`: `PageTextures.Source` and `SmallPages.Leaf` hold it beside the page, or a picture with an old number would stay.
 - The Metal layer appears in `CheckRun.shot` because `StageView.picture` hands the turners' layers to `CARenderer` beside `world`; it
   shows what was presented last. To step the stage by itself, for a video, set `BookTurner.waits`, or frames may be left out: the
