@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [Stage, Print]
+        check: [Stage, Print, Gallery]
     steps:
       - uses: actions/checkout@v4
       - name: Paint a year of pictures
