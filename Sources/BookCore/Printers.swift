@@ -264,7 +264,7 @@ extension PrintProduct {
     /// `half` and `coverHigh` are one side of the cover in tenths of a mm. Steps of 8 are right in all countries (4 in Germany).
     private static func cewe(_ id: String, _ name: String, _ product: String, _ nominal: Double, _ nominalHigh: Double? = nil, side: Double, high: Double? = nil,
                              half: Int, coverHigh: Int, bleedX: Int = 100, spines: [[Int]] = ceweSpines, most: Int, swissMost: Int? = nil, isOld: Bool = false, notIn: Set<String> = []) -> PrintProduct {
-        let source = String(localized: "The sizes come from CEWE’s template generator of 2023."), swiss = swissMost.map { String(localized: "CEWE Switzerland may print at most \($0) pages.") }
+        let source = String(localized: "The sizes come from CEWE’s template generator of 2023."), swiss = swissMost.flatMap { Locale.current.region?.identifier == "CH" ? $0 : nil }.map { String(localized: "CEWE Switzerland may print at most \($0) pages.") }
         let german = Shop(upload: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-konfigurator.html")!, template: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-bestellen.html")!)
         return PrintProduct(
             id: id, printer: "CEWE", name: name,

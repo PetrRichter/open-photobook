@@ -47,5 +47,6 @@ Writing a check that holds on any Mac and with any photos: take positions from t
 - `.glassProminent` in an active window wipes out in `CheckRun.shot` whatever is drawn around it. On a plain ground use `PanelButton`.
 - System colours (`.red`, `.green`) on glass come out as plain ink in `CheckRun.shot`; `Sign` in `PrintCheckView.swift` has its own.
 - `CheckRun.real(name)` takes the picture macOS itself shows, with the true glass (`ScreenCaptureKit`, the app's own window only, no permission needed). Use it for
-  panels full of photos or covers, whose greys `shot` repaints as ink. It takes a moment: `shot` stays the one for things that move.
+  panels full of photos or covers, whose greys `shot` repaints as ink, and for the bookshelf and everything in it: its light ground comes out there as a dark slab. In `shot` the
+  buttons that stand on the stage ("Make pages") also lie over every panel, which they do not in the window. It takes a moment: `shot` stays the one for things that move.
 - Going back in a check: `while model.year != before, model.canUndo`, never only `canUndo`, or the pages made at the start are gone too.

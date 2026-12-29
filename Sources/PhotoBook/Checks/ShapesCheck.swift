@@ -25,12 +25,13 @@ import BookCore
 /// The sheet of a new book with the printers and their sizes, also in the smallest window; the same for a book without pages, and in the print check.
 @MainActor private func newBook(_ run: CheckRun) async {
     let shelf = run.stage.shelf, model = run.model, desk = run.stage.desk
-    func both(_ name: String) async { run.shot(name); await run.dark(true); run.shot(name + "-dark"); await run.dark(false) }
+    // `real`: `shot` paints the light ground of these panels as ink, and the buttons on the stage over them.
+    func both(_ name: String) async { await run.real(name); await run.dark(true); await run.real(name + "-dark"); await run.dark(false) }
     func resize(_ width: Double, _ height: Double) async { run.window?.setContentSize(CGSize(width: width, height: height)); await run.settle() }
     shelf.unfolded = Set(model.folders.prefix(1).map(\.id)); shelf.open(); await run.wait(0.5)
     if let first = model.folders.first?.albums.first { shelf.pick(first) }
     await run.until("the photos are counted") { shelf.canMake }
-    run.shot("new-1-book")
+    await run.real("new-1-book")
     await run.press(control: PrintProduct.Shape.landscape.name); await run.wait(0.2)
     run.expect("the new book will be landscape, for a printer chosen later", shelf.shape == .landscape && shelf.size == nil)
     await both("new-2-landscape")
@@ -39,9 +40,10 @@ import BookCore
     run.expect("the printers are there", shelf.isChoosingSize && run.control("Decide Later") != nil && run.control("CEWE") != nil && run.control("Lulu") != nil)
     await both("new-3-printers")
     await run.press(control: "CEWE"); await run.wait(0.5); await both("new-4-cewe")
-    await run.press(control: "Bookfactory"); await run.wait(0.5); run.shot("new-5-bookfactory")
-    await resize(820, 560); run.shot("new-6-small-window")
-    shelf.showForm(); await run.wait(0.5); run.shot("new-7-small-window-form")
+    await resize(820, 560); await run.real("new-6-small-window"); await resize(1440, 900)
+    await run.press(control: "CEWE"); await run.wait(0.5); await run.press(control: "Bookfactory"); await run.wait(0.5); await run.real("new-5-bookfactory")
+    run.expect("another printer opens", run.control(PrintProduct.bookfactoryJumbo.called) != nil); await resize(820, 560)
+    shelf.showForm(); await run.wait(0.5); await run.real("new-7-small-window-form")
     run.expect("the button is in the window", run.control("Make Book").map { $0.maxY < run.stage.size.height - 8 } == true)
     await resize(1440, 900)
     shelf.chooseSize(); await run.wait(0.5); await run.press(control: "CEWE"); await run.wait(0.5)
@@ -58,8 +60,8 @@ import BookCore
     await run.until("it is filled", within: 45) { model.fills.isEmpty }; await run.settle(); run.shot("new-10-filled")
     desk.toggle(); await run.wait(0.4); await run.press(control: "Print With"); await run.wait(0.5)
     run.expect("from the print check the same list", desk.panel == .sizes); await both("new-11-print-check")
-    await resize(820, 560); run.shot("new-12-print-check-small-window"); await resize(1440, 900)
-    desk.pick(.whiteWallStorySquare); await run.settle(); run.shot("new-13-another-printer")
+    await resize(820, 560); await run.real("new-12-print-check-small-window"); await resize(1440, 900)
+    desk.pick(.whiteWallStorySquare); await run.settle(); await run.real("new-13-another-printer")
     run.expect("the pages follow, and the check is back", desk.panel == .problems && model.year.tall == 1 && model.year.pages.allSatisfy { !$0.needsLayout })
 }
 
@@ -81,7 +83,7 @@ import BookCore
     }
     beginAsBefore(model, .cewePortrait); await run.settle()
     await run.until("the sizes are asked for") { desk.problems.contains { $0.kind == .sizesNeeded } }
-    desk.toggle(); await run.wait(0.5); run.shot("sizes-1"); await run.dark(true); run.shot("sizes-1-dark"); await run.dark(false)
+    desk.toggle(); await run.wait(0.5); await run.real("sizes-1"); await run.dark(true); await run.real("sizes-1-dark"); await run.dark(false)
     func fields(_ view: NSView?) -> [NSTextField] { (view as? NSTextField).map { $0.isEditable ? [$0] : [] } ?? (view?.subviews.flatMap { fields($0) } ?? []) }
     // Made-up numbers of a likely size.
     let numbers = ["206", "284", "430", "292", "12", "14"], places = fields(run.window?.contentView).sorted { $0.convert($0.bounds, to: nil).minY > $1.convert($1.bounds, to: nil).minY }
@@ -89,12 +91,12 @@ import BookCore
     for (field, text) in zip(places, numbers) { run.window?.makeFirstResponder(field); (run.window?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0)); await run.wait(0.1) }
     await run.until("typed in, they are kept with the book", within: 3) { model.year.cover.template == TemplateSizes(pages: 32, side: 206, height: 284, coverWidth: 430, coverHeight: 292, spine: 14, coverBleed: 12) }
     await run.settle(); await run.until("all pages have the new height") { !model.isArranging && abs(model.year.tall - 284.0 / 206) < 1e-9 && model.year.pages.allSatisfy { !$0.needsLayout } }
-    run.shot("sizes-2-typed")
-    run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.settle(); run.shot("sizes-3-small-window")
+    await run.real("sizes-2-typed")
+    run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.settle(); await run.real("sizes-3-small-window")
     run.expect("the button is in the window", run.control("Save for Printing…").map { $0.maxY < run.stage.size.height } == true)
     run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.settle()
     await run.press(control: "Use the Sizes the App Knows"); await run.settle()
-    run.expect("with CEWE's own sizes there is nothing to type", !desk.format.isTyped && desk.canSave && abs(model.year.tall - 270.0 / 205) < 1e-9); run.shot("sizes-4-known")
+    run.expect("with CEWE's own sizes there is nothing to type", !desk.format.isTyped && desk.canSave && abs(model.year.tall - 270.0 / 205) < 1e-9); await run.real("sizes-4-known")
     run.window?.setContentSize(CGSize(width: 1440, height: 900)); desk.close(); await run.settle()
 }
 
