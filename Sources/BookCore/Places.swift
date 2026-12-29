@@ -30,7 +30,7 @@ public struct Town: Hashable, Sendable {
         "Cairo EG": ("Kairo", "Káhira"), "Tokyo JP": ("Tokio", "Tokio"), "Beijing CN": ("Peking", "Peking"), "Singapore SG": ("Singapur", "Singapur"), "Havana CU": ("Havanna", "Havana"), "Mexico City MX": ("Mexiko-Stadt", "Mexiko"),
     ]
     /// The other languages have a list of their own: what they call differently from GeoNames, and nothing else.
-    private static let others = ["fr": french]
+    private static let others = ["fr": french, "it": italian]
     private static let french = [
         "Dunkirk FR": "Dunkerque", "Pilsen CZ": "Plzeň", "Vienna AT": "Vienne", "Salzburg AT": "Salzbourg",
         "Dresden DE": "Dresde", "Hamburg DE": "Hambourg", "Köln DE": "Cologne", "Hannover DE": "Hanovre", "Bremen DE": "Brême", "Aachen DE": "Aix-la-Chapelle",
@@ -49,6 +49,22 @@ public struct Town: Hashable, Sendable {
         "Fes MA": "Fès", "Tangier MA": "Tanger", "Marrakesh MA": "Marrakech", "Meknes MA": "Meknès", "Cairo EG": "Le Caire", "Alexandria EG": "Alexandrie", "Jerusalem IL": "Jérusalem", "Beirut LB": "Beyrouth", "Damascus SY": "Damas",
         "Beijing CN": "Pékin", "Seoul KR": "Séoul", "Singapore SG": "Singapour", "Hanoi VN": "Hanoï", "Ho Chi Minh City VN": "Hô Chi Minh-Ville", "Kathmandu NP": "Katmandou", "Dubai AE": "Dubaï",
         "Cape Town ZA": "Le Cap", "Havana CU": "La Havane", "Mexico City MX": "Mexico", "New Orleans US": "La Nouvelle-Orléans", "Philadelphia US": "Philadelphie", "Ulan Bator MN": "Oulan-Bator",
+    ]
+    private static let italian = [
+        "Rome IT": "Roma", "Milan IT": "Milano", "Naples IT": "Napoli", "Turin IT": "Torino", "Genoa IT": "Genova", "Florence IT": "Firenze", "Venice IT": "Venezia", "Padua IT": "Padova", "Mantua IT": "Mantova",
+        "Zürich CH": "Zurigo", "Geneva CH": "Ginevra", "Basel CH": "Basilea", "Bern CH": "Berna", "Lausanne CH": "Losanna", "Luzern CH": "Lucerna", "Sankt Gallen CH": "San Gallo", "Fribourg CH": "Friburgo", "Chur CH": "Coira",
+        "Schaffhausen CH": "Sciaffusa", "Zug CH": "Zugo", "Sitten CH": "Sion", "Paris FR": "Parigi", "Marseille FR": "Marsiglia", "Lyon FR": "Lione", "Nice FR": "Nizza", "Strasbourg FR": "Strasburgo", "Toulouse FR": "Tolosa",
+        "Toulon FR": "Tolone", "Avignon FR": "Avignone", "Dunkirk FR": "Dunkerque", "Salzburg AT": "Salisburgo",
+        "Munich DE": "Monaco di Baviera", "Berlin DE": "Berlino", "Hamburg DE": "Amburgo", "Köln DE": "Colonia", "Frankfurt am Main DE": "Francoforte", "Stuttgart DE": "Stoccarda", "Dresden DE": "Dresda", "Leipzig DE": "Lipsia",
+        "Nuremberg DE": "Norimberga", "Bremen DE": "Brema", "Augsburg DE": "Augusta", "Regensburg DE": "Ratisbona", "Aachen DE": "Aquisgrana", "Mainz DE": "Magonza", "Freiburg DE": "Friburgo in Brisgovia", "Lübeck DE": "Lubecca",
+        "Prague CZ": "Praga", "Pilsen CZ": "Plzeň", "Barcelona ES": "Barcellona", "Sevilla ES": "Siviglia", "Zaragoza ES": "Saragozza", "Córdoba ES": "Cordova", "Cadiz ES": "Cadice",
+        "Donostia ES": "San Sebastián", "Gasteiz ES": "Vitoria", "Palma ES": "Palma di Maiorca", "Santiago de Compostela ES": "Santiago di Compostela", "London GB": "Londra", "Edinburgh GB": "Edimburgo", "Dublin IE": "Dublino", "Lisbon PT": "Lisbona",
+        "Luxembourg LU": "Lussemburgo", "Brussels BE": "Bruxelles", "Brugge BE": "Bruges", "Antwerp BE": "Anversa", "Gent BE": "Gand", "Leuven BE": "Lovanio", "Ostend BE": "Ostenda", "The Hague NL": "L’Aia", "Copenhagen DK": "Copenaghen", "Stockholm SE": "Stoccolma",
+        "Gothenburg SE": "Göteborg", "Warsaw PL": "Varsavia", "Kraków PL": "Cracovia", "Gdańsk PL": "Danzica", "Wrocław PL": "Breslavia", "Athens GR": "Atene", "Thessaloníki GR": "Salonicco", "Pátra GR": "Patrasso", "Irákleion GR": "Heraklion", "Piraeus GR": "Il Pireo",
+        "Bucharest RO": "Bucarest", "Belgrade RS": "Belgrado", "Zagreb HR": "Zagabria", "Split HR": "Spalato", "Zadar HR": "Zara", "Pula HR": "Pola", "Rijeka HR": "Fiume", "Šibenik HR": "Sebenico", "Ljubljana SI": "Lubiana", 
+        "Moscow RU": "Mosca", "Saint Petersburg RU": "San Pietroburgo", "Kyiv UA": "Kiev", "Lviv UA": "Leopoli", "Odesa UA": "Odessa", "Algiers DZ": "Algeri", "Tunis TN": "Tunisi", "Tangier MA": "Tangeri", "Marrakesh MA": "Marrakech",
+        "Cairo EG": "Il Cairo", "Alexandria EG": "Alessandria d’Egitto", "Jerusalem IL": "Gerusalemme", "Damascus SY": "Damasco", "Beijing CN": "Pechino", "Seoul KR": "Seul", "Ho Chi Minh City VN": "Ho Chi Minh",
+        "Cape Town ZA": "Città del Capo", "Havana CU": "L’Avana", "Mexico City MX": "Città del Messico", "Philadelphia US": "Filadelfia", "Vatican City VA": "Città del Vaticano",
     ]
 }
 

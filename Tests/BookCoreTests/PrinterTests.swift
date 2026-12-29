@@ -43,6 +43,7 @@ import Testing
         }
         #expect(PrintProduct.ceweXL.shop(in: "CH").upload.host() == "www.cewe.ch" && PrintProduct.ceweXL.shop(in: "FR").upload.host() == "www.cewe.de")
         #expect(PrintProduct.saal28.shop(in: "FR").upload.host() == "www.saal-digital.fr" && PrintProduct.saal28.shop(in: "CH").upload.host() == "www.saal-digital.eu")
+        for product in [PrintProduct.saal28, .ceweXL, .whiteWallStorySquare] { #expect(product.shop(in: "IT").upload.absoluteString.contains(#/\.it/|\/it\//#), "\(product.id) has an Italian page") }
         // Switzerland has two languages at WhiteWall.
         #expect(["fr", "de"].map { PrintProduct.whiteWallStorySquare.shop(in: "CH", language: $0).upload.path() } == ["/ch-fr/beau-livre/telechargement-pdf", "/ch/bildband/pdf-upload"])
     }
@@ -221,9 +222,9 @@ import Testing
     }
 
     @Test func everySizeIsOfferedOnceUnderItsShape() {
-        for region in ["DE", "CH", nil] {
+        for region in ["DE", "CH", "IT", "BE", nil] {
             let offered = PrintProduct.printers(in: region).flatMap { printer in PrintProduct.Shape.allCases.flatMap { PrintProduct.sizes(of: printer, $0, in: region) } }
-            #expect(Set(offered).count == offered.count && Set(PrintProduct.all).subtracting(offered) == (region == "CH" ? [.ceweXXLLandscape] : []), "its spine is another one in Switzerland")
+            #expect(Set(offered).count == offered.count && Set(PrintProduct.all).subtracting(offered) == (["CH", "IT", "BE"].contains(region) ? [.ceweXXLLandscape] : []), "its spine is another one there")
         }
         #expect(PrintProduct.sizes(of: "Bookfactory", .square, in: "CH") == [.bookfactoryCarre, .bookfactoryMaxi], "30 x 29.4 cm counts as square")
         #expect(PrintProduct.sizes(of: "CEWE", .landscape, in: "DE") == [.ceweCompact, .ceweLandscape, .ceweXXLLandscape], "from small to large")

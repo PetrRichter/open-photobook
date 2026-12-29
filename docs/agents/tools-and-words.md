@@ -17,7 +17,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 
 ## Words and sizes
 
-- Words: English in the code is the key, `Languages/{de,cs,fr}.lproj` hold German (du), Czech (vy) and French (vous), with the words of `GLOSSARY.md`; what counts something goes into the
+- Words: English in the code is the key, `Languages/{de,cs,fr,it}.lproj` hold German (du), Czech (vy), French (vous) and Italian (tu), with the words of `GLOSSARY.md`; what counts something goes into the
   `.stringsdict` of all of them. French has a hard space (U+00A0) before `: ; ! ?` and inside « ». Whole sentences only, nothing glued; a month or chapter name stands after a colon or in quotes, so that no case ending is wrong.
   A helper that shows words takes `LocalizedStringKey` or `LocalizedStringResource`; a plain `String` stays English and no test notices. Never compare a shown word in code.
   Checks find controls by English names, so they run in English unless `PB_LANG` says otherwise.

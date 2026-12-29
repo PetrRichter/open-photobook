@@ -190,7 +190,8 @@ extension PrintProduct {
     /// For books of single pages.
     private static let emptyPagesNote = String(localized: "The file has an empty page at the start and at the end, so your double pages stay together.")
 
-    private static let saal = ["": Shop(upload: URL(string: "https://www.saal-digital.eu/photo-book/professional-zone/")!), "FR": Shop(upload: URL(string: "https://www.saal-digital.fr/album-photo/infos-pro/")!)]
+    private static let saal = ["": Shop(upload: URL(string: "https://www.saal-digital.eu/photo-book/professional-zone/")!), "FR": Shop(upload: URL(string: "https://www.saal-digital.fr/album-photo/infos-pro/")!),
+                               "IT": Shop(upload: URL(string: "https://www.saal-digital.it/fotolibro/area-professionisti/")!)]
     private static let saalNote = String(localized: "HighEnd print, padded and special covers differ.")
     private static func saalChoice(_ size: String) -> String { String(localized: "hardcover \(size), unpadded, photo cover, glossy, matte or silk photo paper") }
 
@@ -257,7 +258,7 @@ extension PrintProduct {
     /// Digital printing on standard paper. Photo papers have wider spines.
     private static let ceweSpines = [
         [26, 70], [42, 83], [58, 96], [74, 109], [90, 122], [106, 135], [122, 148], [138, 161], [154, 174], [170, 187], [186, 200], [202, 213]]
-    /// The Swiss and the Belgian generator have others for this book, from 8.6 mm.
+    /// The Swiss, the Belgian and the Italian generator have others for this book, from 8.6 mm.
     private static let ceweXXLSpines = [
         [26, 90], [42, 103], [58, 116], [74, 129], [90, 142], [106, 155], [122, 168], [138, 181], [154, 194], [170, 207], [186, 220], [202, 223]]
 
@@ -277,6 +278,7 @@ extension PrintProduct {
                                template: URL(string: "https://www.cewe.ch/de/fotobuch/cewe-fotobuch-von-pdf-bestellen.html")!),
                     "BE": Shop(upload: URL(string: "https://www.cewe.be/nl/cewe-fotoboeken/indesign.html")!, template: URL(string: "https://www.cewe.be/nl/cewe-fotoboeken/indesign.html")!),
                     "fr-BE": Shop(upload: URL(string: "https://www.cewe.be/fr/livre-photo-cewe/indesign.html")!, template: URL(string: "https://www.cewe.be/fr/livre-photo-cewe/indesign.html")!),
+                    "IT": Shop(upload: URL(string: "https://www.cewe.it/fotolibro-cewe-da-pdf-configuratore.html")!, template: URL(string: "https://www.cewe.it/creare-un-fotolibro-cewe-da-file-pdf.html")!),
                     "CZ": Shop(upload: URL(string: "https://www.cewe.cz/cewe-fotosvet-profi.html")!, template: URL(string: "https://www.cewe.cz/cewe-fotosvet-profi.html")!),
                     "GB": Shop(upload: URL(string: "https://www.cewe.co.uk/photo-books/photobook-from-pdf.html")!,
                                template: URL(string: "https://www.cewe.co.uk/pdf2book.html")!)],
@@ -290,7 +292,7 @@ extension PrintProduct {
     public static let cewePortrait = cewe("cewe-portrait", "21 x 28 cm", String(localized: "Large Portrait"), 210, 280, side: 205, high: 270, half: 2100, coverHigh: 2750, most: 194, swissMost: 178, isOld: true)
     // The most pages that all countries take: 74 at the small one (Switzerland, UK), 178 at the two large ones.
     public static let ceweCompact = cewe("cewe-compact", "19 x 15 cm", String(localized: "Small Landscape"), 190, 150, side: 190, high: 148, half: 1950, coverHigh: 1530, bleedX: 150, most: 74)
-    public static let ceweXXLLandscape = cewe("cewe-xxl-landscape", "38 x 29 cm", String(localized: "XXL Landscape"), 380, 290, side: 382, high: 290, half: 3890, coverHigh: 2960, bleedX: 150, spines: ceweXXLSpines, most: 178, notIn: ["CH", "BE"])
+    public static let ceweXXLLandscape = cewe("cewe-xxl-landscape", "38 x 29 cm", String(localized: "XXL Landscape"), 380, 290, side: 382, high: 290, half: 3890, coverHigh: 2960, bleedX: 150, spines: ceweXXLSpines, most: 178, notIn: ["CH", "BE", "IT"])
     public static let ceweXXLPortrait = cewe("cewe-xxl-portrait", "28 x 36 cm", String(localized: "XXL Portrait"), 280, 360, side: 270, high: 356, half: 2760, coverHigh: 3620, most: 178)
 
     // Bookfactory (Switzerland): sizes and cover from its own sample PDFs, 29 Dec 2026; docs/printers-to-add.md. All in tenths of a mm, half-matt photo paper Profibulk 1.1, 170 g.
@@ -361,7 +363,8 @@ extension PrintProduct {
             covers: CoverTable(half: half, high: coverHigh, bleedX: bleedX, bleedY: 100, fold: 120, spines: whiteWallSpines),
             shops: ["": Shop(upload: upload), "CH": Shop(upload: URL(string: "https://www.whitewall.com/ch/bildband/pdf-upload")!),
                     "FR": Shop(upload: URL(string: "https://www.whitewall.com/fr/beau-livre/telechargement-pdf")!), "fr-CH": Shop(upload: URL(string: "https://www.whitewall.com/ch-fr/beau-livre/telechargement-pdf")!),
-                    "BE": Shop(upload: URL(string: "https://www.whitewall.com/be/koffietafelboek/pdf-upload")!), "fr-BE": Shop(upload: URL(string: "https://www.whitewall.com/be-fr/beau-livre/telechargement-pdf")!)],
+                    "BE": Shop(upload: URL(string: "https://www.whitewall.com/be/koffietafelboek/pdf-upload")!), "fr-BE": Shop(upload: URL(string: "https://www.whitewall.com/be-fr/beau-livre/telechargement-pdf")!),
+                    "IT": Shop(upload: URL(string: "https://www.whitewall.com/it/libro-di-foto/pdf-upload")!)],
             high: isSquare ? nil : height, nominalHigh: isSquare ? nil : height)
     }
     public static let whiteWallStorySquare = whiteWall("story-square", "Story Square", 205, 205, half: 2100, coverHigh: 2100)

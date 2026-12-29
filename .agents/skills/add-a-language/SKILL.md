@@ -7,7 +7,7 @@ description: Translate Open Photobook into another language, or improve one of i
 
 English in the code is the key; `Languages/<code>.lproj` holds the words. To improve a word, change it there and go to step 5.
 
-1. **Decide the tone** with the person: German says "du", Czech "vy", French "vous", like Apple's own apps in that language. Take the words for page, double page, chapter, spine and so on from `GLOSSARY.md`, and add the
+1. **Decide the tone** with the person: German says "du", Czech "vy", French "vous", Italian "tu", like Apple's own apps in that language. Take the words for page, double page, chapter, spine and so on from `GLOSSARY.md`, and add the
    new language's words there first, in the brackets. Use the words Apple Photos uses in that language.
 2. **Files:** copy `Languages/de.lproj` to `<code>.lproj` and translate `Localizable.strings`, `Localizable.stringsdict` (all plural forms the language has) and `InfoPlist.strings`. Whole
    sentences; `%@` and `%lld` stay, `%1$@` where the order changes. Add the plurals to `en.lproj` too if a key is new.

@@ -35,7 +35,7 @@ import Testing
         for name in [look.titleFont, look.textFont] {
             let font = Fonts.named(name, 12)
             #expect(CTFontCopyPostScriptName(font) as String == name)
-            let letters = Array("ěščřžýáíéúůťďňŘŽßäöü–·àâçèêëîïôœùûÿÀÉÈÊÇŒ«»".utf16)
+            let letters = Array("ěščřžýáíéúůťďňŘŽßäöü–·àâçèêëîïôœùûÿÀÉÈÊÇŒ«»ìòÈ".utf16)
             var glyphs = [CGGlyph](repeating: 0, count: letters.count)
             #expect(CTFontGetGlyphsForCharacters(font, letters, &glyphs, letters.count), "the letters of all languages")
         }

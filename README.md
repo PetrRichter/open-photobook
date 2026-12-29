@@ -22,7 +22,7 @@
 - **It shows you around.** A guide leads through your own first book and can be called again from the Help menu. There are words under the symbols, larger text and buttons if you want them, and the keys you know from Apple Photos.
 - **For VoiceOver and the keyboard too.** VoiceOver reads the whole book, from the chapters down to every photo and its caption, in all four views. Moving and
   swapping photos, pages and double pages is also in the Page menu and among VoiceOver's actions.
-- **English, German, Czech and French,** whichever your Mac speaks.
+- **English, German, Czech, French and Italian,** whichever your Mac speaks.
 - **Checked before printing:** photos too small for their place, faces that are cut off, faces in the fold, text that does not fit, empty pages, wrong page counts.
 - **Starts from what can be printed:** choose a printer and one of its sizes for a new book, or only a shape, and the printer later.
 - **PDF files for printers** such as Saal Digital, CEWE and WhiteWall. You upload and order there yourself.

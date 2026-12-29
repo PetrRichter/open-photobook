@@ -18,7 +18,7 @@ struct Thing: Sendable {
         switch language { case "de": scene?.de; case "cs": scene?.cs; default: Self.others[language].map { $0[label] } ?? scene?.en }
     }
     /// The languages that only have scenes: no model is asked in them, so they need no words for it. A test says when one is missing here.
-    static let others = ["fr": french]
+    static let others = ["fr": french, "it": italian]
     var name: String { label == "cityscape" ? "city" : label.replacing("_", with: " ") }
 
     static let known = Dictionary(uniqueKeysWithValues: all.map { ($0.label, $0) })
@@ -144,6 +144,25 @@ struct Thing: Sendable {
         "concert": "Au concert", "fireworks": "Feu d’artifice", "restaurant": "À table", "pizza": "L’heure de la pizza", "grill": "Barbecue",
         "ice_cream": "L’heure de la glace", "cake": "L’heure du gâteau", "coffee": "L’heure du café", "wine": "Santé", "beer": "Santé",
         "dog": "Avec le chien", "cat": "Le chat", "horse": "Avec les chevaux",
+    ]
+    private static let italian: [String: String] = [
+        "lake": "In riva al lago", "beach": "In spiaggia", "ocean": "Al mare", "shore": "In riva all’acqua", "river": "Lungo il fiume",
+        "waterfall": "Alla cascata", "island": "Sull’isola", "harbour": "Al porto", "lighthouse": "Al faro", "mountain": "In montagna",
+        "glacier": "Al ghiacciaio", "cave": "Nella grotta", "desert": "Nel deserto", "forest": "Nel bosco", "snow": "Sulla neve",
+        "rainbow": "Un arcobaleno", "sunset": "Tramonto", "sunrise": "Alba", "night_sky": "Di notte", "garden": "In giardino",
+        "flower": "Tra i fiori", "park": "Al parco", "vineyard": "Tra le vigne", "farm": "In fattoria",
+        "cityscape": "In città", "bridge": "Al ponte", "fountain": "Alla fontana", "museum": "Al museo", "aquarium": "All’acquario", "zoo": "Allo zoo",
+        "playground": "Al parco giochi", "amusement_park": "Al luna park",
+        "train": "In treno", "airplane": "In aereo", "automobile": "In viaggio", "motorcycle": "In moto", "bicycle": "In bicicletta", "boat": "Sull’acqua",
+        "sailboat": "A vela", "cruise_ship": "Sulla nave", "kayak": "In kayak", "canoe": "In canoa", "chairlift": "In seggiovia", "cableway": "In funivia",
+        "hiking": "In escursione", "rock_climbing": "In arrampicata", "camping": "In tenda", "tent": "In tenda", "fishing": "A pesca",
+        "swimming": "In acqua", "pool": "In piscina", "underwater": "Sott’acqua", "surfing": "Sulla tavola", "skiing": "Sugli sci", "snowboarding": "Sullo snowboard",
+        "sledding": "Sulla slitta", "snowman": "Il pupazzo di neve", "ice_skating": "Sul ghiaccio", "soccer": "Calcio", "stadium": "Allo stadio",
+        "birthday_cake": "Compleanno", "christmas_tree": "Natale", "christmas_decoration": "Natale", "easter_egg": "Pasqua", "jack_o_lantern": "Halloween",
+        "gift": "È ora dei regali", "wedding": "Il matrimonio", "wedding_dress": "Il matrimonio", "graduation": "Il diploma",
+        "concert": "Al concerto", "fireworks": "Fuochi d’artificio", "restaurant": "A tavola", "pizza": "È ora di pizza", "grill": "Grigliata",
+        "ice_cream": "È ora di gelato", "cake": "È ora di torta", "coffee": "È ora di caffè", "wine": "Salute", "beer": "Salute",
+        "dog": "Con il cane", "cat": "Il gatto", "horse": "Con i cavalli",
     ]
 }
 

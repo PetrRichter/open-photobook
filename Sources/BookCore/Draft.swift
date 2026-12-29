@@ -18,11 +18,11 @@ public func monthNumber(_ folderName: String) -> Int? {
     return (1...12).contains(n) ? n : nil
 }
 
-/// The language of the app, "en", "de", "cs" or "fr". Whatever the app writes by itself, also into a new book, is in this one. Tests always run in English.
+/// The language of the app, "en", "de", "cs", "fr" or "it". Whatever the app writes by itself, also into a new book, is in this one. Tests always run in English.
 public let appLanguage = Bundle.main.preferredLocalizations.first.map { String($0.prefix(2)) } ?? "en"
 
 /// Not the Mac's own region, so that a book looks the same wherever it was made.
-func locale(_ language: String) -> Locale { Locale(identifier: ["de": "de_DE", "cs": "cs_CZ", "fr": "fr_FR"][language] ?? "en_GB") }
+func locale(_ language: String) -> Locale { Locale(identifier: ["de": "de_DE", "cs": "cs_CZ", "fr": "fr_FR", "it": "it_IT"][language] ?? "en_GB") }
 
 func format(_ date: Date, _ pattern: String, in language: String = appLanguage) -> String {
     let f = DateFormatter()
@@ -44,7 +44,7 @@ public func monthTitle(year: Int, month: Int) -> String { "\(monthNames[month - 
 public func shortMonth(_ word: String) -> String { shortMonths[word] ?? word }
 private let shortMonths: [String: String] = {
     var all: [String: String] = [:]
-    for language in ["en", "de", "cs", "fr"] {
+    for language in ["en", "de", "cs", "fr", "it"] {
         let f = DateFormatter()
         f.locale = locale(language)
         for month in 0..<12 {
@@ -56,7 +56,7 @@ private let shortMonths: [String: String] = {
     return all
 }()
 
-/// "3 July", "3–9 July" or "30 June – 2 July"; "3.–9. Juli", "3.–9. července" and "1er–9 juillet".
+/// "3 July", "3–9 July" or "30 June – 2 July"; "3.–9. Juli", "3.–9. července", "1er–9 juillet" and "3–9 luglio".
 func days(_ first: Date, _ last: Date, in language: String = appLanguage) -> String {
     func number(_ date: Date) -> String {
         let day = format(date, "d")

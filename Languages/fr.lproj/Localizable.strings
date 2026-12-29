@@ -519,7 +519,7 @@
 "Photos on this page" = "Photos sur cette page";
 "Photos on this page: %lld" = "Photos sur cette page : %lld";
 "No other photos are left here. Add some from Photos." = "Il ne reste pas d’autres photos ici. Ajoutez-en depuis « Photos ».";
-"Only %lld more are left here. Add others from Photos." = "Il n’en reste ici que %lld de plus. Ajoutez-en d’autres depuis « Photos ».";
+"Only %lld more are left here. Add others from Photos." = "Photos encore disponibles ici : %lld. Ajoutez-en d’autres depuis « Photos ».";
 "Your Books" = "Vos livres";
 "Your books, and new ones" = "Vos livres, et de nouveaux";
 "Years in Apple Photos" = "Années dans l’app Photos";

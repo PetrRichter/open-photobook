@@ -74,6 +74,12 @@ private func lake(_ kind: PageFacts.Kind, _ from: String = "2025-07-23", _ to: S
         let cairo = PageFacts(.title, [PhotoFacts(date: day("2025-07-23"), place: Town(name: "Cairo", country: "EG"))]).plain(in: "fr")
         #expect(cairo == ["Le Caire, juillet 2025", "Le Caire", "23 juillet 2025"])
     }
+    @Test func inItalian() {
+        #expect(lake(.title).plain(in: "it") == ["Flims, luglio 2025", "In riva al lago", "Un giorno a Flims", "Con il cane", "Flims", "23 luglio 2025", "Estate 2025"])
+        #expect(lake(.text, "2025-07-23", "2025-07-25").plain(in: "it").prefix(2) == ["Flims, 23–25 luglio 2025. In riva al lago, con il cane.", "Tre giorni a Flims, 23–25 luglio 2025."])
+        #expect(["Atene", "L’Avana", "La Spezia", "Roma"].map { PageFacts.at($0, in: "it") } == ["ad Atene", nil, nil, "a Roma"])
+        #expect(["Edimburgo", "Roma"].map { PageFacts.and($0, in: "it") } == ["ed", "e"])
+    }
     @Test func aFeastKeepsItsCapitalLetter() {
         func text(_ language: String) -> String? { PageFacts(.text, [PhotoFacts(date: day("2025-12-24"), seen: ["dog", "christmas_tree"])]).plain(in: language).first }
         #expect(text("en") == "24 December 2025. With the dog, Christmas." && text("fr") == "24 décembre 2025. Avec le chien, Noël.")

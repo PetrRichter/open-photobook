@@ -69,7 +69,8 @@ public struct PageFacts: Sendable {
     }
     private func season(in language: String) -> String? {
         guard let season else { return nil }
-        let names = ["en": ["Spring", "Summer", "Autumn", "Winter"], "de": ["Frühling", "Sommer", "Herbst", "Winter"], "cs": ["Jaro", "Léto", "Podzim", "Zima"], "fr": ["Printemps", "Été", "Automne", "Hiver"]]
+        let names = ["en": ["Spring", "Summer", "Autumn", "Winter"], "de": ["Frühling", "Sommer", "Herbst", "Winter"], "cs": ["Jaro", "Léto", "Podzim", "Zima"], "fr": ["Printemps", "Été", "Automne", "Hiver"],
+                     "it": ["Primavera", "Estate", "Autunno", "Inverno"]]
         return (names[language] ?? names["en"]!)[season.rawValue]
     }
     private var isWeekend: Bool { days.map { $0.count == 2 && Calendar.current.component(.weekday, from: $0.first) == 7 } ?? false }
@@ -78,21 +79,26 @@ public struct PageFacts: Sendable {
         guard let days, language != "cs" else { return nil }
         /// One, a weekend, a week, days, and from two to six.
         let all = ["en": ["A day", "A weekend", "A week", "days", "Two", "Three", "Four", "Five", "Six"], "de": ["Ein Tag", "Ein Wochenende", "Eine Woche", "Tage", "Zwei", "Drei", "Vier", "Fünf", "Sechs"],
-                   "fr": ["Un jour", "Un week-end", "Une semaine", "jours", "Deux", "Trois", "Quatre", "Cinq", "Six"]]
+                   "fr": ["Un jour", "Un week-end", "Une semaine", "jours", "Deux", "Trois", "Quatre", "Cinq", "Six"],
+                   "it": ["Un giorno", "Un weekend", "Una settimana", "giorni", "Due", "Tre", "Quattro", "Cinque", "Sei"]]
         let words = all[language] ?? all["en"]!
         if isWeekend { return words[1] }
         return switch days.count { case 1: words[0]; case 2...6: "\(words[days.count + 2]) \(words[3])"; case 7...8: words[2]; default: nil }
     }
-    /// "in Flims", "à Flims"; nil where an article would melt into the word before it: "au Caire", "aux Sables-d’Olonne".
+    /// "in Flims", "à Flims"; nil where an article would melt into the word before it: "au Caire", "aux Sables-d’Olonne", "all’Aquila".
     static func at(_ place: String, in language: String) -> String? {
         switch language {
         case "fr": place.hasPrefix("Le ") || place.hasPrefix("Les ") ? nil : "à \(place)"
+        case "it": ["Il ", "Lo ", "La ", "I ", "Gli ", "Le ", "L'", "L’"].contains(where: place.hasPrefix) ? nil : "\(place.hasPrefix("A") ? "ad" : "a") \(place)"
         default: "in \(place)"
         }
     }
-    static func and(_ next: String, in language: String) -> String { ["de": "und", "cs": "a", "fr": "et"][language] ?? "and" }
+    /// Before this word: "Praga e Roma", but "Praga ed Edimburgo".
+    static func and(_ next: String, in language: String) -> String {
+        switch language { case "de": "und"; case "cs": "a"; case "fr": "et"; case "it": next.hasPrefix("E") ? "ed" : "e"; default: "and" }
+    }
     /// They keep their capital letter in the middle of a sentence. Not in Czech.
-    private static let feasts: Set = ["Christmas", "Easter", "Noël", "Pâques"]
+    private static let feasts: Set = ["Christmas", "Easter", "Noël", "Pâques", "Natale", "Pasqua"]
 
     // MARK: From facts alone
 

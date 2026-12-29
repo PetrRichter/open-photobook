@@ -15,11 +15,15 @@ import Testing
         #expect(days(day(7, 3), day(7, 9), in: "fr") == "3–9 juillet" && days(day(7, 1), day(7, 9), in: "fr") == "1er–9 juillet")
         #expect(days(day(6, 30), day(7, 1), in: "fr") == "30 juin – 1er juillet")
     }
+    @Test func italianDays() {
+        #expect(days(day(7, 1), day(7, 1), in: "it") == "1 luglio" && days(day(7, 3), day(7, 9), in: "it") == "3–9 luglio" && days(day(6, 30), day(7, 2), in: "it") == "30 giugno – 2 luglio")
+    }
     /// A book keeps the names it was made with, whatever the app speaks today.
     @Test func monthsAreShortInEveryLanguage() {
         #expect(["July", "Juli", "Červenec", "července", "Červen", "June"].map(shortMonth) == ["Jul", "Jul", "Čvc", "čvc", "Čvn", "Jun"])
         #expect(["März", "Květen", "Mai", "Lisbon"].map(shortMonth) == ["Mär", "Kvě", "Mai", "Lisbon"])
         #expect(["juillet", "Juillet", "juin", "Janvier", "Février", "Mars", "Avril", "août", "Septembre", "décembre"].map(shortMonth) == ["juil", "Juil", "juin", "Janv", "Févr", "Mars", "Avr", "août", "Sept", "déc"])
+        #expect(["luglio", "Luglio", "giugno", "Gennaio", "agosto", "Novembre"].map(shortMonth) == ["lug", "Lug", "giu", "Gen", "ago", "Nov"])
     }
     @Test func withoutALanguageOfItsOwnItIsEnglish() { #expect(appLanguage == "en" && monthNames[6] == "July" && monthTitle(year: 2025, month: 7) == "July 2025") }
 }
@@ -45,5 +49,15 @@ import Testing
         let words = try bundle("fr"), name = "Juillet"
         #expect(String(localized: "Delete “\(name)”?", bundle: words) == "Supprimer «\u{A0}Juillet\u{A0}»\u{A0}?")
         #expect(String(localized: "Make pages for \(name)", bundle: words) == "Créer les pages\u{A0}: Juillet", "a name stands after a colon")
+    }
+    @Test func italianCounts() throws {
+        #expect(try [0, 1, 2, 24].map { try book($0, 3, "it") } == ["0 capitoli, 3 foto", "1 capitolo, 3 foto", "2 capitoli, 3 foto", "24 capitoli, 3 foto"])
+        #expect(try photos(1_000_000, "it").hasSuffix("di foto"))
+        #expect(try needed(1, "it") == "Manca 1 pagina" && needed(6, "it") == "Mancano 6 pagine")
+    }
+    @Test func italianSentences() throws {
+        let words = try bundle("it"), name = "Luglio"
+        #expect(String(localized: "Delete “\(name)”?", bundle: words) == "Eliminare “Luglio”?")
+        #expect(String(localized: "Make pages for \(name)", bundle: words) == "Crea pagine: Luglio")
     }
 }
