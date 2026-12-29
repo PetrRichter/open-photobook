@@ -133,7 +133,7 @@ private let typedCover = """
     // MARK: The shape
 
     @Test func thePagesAreAsHighAsThePrinters() {
-        let heights = [PrintProduct.saal28x19: 188.0 / 280 * 270, .saal21x28: 270.0 / 210 * 270, .ceweLandscape: 205, .cewePortrait: 270.0 / 205 * 270,
+        let heights: [PrintProduct: Double] = [.saal28x19: 188.0 / 280 * 270, .saal21x28: 270.0 / 210 * 270, .ceweLandscape: 205, .cewePortrait: 270.0 / 205 * 270,
                        .ceweCompact: 148.0 / 190 * 270, .ceweXXLLandscape: 290.0 / 382 * 270, .ceweXXLPortrait: 356,
                        .bookfactoryMaxi: 264.6, .bookfactoryWide: 205, .bookfactoryA4Quer: 210.0 / 297 * 270, .bookfactoryPanorama: 150.0 / 205 * 270, .bookfactoryJumbo: 294.0 / 400 * 270,
                        .bookfactoryStandard: 270.0 / 205 * 270, .bookfactoryA4Hoch: 297.0 / 210 * 270,
