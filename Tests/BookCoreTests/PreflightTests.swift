@@ -205,7 +205,7 @@ import Testing
 
     /// CEWE's guide says PDF 1.3. CoreGraphics decides the version itself: CGPDFContext.h has no key for it. So this only holds as long as
     /// nothing in the file needs more, and see-through colour is what would (PDF 1.4).
-    @Test(arguments: PrintProduct.all) func aFileWithoutPaperNotesIsPDF13(product: PrintProduct) async throws {
+    @Test(arguments: PrintProduct.all) func everyFileIsPDF13WithNothingSeeThrough(product: PrintProduct) async throws {
         defer { try? FileManager.default.removeItem(at: url) }
         func expect13(_ name: String) throws {
             let file = try PrintedFile(url)
@@ -213,28 +213,33 @@ import Testing
             for sheet in file.sheets { #expect(sheet.clear.isEmpty && !sheet.pictures.contains(where: \.isClear), "\(name): \(sheet.clear)") }
         }
         let format = Self.format(product, pages: 4)
-        try await writePDF(try await pages(format), to: url, format: format) { _, _ in Self.picture(400, 300) }
+        var pages = try await pages(format)
+        for i in pages.indices {  // on paper, over photos, and one over the other
+            for (n, kind) in Note.Kind.allCases.enumerated() { pages[i].put(Note(kind, "Lunch with a view", x: 30, y: 30 + Double(n) * 12, turn: 0.2)) }
+        }
+        try await writePDF(pages, to: url, format: format) { _, _ in Self.picture(400, 300) }
         try expect13("pages")
         let count = product.ownPages.lowerBound
         var cover = Cover(year: 2026)
         cover.product = product.id; cover.template = Self.format(product, pages: count).sizes; cover.front = .init(photo("front"))
-        try await writeCover(cover, pages: count, to: url) { _, _ in Self.picture(400, 300) }
-        try expect13("cover")
+        cover.back = .init(photo("back")); cover.subtitle = "Anna & friends"; cover.text = "Twelve months"
+        for design in Cover.Design.allCases {
+            cover.design = design
+            try await writeCover(cover, pages: count, to: url) { _, _ in Self.picture(400, 300) }
+            try expect13("cover, \(design)")
+        }
     }
 
-    /// A known gap, kept here until someone has printed such a page: the soft shadow of a note on paper and of a bubble (`Note.Drawn.draw`) is 14
-    /// see-through shapes. PDF 1.3 has nothing see-through, whatever the first line of the file says. The day the shadow is drawn
-    /// another way this test says so, and the notes can move into the test above.
-    @Test(arguments: [Note.Kind.paper, .bubble]) func theShadowOfANoteIsSeeThroughWhichPDF13DoesNotHave(kind: Note.Kind) async throws {
+    /// Its shapes are as many as on the screen, but each in a full colour.
+    @Test(arguments: [Note.Kind.paper, .bubble]) func theShadowOfANoteIsMadeOfFullColours(kind: Note.Kind) async throws {
         defer { try? FileManager.default.removeItem(at: url) }
         var page = Page()
         page.put(Note(kind, "Lunch with a view", x: 300, y: 300, turn: 0.2))
         try await writePDF([page, Page()], to: url) { _, _ in Self.picture(4, 3) }
         let file = try PrintedFile(url), sheet = file.sheets[0]
         expectOnlyBleedOutsideTheTrim(sheet, "\(kind)")
-        withKnownIssue("The shadow of a note needs PDF 1.4") {
-            #expect(sheet.clear.isEmpty, "the file calls itself \(file.header), catalog \(file.catalogVersion ?? "-")")
-        }
+        #expect(sheet.clear.isEmpty && file.header == "%PDF-1.3", "\(file.header): \(sheet.clear)")
+        #expect(sheet.fills.count > 14, "the shadow is there: \(sheet.fills.count) shapes")
     }
 
     // MARK: Cover

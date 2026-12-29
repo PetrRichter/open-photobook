@@ -5,6 +5,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// Writes the pages as the printer wants them: double pages or single ones, each with bleed around it, sRGB photos at 300 dpi, fonts embedded.
+/// Nothing in it is see-through: PDF 1.3, which CEWE asks for, does not have that.
 /// Page 1 is a left page. At Saal it is printed on the inside of the front cover; elsewhere an empty right page comes before it.
 /// `image` gets a photo and the pixels its longer side needs. Any error stops the export; an existing file stays as it was.
 public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFormat(.saal28), progress: (Double) -> Void = { _ in },
@@ -26,17 +27,19 @@ public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFo
             let look = pages[min(at, pages.count - 1)].appearance
             sheet.fill(look.paper, Slot(x: x, y: 0, width: part, height: height), pdf)
             guard at < pages.count else { continue }
-            let page = pages[at], left = side == 0 ? bleed : part
+            let page = pages[at], left = side == 0 ? bleed : part, words = page.words
+            let notes: [Note.Drawn] = words.compactMap { if case .note(let note) = $0 { note.moved(x: left, y: bleed) } else { nil } }
+            Note.Drawn.shade(notes, on: look.paper, origin: .none, height: height, pdf)
             func moved(_ s: Slot) -> Slot { Slot(x: s.x + left, y: s.y + bleed, width: s.width, height: s.height) }
             for (i, placed) in page.placed.enumerated() {
                 if page.edge(of: i) > 0 { sheet.fill(look.paper, moved(placed.slot.grown(page.edge(of: i))), pdf) }
                 try await sheet.draw(placed.photo, focus: placed.shown, in: moved(placed.slot.reaching(bleed, tall)), pdf)
             }
-            for word in page.words {
+            for word in words {
                 switch word {
                 case .paper(let slot): sheet.fill(look.paper, moved(slot), pdf)
                 case .text(let string, let font, let size, let slot, _): sheet.draw(string, font: font, size: size, ink: look.ink, in: moved(slot), pdf)
-                case .note(let note): note.moved(x: left, y: bleed).draw(origin: .none, height: height, pdf)
+                case .note(let note): note.moved(x: left, y: bleed).draw(origin: .none, height: height, forPrint: true, pdf)
                 case .photo: break
                 }
             }
