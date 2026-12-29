@@ -76,9 +76,9 @@ import BookCore
         model.edit { $0.cover.subtitle = "Two tours"; return [] }
         let summer = model.year
         stage.changeYear(2025); await opened("2025")
-        run.expect("the year is as it was", model.year == year && !model.canUndo); fits("the year")
+        run.expect("the year is as it was", model.year.isLike(year) && !model.canUndo); fits("the year")
         stage.changeYear(summer.year); await opened("Summer")
-        run.expect("so is the book, with its undo steps", model.year == summer && model.canUndo)
+        run.expect("so is the book, with its undo steps", model.year.isLike(summer) && model.canUndo)
         shelf.newName = "Alps"; shelf.rename(); await run.settle()
         run.expect("renamed with its cover", model.books.map(\.name) == ["Alps"] && stage.whereabouts.title == "Alps" && model.year.cover.title == "Alps")
         let alps = model.year
@@ -87,7 +87,7 @@ import BookCore
         shelf.delete(); await opened("2025")
         run.expect("the book is gone", !model.books.contains { $0.number == alps.year } && model.canBringBack?.name == "Alps"); run.shot("12-deleted")
         shelf.bringBack(); await opened("Alps")
-        run.expect("and back as it was", model.year == alps && model.canUndo && model.books.count == 1); run.shot("13-back")
+        run.expect("and back as it was", model.year.isLike(alps) && model.canUndo && model.books.count == 1); run.shot("13-back")
 
         // A version, and back to it.
         shelf.keepVersion(); await run.wait(0.8)
@@ -95,7 +95,7 @@ import BookCore
         await run.real("17-versions"); await run.dark(true); await run.real("17-versions-dark"); await run.dark(false)
         let kept = shelf.versions[0]
         shelf.close(); model.edit { $0.cover.subtitle = "Something bold"; return [] }; await run.settle()
-        shelf.goBack(to: kept); await run.until("the book is as it was") { model.year == alps }; await run.settle()
+        shelf.goBack(to: kept); await run.until("the book is as it was") { model.year.isLike(alps) }; await run.settle()
         run.expect("what was there is kept too", model.versions.count >= 2 && model.canUndo)
     }
     if part == "Dates" {

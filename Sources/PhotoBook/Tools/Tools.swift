@@ -87,7 +87,8 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         return stage.page(stage.focused.page).flatMap { isOpen($0) && isInSight($0.place.rect) ? .page($0) : nil }
     }
     func onScreen(_ rect: CGRect) -> CGRect { stage.camera.toScreen(rect, stage.size) }
-    private func isInSight(_ rect: CGRect) -> Bool { onScreen(rect).insetBy(dx: 20, dy: 20).intersects(CGRect(origin: .zero, size: stage.size).insetBy(dx: 0, dy: 60)) }
+    /// More than an edge of it. A wide photo in the tray is less than 40 points high.
+    private func isInSight(_ rect: CGRect) -> Bool { let r = onScreen(rect); return r.insetBy(dx: min(20, r.width / 3), dy: min(20, r.height / 3)).intersects(CGRect(origin: .zero, size: stage.size).insetBy(dx: 0, dy: 60)) }
     /// Flow shows several spreads at once, the other views one.
     func isOpen(_ page: PageSpot) -> Bool { page.place.opacity > 0.5 && (stage.kind == .flow || page.spread == stage.focused.spread) }
 
@@ -156,7 +157,10 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     func follow() {
         guard hands != nil else { return }
         if closer != nil, closer != stage.focused.photo { closer = nil; stage.toolsChanged() }
-        if stage.isMoving || trial.map({ $0.of != model.year }) ?? false { stopTrying() }
+        if stage.isMoving { stopTrying() } else if let tried, let of = trial?.of, of != model.year {
+            // Only a photo's subject was found meanwhile: what is tried on stays, now with it.
+            if model.year.isLike(of) { trial = (outcome(tried), model.year); stage.toolsChanged() } else { stopTrying() }
+        }
         if let cropping, stage.focused.photo != cropping.photo || !stage.focused.isClose { endCrop(keep: true) }
         if isCoverOpen, stage.focused.spread != coverID || !stage.focused.isClose { isCoverOpen = false; stage.toolsChanged() }
         if let now = note, self.note(now) == nil || !stage.focused.isClose || stage.focused.photo != nil || stage.focused.page != now.page {
@@ -379,7 +383,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
             place.rect = Self.openedFront(place.rect, sheet, stage.camera.visible(stage.size), margin: 44 / stage.camera.zoom)
             place.depth = 5
         }
-        var new = year.coverSpots(at: place.rect)
+        var new = year.coverSpots(at: place.rect, isFitted: !isCoverOpen)
         new.page.place = place
         let old = scene.photos.first { $0.home == .cover(.front) }
         new.photos = new.photos.map { var photo = $0; photo.place.opacity = old?.place.opacity ?? place.opacity; photo.place.depth = place.depth; return photo }

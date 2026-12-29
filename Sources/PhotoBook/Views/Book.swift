@@ -38,7 +38,7 @@ final class BookPlacement: Placement {
         // Of the widths that nearly fit the one whose height is closest to whole points: the turner's pictures then lie pixel on pixel.
         let most = max(min((size.width - 2 * Rail.room) / 2, room / tall), 100).rounded(.down)
         let side = (0..<12).map { most - Double($0) }.min { abs($0 * tall - ($0 * tall).rounded()) < abs($1 * tall - ($1 * tall).rounded()) }!, high = (side * tall).rounded(), middle = (top + room / 2).rounded()
-        let front = CoverSheet(pages: pages, year.cover.format).trimmedFront, height = (min(high, room) * 0.92).rounded(), width = (height * front.width / front.height * 2).rounded() / 2
+        let front = CoverSheet(pages: pages, year.cover.format).trimmedFront, height = (min(high, room) * 0.92).rounded(), width = (height * front.width / front.height).rounded()
         return BookTurner.Shape(middle: CGPoint(x: (size.width / 2).rounded(), y: (middle - high / 2).rounded() + high / 2), side: side, high: high,
                                 cover: CGRect(x: ((size.width - width) / 2).rounded(), y: (middle - height / 2).rounded(), width: width, height: height))
     }
@@ -47,8 +47,9 @@ final class BookPlacement: Placement {
         if let last, last.size == size, last.spread == focus.spread, last.year == year, last.loose == loose { return last.scene }
         let shape = Self.shape(size, year, pages: year.pages.count)
         var scene = openSpread(year, loose, focus.spread, left: CGRect(x: shape.middle.x - shape.side, y: shape.middle.y - shape.high / 2, width: shape.side, height: shape.high))
-        // The cover lies in the middle of the window.
-        let cover = year.coverSpots(at: shape.cover)
+        // The cover lies in the middle of the window, in whole points like the turner's: with half a point more or less it would get
+        // wider or blurred as it comes to lie flat, on a screen that is no Retina one.
+        let cover = year.coverSpots(at: shape.cover, isFitted: true)
         scene.pages[0].place.rect = cover.page.place.rect
         for photo in cover.photos { if let i = scene.photos.firstIndex(where: { $0.id == photo.id }) { scene.photos[i].place.rect = photo.place.rect } }
         // The spreads before and after lie unseen under the open one, so their photos are there before anyone turns a page.

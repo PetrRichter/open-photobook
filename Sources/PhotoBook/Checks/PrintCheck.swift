@@ -114,7 +114,7 @@ import BookCore
         run.expect("it is on one page now", fold() == nil && model.year.isAcross(home)); run.shot("11c-off-the-fold")
         run.press("\u{1b}", code: 53); await run.wait(0.2)
     }
-    while model.year != beforeAcross, model.canUndo { model.undo() }
+    while !model.year.isLike(beforeAcross), model.canUndo { model.undo() }
     await run.settle()
 
     // A small window, the keyboard, less motion.

@@ -17,7 +17,7 @@ import BookCore
     if part == "New" { await newBook(run) } else if part == "Sizes" { await sizes(run) } else {
         await shape(run, part == "Portrait" ? .saal21x28 : .saal28x19)
         model.undo(); await run.settle()
-        run.expect("one undo makes the book square again", model.year == square)
+        run.expect("one undo makes the book square again", model.year.isLike(square))
     }
     run.expect("no problem came up", model.problem == nil)
 }

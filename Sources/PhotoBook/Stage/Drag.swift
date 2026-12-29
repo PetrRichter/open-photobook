@@ -59,7 +59,7 @@ struct Drag {
         var scene = scene
         if let after = preview.cover {
             guard let at = scene.pages.firstIndex(where: { $0.month == nil }) else { return scene }
-            let old = scene.pages[at].place, new = after.coverSpots(at: old.rect)
+            let old = scene.pages[at].place, new = after.coverSpots(at: old.rect, isFitted: true)
             scene.pages[at] = new.page
             scene.pages[at].place = old
             scene.photos.removeAll { if case .cover = $0.home { true } else { false } }

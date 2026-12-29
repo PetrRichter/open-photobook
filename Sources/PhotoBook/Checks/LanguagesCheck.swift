@@ -27,7 +27,7 @@ import BookCore
         }
         stage.show(.canvas); stage.fly(to: .all); await run.settle()
     }
-    while model.year != before, model.canUndo { model.undo() }
+    while !model.year.isLike(before), model.canUndo { model.undo() }
     if part == "Views" { menus() }
     run.expect("no problem came up", model.problem == nil)
 }
@@ -73,11 +73,11 @@ import BookCore
     await run.settle(); await run.until("the problems are found") { desk.problems.count > 2 }
     desk.toggle(); await run.wait(0.4); run.shot("\(size)-check-problems")
     for (i, problem) in desk.problems.prefix(5).enumerated() { desk.show(problem); await run.wait(1.2); await run.settle(); run.shot("\(size)-note-\(i)") }
-    while model.year != before, model.canUndo { model.undo() }  // not further: the pages were made here too
+    while !model.year.isLike(before), model.canUndo { model.undo() }  // not further: the pages were made here too
     // An older book for CEWE asks for its sizes once the number of pages is right.
     model.edit { new in new.edit(month: 7) { book in while book.pages.count < 32 { book.addPage(after: nil) } }; return [] }
     beginAsBefore(model, .cewePortrait); await run.settle(); desk.toggle(); await run.wait(0.5); run.shot("\(size)-check-sizes"); desk.close()
-    while model.year != before, model.canUndo { model.undo() }  // not further: the pages were made here too
+    while !model.year.isLike(before), model.canUndo { model.undo() }  // not further: the pages were made here too
     await run.settle()
     if size == "a" {
         let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-languages-\(ProcessInfo.processInfo.processIdentifier)/Book")

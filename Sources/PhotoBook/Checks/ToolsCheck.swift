@@ -32,8 +32,8 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
 /// Undoes until the book is as it was, and says how many steps that took.
 @MainActor private func undo(_ run: CheckRun, _ what: String, to before: YearBook, steps: Int = 1) async {
     var count = 0
-    while run.model.year != before, run.model.canUndo, count < steps + 3 { run.model.undo(); count += 1 }
-    run.expect("\(what): undone in \(steps), it took \(count)", run.model.year == before && count == steps)
+    while !run.model.year.isLike(before), run.model.canUndo, count < steps + 3 { run.model.undo(); count += 1 }
+    run.expect("\(what): undone in \(steps), it took \(count)", run.model.year.isLike(before) && count == steps)
     await run.settle()
 }
 
@@ -74,7 +74,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
     stage.select(stage.scene.photos.first { $0.photo.id == photo.id && $0.home.page == before.page(of: photo.id)?.id }!.id, page: before.page(of: photo.id)!.id); tools.show(.layouts); await run.settle(); await run.wait(0.4); run.shot("Across-1-before")
     tools.hover(.across(true), true); await run.settle(); run.shot("Across-2-tried")
-    run.expect("it is only tried on", model.year == before); tools.hover(.across(true), false); await run.settle()
+    run.expect("it is only tried on", model.year.isLike(before)); tools.hover(.across(true), false); await run.settle()
     await run.press(control: "Across Both Pages"); await run.settle(); await run.wait(0.4)
     run.expect("the photo lies across, the others are in the tray", model.year.isAcross(left) && model.year.page(right)?.placed.isEmpty == true && model.loose[7]?.count == loose + others)
     let page = stage.page(left)!.place.rect
@@ -115,7 +115,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     run.expect("the side bar has the texts, the title is still typed", tools.open == .text && tools.typing == title && tools.field == title)
     run.shot("Texts-2-side-bar")
     tools.hover(.text(title, .face(.didot)), true); await run.settle(); run.shot("Texts-3-font-tried")
-    run.expect("a font is only tried on", model.year == before)
+    run.expect("a font is only tried on", model.year.isLike(before))
     tools.hover(.text(title, .face(.didot)), false)
     await run.press(control: "Didot"); await run.settle()
     run.expect("the font is in the book", model.year.page(left.id)?.titleStyle == TextStyle(face: .didot))
@@ -253,9 +253,9 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     await run.frames("\(name): moving the photo in its frame") { await run.realDrag(from: start, to: CGPoint(x: start.x + 60, y: start.y + 30)) }
     run.shot("\(name)-3-crop-moved")
     let held = tools.cropping?.placed.focus
-    run.expect("\(name): the book waits for the end of the crop", model.year == before)
+    run.expect("\(name): the book waits for the end of the crop", model.year.isLike(before))
     run.press("\u{1b}"); await run.wait(0.3)
-    run.expect("\(name): Escape takes the crop back", tools.cropping == nil && model.year == before && stage.focused.photo != nil)
+    run.expect("\(name): Escape takes the crop back", tools.cropping == nil && model.year.isLike(before) && stage.focused.photo != nil)
     tools.zoomCrop(to: 2); tools.moveCrop(by: CGSize(width: 40, height: -20)); await run.wait(0.2)
     run.press("\r"); await run.settle()
     run.expect("\(name): Return keeps it", model.year.page(page.id)!.placed[1].focus?.zoom == 2 && held?.zoom == zoom)
@@ -271,20 +271,20 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     run.shot("\(name)-5-layouts")
     let templates = LayoutTemplate.all(for: page.placed.count), other = templates[2], was = spot().place.rect
     await run.frames("\(name): trying a layout on") { tools.hover(.layout(other), true); await run.wait(0.15); run.shot("\(name)-6-layout-on-its-way"); await run.settle() }
-    run.expect("\(name): a layout under the pointer shows on the page", spot().place.rect != was && model.year == before)
+    run.expect("\(name): a layout under the pointer shows on the page", spot().place.rect != was && model.year.isLike(before))
     run.shot("\(name)-6-layout-tried")
     tools.hover(.layout(other), false); await run.settle()
-    run.expect("\(name): and goes back", spot().place.rect == was && model.year == before)
+    run.expect("\(name): and goes back", spot().place.rect == was && model.year.isLike(before))
     await run.press(control: "Layout 3"); await run.settle()
     run.expect("\(name): a click keeps it", model.year.page(page.id)?.template == other.id)
     await run.press(control: "Automatic"); await run.settle()
-    run.expect("\(name): Automatic brings the same page back", model.year == before)
+    run.expect("\(name): Automatic brings the same page back", model.year.isLike(before))
     model.undo(); await run.settle(); run.expect("\(name): undo goes back to the layout", model.year.page(page.id)?.template == other.id)
     await undo(run, "\(name): the layouts", to: before)
 
     // Borders and looks.
     tools.hover(.border(.wide), true); await run.settle(); run.shot("\(name)-7-border-tried")
-    run.expect("\(name): a border is only tried on", model.year == before)
+    run.expect("\(name): a border is only tried on", model.year.isLike(before))
     tools.hover(.border(.wide), false)
     await run.press(control: "No Border"); await run.settle()
     run.expect("\(name): the border is off", model.year.page(page.id)?.border == Page.Border.none && !model.year.page(page.id)!.needsLayout)
@@ -295,7 +295,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     tools.scope = .month
     await run.frames("\(name): a look for the month") { tools.hover(.look(.warm), true); await run.settle() }
     run.shot("\(name)-9-look-month")
-    run.expect("\(name): a look is only tried on", model.year == before && stage.page(spread.left!.id)?.paper == Look.warm.paper)
+    run.expect("\(name): a look is only tried on", model.year.isLike(before) && stage.page(spread.left!.id)?.paper == Look.warm.paper)
     tools.hover(.look(.warm), false)
     await run.press(control: "Night"); await run.settle()
     run.expect("\(name): the whole month is dark", model.year.month(7)!.pages.allSatisfy { $0.look == .night } && !model.year.pages.contains(where: \.needsLayout))
@@ -399,7 +399,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     stage.select(nil, page: plain.id); await run.wait(0.4)
     let clean = model.year
     await run.press(control: "Text"); await run.settle(); await run.press(control: "Add Title"); await run.settle(); run.shot("\(name)-24-new-title")
-    run.expect("\(name): nothing is in the book before the first letter", model.year == clean && tools.typing == .title(plain.id))
+    run.expect("\(name): nothing is in the book before the first letter", model.year.isLike(clean) && tools.typing == .title(plain.id))
     await type("Über den Pass"); await run.wait(0.1); run.shot("\(name)-25-new-title-typed"); await run.settle()
     tools.keep(.text(.title(plain.id), .size(44))); await run.settle(); run.shot("\(name)-26-large-title")
     tools.type(.text(plain.id)); await run.settle()
@@ -419,7 +419,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     stage.fly(to: .spread(id)); await run.settle()
     stage.select(nil, page: id); await run.wait(0.6); run.shot("\(name)-30-cover")
     tools.hover(.design(.framed), true); await run.settle(); run.shot("\(name)-31-design-tried")
-    run.expect("\(name): a design is only tried on", model.year == before)
+    run.expect("\(name): a design is only tried on", model.year.isLike(before))
     tools.hover(.design(.framed), false)
     tools.show(.layouts); await run.settle(); await run.wait(0.4); run.shot("\(name)-31b-designs")
     await run.press(control: "Framed"); await run.settle()

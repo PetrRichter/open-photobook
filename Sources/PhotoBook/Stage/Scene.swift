@@ -334,10 +334,10 @@ extension Page {
 }
 
 extension YearBook {
-    /// The front of the cover at `rect`, which gets the cover's own shape.
-    func coverSpots(at rect: CGRect) -> (page: PageSpot, photos: [PhotoSpot]) {
+    /// The front of the cover at `rect`, which gets the cover's own shape. `isFitted`: it has that shape already, but for a rounding that has to stay.
+    func coverSpots(at rect: CGRect, isFitted: Bool = false) -> (page: PageSpot, photos: [PhotoSpot]) {
         let sheet = self.sheet, front = sheet.trimmedFront
-        let rect = CGRect(x: rect.minX, y: rect.minY, width: rect.height * front.width / front.height, height: rect.height)
+        let rect = isFitted ? rect : CGRect(x: rect.minX, y: rect.minY, width: rect.height * front.width / front.height, height: rect.height)
         let words = cover.items(on: sheet).dropFirst().compactMap { item -> Cover.Item? in
             func moved(_ s: Slot) -> Slot { Slot(x: s.x - front.x, y: s.y - front.y, width: s.width, height: s.height) }
             switch item {
