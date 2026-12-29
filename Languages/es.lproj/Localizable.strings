@@ -67,8 +67,8 @@
 
 /* Books: new, renamed, deleted, from another copy of the app */
 "Bring Back “%@”" = "Recuperar “%@”";
-"Rename Book" = "Cambiar nombre del libro";
-"Rename" = "Cambiar nombre";
+"Rename Book" = "Renombrar libro";
+"Rename" = "Renombrar";
 "Delete “%@”?" = "¿Eliminar “%@”?";
 "Delete" = "Eliminar";
 "The book goes to the Trash. Until you quit the app you can bring it back from the book menu. Your photos stay where they are." = "El libro va a la Papelera. Hasta que salgas de la app puedes recuperarlo desde el menú de libros. Tus fotos se quedan donde están.";
@@ -155,15 +155,15 @@
 "“Save” makes the files for the print shop. The number of pages beside it shows what still needs a look.\n\nYou find this guide again in the Help menu." = "“Guardar” crea los archivos para la imprenta. Al lado, el número de páginas muestra lo que aún hay que mirar.\n\nEncontrarás esta visita guiada en el menú Ayuda.";
 
 /* The side bar, the controls at a photo or a text, and the Page menu */
-"Layouts" = "Disposiciones";
-"Layout" = "Disposición";
+"Layouts" = "Diseño";
+"Layout" = "Diseño";
 "Design" = "Diseño";
 "Text" = "Texto";
 "Colours" = "Colores";
-"Layout %lld" = "Disposición %lld";
-"Automatic" = "Automática";
-"Next Layout" = "Disposición siguiente";
-"Previous Layout" = "Disposición anterior";
+"Layout %lld" = "Diseño %lld";
+"Automatic" = "Automático";
+"Next Layout" = "Diseño siguiente";
+"Previous Layout" = "Diseño anterior";
 "Close the Cover" = "Cerrar la cubierta";
 "Spine and Back" = "Lomo y contraportada";
 "Show Spine and Back" = "Mostrar lomo y contraportada";
@@ -187,7 +187,7 @@
 "The Cover" = "La cubierta";
 "This Page" = "Esta página";
 "All of %@" = "%@ por completo";
-"Put photos on this page, and their layouts are here." = "Pon fotos en esta página y aquí verás sus disposiciones.";
+"Put photos on this page, and their layouts are here." = "Pon fotos en esta página y aquí verás sus diseños.";
 "Click a page." = "Haz clic en una página.";
 "Border" = "Margen";
 "No Border" = "Sin margen";
@@ -327,7 +327,7 @@
 "Green" = "Verde";
 "Navy" = "Azul marino";
 "Condensed" = "Estrecha";
-"Typewriter" = "Máquina de escribir";
+"Typewriter" = "Mecanográfica";
 "Handwriting" = "Manuscrita";
 "Script" = "Caligrafía";
 "The end does not fit" = "El final no cabe";
@@ -379,17 +379,17 @@
 "The text gets small" = "El texto queda pequeño";
 "The cover cannot be read" = "La cubierta es ilegible";
 "%@ cannot be read" = "Ilegible: %@";
-"The title is too long" = "El título es demasiado largo";
-"A caption is too long" = "Un pie de foto es demasiado largo";
-"A note is too long" = "Una nota es demasiado larga";
+"The title is too long" = "Título demasiado largo";
+"A caption is too long" = "Pie de foto demasiado largo";
+"A note is too long" = "Nota demasiado larga";
 "The text is cut off" = "El texto está cortado";
-"The cover text is too long" = "El texto de la cubierta es muy largo";
+"The cover text is too long" = "Texto de cubierta muy largo";
 "This photo will look soft" = "Esta foto se verá borrosa";
 "A face is cut off" = "Una cara está cortada";
 "This page is empty" = "Esta página está vacía";
 "The cover has no photo" = "La cubierta no tiene foto";
-"%@ prints books from %lld pages" = "%@ imprime libros a partir de %lld páginas";
-"%@ prints books up to %lld pages" = "%@ imprime libros de hasta %lld páginas";
+"%@ prints books from %lld pages" = "%@: a partir de %lld páginas";
+"%@ prints books up to %lld pages" = "%@: %lld páginas como máximo";
 "This app makes %@ books in steps of %lld pages" = "Los libros para %@ van en pasos de %lld páginas";
 "Fill in the five numbers above" = "Rellena los cinco números de arriba";
 "Fill in the six numbers above" = "Rellena los seis números de arriba";
@@ -483,13 +483,13 @@
 "Kept automatically" = "Conservada automáticamente";
 "Before going back" = "Antes de volver atrás";
 "More about this version" = "Más sobre esta versión";
-"Rename Version" = "Cambiar nombre de la versión";
+"Rename Version" = "Renombrar versión";
 "Delete This Version?" = "¿Eliminar esta versión?";
 "The version goes to the Trash. Your book stays as it is." = "La versión va a la Papelera. Tu libro se queda como está.";
 "This version cannot be read." = "Esta versión es ilegible.";
 "The version could not be kept. (%@)" = "No se ha podido conservar la versión. (%@)";
 "The book could not go back to this version. It is as before. (%@)" = "No se ha podido volver a esta versión. El libro está como antes. (%@)";
-"The version could not be renamed. (%@)" = "No se ha podido cambiar el nombre de la versión. (%@)";
+"The version could not be renamed. (%@)" = "No se ha podido renombrar la versión. (%@)";
 "The version could not be moved to the Trash. (%@)" = "No se ha podido mover la versión a la Papelera. (%@)";
 
 /* When something goes wrong */
@@ -500,7 +500,7 @@
 "“%@” could not be brought back. It is in the Trash. (%@)" = "No se ha podido recuperar “%@”. Está en la Papelera. (%@)";
 "“%@” could not be brought in. What you have here is as before. (%@)" = "No se ha podido importar “%@”. Lo que tienes aquí está como antes. (%@)";
 "Your last change is not saved yet. Keep the app open, fix the cause, then change anything to save again. (%@)" = "Tu último cambio aún no está guardado. Deja la app abierta, soluciona la causa y luego cambia algo para volver a guardar. (%@)";
-"A page could not be arranged. Undo, or choose a ready-made layout for it. (%@)" = "No se ha podido componer una página. Deshaz el cambio o elige para ella una disposición ya hecha. (%@)";
+"A page could not be arranged. Undo, or choose a ready-made layout for it. (%@)" = "No se ha podido componer una página. Deshaz el cambio o elige para ella un diseño ya hecho. (%@)";
 "The pages for %@ could not be made. (%@)" = "No se han podido crear las páginas: %@. (%@)";
 "Untitled" = "Sin título";
 "A photo is no longer in Apple Photos." = "Una foto ya no está en la app Fotos.";
@@ -525,9 +525,9 @@
 "Years in Apple Photos" = "Años en la app Fotos";
 "Open one, and its book can be made." = "Abre uno para crear su libro.";
 "Books that another copy of this app has saved" = "Libros que ha guardado otra copia de esta app";
-"A trip, albums, any days" = "Un viaje, álbumes, los días que quieras";
+"A trip, albums, any days" = "Un viaje, álbumes, unos días";
 "More about “%@”" = "Más sobre “%@”";
-"Rename…" = "Cambiar nombre…";
+"Rename…" = "Renombrar…";
 "Delete…" = "Eliminar…";
 "Open now" = "Abierto ahora";
 "Which photos?" = "¿Qué fotos?";
@@ -564,8 +564,8 @@
 "A photo could not be read: %@" = "No se ha podido leer una foto: %@";
 
 /* VoiceOver and the keyboard */
-"Page %lld, left" = "Página %lld, a la izquierda";
-"Page %lld, right" = "Página %lld, a la derecha";
+"Page %lld, left" = "Página %lld, izquierda";
+"Page %lld, right" = "Página %lld, derecha";
 "Title: %@" = "Título: %@";
 "Subtitle: %@" = "Subtítulo: %@";
 "Text: %@" = "Texto: %@";
@@ -574,7 +574,7 @@
 "Text on the spine: %@" = "Texto del lomo: %@";
 "Text on the back: %@" = "Texto de contraportada: %@";
 "In the tray" = "En la bandeja";
-"Too small for its place" = "Demasiado pequeña para su sitio";
+"Too small for its place" = "Muy pequeña para su sitio";
 "Out of sight. Press to go there." = "Fuera de la vista. Pulsa para ir allí.";
 "The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Las flechas mueven la foto, más y menos cambian el zoom, Retorno lo confirma.";
 "Undone" = "Deshecho";
@@ -605,7 +605,7 @@
 "A photo lies across both pages." = "Una foto ocupa ambas páginas.";
 "A photo lies across both pages. The title and the text wait until it is on one page again." = "Una foto ocupa ambas páginas. El título y el texto esperan a que vuelva a una sola página.";
 "The photo fills the left and the right page. The others go to the tray." = "La foto llena la página izquierda y la derecha. Las demás van a la bandeja.";
-"Select the photo for it first." = "Selecciona primero la foto que quieres usar.";
+"Select the photo for it first." = "Selecciona primero la foto.";
 "A face lies in the fold" = "Una cara está en el pliegue";
 "The main thing lies in the fold" = "Lo principal está en el pliegue";
 "Move off the Fold" = "Apartar del pliegue";

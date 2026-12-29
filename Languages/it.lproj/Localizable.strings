@@ -252,7 +252,7 @@
 "Where the photos come from" = "Da dove vengono le foto";
 "Photos and book" = "Foto e libro";
 "Previous pages" = "Pagine precedenti";
-"Next pages" = "Pagine successive";
+"Next pages" = "Pagine seguenti";
 "Year, photos or pages" = "Anno, foto o pagine";
 "Place in the book" = "Punto del libro";
 "Map of the book" = "Mappa del libro";
@@ -327,7 +327,7 @@
 "Green" = "Verde";
 "Navy" = "Blu navy";
 "Condensed" = "Stretto";
-"Typewriter" = "Macchina da scrivere";
+"Typewriter" = "Dattiloscritto";
 "Handwriting" = "A mano";
 "Script" = "Calligrafico";
 "The end does not fit" = "La fine non ci sta";
@@ -380,10 +380,10 @@
 "The cover cannot be read" = "La copertina è illeggibile";
 "%@ cannot be read" = "Illeggibile: %@";
 "The title is too long" = "Il titolo è troppo lungo";
-"A caption is too long" = "Una didascalia è troppo lunga";
+"A caption is too long" = "Didascalia troppo lunga";
 "A note is too long" = "Una nota è troppo lunga";
 "The text is cut off" = "Il testo è tagliato";
-"The cover text is too long" = "Il testo della copertina è troppo lungo";
+"The cover text is too long" = "Testo di copertina troppo lungo";
 "This photo will look soft" = "Questa foto risulterà sfocata";
 "A face is cut off" = "Un volto è tagliato";
 "This page is empty" = "Questa pagina è vuota";
@@ -406,7 +406,7 @@
 "Solved" = "Risolto";
 "Next Problem" = "Problema successivo";
 "Two Files Are Ready" = "Due file sono pronti";
-"Choose at %@" = "Da scegliere su %@";
+"Choose at %@" = "Scegli su %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Carica lì i due file e guardali nell’anteprima di %@ prima di ordinare.";
 "Show Files" = "Mostra i file";
 "Open %@’s Page" = "Apri la pagina di %@";
@@ -525,7 +525,7 @@
 "Years in Apple Photos" = "Anni nell’app Foto";
 "Open one, and its book can be made." = "Aprine uno per creare il suo libro.";
 "Books that another copy of this app has saved" = "Libri salvati da un’altra copia di questa app";
-"A trip, albums, any days" = "Un viaggio, album, giorni a scelta";
+"A trip, albums, any days" = "Viaggio, album, qualche giorno";
 "More about “%@”" = "Altro su “%@”";
 "Rename…" = "Rinomina…";
 "Delete…" = "Elimina…";

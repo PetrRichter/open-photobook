@@ -155,7 +155,7 @@
 "“Save” makes the files for the print shop. The number of pages beside it shows what still needs a look.\n\nYou find this guide again in the Help menu." = "« Enregistrer » crée les fichiers pour l’imprimeur. À côté, le nombre de pages montre ce qui reste à regarder.\n\nVous retrouverez cette visite guidée dans le menu Aide.";
 
 /* The side bar, the controls at a photo or a text, and the Page menu */
-"Layouts" = "Dispositions";
+"Layouts" = "Disposition";
 "Layout" = "Disposition";
 "Design" = "Design";
 "Text" = "Texte";
@@ -267,7 +267,7 @@
 "Note" = "Note";
 "Notes" = "Notes";
 "Spine" = "Dos";
-"Back of the Book" = "Quatrième de couverture";
+"Back of the Book" = "Quatrième";
 "Text on the Spine" = "Texte du dos";
 "Text on the Back" = "Texte de quatrième";
 "Add Title" = "Ajouter un titre";
@@ -308,7 +308,7 @@
 "Left" = "Gauche";
 "Centred" = "Centré";
 "Right" = "Droite";
-"Above" = "Au-dessus";
+"Above" = "Dessus";
 "Below" = "Dessous";
 "On Photos" = "Sur les photos";
 "Above the Photos" = "Au-dessus des photos";
@@ -327,7 +327,7 @@
 "Green" = "Vert";
 "Navy" = "Bleu marine";
 "Condensed" = "Étroite";
-"Typewriter" = "Machine à écrire";
+"Typewriter" = "Dactylo";
 "Handwriting" = "Manuscrite";
 "Script" = "Calligraphie";
 "The end does not fit" = "La fin ne tient pas";
@@ -375,24 +375,24 @@
 "Pages as wide as they are high" = "Pages aussi larges que hautes";
 "Pages wider than high" = "Pages plus larges que hautes";
 "Pages higher than wide" = "Pages plus hautes que larges";
-"Sizes are missing" = "Il manque des dimensions";
+"Sizes are missing" = "Dimensions manquantes";
 "The text gets small" = "Le texte devient petit";
 "The cover cannot be read" = "La couverture est illisible";
 "%@ cannot be read" = "Illisible : %@";
 "The title is too long" = "Le titre est trop long";
-"A caption is too long" = "Une légende est trop longue";
+"A caption is too long" = "Légende trop longue";
 "A note is too long" = "Une note est trop longue";
 "The text is cut off" = "Le texte est coupé";
-"The cover text is too long" = "Le texte de couverture est trop long";
+"The cover text is too long" = "Texte de couverture trop long";
 "This photo will look soft" = "Cette photo sera floue";
 "A face is cut off" = "Un visage est coupé";
 "This page is empty" = "Cette page est vide";
 "The cover has no photo" = "La couverture n’a pas de photo";
-"%@ prints books from %lld pages" = "%@ imprime des livres à partir de %lld pages";
-"%@ prints books up to %lld pages" = "%@ imprime des livres jusqu’à %lld pages";
+"%@ prints books from %lld pages" = "%@ : à partir de %lld pages";
+"%@ prints books up to %lld pages" = "%@ : %lld pages au maximum";
 "This app makes %@ books in steps of %lld pages" = "Les livres pour %@ vont par paliers de %lld pages";
-"Fill in the five numbers above" = "Remplissez les cinq valeurs ci-dessus";
-"Fill in the six numbers above" = "Remplissez les six valeurs ci-dessus";
+"Fill in the five numbers above" = "Entrez les cinq valeurs ci-dessus";
+"Fill in the six numbers above" = "Entrez les six valeurs ci-dessus";
 "%@ pt here, %@ advises %@" = "Ici %@ pt, %@ conseille %@";
 "Its file is damaged, a plain one would be printed" = "Fichier abîmé, une couverture unie serait imprimée";
 "Its file is damaged, it would be missing" = "Fichier abîmé, cette partie manquerait";
@@ -401,7 +401,7 @@
 "%@, page %lld" = "%@, page %lld";
 "Make Smaller" = "Réduire";
 "Shorten" = "Raccourcir";
-"Use First Photo" = "Prendre la première photo";
+"Use First Photo" = "Prendre la première";
 "Show Whole Face" = "Montrer tout le visage";
 "Solved" = "Résolu";
 "Next Problem" = "Problème suivant";
@@ -470,7 +470,7 @@
 "The purchase has to be approved first. The extras unlock by themselves then." = "L’achat doit d’abord être approuvé. Les extras se débloquent ensuite tout seuls.";
 "No earlier purchase was found for this Apple Account." = "Aucun achat antérieur trouvé pour ce compte Apple.";
 "The App Store did not answer. (%@)" = "L’App Store n’a pas répondu. (%@)";
-"The extras cannot be bought right now." = "Les extras ne peuvent pas être achetés pour le moment.";
+"The extras cannot be bought right now." = "Impossible d’acheter les extras pour l’instant.";
 
 /* Versions of a book */
 "Versions…" = "Versions…";
@@ -525,7 +525,7 @@
 "Years in Apple Photos" = "Années dans l’app Photos";
 "Open one, and its book can be made." = "Ouvrez-en une pour créer son livre.";
 "Books that another copy of this app has saved" = "Livres enregistrés par une autre copie de cette app";
-"A trip, albums, any days" = "Un voyage, des albums, des dates";
+"A trip, albums, any days" = "Voyage, albums, quelques jours";
 "More about “%@”" = "Plus sur « %@ »";
 "Rename…" = "Renommer…";
 "Delete…" = "Supprimer…";

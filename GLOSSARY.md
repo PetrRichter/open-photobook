@@ -17,7 +17,7 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
   - **Live:** all photos beside the open book, to choose from.
   - **Book:** turn the pages as in the printed book.
 - **Side bar:** photos, layouts, text and colours, beside the book. *(Seitenleiste · boční panel · barre latérale · barra laterale · barra lateral)*
-- **Layout:** where the photos of a page lie. *Automatic* leaves it to the app. *(Layout · rozvržení · disposition · layout · disposición. Automatic: Automatisch · Automaticky · Automatique · Automatico · Automática)*
+- **Layout:** where the photos of a page lie. *Automatic* leaves it to the app. *(Layout · rozvržení · disposition · layout · diseño. Automatic: Automatisch · Automaticky · Automatique · Automatico · Automático)*
 - **Subject:** what matters in a photo: its faces, or else what draws the eye. The app keeps it in sight where it crops a photo; only in the code, the app says "face". *(Gesicht · obličej · visage · volto · cara)*
 - **Look:** the colours and fonts of a page, a chapter or the book. *(Stil · vzhled · style · stile · estilo)*
 - **Title / Text:** the heading and the longer words of a page. A page has at most one of each. *(Titel, Text · nadpis, text · titre, texte · titolo, testo · título, texto)*
