@@ -47,8 +47,14 @@ import BookCore
     none("no photo is outside the paper") { !$0.page.isInsidePaper }
     none("no photo overlaps another") { $0.page.hasOverlaps }
     none("no photo is tiny") { $0.page.hasTinyPhotos }
-    none("among photos of one shape a favourite is never the smallest") { $0.made.isAlike && $0.isFavouriteSmallest }
-    // Among others its own shape can leave it the smallest place. Fewer of these is better.
+    let plain = Dictionary(uniqueKeysWithValues: pages.filter { $0.made.kind == .plain }.map { ($0.photos, $0.page) })
+    none("no favourite is smaller than without the mark") { laid in
+        guard let favourite = laid.made.favourite, let plain = plain[laid.photos] else { return false }
+        return laid.page.sizes[favourite] < plain.sizes[favourite] * 0.999
+    }
+    let fixed = Set(GalleryPage.mixes.map(\.name))
+    none("a favourite is the smallest only beside one other photo of another shape") { $0.isFavouriteSmallest && fixed.contains($0.made.mix) && ($0.made.count > 2 || $0.made.isAlike) }
+    // Of two photos their shapes decide which is larger, and the shapes of the demo photos can leave no better place. Fewer of these is better.
     let small = pages.filter(\.isFavouriteSmallest)
     print("a favourite is the smallest photo on \(small.count) of \(pages.filter { $0.made.favourite != nil }.count) pages:", small.map(\.name).joined(separator: ", "))
     run.expect("all sheets and gallery.txt are written", areAllWritten)
@@ -58,6 +64,8 @@ private struct Laid {
     /// The same on the sheet and in `gallery.txt`.
     let number: Int, name: String
     let made: GalleryPage, page: Page
+    /// The same for the page without the mark.
+    var photos: String { "\(made.product.id) \(made.mix) \(made.count)" }
     var isFavouriteSmallest: Bool { made.favourite.map(page.isSmallest) ?? false }
 
     /// Everything in mm on the app's page, which is 270 wide.

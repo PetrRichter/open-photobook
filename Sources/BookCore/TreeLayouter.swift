@@ -28,8 +28,21 @@ public struct TreeLayouter: PageLayouter {
     private func weight(_ photo: Int) -> Double { photo == 0 ? 1.1 : 1 }
 
     private func best(_ aspects: [Double], _ importance: [Double], _ width: Double, _ height: Double, _ gap: Double) -> [Slot]? {
-        var best: (slots: [Slot], cost: Double)?
-        let weights = importance.enumerated().map { weight($0.offset) * $0.element }
+        let alike = aspects.map { _ in 1.0 }, plain = cheapest(aspects, alike, width, height, gap)
+        guard let plain, importance != alike else { return plain }
+        return cheapest(aspects, importance, width, height, gap, instead: plain) ?? plain
+    }
+
+    /// The page that costs least. The cost is one sum for the whole page, so it does not see to it that a photo that counts more gets more: another
+    /// such photo, or less empty paper, can pay for a smaller one. So `plain`, the page where all count the same, is the measure for a page `instead` of
+    /// it: none of these photos may be smaller than there, and where there is a choice none is the smallest of the page, as long as it grows
+    /// and not only the others shrink. nil when no page is like that, or only one that is much worse than the plain one.
+    private func cheapest(_ aspects: [Double], _ importance: [Double], _ width: Double, _ height: Double, _ gap: Double, instead plain: [Slot]? = nil) -> [Slot]? {
+        var best: (slots: [Slot], cost: Double)?, bestIsPoor = true
+        let weights = importance.enumerated().map { weight($0.offset) * $0.element }, chosen = importance.indices.filter { importance[$0] > 1 }
+        func isSmallest(_ one: Int, _ slots: [Slot]) -> Bool { slots.indices.allSatisfy { $0 == one || slots[$0].width * slots[$0].height > slots[one].width * slots[one].height * 1.001 } }
+        let small = plain.map { slots in chosen.filter { isSmallest($0, slots) } } ?? []
+        let most = plain.map { 1.2 * cost($0, weights, paper: width * height) } ?? .infinity
         // Two neighbours may change places when the page is clearly better for it. With many photos there is choice enough without.
         for swap in 0..<(aspects.count <= 12 ? aspects.count : 1) {
             if swap > 0, aspects[swap - 1] == aspects[swap], importance[swap - 1] == importance[swap] { continue }
@@ -39,7 +52,10 @@ public struct TreeLayouter: PageLayouter {
             for top in runs[0][order.count] {
                 guard let placed = place(top, runs, order, width, height, gap) else { continue }
                 let cost = cost(placed, weights, paper: width * height)
-                if cost < best?.cost ?? .infinity { best = (placed, cost) }
+                guard let plain else { if cost < best?.cost ?? .infinity { best = (placed, cost) }; continue }
+                if cost > most || chosen.contains(where: { placed[$0].width < plain[$0].width * (1 - 1e-9) }) { continue }
+                let isPoor = chosen.contains { isSmallest($0, placed) } || small.contains { placed[$0].width < plain[$0].width * 1.01 }
+                if best == nil || (isPoor ? 1 : 0, cost) < (bestIsPoor ? 1 : 0, best!.cost) { best = (placed, cost); bestIsPoor = isPoor }
             }
         }
         return best?.slots

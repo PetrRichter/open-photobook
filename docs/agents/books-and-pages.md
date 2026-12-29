@@ -14,6 +14,7 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - Near-identical limits in `Draft.swift` were measured on real photos; the July 2025 car case is a test.
 - Favourites are no field of `Photo`: books would keep an old answer, and the same photo from the library and from a book would no longer be equal. `BookModel.favourites` holds
   the ids, fresh from Apple Photos; `fill`, `setCount` and `laidOut` get them. A page that is laid out without them loses the larger place, so go through `BookModel.laidOut`.
+  A greater importance alone does not make a photo larger, the cost is one sum for the whole page: `TreeLayouter` compares with the page without favourites and takes none where one lost.
 - Only the App Store version sells (`Shop`, `Extras`; `-DSTORE`). Elsewhere `stage.shop` has no cashier and nothing is locked. Ask `shop.extras` only before
   something new is made; a book that is there must always open, change and print. `./check.sh Shop` has a stand-in for the App Store.
 

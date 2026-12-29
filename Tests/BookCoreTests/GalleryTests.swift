@@ -17,22 +17,32 @@ import Testing
                 #expect(page.tall == PrintFormat(product).pageHeight ?? PageSize.trim, what)
                 #expect(page.isInsidePaper && !page.hasOverlaps, what)
                 #expect(!page.hasTinyPhotos, "\(what): \(page.unevenness), \(page.shortestSide) mm")
-                if let favourite = made.favourite, made.isAlike { #expect(!page.isSmallest(favourite), what) }
+                if let favourite = made.favourite, count > 2 || made.isAlike { #expect(!page.isSmallest(favourite), what) }
             } }
         }
     }
 
-    /// Among photos of other shapes a favourite can still end up the smallest, but seldom, and as a rule it gains.
-    @Test func favouritesAreSeldomTheSmallest() async throws {
-        var pages = 0, smallest = 0, gain = 0.0
+    /// With only two photos their shapes decide which one is larger. From three on there is a place that is not the smallest.
+    @Test func favouritesGainAndAreNeverTheSmallest() async throws {
+        var pages = 0, gain = 0.0
         for product in GalleryPage.products { for mix in Self.mixes { for count in 3...8 {
             let made = try #require(GalleryPage(product, mix, .favourite, count: count)), favourite = count - 1
             let page = try await made.laidOut(by: TreeLayouter()), plain = try await made.page.laidOut(by: TreeLayouter())
             pages += 1; gain += log2(page.sizes[favourite] / plain.sizes[favourite])
-            if page.isSmallest(favourite) { smallest += 1 }
+            #expect(!page.isSmallest(favourite) && page.sizes[favourite] > plain.sizes[favourite] * 0.999, "\(product.shape) \(mix.name) \(count)")
         } } }
-        #expect(smallest * 10 < pages, "\(smallest) of \(pages)")
-        #expect(gain / Double(pages) > 0.1, "\(gain / Double(pages))")
+        #expect(gain / Double(pages) > 0.5, "half as large again, or \(exp2(gain / Double(pages)))")
+    }
+
+    /// One must not pay for the other.
+    @Test func noneOfSeveralFavouritesIsSmallerForIt() async throws {
+        for product in GalleryPage.products { for mix in Self.mixes { for count in 5...7 {
+            let page = try #require(GalleryPage(product, mix, .plain, count: count)).page, plain = try await page.laidOut(by: TreeLayouter())
+            for favourites in [[0, count - 1], [1, 2], [0, 2, 3]] {
+                let marked = try await page.laidOut(by: TreeLayouter(), favourites: Set(favourites.map { page.placed[$0].id }))
+                #expect(favourites.allSatisfy { marked.sizes[$0] > plain.sizes[$0] * 0.999 } && !marked.hasTinyPhotos, "\(product.shape) \(mix.name) \(count) \(favourites)")
+            }
+        } } }
     }
 
     @Test func theSamePagesEveryTime() async throws {
