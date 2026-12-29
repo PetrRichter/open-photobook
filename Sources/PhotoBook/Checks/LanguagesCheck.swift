@@ -63,14 +63,22 @@ import BookCore
     let model = run.model, stage = run.stage, desk = stage.desk, shelf = stage.shelf, before = model.year
     desk.toggle(); await run.settle(); await run.wait(0.4); run.shot("\(size)-check"); desk.toggleSizes(); await run.wait(0.4); await run.real("\(size)-check-printers"); desk.close()
     // One of each: a photo zoomed in too far, a text that is too long, an empty page.
-    let filled = model.year.month(7)!.pages.filter { !$0.placed.isEmpty }, soft = filled[1].placed[0]
+    let filled = model.year.month(7)!.pages.filter { $0.placed.count > 1 }
+    guard filled.count > 3 else { return run.expect("July has four pages with several photos", false) }
+    // The photo with the fewest pixels on an inch, as in `printCheck`; and the empty page not at the end, where one may only fill up the month.
+    let (softPage, soft) = filled.prefix(2).flatMap { page in page.placed.map { (page, $0) } }.min { $0.1.dpi < $1.1.dpi }!
+    var empty: UUID?
     model.edit { new in
         new.edit(month: 7) { book in
-            book.setFocus(soft.id, Focus(x: 0.4, y: 0.4, zoom: 4)); book.setText(filled[2].id, text: String(repeating: "A long day by the lake. ", count: 400)); book.addPage(after: nil)
+            book.setFocus(soft.id, Focus(x: 0.4, y: 0.4, zoom: 4)); book.setText(filled[2].id, text: String(repeating: "A long day by the lake. ", count: 400)); empty = book.addPage(after: filled[2].id)
         }
         return Set(new.pages.filter(\.needsLayout).map(\.id))
     }
-    await run.settle(); await run.until("the problems are found") { desk.problems.count > 2 }
+    await run.settle(); await run.until("the problems are found") {
+        let kinds = desk.problems.map(\.kind)
+        return kinds.contains(.softPhoto(soft.id, page: softPage.id)) && kinds.contains(.textIsCut(filled[2].id)) && empty.map { kinds.contains(.emptyPage($0)) } == true
+    }
+    print("problems:", desk.problems.map(\.title))
     desk.toggle(); await run.wait(0.4); run.shot("\(size)-check-problems")
     for (i, problem) in desk.problems.prefix(5).enumerated() { desk.show(problem); await run.wait(1.2); await run.settle(); run.shot("\(size)-note-\(i)") }
     while !model.year.isLike(before), model.canUndo { model.undo() }  // not further: the pages were made here too

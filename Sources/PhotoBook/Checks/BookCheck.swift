@@ -17,6 +17,8 @@ import BookCore
     let aside = CGPoint(x: 330, y: 884)
     func rest() async { stage.view.point(to: aside); await run.settle() }
     func corner(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: turner.shape.middle.x + x * turner.shape.side, y: turner.shape.middle.y + y * turner.shape.side) }
+    /// Each step starts at pages of its own, so that one that went wrong does not make the next ones wrong as well.
+    func from(_ spread: Spread) async { if stage.focused.spread != spread.id { print("back to pages \(spread.leftNumber) and \(spread.rightNumber)"); stage.fly(to: .spread(spread.id)); await rest() } }
     turner.chipTimes = []
     func frames(_ what: String, _ action: () async -> Void) async {
         turner.late = 0
@@ -50,21 +52,27 @@ import BookCore
     }
     await rest()
     run.expect("let go late, it falls over", stage.focused.spread == july[3].id && turner.isFlat)
+    await from(july[3])
     await run.drag(from: corner(0.98, 0.45), to: corner(0.55, 0.3), seconds: 0.14); run.release(at: corner(0.55, 0.3)); await rest()
     run.expect("a quick flick is enough", stage.focused.spread == july[4].id)
+    await from(july[4])
     await run.drag(from: corner(-0.98, 0.45), to: corner(0.3, 0.2), seconds: 0.5); await run.wait(0.2); run.shot("06-held-back"); run.release(at: corner(0.3, 0.2)); await rest()
     run.expect("and back again from the left", stage.focused.spread == july[3].id)
 
     // Click, keys, swipe.
+    await from(july[3])
     await frames("turning by click") { run.click(corner(0.98, 0)); await run.wait(1.3) }
     await rest()
     run.expect("a click on the edge turns the page", stage.focused.spread == july[4].id)
+    await from(july[4])
     run.press(String(UnicodeScalar(NSLeftArrowFunctionKey)!))
     for i in 1...2 { await run.wait(0.2); run.shot("07-turning-back-\(i)") }
     await rest()
     run.expect("the left arrow turns back", stage.focused.spread == july[3].id && turner.leaves.place == at(july[3]))
+    await from(july[3])
     run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.45); run.shot("08-turning"); await rest()
     run.shot("09-landed")
+    run.expect("the right arrow turns on", stage.focused.spread == july[4].id); await from(july[4])
     await frames("three quick keys") { for _ in 0..<3 { run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.12) }; await run.wait(1.4) }
     await rest()
     run.expect("quick keys turn one page each", stage.focused.spread == all[min(at(july[4]) + 3, last)].id)

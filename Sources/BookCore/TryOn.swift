@@ -4,13 +4,15 @@ import Foundation
 // What the tools on the page need: pages as they would look with another layout, at once, and where the letters of a text stand.
 
 extension Page {
-    /// This page with a ready-made layout, its photos in the order that crops them least; nil is "Automatic", which still needs a layout.
+    /// This page with a ready-made layout, its photos in the order that crops them least; nil is "Automatic", which still needs a layout
+    /// and gets the photos in the order they were taken, as a new page has them: so it is the same page again.
     public func arranged(_ chosen: LayoutTemplate?) -> Page {
         if chosen?.id == template { return self }
         // One for another number of photos: they changed while it was still offered.
         if let chosen, !LayoutTemplate.all(for: placed.count).contains(where: { $0.id == chosen.id }) { return self }
         var page = self
         page.template = chosen?.id
+        if chosen == nil { page.placed.sort { ($0.photo.date, $0.id) < ($1.photo.date, $1.id) } }
         if let chosen, let best = LayoutTemplate.best(for: placed.map(\.photo), in: photoArea, among: [chosen]) { page.placed = best.order.map { placed[$0] } }
         page.arrangeAtOnce(keepingOrder: true, onlyChosen: true)
         return page
