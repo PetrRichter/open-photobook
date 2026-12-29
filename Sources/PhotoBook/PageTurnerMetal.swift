@@ -520,7 +520,7 @@ import simd
         guard let year, let id = spreads.first?.id else { return nil }
         let scale = scale(stage), r = CGRect(origin: .zero, size: shape.picture ?? shape.cover.size)
         return textures.full(id, .cover(year.cover, pages: year.pages.count), width: Int((r.width * scale).rounded()), height: Int((r.height * scale).rounded()), scale: scale, stage: stage, work) {
-            year.coverSpots(at: CGRect(origin: .zero, size: r.size))
+            year.coverSpots(at: CGRect(origin: .zero, size: r.size), isFitted: stands == nil)
         }
     }
 

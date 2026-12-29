@@ -142,7 +142,11 @@ import SwiftUI
         guard hasStarted else { return resized() }
         guard size.width > 1 else { return }
         taken = (model.year, model.loose)
-        if let old = drag?.base, old != model.year { drag?.base = model.year; drag?.preview = nil; drag?.goal = nil }
+        if let old = drag?.base, old != model.year {
+            drag?.base = model.year
+            // When only a photo's subject was found, a hand that holds still must not lose its goal.
+            if model.year.isLike(old), let now = drag, let goal = now.goal { drag?.preview = now.previewed(dropping: goal) } else { drag?.preview = nil; drag?.goal = nil }
+        }
         placement.bookChanged(on: self)
         _ = placement.play(0, stage: self)
         sceneIsOld = false

@@ -146,6 +146,19 @@ private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.001 }
         #expect(undone == before)
     }
 
+    @Test func whatIsFoundOutAboutAPhotoMakesNoOtherBookOfIt() {
+        let before = book(), id = before.months[0].pages[0].id
+        var now = before
+        now.see([.page(photo("a")): faces(0.1, 0.1, 0.1, 0.1), .cover(.front, photo("a")): faces(0.1, 0.1, 0.1, 0.1)])
+        #expect(now != before && now.isLike(before) && before.isLike(before))
+        #expect(!before.isLike(now), "a subject that got lost is a difference")
+        now.edit(monthOf: id) { $0.setText(id, text: "By the lake") }
+        #expect(!now.isLike(before))
+        var other = before
+        other.drop(photo("loose"), on: .replace("c"))
+        #expect(!other.isLike(before))
+    }
+
     @Test func theSubjectStaysWithThePhoto() throws {
         let known = ["loose": faces(0.1, 0.2, 0.1, 0.1)], first = book()
         var year = edited(first, known) { $0.drop(photo("loose"), on: .replace("c")) }

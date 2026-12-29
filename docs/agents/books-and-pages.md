@@ -37,7 +37,8 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   before must not get other crops by being opened. `BookModel.edit` fills it in, so nothing that builds pages has to.
 - Nobody waits for subjects: a fill took half as long again when each photo was also searched for faces, and `isArranging` must not count it, or no check comes to rest.
   Automatic pages crop nothing, so a filled book asks for its cover only. `BookModel.look` looks at what is really cropped (`YearBook.cropped`), once no page waits for its
-  layout, two photos at a time; only the files for printing wait for it. Each batch changes `year` and saves once, so do not count on `year` staying equal while `isLooking`.
+  layout, two photos at a time; only the files for printing wait for it. Each batch changes `year` and saves once, so do not count on `year` staying equal while `isLooking`:
+  `year.isLike(before)` says whether a person changed anything, and is what tools, drags and checks have to ask.
 - How a text is set is `TextStyle` (nil: as the look says) and reaches the drawing as `Lettering`. `Page.words` and `Cover.items` are drawn over the photos.
 - Page numbers (`PageNumbers`) are a choice of the book (`Cover.pageNumbers`, like its printer) and no part of a page: whoever draws one calls `Page.words(with:)` with
   `year.pageNumbers?[place]`. They stand in the 10 mm that every page with a border keeps free, so `photoArea` and `needsLayout` know nothing of them and no photo moves. Where something

@@ -68,7 +68,7 @@ private struct InRows: PageLayouter {
         await run.until("August begins to show", within: 30) { canvas.fills.first?.month == 8 }; await run.wait(0.7)
         let held = model.year
         run.click(CGPoint(x: 5, y: stage.size.height / 2)); await run.wait(0.05)
-        run.expect("a click ends the show and changes nothing", canvas.fills.isEmpty && stage.scene.pages.allSatisfy { $0.place.opacity == 1 } && model.year == held && stage.isHome)
+        run.expect("a click ends the show and changes nothing", canvas.fills.isEmpty && stage.scene.pages.allSatisfy { $0.place.opacity == 1 } && model.year.isLike(held) && stage.isHome)
         model.fill(2)
         await run.until("the next month gets its own show", within: 30) { canvas.fills.first?.month == 2 }
         await run.wait(0.5); stage.show(.flow); await run.wait(0.3)
@@ -103,15 +103,15 @@ private struct InRows: PageLayouter {
     run.expect("the spread under the pointer rises", stage.focused.hoveredSpread == july[1].id)
     await run.frames("carrying a spread") { await run.drag(from: from, to: to, seconds: 0.8); await run.wait(0.4) }
     run.shot("09-carrying")
-    run.expect("no photo was picked up, and the book waits", stage.drag == nil && canvas.isCarrying && model.year == year)
+    run.expect("no photo was picked up, and the book waits", stage.drag == nil && canvas.isCarrying && model.year.isLike(year))
     run.expect("the others made room", stage.scene.pages.first { $0.spread == july[2].id }?.place.rect.minX == canvas.wall!.block(7)!.cell(1).minX)
     run.press("\u{1b}", code: 53); await run.settle()
-    run.expect("Escape puts it back", !canvas.isCarrying && model.year == year && stage.isHome)
+    run.expect("Escape puts it back", !canvas.isCarrying && model.year.isLike(year) && stage.isHome)
     await run.drag(from: from, to: to); run.release(at: to); stage.view.point(to: nil); await run.settle()
     var order = july.map(\.id); order.insert(order.remove(at: 1), at: 5)
     run.expect("the spread moved", model.year.spreads.filter { $0.month == 7 }.map(\.id) == order)
     model.undo(); await run.settle()
-    run.expect("one undo brings it back", model.year.month(7) == year.month(7))
+    run.expect("one undo brings it back", model.year.isLike(year))
 
     // Photos, from nearer: to another spread, and into another month beyond the edge of the window.
     stage.fly(to: .month(7)); await run.settle()
@@ -124,12 +124,17 @@ private struct InRows: PageLayouter {
     run.expect("the photos changed places between spreads", model.year.page(of: a.id)?.id == full[4].id && model.year.page(of: b.id)?.id == full[1].id)
     model.undo(); await run.settle()
     let august = year.month(8)!.pages.first { $0.placed.count > 1 }!, block = canvas.wall!.block(8)!, here = canvas.wall!.block(7)!
-    let way = CGPoint(x: block.rect.midX - here.rect.midX, y: block.rect.midY - here.rect.midY)
-    let edge = abs(way.x) > abs(way.y) ? CGPoint(x: way.x > 0 ? stage.size.width - 4 : 4, y: stage.size.height / 2) : CGPoint(x: stage.size.width / 2, y: way.y > 0 ? stage.size.height - 4 : 4)
-    let start = stage.camera
-    await run.drag(from: spot(a.id), to: edge)
-    await run.until("the window moves along", within: 4) { stage.scene.pages.first { $0.id == august.id }.flatMap { stage.rect(of: .page($0.id)) }.map { CGRect(origin: .zero, size: stage.size).insetBy(dx: 80, dy: 80).contains($0.middle) } ?? false }
-    run.expect("only the camera moved", stage.camera.zoom == start.zoom && model.year == year)
+    let start = stage.camera, room = CGRect(origin: .zero, size: stage.size).insetBy(dx: 80, dy: 80)
+    print("from", here.rect, "to", block.rect)
+    await run.drag(from: spot(a.id), to: room.middle)
+    // As a hand looks for it: at the edges behind which it still lies, until it is there. August may be in another line of the wall.
+    await run.until("the window moves along", within: 8) {
+        guard let at = stage.scene.pages.first(where: { $0.id == august.id }).map({ stage.camera.toScreen($0.place.rect, stage.size).middle }) else { return false }
+        if room.contains(at) { return true }
+        stage.view.pressMove(to: CGPoint(x: at.x < room.minX ? 4 : at.x > room.maxX ? stage.size.width - 4 : at.x, y: at.y < room.minY ? 4 : at.y > room.maxY ? stage.size.height - 4 : at.y), time: CACurrentMediaTime())
+        return false
+    }
+    run.expect("only the camera moved", stage.camera.zoom == start.zoom && model.year.isLike(year))
     if let there = stage.rect(of: .page(august.id)) {
         let corner = CGPoint(x: there.minX + 3, y: there.minY + 3)
         stage.view.pressMove(to: corner, time: CACurrentMediaTime()); await run.wait(0.3); run.release(at: corner); await run.settle()
@@ -137,7 +142,7 @@ private struct InRows: PageLayouter {
     }
     run.shot("12-into-another-month")
     model.undo(); await run.settle()
-    run.expect("undo brings it home", model.year.month(7) == year.month(7) && model.year.month(8) == year.month(8))
+    run.expect("undo brings it home", model.year.isLike(year))
 
     // The small map, with real clicks.
     func onMap(_ p: CGPoint) -> CGPoint { canvas.map.convert(canvas.map.windowPoint(p), to: nil) }

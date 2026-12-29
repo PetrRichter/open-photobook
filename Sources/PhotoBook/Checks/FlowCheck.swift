@@ -95,12 +95,15 @@ import BookCore
     run.realClick(inRow(a.id).middle); await run.wait(0.3)
     run.expect("a click selects in rows", stage.focused.photo?.photo == a.id && stage.camera.morph == 0)
     run.shot("10-selected")
+    func others() -> [CGRect] { here.placed.filter { $0.id != a.id }.map { inRow($0.id) } }
+    let stood = others()
     await run.drag(from: inRow(a.id).middle, to: inRow(b.id).middle); await run.wait(0.6); run.shot("11-dragging-in-rows")
-    let others = here.placed.filter { $0.id != a.id }.map { inRow($0.id) }
-    run.expect("the other photos stay", others.allSatisfy { $0.width > 40 && abs($0.minY - others[0].minY) < 300 })
-    run.expect("the page that would change is shown", stage.scene.pages.contains { $0.id == there.id } && stage.drag?.goal == .swap(b.id) && model.year == before)
+    let moved = zip(stood, others()).map { hypot($0.minX - $1.minX, $0.minY - $1.minY) }.max() ?? 0
+    print("the others moved by", moved)
+    run.expect("the other photos stay", moved < 1 && others().allSatisfy { $0.width > 40 })
+    run.expect("the page that would change is shown", stage.scene.pages.contains { $0.id == there.id } && stage.drag?.goal == .swap(b.id) && model.year.isLike(before))
     stage.back(); run.release(at: .zero); await run.settle()
-    run.expect("Escape puts it back", model.year == before && stage.drag == nil && stage.kind == .flow)
+    run.expect("Escape puts it back", model.year.isLike(before) && stage.drag == nil && stage.kind == .flow)
     let to = inRow(b.id).middle
     await run.drag(from: inRow(a.id).middle, to: to); run.release(at: to); await run.settle()
     run.expect("they changed places", model.year.page(of: a.id)?.id == there.id && model.year.page(of: b.id)?.id == here.id)

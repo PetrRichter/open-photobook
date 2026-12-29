@@ -141,6 +141,29 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.tools.tried == .layout(all[2]))
     }
 
+    @Test func whatIsTriedOnStaysWhenAPhotosSubjectIsFound() async throws {
+        let desk = await Desk(), tools = desk.tools, model = desk.model, all = LayoutTemplate.all(for: 4)
+        let subject = try #require(PhotoSubject(faces: [CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2)], salient: []))
+        tools.hover(.layout(all[2]), true); desk.settle()
+        let before = model.year
+        model.edit { $0.see([.page(before.pages[0].placed[1].photo): subject]); return [] }
+        desk.stage.refresh(); tools.follow()
+        #expect(model.year != before && tools.tried == .layout(all[2]) && tools.trial?.of == model.year)
+        #expect(tools.trial?.result.pages.first?.placed.contains { $0.subject == subject } == true)
+        model.edit { $0.cover.title = "Another"; return [] }
+        tools.follow()
+        #expect(tools.tried == nil, "a real change ends it")
+    }
+
+    @Test func aVeryWideLoosePhotoHasItsControlToo() async {
+        let desk = await Desk(), wide = Photo(id: "wide", width: 6000, height: 1500, date: .now)
+        desk.model.drop(wide, on: .loose(7)); desk.stage.refresh(); desk.settle()
+        desk.stage.select(desk.spot("wide").id, page: nil)
+        #expect(desk.tools.onScreen(desk.spot("wide").place.rect).height < 40)
+        guard case .photo(let photo) = desk.tools.subject else { Issue.record("no control"); return }
+        #expect(photo.photo.id == "wide")
+    }
+
     @Test func aCropIsOneStepAndEscapeLeavesNothing() async {
         let desk = await Desk(), tools = desk.tools, before = desk.model.year
         desk.stage.select(desk.spot("p2").id, page: desk.left)

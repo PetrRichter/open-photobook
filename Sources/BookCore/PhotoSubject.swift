@@ -186,6 +186,13 @@ extension YearBook {
         for side in [Cover.Side.front, .back] { if let subject = now.cover.picture(on: side)?.subject, coverIsCropped(as: now, on: side) { cover.see(subject, on: side) } }
     }
 
+    /// Whether this is still the book `old` was. What was found out about its photos meanwhile, in the background, changes nothing a person did.
+    public func isLike(_ old: YearBook) -> Bool {
+        var old = old
+        old.keepSubjects(of: self)
+        return old == self
+    }
+
     /// Tells these photos what they show, and returns what has to be saved. A visible part chosen by hand stays.
     @discardableResult
     public mutating func see(_ subjects: [Seat: PhotoSubject]) -> Set<YearPart> {
