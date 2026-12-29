@@ -23,7 +23,7 @@ lines and saves pictures. Apple Photos and the person's real books are never ope
    | page shapes, printing | `Shapes`, `Print` |
    | the automatic layout | `Gallery`, before and after; look at its sheets and `diff` its `gallery.txt` |
    | trips and albums | `Trips` |
-   | any visible word | `PB_LANG=de ./check.sh Languages`, then `cs` |
+   | any visible word | `PB_LANG=de ./check.sh Languages`, then `cs` and `fr` |
 
    One window runs at a time, 90 s at most each. Tell the person a window will open. `KEEP=1` keeps the last books and skips filling them.
 4. **Look at the pictures** in `.build/shots/<Name>`, light and dark. Done when every line says `true` and you have looked at each picture your change shows up in.

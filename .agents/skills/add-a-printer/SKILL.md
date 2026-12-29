@@ -20,7 +20,7 @@ date. What cannot be found published stays empty, and the app asks the person fo
    - `id` is saved in books: choose it once. `step`, `pageCounts` and `hasSpreads` are as the printer counts.
 3. **Test** in `Tests/BookCoreTests/PrinterTests.swift` (`ShapeTests.swift` for landscape and portrait, `Preflight.published` in `PreflightTests.swift` for the sheet with bleed): the size of the page and cover files for at least two page counts, copied from the printer's own
    template and not from the table you typed.
-4. **See it:** `./test.sh`, then `./check.sh Print` and `PART=New ./check.sh Shapes`, which shows the list of printers and sizes. Words you added (`choice`, `note`) need German and Czech, in the printer's own product names.
+4. **See it:** `./test.sh`, then `./check.sh Print` and `PART=New ./check.sh Shapes`, which shows the list of printers and sizes. Words you added (`choice`, `note`) need every language in `Languages`, in the printer's own product names.
 
 Tell the person at the end that nobody has printed this product yet, which numbers were not published, and that they should look at the printer's own preview before paying.
 

@@ -10,10 +10,40 @@ import Testing
         #expect(["en", "de", "cs"].map { days(day(7, 3), day(7, 9), in: $0) } == ["3–9 July", "3.–9. Juli", "3.–9. července"])
         #expect(["en", "de", "cs"].map { days(day(6, 30), day(7, 2), in: $0) } == ["30 June – 2 July", "30. Juni – 2. Juli", "30. června – 2. července"])
     }
+    @Test func frenchDaysBeginWithTheFirst() {
+        #expect(days(day(7, 3), day(7, 3), in: "fr") == "3 juillet" && days(day(7, 1), day(7, 1), in: "fr") == "1er juillet" && days(day(8, 21), day(8, 21), in: "fr") == "21 août")
+        #expect(days(day(7, 3), day(7, 9), in: "fr") == "3–9 juillet" && days(day(7, 1), day(7, 9), in: "fr") == "1er–9 juillet")
+        #expect(days(day(6, 30), day(7, 1), in: "fr") == "30 juin – 1er juillet")
+    }
     /// A book keeps the names it was made with, whatever the app speaks today.
     @Test func monthsAreShortInEveryLanguage() {
         #expect(["July", "Juli", "Červenec", "července", "Červen", "June"].map(shortMonth) == ["Jul", "Jul", "Čvc", "čvc", "Čvn", "Jun"])
         #expect(["März", "Květen", "Mai", "Lisbon"].map(shortMonth) == ["Mär", "Kvě", "Mai", "Lisbon"])
+        #expect(["juillet", "Juillet", "juin", "Janvier", "Février", "Mars", "Avril", "août", "Septembre", "décembre"].map(shortMonth) == ["juil", "Juil", "juin", "Janv", "Févr", "Mars", "Avr", "août", "Sept", "déc"])
     }
     @Test func withoutALanguageOfItsOwnItIsEnglish() { #expect(appLanguage == "en" && monthNames[6] == "July" && monthTitle(year: 2025, month: 7) == "July 2025") }
+}
+
+/// The strings files themselves: `Languages/check.py` finds what is missing, this reads some of them as the app does.
+@Suite struct WordsInOtherLanguages {
+    /// A folder of a language is a bundle that speaks only this one.
+    private func bundle(_ language: String) throws -> Bundle {
+        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return try #require(Bundle(url: root.appending(path: "Languages/\(language).lproj")))
+    }
+    private func photos(_ count: Int, _ language: String) throws -> String { String(localized: "\(count) photos", bundle: try bundle(language), locale: locale(language)) }
+    private func needed(_ count: Int, _ language: String) throws -> String { String(localized: "\(count) more pages needed", bundle: try bundle(language), locale: locale(language)) }
+    private func book(_ chapters: Int, _ photos: Int, _ language: String) throws -> String { String(localized: "\(chapters) chapters, \(photos) photos", bundle: try bundle(language), locale: locale(language)) }
+
+    /// Nothing is one thing in French, and a round million needs "de".
+    @Test func frenchCounts() throws {
+        #expect(try [0, 1, 2, 24].map { try photos($0, "fr") } == ["0 photo", "1 photo", "2 photos", "24 photos"])
+        #expect(try photos(1_000_000, "fr").hasSuffix("de photos"))
+        #expect(try needed(1, "fr") == "Il manque 1 page" && needed(6, "fr") == "Il manque 6 pages" && book(1, 80, "fr") == "1 chapitre, 80 photos")
+    }
+    @Test func frenchSentences() throws {
+        let words = try bundle("fr"), name = "Juillet"
+        #expect(String(localized: "Delete “\(name)”?", bundle: words) == "Supprimer «\u{A0}Juillet\u{A0}»\u{A0}?")
+        #expect(String(localized: "Make pages for \(name)", bundle: words) == "Créer les pages\u{A0}: Juillet", "a name stands after a colon")
+    }
 }

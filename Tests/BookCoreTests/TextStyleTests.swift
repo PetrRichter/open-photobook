@@ -16,9 +16,9 @@ import Testing
         page.words.compactMap { if case .text(let string, let font, let size, let slot, _) = $0 { (string, font, size, slot) } else { nil } }
     }
 
-    @Test(arguments: TextStyle.Face.allCases) func everyFontIsOnTheMacWithCzechAndGermanLetters(face: TextStyle.Face) {
+    @Test(arguments: TextStyle.Face.allCases) func everyFontIsOnTheMacWithTheLettersOfAllLanguages(face: TextStyle.Face) {
         for name in [face.title, face.text] {
-            let font = Fonts.named(name, 12), letters = Array("ěščřžýáíéúůťďňŘŽßäöü–·…„“’".utf16)
+            let font = Fonts.named(name, 12), letters = Array("ěščřžýáíéúůťďňŘŽßäöü–·…„“’àâçèêëîïôœùûÿÀÉÈÊÇŒ«»".utf16)
             #expect(CTFontCopyPostScriptName(font) as String == name)
             var glyphs = [CGGlyph](repeating: 0, count: letters.count)
             #expect(CTFontGetGlyphsForCharacters(font, letters, &glyphs, letters.count))

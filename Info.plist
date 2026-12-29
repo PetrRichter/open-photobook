@@ -9,7 +9,7 @@
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>cs</string></array>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>cs</string><string>fr</string></array>
   <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
   <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
   <key>ITSAppUsesNonExemptEncryption</key><false/>

@@ -113,6 +113,11 @@ https://www.saal-digital.eu/photo-book/professional-zone/)
   https://www.cewe.co.uk/photo-books/photobook-from-pdf.html. The app opens the one of the Mac's region, otherwise the German one.
 - Templates: https://www.cewe.de/cewe-fotobuch-von-pdf-bestellen.html · https://www.cewe.ch/de/fotobuch/cewe-fotobuch-von-pdf-bestellen.html ·
   https://www.cewe.co.uk/pdf2book.html (all open on 27 Dec 2026)
+- **In French, read on 29 Dec 2026.** CEWE France has no page for PDFs (none in https://www.cewe.fr/sitemap.xml), so the app opens the German one there. CEWE Belgium has
+  https://www.cewe.be/fr/livre-photo-cewe/indesign.html and https://www.cewe.be/nl/cewe-fotoboeken/indesign.html; its generator
+  (https://dls.photoprintit.com/pdf2book/23319/CEWE_Photobook_Template_Generator_Install_Mac.zip) has the very same table of sizes as the Swiss one, so XXL landscape is not offered there.
+  Saal: https://www.saal-digital.fr/album-photo/infos-pro/ · WhiteWall: https://www.whitewall.com/fr/beau-livre/telechargement-pdf, `/ch-fr/` and `/be-fr/` with the same end,
+  https://www.whitewall.com/be/koffietafelboek/pdf-upload. All of these are linked as translations (`hreflang`) on the page the app opened before.
 
 [1]: https://dls.photoprintit.com/cops-de/de/default/User_Guide-CEWE_FOTOBUCH_mit_Adobe_InDesign_gestalten-3.pdf
 [2]: https://www.cewe.co.uk/pdf-to-book-user-guide.html

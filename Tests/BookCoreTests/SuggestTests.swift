@@ -65,12 +65,27 @@ private func lake(_ kind: PageFacts.Kind, _ from: String = "2025-07-23", _ to: S
         #expect(facts.plain(in: "en") == ["iPhone snaps", "23 July 2025"])
         #expect(PageFacts(.title, []).plain(in: "en").isEmpty)
     }
+    @Test func inFrench() {
+        #expect(lake(.title).plain(in: "fr") == ["Flims, juillet 2025", "Au bord du lac", "Un jour à Flims", "Avec le chien", "Flims", "23 juillet 2025", "Été 2025"])
+        #expect(lake(.text, "2025-07-01", "2025-07-03").plain(in: "fr").prefix(2) == ["Flims, 1er–3 juillet 2025. Au bord du lac, avec le chien.", "Trois jours à Flims, 1er–3 juillet 2025."])
+        #expect(lake(.title, "2025-07-05", "2025-07-06").plain(in: "fr").contains("Un week-end à Flims"))
+        #expect(lake(.title, "2024-12-30", "2025-01-01").date(in: "fr") == "30 décembre 2024 – 1er janvier 2025" && lake(.title, "2025-05-10", "2025-07-30").date(in: "fr") == "mai–juillet 2025")
+        // "Un jour à Le Caire" is wrong, so that offer is left out.
+        let cairo = PageFacts(.title, [PhotoFacts(date: day("2025-07-23"), place: Town(name: "Cairo", country: "EG"))]).plain(in: "fr")
+        #expect(cairo == ["Le Caire, juillet 2025", "Le Caire", "23 juillet 2025"])
+    }
+    @Test func aFeastKeepsItsCapitalLetter() {
+        func text(_ language: String) -> String? { PageFacts(.text, [PhotoFacts(date: day("2025-12-24"), seen: ["dog", "christmas_tree"])]).plain(in: language).first }
+        #expect(text("en") == "24 December 2025. With the dog, Christmas." && text("fr") == "24 décembre 2025. Avec le chien, Noël.")
+    }
     @Test func everySceneIsThereInAllLanguages() {
         #expect(Thing.known.count == Thing.all.count)
         for thing in Thing.all {
             #expect(!thing.en.isEmpty && !thing.de.isEmpty)
             for language in ["en", "de", "cs"] { #expect(thing.scene(in: language)?.isEmpty != true) }
+            for language in Thing.others.keys { #expect((thing.scene(in: language) == nil) == (thing.scene == nil), "\(thing.label) in \(language)") }
         }
+        for (language, scenes) in Thing.others { #expect(scenes.keys.allSatisfy { Thing.known[$0] != nil }, "\(language) has one too many") }
     }
 }
 

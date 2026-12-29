@@ -22,7 +22,7 @@
 - **It shows you around.** A guide leads through your own first book and can be called again from the Help menu. There are words under the symbols, larger text and buttons if you want them, and the keys you know from Apple Photos.
 - **For VoiceOver and the keyboard too.** VoiceOver reads the whole book, from the chapters down to every photo and its caption, in all four views. Moving and
   swapping photos, pages and double pages is also in the Page menu and among VoiceOver's actions.
-- **English, German and Czech,** whichever your Mac speaks.
+- **English, German, Czech and French,** whichever your Mac speaks.
 - **Checked before printing:** photos too small for their place, faces that are cut off, faces in the fold, text that does not fit, empty pages, wrong page counts.
 - **Starts from what can be printed:** choose a printer and one of its sizes for a new book, or only a shape, and the printer later.
 - **PDF files for printers** such as Saal Digital, CEWE and WhiteWall. You upload and order there yourself.
@@ -69,7 +69,7 @@ You do not need to program. Open this folder with a coding agent such as Claude 
 - **"Show me that it works"** lets the app play by itself with a folder of your photos, without touching your library or your books.
 - **"Add a dark blue page colour"**, another font or a layout with one big photo.
 - **"I want to print at ..."** another printer or in another size, from the printer's own published numbers.
-- **"Translate it into French"**, or improve the German and Czech.
+- **"Translate it into Dutch"**, or improve one of the languages it has.
 
 By hand: `./test.sh` runs all tests, `./show.command` plays the best moments, and `./check.sh <name>` tries the real window without a person.
 The last two need a folder of your photos, as `<year>/<number>-<Month>/<Album>/<photo>.jpeg`, about 40 a month:

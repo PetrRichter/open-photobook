@@ -10,14 +10,15 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   that fills the window needs `window`, everything about the book `size`. Bar and book move with the same spring (`Rail.spring`, `StageView.springs[4]`).
 - A photo from the side bar that is nowhere on the stage is dragged as `Drag.new`; it joins the book only with the drop.
 - **Suggest** (`Tools/Suggest.swift`): facts first (`PageFacts.plain`), then Apple's model on this Mac (`written`), whose answers pass `fault`: every word must come from the facts,
-  from `Thing` (what Vision sees) or from the short list of words that claim nothing. Loosen it only by adding words there. Tests never ask the real model. Czech always comes from facts.
+  from `Thing` (what Vision sees) or from the short list of words that claim nothing. Loosen it only by adding words there. Tests never ask the real model. All languages but English and German always come from facts:
+  a new one needs its scenes (`others` in `Things.swift`), seasons, spans and the words `at` and `and` in `Suggest.swift`.
 - Towns come from `Places/places.bin` (GeoNames, made by `Places/make-places.sh`), never from a network or `CLGeocoder`. Coordinates are read when needed and never saved in books.
 - Do not move the keyboard focus right in `onDisappear`: without animation the whole SwiftUI window then stops updating. Use a `Task`.
 
 ## Words and sizes
 
-- Words: English in the code is the key, `Languages/{de,cs}.lproj` hold German (du) and Czech (vy), with the words of `GLOSSARY.md`; what counts something goes into the
-  `.stringsdict` of all three. Whole sentences only, nothing glued; a month or chapter name stands after a colon or in quotes, so that no case ending is wrong.
+- Words: English in the code is the key, `Languages/{de,cs,fr}.lproj` hold German (du), Czech (vy) and French (vous), with the words of `GLOSSARY.md`; what counts something goes into the
+  `.stringsdict` of all of them. French has a hard space (U+00A0) before `: ; ! ?` and inside « ». Whole sentences only, nothing glued; a month or chapter name stands after a colon or in quotes, so that no case ending is wrong.
   A helper that shows words takes `LocalizedStringKey` or `LocalizedStringResource`; a plain `String` stays English and no test notices. Never compare a shown word in code.
   Checks find controls by English names, so they run in English unless `PB_LANG` says otherwise.
 - Heights and widths of the app's own controls go through `ui(_:)`, like fonts through `Font.ui`, or the words outgrow them with "Larger Text and Buttons".

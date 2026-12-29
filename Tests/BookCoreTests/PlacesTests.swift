@@ -54,5 +54,6 @@ import Testing
         #expect(["en", "de", "cs"].map(prague.name(in:)) == ["Prague", "Prag", "Praha"])
         #expect(["en", "de", "cs"].map(here.name(in:)) == ["Zermatt", "Zermatt", "Zermatt"])
         #expect(Town(name: "Paris", country: "US").name(in: "cs") == "Paris")
+        #expect([("London", "GB"), ("Geneva", "CH"), ("Venice", "IT"), ("Cairo", "EG"), ("Lyon", "FR")].map { Town(name: $0.0, country: $0.1).name(in: "fr") } == ["Londres", "Genève", "Venise", "Le Caire", "Lyon"])
     }
 }

@@ -19,5 +19,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: What this Mac has
         run: sw_vers && xcode-select -p && swift --version
-      - name: Tests, and German and Czech for every text
+      - name: Tests, and every text in every language
         run: ./test.sh

@@ -7,14 +7,14 @@ description: Translate Open Photobook into another language, or improve one of i
 
 English in the code is the key; `Languages/<code>.lproj` holds the words. To improve a word, change it there and go to step 5.
 
-1. **Decide the tone** with the person: German says "du", Czech "vy", like Apple's own apps in that language. Take the words for page, double page, chapter, spine and so on from `GLOSSARY.md`, and add the
+1. **Decide the tone** with the person: German says "du", Czech "vy", French "vous", like Apple's own apps in that language. Take the words for page, double page, chapter, spine and so on from `GLOSSARY.md`, and add the
    new language's words there first, in the brackets. Use the words Apple Photos uses in that language.
 2. **Files:** copy `Languages/de.lproj` to `<code>.lproj` and translate `Localizable.strings`, `Localizable.stringsdict` (all plural forms the language has) and `InfoPlist.strings`. Whole
    sentences; `%@` and `%lld` stay, `%1$@` where the order changes. Add the plurals to `en.lproj` too if a key is new.
 3. **Tell the app and the check:** the code in `CFBundleLocalizations` in `Info.plist`, and its plural forms in `forms` in `Languages/check.py`.
-4. **Words the app writes itself** are in code, because they go into the book. Find each place with `grep -rn '"cs"' Sources`: months and spans of days (`Draft.swift`), towns (`Places.swift`), what
-   pictures show (`Things.swift`), suggestions (`Suggest.swift`, `SuggestModel.swift`). A language missing there gets English. For suggestions, plain facts are enough: Czech does it that way.
-   Done when every hit has the new language or a reason not to.
+4. **Words the app writes itself** are in code, because they go into the book. Find each place with `grep -rn '"cs"' Sources`: months and spans of days (`Draft.swift`), towns (`others` in `Places.swift`), what
+   pictures show (`others` in `Things.swift`), suggestions (`Suggest.swift`, `SuggestModel.swift`). A language missing there gets English. For suggestions, plain facts are enough: only English and German ask Apple's model.
+   Pages of printers in that language are in `shops` in `Printers.swift`: only ones the printer itself links. Done when every hit has the new language or a reason not to.
 5. **See it:** `./test.sh`, then `PB_LANG=<code> ./check.sh Languages`, and look at all its pictures for words that are cut off, in the smallest window too.
 
 Say honestly how good the translation is, and ask for someone who speaks the language to read it before it is given to others.

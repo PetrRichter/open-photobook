@@ -12,10 +12,10 @@ public struct PhotoFacts: Hashable, Sendable {
     }
 }
 
-/// What is known about the photos a text is for, and what could be written there. Works in English, German and Czech ("en", "de", "cs").
+/// What is known about the photos a text is for, and what could be written there. Works in every language of the app.
 public struct PageFacts: Sendable {
     public enum Kind: Sendable { case title, text, caption }
-    enum Season { case spring, summer, autumn, winter }
+    enum Season: Int { case spring, summer, autumn, winter }
 
     let kind: Kind
     /// The first and the last photo, and how many days that is. nil when no photo has a date.
@@ -56,7 +56,7 @@ public struct PageFacts: Sendable {
         // Not `Date.IntervalFormatStyle`: in Czech it says "3.–9. 7. 2025".
         if days.count <= 14 {
             if isOneYear { return "\(BookCore.days(days.first, days.last, in: language)) \(year(days.last))" }
-            return "\(days.first.formatted(style.day().month(.wide).year())) – \(days.last.formatted(style.day().month(.wide).year()))"
+            return "\(BookCore.days(days.first, days.first, in: language)) \(year(days.first)) – \(BookCore.days(days.last, days.last, in: language)) \(year(days.last))"
         }
         if let month = month(in: language) { return month }
         if days.count > 120 { return isOneYear ? String(year(days.last)) : "\(year(days.first))–\(year(days.last))" }
@@ -69,33 +69,40 @@ public struct PageFacts: Sendable {
     }
     private func season(in language: String) -> String? {
         guard let season else { return nil }
-        let all: (String, String, String) = switch season { case .spring: ("Spring", "Frühling", "Jaro"); case .summer: ("Summer", "Sommer", "Léto"); case .autumn: ("Autumn", "Herbst", "Podzim"); case .winter: ("Winter", "Winter", "Zima") }
-        return language == "de" ? all.1 : language == "cs" ? all.2 : all.0
+        let names = ["en": ["Spring", "Summer", "Autumn", "Winter"], "de": ["Frühling", "Sommer", "Herbst", "Winter"], "cs": ["Jaro", "Léto", "Podzim", "Zima"], "fr": ["Printemps", "Été", "Automne", "Hiver"]]
+        return (names[language] ?? names["en"]!)[season.rawValue]
     }
     private var isWeekend: Bool { days.map { $0.count == 2 && Calendar.current.component(.weekday, from: $0.first) == 7 } ?? false }
     /// "A weekend", "Three days". A Czech place would need another ending after it, so there is none in Czech.
     private func span(in language: String) -> String? {
         guard let days, language != "cs" else { return nil }
-        let isGerman = language == "de"
-        if isWeekend { return isGerman ? "Ein Wochenende" : "A weekend" }
-        return switch days.count {
-        case 1: isGerman ? "Ein Tag" : "A day"
-        case 2...6: isGerman ? "\(["Zwei", "Drei", "Vier", "Fünf", "Sechs"][days.count - 2]) Tage" : "\(["Two", "Three", "Four", "Five", "Six"][days.count - 2]) days"
-        case 7...8: isGerman ? "Eine Woche" : "A week"
-        default: nil
+        /// One, a weekend, a week, days, and from two to six.
+        let all = ["en": ["A day", "A weekend", "A week", "days", "Two", "Three", "Four", "Five", "Six"], "de": ["Ein Tag", "Ein Wochenende", "Eine Woche", "Tage", "Zwei", "Drei", "Vier", "Fünf", "Sechs"],
+                   "fr": ["Un jour", "Un week-end", "Une semaine", "jours", "Deux", "Trois", "Quatre", "Cinq", "Six"]]
+        let words = all[language] ?? all["en"]!
+        if isWeekend { return words[1] }
+        return switch days.count { case 1: words[0]; case 2...6: "\(words[days.count + 2]) \(words[3])"; case 7...8: words[2]; default: nil }
+    }
+    /// "in Flims", "à Flims"; nil where an article would melt into the word before it: "au Caire", "aux Sables-d’Olonne".
+    static func at(_ place: String, in language: String) -> String? {
+        switch language {
+        case "fr": place.hasPrefix("Le ") || place.hasPrefix("Les ") ? nil : "à \(place)"
+        default: "in \(place)"
         }
     }
+    static func and(_ next: String, in language: String) -> String { ["de": "und", "cs": "a", "fr": "et"][language] ?? "and" }
+    /// They keep their capital letter in the middle of a sentence. Not in Czech.
+    private static let feasts: Set = ["Christmas", "Easter", "Noël", "Pâques"]
 
     // MARK: From facts alone
 
     /// Suggestions that need no model, the best first: place, date, what is there, the album's name.
     public func plain(in language: String) -> [String] {
         let place = places.first?.name(in: language), date = date(in: language), span = span(in: language), scenes = things.compactMap { $0.scene(in: language) }
-        let and = language == "de" ? "und" : language == "cs" ? "a" : "and"
-        let both = places.count > 1 ? "\(places[0].name(in: language)) \(and) \(places[1].name(in: language))" : nil
+        let second = places.count > 1 ? places[1].name(in: language) : nil, both = second.map { "\(place!) \(Self.and($0, in: language)) \($0)" }
         func joined(_ parts: String?...) -> String? { parts.contains { $0 == nil } ? nil : parts.compactMap { $0 }.joined(separator: ", ") }
         func dated(_ text: String?) -> String? { text.map { $0 + "." } }
-        let stay = span.flatMap { span in place.map { "\(span) in \($0)" } }
+        let stay = span.flatMap { span in place.flatMap { Self.at($0, in: language) }.map { "\(span) \($0)" } }
         var all: [String?]
         switch kind {
         case .title: all = [joined(both ?? place, month(in: language) ?? date), scenes.first, stay, names.first, both, scenes.dropFirst().first, place, date, season(in: language).flatMap { season in days.map { "\(season) \(Calendar.current.component(.year, from: $0.last))" } }]
@@ -103,7 +110,7 @@ public struct PageFacts: Sendable {
         case .text:
             // "Zeit für ein Eis" keeps its capital letter.
             let second = scenes.dropFirst().first { language != "de" || !$0.hasPrefix("Zeit") && $0.contains(" ") && !$0.hasPrefix("D") }
-            let two = second.map { "\(scenes[0]), \($0.prefix(1).lowercased())\($0.dropFirst())." } ?? dated(scenes.first)
+            let two = second.map { "\(scenes[0]), \(Self.feasts.contains($0) ? $0 : $0.prefix(1).lowercased() + $0.dropFirst())." } ?? dated(scenes.first)
             all = [two == nil ? nil : [dated(joined(place, date) ?? date ?? place), two].compactMap { $0 }.joined(separator: " "), dated(joined(stay ?? both ?? place, date)), two, dated(date)]
         }
         // An album's own name is as someone wrote it, everything else starts with a capital letter.
@@ -112,7 +119,7 @@ public struct PageFacts: Sendable {
         return all.compactMap { $0 }.filter { known.insert($0.lowercased()).inserted }
     }
 
-    // MARK: From a model
+    // MARK: From a model, in English and German: `hasModel(for:)`
 
     /// What the model is told, in its own words for things: it understands them in every language.
     func told(in language: String) -> String {

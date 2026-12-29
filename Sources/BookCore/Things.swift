@@ -14,7 +14,11 @@ struct Thing: Sendable {
     init(_ label: String, _ en: String, _ de: String, _ scene: (String, String, String)? = nil) {
         self.label = label; self.en = en.split(separator: " ").map(String.init); self.de = de.split(separator: " ").map(String.init); self.scene = scene
     }
-    func scene(in language: String) -> String? { language == "de" ? scene?.de : language == "cs" ? scene?.cs : scene?.en }
+    func scene(in language: String) -> String? {
+        switch language { case "de": scene?.de; case "cs": scene?.cs; default: Self.others[language].map { $0[label] } ?? scene?.en }
+    }
+    /// The languages that only have scenes: no model is asked in them, so they need no words for it. A test says when one is missing here.
+    static let others = ["fr": french]
     var name: String { label == "cityscape" ? "city" : label.replacing("_", with: " ") }
 
     static let known = Dictionary(uniqueKeysWithValues: all.map { ($0.label, $0) })
@@ -121,6 +125,25 @@ struct Thing: Sendable {
         Thing("bird", "bird", "Vogel Vögel"),
         Thing("child", "child kid", "Kind"),
         Thing("baby", "baby", "Baby"),  // not "people": nobody calls their family that
+    ]
+    private static let french: [String: String] = [
+        "lake": "Au bord du lac", "beach": "À la plage", "ocean": "Au bord de la mer", "shore": "Au bord de l’eau", "river": "Au bord de la rivière",
+        "waterfall": "À la cascade", "island": "Sur l’île", "harbour": "Au port", "lighthouse": "Au pied du phare", "mountain": "À la montagne",
+        "glacier": "Au glacier", "cave": "Dans la grotte", "desert": "Dans le désert", "forest": "En forêt", "snow": "Dans la neige",
+        "rainbow": "Un arc-en-ciel", "sunset": "Coucher de soleil", "sunrise": "Lever de soleil", "night_sky": "La nuit", "garden": "Au jardin",
+        "flower": "Au milieu des fleurs", "park": "Au parc", "vineyard": "Dans les vignes", "farm": "À la ferme",
+        "cityscape": "En ville", "bridge": "Près du pont", "fountain": "À la fontaine", "museum": "Au musée", "aquarium": "À l’aquarium", "zoo": "Au zoo",
+        "playground": "À l’aire de jeux", "amusement_park": "Au parc d’attractions",
+        "train": "En train", "airplane": "En avion", "automobile": "En route", "motorcycle": "À moto", "bicycle": "À vélo", "boat": "Sur l’eau",
+        "sailboat": "À la voile", "cruise_ship": "Sur le bateau", "kayak": "En kayak", "canoe": "En canoë", "chairlift": "En télésiège", "cableway": "En téléphérique",
+        "hiking": "En randonnée", "rock_climbing": "À l’escalade", "camping": "Sous la tente", "tent": "Sous la tente", "fishing": "À la pêche",
+        "swimming": "Dans l’eau", "pool": "À la piscine", "underwater": "Sous l’eau", "surfing": "Sur la planche", "skiing": "À ski", "snowboarding": "En snowboard",
+        "sledding": "Sur la luge", "snowman": "Le bonhomme de neige", "ice_skating": "Sur la glace", "soccer": "Football", "stadium": "Au stade",
+        "birthday_cake": "Anniversaire", "christmas_tree": "Noël", "christmas_decoration": "Noël", "easter_egg": "Pâques", "jack_o_lantern": "Halloween",
+        "gift": "L’heure des cadeaux", "wedding": "Le mariage", "wedding_dress": "Le mariage", "graduation": "La remise des diplômes",
+        "concert": "Au concert", "fireworks": "Feu d’artifice", "restaurant": "À table", "pizza": "L’heure de la pizza", "grill": "Barbecue",
+        "ice_cream": "L’heure de la glace", "cake": "L’heure du gâteau", "coffee": "L’heure du café", "wine": "Santé", "beer": "Santé",
+        "dog": "Avec le chien", "cat": "Le chat", "horse": "Avec les chevaux",
     ]
 }
 
