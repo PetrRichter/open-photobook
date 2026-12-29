@@ -30,4 +30,5 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Extras:** what the App Store version unlocks for one payment. *(Extras · doplňky)*
 - **Cover, front, back, spine:** the outside of the book. *(Einband, Vorderseite, Rückseite, Rücken · obálka, přední strana, zadní strana, hřbet)*
 - **Border:** the paper around the photos of a page. *(Rand · okraj)*
+- **Proof:** one small PDF of the whole book, for the screen and the family, before it is ordered. Never for the printer. *(Korrekturabzug · nátisk)*
 - **Bleed, template:** the printer's words for the paper that is cut off, and for the file with a book's sizes. *(Beschnitt, Vorlage · spadávka, šablona)*

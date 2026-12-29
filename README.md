@@ -22,6 +22,7 @@
 - **English, German and Czech,** whichever your Mac speaks.
 - **Checked before printing:** photos too small for their place, faces that are cut off, text that does not fit, empty pages, wrong page counts.
 - **PDF files for printers** such as Saal Digital and CEWE. You upload and order there yourself.
+- **A proof to share:** one small PDF of the whole book, for the family to look through before you order.
 
 It reads Apple Photos or a folder of photos, and changes neither. The app makes no network connections; a photo that is only in iCloud is loaded by macOS.
 

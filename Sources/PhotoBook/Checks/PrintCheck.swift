@@ -2,7 +2,7 @@
 import AppKit
 import BookCore
 
-/// Run with ./check.sh Print: the counter, the list, flying to problems and solving them in every view, undo, saving both files, and another printer.
+/// Run with ./check.sh Print: the counter, the list, flying to problems and solving them in every view, undo, saving a proof and both files, and another printer.
 @MainActor func printCheck(_ run: CheckRun) async {
     let model = run.model, stage = run.stage, desk = stage.desk
     if model.year.month(7) == nil { model.fill(7) }
@@ -122,6 +122,14 @@ import BookCore
     desk.folder = folder
     run.realClick(save()); await run.wait(0.4)
     run.expect("what must be fixed is shown before saving", desk.panel == .problems && model.exporting == nil); run.shot("14-before-saving")
+    // A proof can be made of a book that is not finished, with the quieter button under the first one.
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let first = underTheList(); run.realClick(CGPoint(x: first.x, y: first.y + 42))
+    await run.until("the proof is saved", within: 30) { desk.panel == .proof && model.exporting == nil }
+    let proof = model.proof.flatMap { CGPDFDocument($0 as CFURL) }
+    run.expect("the front, two double pages and the back, in one file", proof?.numberOfPages == 4 && model.proof?.lastPathComponent == "2025 proof.pdf" && model.saved.isEmpty)
+    await run.wait(0.4); run.shot("14-proof-saved"); await run.dark(true); run.shot("14-proof-saved-dark"); await run.dark(false)
+    desk.close(); await run.wait(0.3); run.realClick(save()); await run.wait(0.4)
     run.realClick(underTheList()); await run.until("saving starts", within: 3) { model.exporting != nil }
     await run.until("saving ends", within: 30) { model.exporting == nil }
     let sizes = ["2025 pages.pdf", "2025 cover.pdf"].map { (try? FileManager.default.attributesOfItem(atPath: folder.appending(path: $0).path)[.size] as? Int) ?? 0 }
@@ -142,7 +150,7 @@ import BookCore
     await run.wait(0.4); run.shot("17-cewe-pages")
     pages(32); await run.until("the sizes are asked for") { has(.sizesNeeded) }
     await run.settle(); await run.wait(0.3); run.shot("18-cewe-sizes"); await run.dark(true); run.shot("18-cewe-sizes-dark"); await run.dark(false)
-    run.expect("without them nothing can be saved", !desk.canSave)
+    run.expect("without them nothing can be saved for printing, but a proof can", !desk.canSave && model.canExport)
     // Made-up numbers of a likely size; CEWE does not publish the real ones. A click cannot put the cursor into a field of a window that is
     // not in front, so the fields get it one after the other, from the top.
     func fields(_ view: NSView?) -> [NSTextField] { (view as? NSTextField).map { $0.isEditable ? [$0] : [] } ?? (view?.subviews.flatMap { fields($0) } ?? []) }
