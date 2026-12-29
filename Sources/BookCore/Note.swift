@@ -166,41 +166,60 @@ extension Note {
 
         /// In points from the bottom left of something whose top left corner is `origin` on the page and which is `height` mm high.
         /// The shadow is many faint shapes, each a little larger: so it is the same at every size, also in the PDF, where macOS would make its own shadows coarse.
-        /// `forPrint` nothing is see-through: the shadow is then only on the paper of the page (`shade`), and a fine edge parts the note from a photo as light as itself.
-        public func draw(origin: Slot, height: Double, forPrint: Bool = false, _ context: CGContext) {
+        /// For print nothing may be see-through: `under` then says which notes lie on this one. The rest of the shadows is already in what lies below, see `shade` and `shadow`.
+        public func draw(origin: Slot, height: Double, under upper: [Drawn]? = nil, _ context: CGContext) {
             if kind != .plain {
                 let paper = kind == .paper ? Look.hex(0xFFF6D3) : Look.hex(0xFFFFFF)
-                if forPrint { fill(Self.fineEdge, Self.shaded(paper, by: Self.steps), origin: origin, height: height, context) }
-                else { for i in 0..<Self.steps { fill(Self.shadowEdge(i), CGColor(srgbRed: 0, green: 0, blue: 0, alpha: Self.faint), down: Self.drop, origin: origin, height: height, context) } }
+                if upper == nil { shadow(origin: origin, height: height, context) }
                 fill(0, Self.shaded(paper, by: 0), origin: origin, height: height, context)
+                if let upper = upper?.filter({ $0.reach.touches(reach) }), !upper.isEmpty, let shape = shape(0) {
+                    context.saveGState()
+                    let k = 1 / PageText.mmPerPoint, at = place(origin: origin, height: height)
+                    var toPage = CGAffineTransform(translationX: at.x, y: at.y).rotated(by: -turn).scaledBy(x: k, y: -k)
+                    if let shape = shape.copy(using: &toPage) {
+                        context.addPath(shape); context.clip()
+                        Self.shade(upper, on: paper, origin: origin, height: height, context)
+                    }
+                    context.restoreGState()
+                }
             }
             turned(origin: origin, height: height, context) { k in
                 PageText.draw(string, font: font, size: size, ink: font.ink ?? Look.white.ink, in: CGRect(x: -slot.width / 2 * k, y: -slot.height / 2 * k, width: slot.width * k, height: slot.height * k), context)
             }
         }
 
-        /// The shadows of a page's notes for print, before anything else is drawn on its paper: the same shapes as on the screen, in the colours they have
-        /// together with the paper. Photos then cover them. All notes go step by step from the faintest on, so that no shadow lightens another one.
+        /// The shadow alone, see-through: on the screen, and for print into the pixels of a photo.
+        func shadow(origin: Slot, height: Double, _ context: CGContext) {
+            for i in 0..<Self.steps { fill(Self.shadowEdge(i), CGColor(srgbRed: 0, green: 0, blue: 0, alpha: Self.faint), down: Self.drop, origin: origin, height: height, context) }
+        }
+
+        /// The shadows of notes on plain paper for print, before anything else is drawn on it: the same shapes as on the screen, in the colours they have
+        /// together with the paper. All notes go step by step from the faintest on, so that no shadow lightens another one.
         static func shade(_ notes: [Drawn], on paper: Look.Ink, origin: Slot, height: Double, _ context: CGContext) {
             for i in (0..<steps).reversed() {
                 for note in notes { note.fill(shadowEdge(i), shaded(paper, by: steps - i), down: drop, origin: origin, height: height, context) }
             }
         }
 
-        /// How many shapes the shadow has, how dark each is, how far down they lie, and the edge in print, in mm.
-        private static let steps = 14, faint = 0.022, drop = 0.9, fineEdge = 0.2
+        /// How many shapes the shadow has, how dark each is, and how far down they lie, in mm.
+        private static let steps = 14, faint = 0.022, drop = 0.9
         private static func shadowEdge(_ i: Int) -> Double { softness * pow(Double(i) / Double(steps), 1.4) }
         /// A colour under so many of the shadow's shapes.
         private static func shaded(_ colour: Look.Ink, by count: Int) -> CGColor {
             let k = pow(1 - faint, Double(count))
             return CGColor(srgbRed: colour.red * k, green: colour.green * k, blue: colour.blue * k, alpha: 1)
         }
+        /// The note's middle in points.
+        private func place(origin: Slot, height: Double, down: Double = 0) -> CGPoint {
+            let k = 1 / PageText.mmPerPoint
+            return CGPoint(x: (middle.x - origin.x) * k, y: (height - middle.y + origin.y - down) * k)
+        }
         /// Draws around the note's middle, along its own sides. `k` is points in a mm.
         private func turned(down: Double = 0, origin: Slot, height: Double, _ context: CGContext, _ draw: (_ k: Double) -> Void) {
-            let k = 1 / PageText.mmPerPoint
+            let at = place(origin: origin, height: height, down: down)
             context.saveGState(); defer { context.restoreGState() }
-            context.translateBy(x: (middle.x - origin.x) * k, y: (height - middle.y + origin.y - down) * k); context.rotate(by: -turn)
-            draw(k)
+            context.translateBy(x: at.x, y: at.y); context.rotate(by: -turn)
+            draw(1 / PageText.mmPerPoint)
         }
         private func fill(_ edge: Double, _ colour: CGColor, down: Double = 0, origin: Slot, height: Double, _ context: CGContext) {
             guard let shape = shape(edge) else { return }

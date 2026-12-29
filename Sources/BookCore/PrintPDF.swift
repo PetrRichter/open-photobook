@@ -55,23 +55,34 @@ private func leaves(of pages: [Page], _ format: PrintFormat, numbers: PageNumber
                 defer { pdf.restoreGState() }
                 pdf.clip(to: sheet.rect(area))
                 let look = pages[min(at, pages.count - 1)].appearance
-                if !isDrawn { sheet.fill(look.paper, area, pdf) }
+                /// For print the shadows of notes are mixed with whatever they lie on, so that nothing is see-through: with this page's and, under one across, the other's.
+                func lying(on at: Int, _ left: Double) -> [Note.Drawn] { pages.indices.contains(at) ? (pages[at].notes ?? []).map { pages[at].drawn($0).moved(x: left, y: bleed) } : [] }
+                let notes: [Note.Drawn] = isProof ? [] : lying(on: at, side == 0 ? start : part) + (isWhole && side == 0 ? lying(on: at + 1, part) : [])
+                func paper(_ slot: Slot) {
+                    sheet.fill(look.paper, slot, pdf)
+                    let near = notes.filter { $0.reach.touches(slot) }
+                    if near.isEmpty { return }
+                    pdf.saveGState(); defer { pdf.restoreGState() }
+                    pdf.clip(to: sheet.rect(slot))
+                    Note.Drawn.shade(near, on: look.paper, origin: sheet.shown, height: sheet.shown.height, pdf)
+                }
+                if !isDrawn { paper(area) }
                 guard at < pages.count else { continue }
                 let page = pages[at], left = side == 0 ? start : part
                 // Where single pages are written, an empty one comes first; the numbers count the book's own pages.
                 let words = page.words(with: numbers?[at - (hasSpreads ? 0 : product.emptyPages / 2)])
-                let notes: [Note.Drawn] = words.compactMap { if case .note(let note) = $0 { note.moved(x: left, y: bleed) } else { nil } }
-                if !isProof, !isDrawn { Note.Drawn.shade(notes, on: look.paper, origin: sheet.shown, height: sheet.shown.height, pdf) }
                 func moved(_ s: Slot) -> Slot { Slot(x: s.x + left, y: s.y + bleed, width: s.width, height: s.height) }
                 for (i, placed) in page.placed.enumerated() where !isDrawn {
-                    if page.edge(of: i) > 0 { sheet.fill(look.paper, moved(placed.slot.grown(page.edge(of: i))), pdf) }
-                    try await sheet.draw(placed.photo, focus: placed.shown, in: moved(placed.slot.reaching(bleed, of: page.ground)), pdf)
+                    if page.edge(of: i) > 0 { paper(moved(placed.slot.grown(page.edge(of: i)))) }
+                    try await sheet.draw(placed.photo, focus: placed.shown, in: moved(placed.slot.reaching(bleed, of: page.ground)), under: notes, pdf)
                 }
                 for word in words {
                     switch word {
-                    case .paper(let slot): sheet.fill(look.paper, moved(slot), pdf)
+                    case .paper(let slot): paper(moved(slot))
                     case .text(let string, let font, let size, let slot, _): sheet.draw(string, font: font, size: size, ink: look.ink, in: moved(slot), pdf)
-                    case .note(let note): note.moved(x: left, y: bleed).draw(origin: sheet.shown, height: sheet.shown.height, forPrint: !isProof, pdf)
+                    case .note(let note):
+                        let upper: [Note.Drawn]? = isProof ? nil : Array(notes.drop { $0.id != note.id }.dropFirst())
+                        note.moved(x: left, y: bleed).draw(origin: sheet.shown, height: sheet.shown.height, under: upper, pdf)
                     case .photo: break
                     }
                 }
@@ -164,10 +175,17 @@ private struct Sheet {
         pdf.fill(rect(slot))
     }
 
-    func draw(_ photo: Photo, focus: Focus?, in slot: Slot, _ pdf: CGContext) async throws {
+    /// The shadows of `notes` go into the photo's own pixels.
+    func draw(_ photo: Photo, focus: Focus?, in slot: Slot, under notes: [Note.Drawn] = [], _ pdf: CGContext) async throws {
         let expected = slot.covered(byAspect: photo.aspect, focus: focus)
         let pixels = Int((max(expected.width, expected.height) / 25.4 * dpi * scale).rounded(.up))
-        let picture = try printReady(try await image(photo, pixels), longSide: pixels, quality: quality)
+        let near = notes.filter { $0.kind != .plain && $0.reach.touches(slot) }
+        let shade: (CGContext) -> Void = { c in
+            let whole = rect(slot.covered(byAspect: Double(c.width) / Double(c.height), focus: focus))
+            c.scaleBy(x: Double(c.width) / whole.width, y: Double(c.height) / whole.height); c.translateBy(x: -whole.minX, y: -whole.minY)
+            for note in near { note.shadow(origin: shown, height: shown.height, c) }
+        }
+        let picture = try printReady(try await image(photo, pixels), longSide: pixels, quality: quality, over: near.isEmpty ? nil : shade)
         pdf.saveGState()
         pdf.clip(to: rect(slot))
         // The picture's own shape counts: it may have been cropped in Apple Photos since the page was made.
@@ -219,8 +237,9 @@ extension Page {
 }
 
 /// Printers want sRGB, iPhones shoot Display P3. JPEG keeps the file at a size that can be uploaded.
-private func printReady(_ image: CGImage, longSide: Int, quality: Double) throws -> CGImage {
-    let scale = min(1, Double(longSide) / Double(max(image.width, image.height)))
+/// `over` draws on the photo, which then gets at least half of the wanted pixels, or a shadow on a small one would be coarse.
+private func printReady(_ image: CGImage, longSide: Int, quality: Double, over: ((CGContext) -> Void)? = nil) throws -> CGImage {
+    let wanted = Double(longSide) / Double(max(image.width, image.height)), scale = over == nil ? min(1, wanted) : min(max(1, wanted / 2), wanted)
     let w = max(1, Int(Double(image.width) * scale)), h = max(1, Int(Double(image.height) * scale))
     let data = NSMutableData()
     guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
@@ -228,6 +247,7 @@ private func printReady(_ image: CGImage, longSide: Int, quality: Double) throws
     else { throw LayoutError(String(localized: "A photo could not be prepared for printing.")) }
     c.interpolationQuality = .high
     c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+    over?(c)
     guard let converted = c.makeImage(),
           let out = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)
     else { throw LayoutError(String(localized: "A photo could not be prepared for printing.")) }
