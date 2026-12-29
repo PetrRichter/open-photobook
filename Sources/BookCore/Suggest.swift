@@ -55,8 +55,8 @@ public struct PageFacts: Sendable {
         let isOneYear = year(days.first) == year(days.last)
         // Not `Date.IntervalFormatStyle`: in Czech it says "3.–9. 7. 2025".
         if days.count <= 14 {
-            if isOneYear { return "\(BookCore.days(days.first, days.last, in: language)) \(year(days.last))" }
-            return "\(BookCore.days(days.first, days.first, in: language)) \(year(days.first)) – \(BookCore.days(days.last, days.last, in: language)) \(year(days.last))"
+            if isOneYear { return dated(BookCore.days(days.first, days.last, in: language), String(year(days.last)), in: language) }
+            return [days.first, days.last].map { dated(BookCore.days($0, $0, in: language), String(year($0)), in: language) }.joined(separator: " – ")
         }
         if let month = month(in: language) { return month }
         if days.count > 120 { return isOneYear ? String(year(days.last)) : "\(year(days.first))–\(year(days.last))" }
@@ -70,7 +70,7 @@ public struct PageFacts: Sendable {
     private func season(in language: String) -> String? {
         guard let season else { return nil }
         let names = ["en": ["Spring", "Summer", "Autumn", "Winter"], "de": ["Frühling", "Sommer", "Herbst", "Winter"], "cs": ["Jaro", "Léto", "Podzim", "Zima"], "fr": ["Printemps", "Été", "Automne", "Hiver"],
-                     "it": ["Primavera", "Estate", "Autunno", "Inverno"]]
+                     "it": ["Primavera", "Estate", "Autunno", "Inverno"], "es": ["Primavera", "Verano", "Otoño", "Invierno"]]
         return (names[language] ?? names["en"]!)[season.rawValue]
     }
     private var isWeekend: Bool { days.map { $0.count == 2 && Calendar.current.component(.weekday, from: $0.first) == 7 } ?? false }
@@ -80,7 +80,8 @@ public struct PageFacts: Sendable {
         /// One, a weekend, a week, days, and from two to six.
         let all = ["en": ["A day", "A weekend", "A week", "days", "Two", "Three", "Four", "Five", "Six"], "de": ["Ein Tag", "Ein Wochenende", "Eine Woche", "Tage", "Zwei", "Drei", "Vier", "Fünf", "Sechs"],
                    "fr": ["Un jour", "Un week-end", "Une semaine", "jours", "Deux", "Trois", "Quatre", "Cinq", "Six"],
-                   "it": ["Un giorno", "Un weekend", "Una settimana", "giorni", "Due", "Tre", "Quattro", "Cinque", "Sei"]]
+                   "it": ["Un giorno", "Un weekend", "Una settimana", "giorni", "Due", "Tre", "Quattro", "Cinque", "Sei"],
+                   "es": ["Un día", "Un fin de semana", "Una semana", "días", "Dos", "Tres", "Cuatro", "Cinco", "Seis"]]
         let words = all[language] ?? all["en"]!
         if isWeekend { return words[1] }
         return switch days.count { case 1: words[0]; case 2...6: "\(words[days.count + 2]) \(words[3])"; case 7...8: words[2]; default: nil }
@@ -90,15 +91,17 @@ public struct PageFacts: Sendable {
         switch language {
         case "fr": place.hasPrefix("Le ") || place.hasPrefix("Les ") ? nil : "à \(place)"
         case "it": ["Il ", "Lo ", "La ", "I ", "Gli ", "Le ", "L'", "L’"].contains(where: place.hasPrefix) ? nil : "\(place.hasPrefix("A") ? "ad" : "a") \(place)"
+        case "es": "en \(place)"
         default: "in \(place)"
         }
     }
-    /// Before this word: "Praga e Roma", but "Praga ed Edimburgo".
+    /// Before this word: "Praga e Roma", but "Praga ed Edimburgo"; "Praga y Roma", but "Praga e Ibiza".
     static func and(_ next: String, in language: String) -> String {
-        switch language { case "de": "und"; case "cs": "a"; case "fr": "et"; case "it": next.hasPrefix("E") ? "ed" : "e"; default: "and" }
+        switch language { case "de": "und"; case "cs": "a"; case "fr": "et"; case "it": next.hasPrefix("E") ? "ed" : "e"
+        case "es": next.hasPrefix("I") || next.hasPrefix("Hi") && !next.hasPrefix("Hie") ? "e" : "y"; default: "and" }
     }
     /// They keep their capital letter in the middle of a sentence. Not in Czech.
-    private static let feasts: Set = ["Christmas", "Easter", "Noël", "Pâques", "Natale", "Pasqua"]
+    private static let feasts: Set = ["Christmas", "Easter", "Noël", "Pâques", "Natale", "Pasqua", "Navidad", "Pascua"]
 
     // MARK: From facts alone
 
@@ -111,7 +114,7 @@ public struct PageFacts: Sendable {
         let stay = span.flatMap { span in place.flatMap { Self.at($0, in: language) }.map { "\(span) \($0)" } }
         var all: [String?]
         switch kind {
-        case .title: all = [joined(both ?? place, month(in: language) ?? date), scenes.first, stay, names.first, both, scenes.dropFirst().first, place, date, season(in: language).flatMap { season in days.map { "\(season) \(Calendar.current.component(.year, from: $0.last))" } }]
+        case .title: all = [joined(both ?? place, month(in: language) ?? date), scenes.first, stay, names.first, both, scenes.dropFirst().first, place, date, season(in: language).flatMap { season in days.map { BookCore.dated(season, String(Calendar.current.component(.year, from: $0.last)), in: language) } }]
         case .caption: all = [joined(place, date), joined(scenes.first, place), scenes.first, scenes.dropFirst().first, place, date]
         case .text:
             // "Zeit für ein Eis" keeps its capital letter.

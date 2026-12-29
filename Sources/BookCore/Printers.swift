@@ -191,7 +191,7 @@ extension PrintProduct {
     private static let emptyPagesNote = String(localized: "The file has an empty page at the start and at the end, so your double pages stay together.")
 
     private static let saal = ["": Shop(upload: URL(string: "https://www.saal-digital.eu/photo-book/professional-zone/")!), "FR": Shop(upload: URL(string: "https://www.saal-digital.fr/album-photo/infos-pro/")!),
-                               "IT": Shop(upload: URL(string: "https://www.saal-digital.it/fotolibro/area-professionisti/")!)]
+                               "IT": Shop(upload: URL(string: "https://www.saal-digital.it/fotolibro/area-professionisti/")!), "ES": Shop(upload: URL(string: "https://www.saal-digital.es/album-de-fotos/zona-pro/")!)]
     private static let saalNote = String(localized: "HighEnd print, padded and special covers differ.")
     private static func saalChoice(_ size: String) -> String { String(localized: "hardcover \(size), unpadded, photo cover, glossy, matte or silk photo paper") }
 
@@ -364,7 +364,7 @@ extension PrintProduct {
             shops: ["": Shop(upload: upload), "CH": Shop(upload: URL(string: "https://www.whitewall.com/ch/bildband/pdf-upload")!),
                     "FR": Shop(upload: URL(string: "https://www.whitewall.com/fr/beau-livre/telechargement-pdf")!), "fr-CH": Shop(upload: URL(string: "https://www.whitewall.com/ch-fr/beau-livre/telechargement-pdf")!),
                     "BE": Shop(upload: URL(string: "https://www.whitewall.com/be/koffietafelboek/pdf-upload")!), "fr-BE": Shop(upload: URL(string: "https://www.whitewall.com/be-fr/beau-livre/telechargement-pdf")!),
-                    "IT": Shop(upload: URL(string: "https://www.whitewall.com/it/libro-di-foto/pdf-upload")!)],
+                    "IT": Shop(upload: URL(string: "https://www.whitewall.com/it/libro-di-foto/pdf-upload")!), "ES": Shop(upload: URL(string: "https://www.whitewall.com/es/libro-fotografico/pdf-upload")!)],
             high: isSquare ? nil : height, nominalHigh: isSquare ? nil : height)
     }
     public static let whiteWallStorySquare = whiteWall("story-square", "Story Square", 205, 205, half: 2100, coverHigh: 2100)

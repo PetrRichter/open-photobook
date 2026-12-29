@@ -5,7 +5,7 @@ import glob, json, os, plistlib, re, subprocess, sys
 
 home = os.path.dirname(os.path.abspath(__file__))
 forms = {"en": {"one", "other"}, "de": {"one", "other"}, "cs": {"one", "few", "many", "other"},
-         "fr": {"one", "many", "other"}, "it": {"one", "many", "other"}}  # whole numbers only, from CLDR; "many" is for round millions
+         "fr": {"one", "many", "other"}, "it": {"one", "many", "other"}, "es": {"one", "many", "other"}}  # whole numbers only, from CLDR; "many" is for round millions
 same = {"mm", "Aa", "Open Photobook"}  # the same in every language
 
 

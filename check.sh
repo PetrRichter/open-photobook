@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks the real window without a person: ./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery>
 # Opens a window with demo photos for at most 90 s (Languages: 240 s). Pictures land in .build/shots/<Name>. KEEP=1 keeps the books of the last run.
-# The checks find controls by their English names, so the app runs in English whatever the Mac is set to; PB_LANG=de, cs, fr or it starts it in that language.
+# The checks find controls by their English names, so the app runs in English whatever the Mac is set to; PB_LANG=de, cs, fr, it or es starts it in that language.
 set -eo pipefail
 cd "$(dirname "$0")"
 NAME=${1:?which check?}

@@ -44,6 +44,7 @@ import Testing
         #expect(PrintProduct.ceweXL.shop(in: "CH").upload.host() == "www.cewe.ch" && PrintProduct.ceweXL.shop(in: "FR").upload.host() == "www.cewe.de")
         #expect(PrintProduct.saal28.shop(in: "FR").upload.host() == "www.saal-digital.fr" && PrintProduct.saal28.shop(in: "CH").upload.host() == "www.saal-digital.eu")
         for product in [PrintProduct.saal28, .ceweXL, .whiteWallStorySquare] { #expect(product.shop(in: "IT").upload.absoluteString.contains(#/\.it/|\/it\//#), "\(product.id) has an Italian page") }
+        for product in [PrintProduct.saal28, .whiteWallStorySquare] { #expect(product.shop(in: "ES").upload.absoluteString.contains(#/\.es/|\/es\//#), "\(product.id) has a Spanish page") }
         // Switzerland has two languages at WhiteWall.
         #expect(["fr", "de"].map { PrintProduct.whiteWallStorySquare.shop(in: "CH", language: $0).upload.path() } == ["/ch-fr/beau-livre/telechargement-pdf", "/ch/bildband/pdf-upload"])
     }

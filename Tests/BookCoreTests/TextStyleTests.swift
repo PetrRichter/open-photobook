@@ -18,7 +18,7 @@ import Testing
 
     @Test(arguments: TextStyle.Face.allCases) func everyFontIsOnTheMacWithTheLettersOfAllLanguages(face: TextStyle.Face) {
         for name in [face.title, face.text] {
-            let font = Fonts.named(name, 12), letters = Array("ěščřžýáíéúůťďňŘŽßäöü–·…„“’àâçèêëîïôœùûÿÀÉÈÊÇŒ«»ìòÈ".utf16)
+            let font = Fonts.named(name, 12), letters = Array("ěščřžýáíéúůťďňŘŽßäöü–·…„“’àâçèêëîïôœùûÿÀÉÈÊÇŒ«»ìòÈñÑóÁÍÓÚ¿¡".utf16)
             #expect(CTFontCopyPostScriptName(font) as String == name)
             var glyphs = [CGGlyph](repeating: 0, count: letters.count)
             #expect(CTFontGetGlyphsForCharacters(font, letters, &glyphs, letters.count))

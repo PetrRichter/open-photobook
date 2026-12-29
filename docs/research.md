@@ -122,6 +122,8 @@ https://www.saal-digital.eu/photo-book/professional-zone/)
   https://www.cewe.it/creare-un-fotolibro-cewe-da-file-pdf.html; its generator
   (https://dls.photoprintit.com/pdf2book/7892/CEWE_FOTOBUCH_Vorlagen_Generator_Install_Mac.zip) has the same table as the Swiss one, so no XXL landscape there either.
   Saal: https://www.saal-digital.it/fotolibro/area-professionisti/ · WhiteWall: https://www.whitewall.com/it/libro-di-foto/pdf-upload
+- **In Spanish, read on 29 Dec 2026.** CEWE Spain has no page for PDFs (none in https://www.cewe.es/sitemap.xml), so the German one opens.
+  Saal: https://www.saal-digital.es/album-de-fotos/zona-pro/ · WhiteWall: https://www.whitewall.com/es/libro-fotografico/pdf-upload
 
 [1]: https://dls.photoprintit.com/cops-de/de/default/User_Guide-CEWE_FOTOBUCH_mit_Adobe_InDesign_gestalten-3.pdf
 [2]: https://www.cewe.co.uk/pdf-to-book-user-guide.html
