@@ -10,8 +10,8 @@
   Gallery is for whoever touches `TreeLayouter`: 840 automatic pages (1 to 12 photos, three shapes of paper, mixes of photo shapes, with words, with a favourite) as
   tinted rectangles on sheets, `gallery-square-07.png` with 7 photos each, from 13 on with the shapes of the photos in `PB_DEMO`, and every place in `gallery.txt`. Run it before,
   copy `.build/shots/Gallery` away, run it after and `diff` the two `gallery.txt`: the numbers of the lines are the numbers on the sheets. The pages come from
-  `BookCore/LayoutGallery.swift`, which the tests use too and the app is built without. A favourite is never smaller than without the mark; the smallest it can still be beside one other
-  photo, or seldom among photos of very different shapes: the run counts them.
+  `BookCore/LayoutGallery.swift`, which the tests use too and the app is built without. A favourite is never smaller than without the mark, but now and then the smallest photo, where a
+  larger place would make a worse page: the run counts them.
   Add a check in `Checks/<Name>Check.swift`; `CheckRun` has the hands (click, drag, keys, scroll), `frames` and `shot`.
 - `./show.command` (or a double-click) plays the best moments for someone watching, then leaves the window to them; `Checks/Showcase.swift`
   holds the moments, `PB_PICTURES=1` saves pictures to `.build/show`. Something new worth seeing gets its moment there.

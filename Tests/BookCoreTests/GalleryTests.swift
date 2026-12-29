@@ -17,21 +17,31 @@ import Testing
                 #expect(page.tall == PrintFormat(product).pageHeight ?? PageSize.trim, what)
                 #expect(page.isInsidePaper && !page.hasOverlaps, what)
                 #expect(!page.hasTinyPhotos, "\(what): \(page.unevenness), \(page.shortestSide) mm")
-                if let favourite = made.favourite, count > 2 || made.isAlike { #expect(!page.isSmallest(favourite), what) }
+                if let favourite = made.favourite, made.isAlike { #expect(!page.isSmallest(favourite), what) }
             } }
         }
     }
 
-    /// With only two photos their shapes decide which one is larger. From three on there is a place that is not the smallest.
-    @Test func favouritesGainAndAreNeverTheSmallest() async throws {
-        var pages = 0, gain = 0.0
+    /// The page comes first: where a larger place would leave much more paper empty the favourite keeps its own, and so is now and then the smallest.
+    @Test func favouritesGainWhereThePageStaysAsGood() async throws {
+        var pages = 0, smallest = 0, gain = 0.0
         for product in GalleryPage.products { for mix in Self.mixes { for count in 3...8 {
             let made = try #require(GalleryPage(product, mix, .favourite, count: count)), favourite = count - 1
             let page = try await made.laidOut(by: TreeLayouter()), plain = try await made.page.laidOut(by: TreeLayouter())
             pages += 1; gain += log2(page.sizes[favourite] / plain.sizes[favourite])
-            #expect(!page.isSmallest(favourite) && page.sizes[favourite] > plain.sizes[favourite] * 0.999, "\(product.shape) \(mix.name) \(count)")
+            if page.isSmallest(favourite) { smallest += 1 }
+            #expect(page.sizes[favourite] > plain.sizes[favourite] * 0.999 && page.covered > plain.covered * 0.899, "\(product.shape) \(mix.name) \(count)")
         } } }
+        #expect(smallest * 20 < pages, "\(smallest) of \(pages)")
         #expect(gain / Double(pages) > 0.5, "half as large again, or \(exp2(gain / Double(pages)))")
+    }
+
+    /// Pages looked at: beside a wide photo below the other two, the upright one could be twice as large, on a page only half full.
+    @Test func aFavouriteDoesNotEmptyThePage() async throws {
+        for product in [PrintProduct.saal28, .saal21x28] { for name in ["one panorama", "one 16:9"] {
+            let made = try #require(GalleryPage(product, Self.mixes.first { $0.name == name }!, .favourite, count: 3))
+            #expect(try await made.laidOut(by: TreeLayouter()).sizes == made.page.laidOut(by: TreeLayouter()).sizes, "\(product.shape) \(name)")
+        } }
     }
 
     /// One must not pay for the other.
@@ -40,7 +50,7 @@ import Testing
             let page = try #require(GalleryPage(product, mix, .plain, count: count)).page, plain = try await page.laidOut(by: TreeLayouter())
             for favourites in [[0, count - 1], [1, 2], [0, 2, 3]] {
                 let marked = try await page.laidOut(by: TreeLayouter(), favourites: Set(favourites.map { page.placed[$0].id }))
-                #expect(favourites.allSatisfy { marked.sizes[$0] > plain.sizes[$0] * 0.999 } && !marked.hasTinyPhotos, "\(product.shape) \(mix.name) \(count) \(favourites)")
+                #expect(favourites.allSatisfy { marked.sizes[$0] > plain.sizes[$0] * 0.999 } && marked.covered > plain.covered * 0.899 && marked.shortestSide > 15, "\(product.shape) \(mix.name) \(count) \(favourites)")
             }
         } } }
     }
