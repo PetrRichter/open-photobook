@@ -445,6 +445,26 @@
 "The App Store did not answer. (%@)" = "App Store neodpověděl. (%@)";
 "The extras cannot be bought right now." = "Doplňky teď nelze koupit.";
 
+/* Versions of a book */
+"Versions…" = "Verze…";
+"Versions" = "Verze";
+"Keep a Version" = "Uchovat verzi";
+"Keep This Version" = "Uchovat tuto verzi";
+"Go Back to This Version" = "Vrátit se k této verzi";
+"A version is your whole book as it is now. The app also keeps one by itself before large changes." = "Verze je celá vaše kniha, jak vypadá teď. Před velkými změnami uchová aplikace verzi i sama.";
+"No versions yet" = "Zatím žádné verze";
+"Kept automatically" = "Uchováno automaticky";
+"Before going back" = "Před návratem";
+"More about this version" = "Více o této verzi";
+"Rename Version" = "Přejmenovat verzi";
+"Delete This Version?" = "Smazat tuto verzi?";
+"The version goes to the Trash. Your book stays as it is." = "Verze se přesune do koše. Vaše kniha zůstane, jak je.";
+"This version cannot be read." = "Tuto verzi nelze přečíst.";
+"The version could not be kept. (%@)" = "Verzi se nepodařilo uchovat. (%@)";
+"The book could not go back to this version. It is as before. (%@)" = "Knihu se nepodařilo vrátit k této verzi. Zůstala, jak byla. (%@)";
+"The version could not be renamed. (%@)" = "Verzi se nepodařilo přejmenovat. (%@)";
+"The version could not be moved to the Trash. (%@)" = "Verzi se nepodařilo přesunout do koše. (%@)";
+
 /* When something goes wrong */
 "This cannot be read in the app’s folder and was left as it is: %@" = "Ve složce aplikace nelze přečíst, ponecháno beze změny: %@";
 "This part of the saved book cannot be read and was left as it is: %@" = "Tuto část uložené knihy nelze přečíst, zůstala beze změny: %@";

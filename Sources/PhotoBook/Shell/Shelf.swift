@@ -10,6 +10,8 @@ import SwiftUI
     private(set) var isOpen = false
     /// The form for a new book, in place of all books.
     private(set) var isNew = false
+    /// The versions of the open book, in place of all books.
+    private(set) var showsVersions = false
     var name = ""
     var kind = Kind.albums
     var shape = PrintProduct.Shape.square
@@ -32,14 +34,14 @@ import SwiftUI
 
     func open() {
         guard stage.shop.extras.allowsBook(beside: model.books.count) else { return stage.shop.offer { self.open() } }
-        if model.canChange { move { isNew = true; isOpen = true } }
+        if model.canChange { move { isNew = true; showsVersions = false; isOpen = true } }
     }
     /// All books, at the left; again, and it folds away.
     func toggle() {
         if isOpen { return close() }
-        if model.canChange { started = model.started; move { isNew = false; isOpen = true } }
+        if model.canChange { started = model.started; move { isNew = false; showsVersions = false; isOpen = true } }
     }
-    func showAll() { started = model.started; move { isNew = false } }
+    func showAll() { started = model.started; move { isNew = false; showsVersions = false } }
     func close() { move { isOpen = false } }
     private func move(_ change: () -> Void) { withAnimation(stage.reduceMotion ? nil : Rail.spring, change) }
 
@@ -56,10 +58,10 @@ import SwiftUI
         if model.year.year != number { stage.changeYear(number) }
     }
     /// Only the open book can be renamed or deleted, so it is opened first.
-    func ask(toRename book: OwnBook) { onceOpen(book) { self.newName = book.name; self.isRenaming = true } }
-    func ask(toDelete book: OwnBook) { onceOpen(book) { self.isDeleting = self.model.canDelete } }
-    private func onceOpen(_ book: OwnBook, _ act: @escaping () -> Void) {
-        if model.year.year == book.number { act() } else { stage.change { await self.model.open(book.number); if self.model.year.year == book.number { act() } } }
+    func ask(toRename book: OwnBook) { onceOpen(book.number) { self.newName = book.name; self.isRenaming = true } }
+    func ask(toDelete book: OwnBook) { onceOpen(book.number) { self.isDeleting = self.model.canDelete } }
+    private func onceOpen(_ number: Int, _ act: @escaping () -> Void) {
+        if model.year.year == number { act() } else { stage.change { await self.model.open(number); if self.model.year.year == number { act() } } }
     }
 
     /// Covers and albums are larger here than in the side bar.
@@ -82,6 +84,24 @@ import SwiftUI
         let photos = await model.library.photos(in: first.id)
         faces[album.id] = (photos.first, photos.count)
     }
+
+    // MARK: Versions of the open book
+
+    private(set) var versions: [BookVersion] = []
+    /// The one that is being renamed or deleted.
+    private var asked: BookVersion?
+    var isRenamingVersion = false
+    var isDeletingVersion = false
+
+    func showVersions(of number: Int) { onceOpen(number) { self.showVersions() } }
+    private func showVersions() { versions = model.versions; move { isNew = false; showsVersions = true; isOpen = true } }
+    /// The list shows it, wherever this was asked for.
+    func keepVersion() { model.keepVersion(); showVersions() }
+    func goBack(to version: BookVersion) { close(); stage.change { self.model.goBack(to: version) } }
+    func ask(toRename version: BookVersion) { asked = version; newName = version.name ?? ""; isRenamingVersion = true }
+    func ask(toDelete version: BookVersion) { asked = version; isDeletingVersion = true }
+    func renameVersion() { if let asked { model.rename(asked, to: newName); versions = model.versions } }
+    func deleteVersion() { if let asked { model.delete(asked); versions = model.versions } }
 
     // MARK: A new book
 
@@ -209,6 +229,15 @@ extension View {
             Button("Delete", role: .destructive) { shelf.delete() }
             Button("Cancel", role: .cancel) {}
         } message: { Text("The book goes to the Trash. Until you quit the app you can bring it back from the book menu. Your photos stay where they are.") }
+        .alert("Rename Version", isPresented: $shelf.isRenamingVersion) {
+            TextField("Name", text: $shelf.newName)
+            Button("Rename") { shelf.renameVersion() }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Delete This Version?", isPresented: $shelf.isDeletingVersion) {
+            Button("Delete", role: .destructive) { shelf.deleteVersion() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("The version goes to the Trash. Your book stays as it is.") }
         .alert("Replace What You Have Here?", isPresented: $shelf.isReplacing) {
             Button("Replace", role: .destructive) { shelf.bringIn(replacing: true) }
             Button("Keep Mine") { shelf.bringIn(replacing: false) }

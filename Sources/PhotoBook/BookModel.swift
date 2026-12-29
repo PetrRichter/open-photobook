@@ -237,8 +237,7 @@ import SwiftUI
             catch { problem = String(localized: "“\(book.name)” could not be brought in. What you have here is as before. (\(error.localizedDescription))") }
         }
         // What was known of a replaced book, in memory or to bring back, is out of date.
-        for number in here { opened[number] = nil }
-        deleted.removeAll { here.contains($0.book.year.year) }
+        forget(here)
         books = store.ownBooks().books
         years = Set(years ?? []).union(here.filter { !OwnBook.numbers.contains($0) }).sorted(by: >)
         guard here.contains(year.year) else { return here.first }
@@ -247,6 +246,44 @@ import SwiftUI
         arrange(Set(year.pages.filter(\.needsLayout).map(\.id)))
         return year.year
     }
+    /// Their files were replaced: an old copy would write itself over them.
+    private func forget(_ numbers: [Int]) {
+        for number in numbers { opened[number] = nil }
+        deleted.removeAll { numbers.contains($0.book.year.year) }
+    }
+
+    // MARK: Versions of the open book
+
+    /// Newest first, read from the disk.
+    var versions: [BookVersion] { store.versions(of: year.year) }
+    var canKeepVersion: Bool { canChange && years != nil && !year.pages.isEmpty }
+    func keepVersion() {
+        guard canKeepVersion, isSaved() else { return }
+        do { try store.keep(year) } catch { problem = String(localized: "The version could not be kept. (\(error.localizedDescription))") }
+    }
+    /// Before something sweeping that no undo reaches after a restart. It never stands in the way of the change itself.
+    private func keepByItself() { if unsaved.isEmpty { try? store.keepByItself(year) } }
+    /// One undo step. The files themselves are replaced, so a version also helps against a file that cannot be read; undo starts anew then,
+    /// and the way back is the version kept before.
+    func goBack(to version: BookVersion) {
+        guard canChange, isSaved() else { return }
+        let old = year
+        do { try store.goBack(to: version, of: old) }
+        catch { problem = String(localized: "The book could not go back to this version. It is as before. (\(error.localizedDescription))"); return }
+        forget([old.year])
+        let new = store.load(year: old.year, own: old.own == nil ? nil : store.ownBooks().books.first { $0.number == old.year } ?? old.own)
+        if old.unreadable.isEmpty && new.unreadable.isEmpty { history.record(old, new) } else { history = YearHistory() }
+        year = new
+        arrange(Set(year.pages.filter(\.needsLayout).map(\.id)))
+    }
+    func rename(_ version: BookVersion, to name: String) {
+        do { try store.rename(version, of: year.year, to: name) } catch { problem = String(localized: "The version could not be renamed. (\(error.localizedDescription))") }
+    }
+    func delete(_ version: BookVersion) {
+        do { try store.delete(version, of: year.year) } catch { problem = String(localized: "The version could not be moved to the Trash. (\(error.localizedDescription))") }
+    }
+    /// Versions are made of the files. What could not be saved before is tried once more; `save` says when it fails again.
+    private func isSaved() -> Bool { if !unsaved.isEmpty { save() }; return unsaved.isEmpty }
 
     // MARK: Editing
 
@@ -257,6 +294,7 @@ import SwiftUI
         if parts.isEmpty { return }
         // A month that is being filled is about to be replaced.
         if parts.contains(where: { if case .month(let month) = $0 { isFilling(month) } else { false } }) { return NSSound.beep() }
+        if new.pageHeight != year.pageHeight, !year.pages.isEmpty { keepByItself() }  // another shape
         unsaved.formUnion(history.record(year, new, typing: field))
         year = new
         save()
@@ -376,7 +414,10 @@ import SwiftUI
             }
         }
         try Task.checkCancellation()
-        if let old = year.month(month) { try store.savePrevious(old) }
+        if let old = year.month(month) {
+            if !old.pages.isEmpty { keepByItself() }
+            try store.savePrevious(old)
+        }
         fills[month] = nil
         lastFill = (month, events)
         edit { $0.put(book) }

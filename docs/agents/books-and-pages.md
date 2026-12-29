@@ -8,6 +8,9 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   deleted or replaced book must leave `opened`, or the next save writes its files again.
 - A trip or any other book is a `YearBook` with `own`: its number (10,000 and up) stands where a year has its year, its chapters 1...n where
   a year has months. Ask `year.numbers`, `name(_:)` and `title`; never write `1...12` or a month's name in a view.
+- A version (`Versions.swift`) is a copy of the files in `Versions` in the book's home, each folder a small `BookStore`. Whatever lists or copies a book's files asks
+  `files(of:)`, which does not see versions; deleting a book of its own takes them along. `BookModel.edit` keeps one when the height of the pages changes,
+  a fill when the chapter had pages. Going back replaces the files, not only the parts that differ, so that it also mends a file that cannot be read.
 - Near-identical limits in `Draft.swift` were measured on real photos; the July 2025 car case is a test.
 - Favourites are no field of `Photo`: books would keep an old answer, and the same photo from the library and from a book would no longer be equal. `BookModel.favourites` holds
   the ids, fresh from Apple Photos; `fill`, `setCount` and `laidOut` get them. A page that is laid out without them loses the larger place, so go through `BookModel.laidOut`.

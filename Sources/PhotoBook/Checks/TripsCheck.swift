@@ -86,6 +86,15 @@ import BookCore
         run.expect("the book is gone", !model.books.contains { $0.number == alps.year } && model.canBringBack?.name == "Alps"); run.shot("12-deleted")
         shelf.bringBack(); await opened("Alps")
         run.expect("and back as it was", model.year == alps && model.canUndo && model.books.count == 1); run.shot("13-back")
+
+        // A version, and back to it.
+        shelf.keepVersion(); await run.wait(0.8)
+        run.expect("the version is in the list", shelf.isOpen && shelf.showsVersions && shelf.versions.first?.pages == alps.pages.count)
+        await run.real("17-versions"); await run.dark(true); await run.real("17-versions-dark"); await run.dark(false)
+        let kept = shelf.versions[0]
+        shelf.close(); model.edit { $0.cover.subtitle = "Something bold"; return [] }; await run.settle()
+        shelf.goBack(to: kept); await run.until("the book is as it was") { model.year == alps }; await run.settle()
+        run.expect("what was there is kept too", model.versions.count >= 2 && model.canUndo)
     }
     if part == "Dates" {
         // What the first window made is there when the app starts again.
