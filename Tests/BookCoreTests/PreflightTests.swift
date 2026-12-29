@@ -320,7 +320,7 @@ final class PrintedSheet {
     /// Ways to draw that are not followed here.
     private(set) var unread: [String] = []
 
-    private struct State { var matrix = CGAffineTransform.identity, clip: CGRect, font: Font? }
+    private struct State { var matrix = CGAffineTransform.identity, clip: CGRect, font: Font? = nil }
     private let media: CGRect, trimBox: CGRect, bleedBox: CGRect
     private var state: State, saved: [State] = [], path: [CGPoint] = [], isClipping = false
     private var line = CGAffineTransform.identity, leading: CGFloat = 0
