@@ -52,9 +52,9 @@ import BookCore
         guard let favourite = laid.made.favourite, let plain = plain[laid.photos] else { return false }
         return laid.page.sizes[favourite] < plain.sizes[favourite] * 0.999
     }
-    let fixed = Set(GalleryPage.mixes.map(\.name))
-    none("a favourite is the smallest only beside one other photo of another shape") { $0.isFavouriteSmallest && fixed.contains($0.made.mix) && ($0.made.count > 2 || $0.made.isAlike) }
-    // Of two photos their shapes decide which is larger, and the shapes of the demo photos can leave no better place. Fewer of these is better.
+    none("no page is much emptier for its favourite") { laid in laid.made.favourite != nil && laid.page.covered < (plain[laid.photos]?.covered ?? 0) * 0.899 }
+    none("among photos of one shape a favourite is never the smallest") { $0.made.isAlike && $0.isFavouriteSmallest }
+    // Among others it can be, where a larger place would make a worse page. Fewer of these is better, but look at the pages.
     let small = pages.filter(\.isFavouriteSmallest)
     print("a favourite is the smallest photo on \(small.count) of \(pages.filter { $0.made.favourite != nil }.count) pages:", small.map(\.name).joined(separator: ", "))
     run.expect("all sheets and gallery.txt are written", areAllWritten)
