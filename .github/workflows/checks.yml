@@ -1,0 +1,77 @@
+# The app plays itself in a real window on a Mac at GitHub, with painted pictures in place of photos, and keeps the pictures it takes.
+# It takes long, so it runs only when asked: by hand (Actions, Window checks, Run workflow), or for a push whose last commit message
+# holds [checks]. With [baseline] the same checks also run on main, to tell what a change broke from what never worked on these Macs.
+name: Window checks
+on:
+  push:
+  workflow_dispatch:
+concurrency:
+  group: checks-${{ github.sha }}
+permissions:
+  contents: read
+jobs:
+  groups:
+    # Which window checks run.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[checks]') || contains(github.event.head_commit.message, '[baseline]')
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - id: list
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          LIST='{"group":"views","checks":"Stage Hands Canvas Flow Live Book Gallery","code":""},{"group":"tools","checks":"Tools Notes Suggest Print","code":""},{"group":"books","checks":"Trips Shapes Intro Shop Guide","code":""}'
+          case "$MESSAGE" in *"[baseline]"*)
+            LIST="$LIST"',{"group":"views-main","checks":"Stage Hands Canvas Flow Live Book","code":"main"},{"group":"tools-main","checks":"Tools Notes Suggest Print","code":"main"},{"group":"books-main","checks":"Trips Shapes Intro Shop Guide","code":"main"}';;
+          esac
+          echo "matrix={\"include\":[$LIST]}" >> "$GITHUB_OUTPUT"
+
+  checks:
+    # The app plays itself in a real window, with painted pictures in place of photos. The pictures it takes are kept for 14 days.
+    # Each group builds the app once and runs its checks one after the other.
+    needs: groups
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.groups.outputs.matrix) }}
+    name: checks (${{ matrix.group }})
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.code }}
+      - name: The painter and check.sh of this commit, for the code of main
+        if: matrix.code != ''
+        uses: actions/checkout@v4
+        with:
+          path: .build/this
+      - if: matrix.code != ''
+        run: mkdir -p .github && cp .build/this/.github/demo-photos.swift .github/ && cp .build/this/check.sh check.sh
+      - name: Paint a year of pictures
+        run: |
+          swiftc -O .github/demo-photos.swift -o "$RUNNER_TEMP/demo-photos"
+          "$RUNNER_TEMP/demo-photos" "$RUNNER_TEMP/demo"
+      - name: Build the app that checks itself
+        run: ./make-app.sh check
+      - name: ./check.sh ${{ matrix.checks }}
+        run: |
+          # GitHub's Macs are set to reduce motion; the checks want to see things fly.
+          defaults write com.apple.universalaccess reduceMotion -bool false || true
+          for CHECK in ${{ matrix.checks }}; do
+            echo "::group::$CHECK"
+            # This Mac is a virtual one: it fills a year far more slowly than a real one, so every window gets five minutes.
+            PB_LIMIT=300 PB_DEMO="$RUNNER_TEMP/demo" BUILT=1 ./check.sh $CHECK 2>&1 | tee "$RUNNER_TEMP/$CHECK.log" || true
+            echo "::endgroup::"
+            # What a check found wrong, without the frame times, which mean nothing here.
+            { echo "### $CHECK"; grep -E ": false$|stopped after|Fatal|rashed" "$RUNNER_TEMP/$CHECK.log" | grep -v "stays under" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.group }}
+          path: |
+            .build/shots
+            ${{ runner.temp }}/*.log
+          retention-days: 14
