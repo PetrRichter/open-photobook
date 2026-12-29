@@ -21,7 +21,8 @@ PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Replace Layouts Texts Numbers C
 [ "$NAME" != Shapes ] || PARTS=${PART:-Landscape Portrait New}
 [ "$NAME" != Guide ] || PARTS=${PART:-Tour Others Familiar}
 [ "$NAME" != Languages ] || PARTS=${PART:-Views Panels Guide Shop}
-CODE=0 LIMIT=90; [ "$NAME" != Languages ] || LIMIT=240
+# A slow Mac, like the virtual ones at GitHub, needs longer: PB_LIMIT=<seconds>.
+CODE=0 LIMIT=${PB_LIMIT:-90}; [ "$NAME" != Languages ] || LIMIT=${PB_LIMIT:-240}
 for P in $PARTS; do
   # After a crash macOS asks at the next start whether to reopen the windows, and every check would wait for that answer.
   PB_DEMO="$DEMO" PB_BOOKS="$BOOKS" PB_SHOTS="$SHOTS" PB_ONLY="$NAME" PB_PART="$P" ".build/Open Photobook Check.app/Contents/MacOS/PhotoBook" -ApplePersistenceIgnoreState YES -AppleLanguages "(${PB_LANG:-en})" 2>&1 &
