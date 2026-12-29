@@ -77,7 +77,7 @@ struct Drag {
         for page in scene.pages {
             guard page.place.opacity > 0 || !leavesUnseen, let after = changed[page.id], let month = page.month else { continue }
             var unused = PhotoNames()
-            for spot in after.spots(at: page.place.rect, side: page.side, month: month, spread: page.spread, names: &unused).photos {
+            for spot in after.spots(at: page.place.rect, side: page.side, month: month, spread: page.spread, number: nil, names: &unused).photos {
                 guard let id = names[spot.photo.id] else { continue }
                 var place = spot.place
                 place.opacity = page.place.opacity; place.depth = page.place.depth; place.isInWindow = page.place.isInWindow

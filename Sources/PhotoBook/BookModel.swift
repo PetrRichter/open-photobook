@@ -545,7 +545,7 @@ import SwiftUI
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let book = year, load = { @Sendable [library] (photo: Photo, pixels: Int) in try await library.image(photo.id, pixels: pixels) }
                 let pages = folder.appending(path: String(localized: "\(book.fileName) pages.pdf")), cover = folder.appending(path: String(localized: "\(book.fileName) cover.pdf"))
-                try await writePDF(book.pages, to: pages, format: book.cover.format, progress: { if !Task.isCancelled { self.exporting = $0 * 0.98 } }, image: load)
+                try await writePDF(book.pages, to: pages, format: book.cover.format, numbers: book.pageNumbers, progress: { if !Task.isCancelled { self.exporting = $0 * 0.98 } }, image: load)
                 try await writeCover(book.cover, pages: book.pages.count, to: cover, image: load)
                 saved = [pages, cover]
             } catch { if !Task.isCancelled { problem = error.localizedDescription } }

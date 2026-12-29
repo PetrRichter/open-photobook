@@ -240,13 +240,13 @@ struct CoverButton: View {
         scene.pages.append(page)
         scene.photos += photos.map { var photo = $0; photo.place.opacity = page.place.opacity; return photo }
     }
-    let cover = year.coverSpots(at: right)
+    let cover = year.coverSpots(at: right), numbers = year.pageNumbers
     add(cover.page, cover.photos)
     for month in year.numbers {
         for spread in spreads where spread.month == month {
             for (page, rect, side) in [(spread.left, left, PageSpot.Side.left), (spread.right, right, .right)] {
                 guard let page else { continue }
-                let spots = page.spots(at: rect, side: side, month: month, spread: spread.id, names: &names)
+                let spots = page.spots(at: rect, side: side, month: month, spread: spread.id, number: numbers?[spread, isLeft: side == .left], names: &names)
                 add(spots.page, spots.photos)
             }
         }

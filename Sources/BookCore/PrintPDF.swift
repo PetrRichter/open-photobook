@@ -6,8 +6,8 @@ import UniformTypeIdentifiers
 
 /// Writes the pages as the printer wants them: double pages or single ones, each with bleed around it, sRGB photos at 300 dpi, fonts embedded.
 /// Page 1 is a left page. At Saal it is printed on the inside of the front cover; elsewhere an empty right page comes before it.
-/// `image` gets a photo and the pixels its longer side needs. Any error stops the export; an existing file stays as it was.
-public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFormat(.saal28), progress: (Double) -> Void = { _ in },
+/// `numbers` are the book's page numbers, when it has them. `image` gets a photo and the pixels its longer side needs. Any error stops the export; an existing file stays as it was.
+public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFormat(.saal28), numbers: PageNumbers? = nil, progress: (Double) -> Void = { _ in },
                      image: @escaping (Photo, Int) async throws -> CGImage) async throws {
     let product = format.product
     guard product.side != nil || format.sizes != nil else { throw LayoutError(String(localized: "\(product.printer)’s sizes are missing.")) }
@@ -32,7 +32,7 @@ public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFo
                 if page.edge(of: i) > 0 { sheet.fill(look.paper, moved(placed.slot.grown(page.edge(of: i))), pdf) }
                 try await sheet.draw(placed.photo, focus: placed.shown, in: moved(placed.slot.reaching(bleed, tall)), pdf)
             }
-            for word in page.words {
+            for word in page.words(with: numbers?[at - product.emptyPages / 2]) {
                 switch word {
                 case .paper(let slot): sheet.fill(look.paper, moved(slot), pdf)
                 case .text(let string, let font, let size, let slot, _): sheet.draw(string, font: font, size: size, ink: look.ink, in: moved(slot), pdf)
@@ -150,7 +150,9 @@ extension PageText {
 
 extension Page {
     /// Title, text, captions and notes with their places in mm, as the screen and the PDF draw them: over the photos.
-    public var words: [Cover.Item] {
+    public var words: [Cover.Item] { words(with: nil) }
+    /// The same with the number of the page, in a book that has them.
+    public func words(with number: PageNumber?) -> [Cover.Item] {
         var words: [Cover.Item] = []
         if !title.isEmpty { words.append(.text(title, font: titleLettering, size: titlePoints, titleArea, turned: false)) }
         if !text.isEmpty { words.append(.text(text, font: appearance.text(textStyle), size: textPoints, textArea, turned: false)) }
@@ -160,7 +162,9 @@ extension Page {
             if template != nil, self.placed.indices.contains(where: { $0 != i && self.placed[$0].slot.touches(area) }) { words.append(.paper(area.grown(1.5))) }
             words.append(.text(caption, font: appearance.text(captionStyle), size: captionPoints, area, turned: false))
         }
-        return words + (notes ?? []).map { .note(drawn($0)) }
+        let notes: [Cover.Item] = (self.notes ?? []).map { .note(drawn($0)) }
+        if let number = number.flatMap({ item($0, among: words + notes) }) { words.append(number) }
+        return words + notes
     }
 }
 

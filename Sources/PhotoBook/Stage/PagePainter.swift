@@ -137,7 +137,7 @@ import IOSurface
     }
 
     /// A whole page as one picture, the same as on the stage and in the PDF: for page turners and small previews. `pixels` is its width.
-    nonisolated static func picture(of page: Page, pixels: Int, from library: PhotoLibrary) async -> IOSurface? {
+    nonisolated static func picture(of page: Page, number: PageNumber? = nil, pixels: Int, from library: PhotoLibrary) async -> IOSurface? {
         let k = Double(pixels) / PageSize.trim, high = Int((page.tall * k).rounded())
         var photos: [(CGImage, Placed, Double)] = []
         for (i, placed) in page.placed.enumerated() where placed.slot != .none {
@@ -155,7 +155,7 @@ import IOSurface
                 context.restoreGState()
             }
             context.scaleBy(x: k * PageText.mmPerPoint, y: k * PageText.mmPerPoint)
-            draw(page.words, paper: page.appearance.paper, ink: page.appearance.ink, origin: page.trimmed, height: page.tall, context)
+            draw(page.words(with: number), paper: page.appearance.paper, ink: page.appearance.ink, origin: page.trimmed, height: page.tall, context)
         }
     }
 

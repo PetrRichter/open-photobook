@@ -127,6 +127,7 @@ struct TextTab: View {
     var body: some View {
         if tools.parts.isEmpty { Missing("Click a page.") } else {
             HStack(spacing: 2) { ForEach(tools.parts, id: \.self) { part in segment(part) } }.padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
+            if tools.scope == .book, tools.side == nil, tools.part != .notes { numbers }
             if tools.part == .notes, tools.side == nil, let page = tools.page { NoteList(tools: tools, page: page) }
             if let field = tools.field {
                 if field.part == .notes { kinds(field) } else if field.part == .captions, let page = tools.page { captions(page) } else { words(field) }
@@ -146,6 +147,21 @@ struct TextTab: View {
                 .frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Capsule().fill(.primary.opacity(0.1)) } }.contentShape(.capsule)
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    /// For the whole book, so it is here when that is what the texts are set for.
+    private var numbers: some View {
+        let isOn = tools.hasPageNumbers
+        return Toggle(isOn: Bindable(tools).hasPageNumbers) {
+            HStack(spacing: 8) {
+                Text("Page Numbers").font(.ui(size: 13)).lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.ui(size: 15)).foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            }
+            .padding(.horizontal, 11).padding(.vertical, 8).background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(0.06)) }.contentShape(.rect)
+        }
+        .toggleStyle(.button).buttonStyle(.plain).disabled(!tools.canHavePageNumbers)
+        .help("At the foot of every page, on the outer side").accessibilityLabel("Page Numbers")
     }
 
     private func words(_ field: Field) -> some View {

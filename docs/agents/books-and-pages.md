@@ -35,6 +35,9 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   The subject is saved with the place, not with the `Photo`, and only for photos that an edit places or crops anew (`YearBook.unseen`): a book from
   before must not get other crops by being opened. `BookModel.edit` fills it in, so nothing that builds pages has to.
 - How a text is set is `TextStyle` (nil: as the look says) and reaches the drawing as `Lettering`. `Page.words` and `Cover.items` are drawn over the photos.
+- Page numbers (`PageNumbers`) are a choice of the book (`Cover.pageNumbers`, like its printer) and no part of a page: whoever draws one calls `Page.words(with:)` with
+  `year.pageNumbers?[place]`. They stand in the 10 mm that every page with a border keeps free, so `photoArea` and `needsLayout` know nothing of them and no photo moves. Where something
+  covers that spot there is none. At printers with an empty first page our first is 2: name pages by `Spread.leftNumber` and `YearBook.firstNumber`, never by `number * 2 - 1`.
 - Where a note lies on the page (`Page.notes`) is only what the hand wanted: `Page.drawn(_:)` keeps it where it is printed safely. Draw, measure and grip that one.
   A note in the hand or without a letter yet is `Tools.held`, not in the book.
 - Fonts for measuring and PDFs go through `Fonts`: asking macOS for them from many threads at once froze the app.
