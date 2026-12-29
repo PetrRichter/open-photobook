@@ -82,7 +82,7 @@ extension Tools {
     }
     func points(of field: Field) -> Double {
         if let note = note(field) { return note.points }
-        if let page = field.page.flatMap({ model.year.page($0) }) { return field.part == .title ? page.titlePoints : field.part == .text ? page.textPoints : page.captionPoints }
+        if let page = field.page.flatMap({ model.year.shownPage($0) }) { return field.part == .title ? page.titlePoints : field.part == .text ? page.textPoints : page.captionPoints }
         if let size = style(of: field).size { return size }
         return switch field { case .subtitle: Cover.subtitleSize; case .spine: Cover.spineSize; case .back: Cover.textSize; default: Cover.titleSize }
     }
