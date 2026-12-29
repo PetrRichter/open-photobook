@@ -127,10 +127,42 @@ import BookCore
     run.expect("two files are there", sizes.allSatisfy { $0 > 10_000 })
     try? FileManager.default.removeItem(at: folder)
     stage.fly(to: .all); await run.settle()
-    let names = stage.view.accessibilityChildren()?.compactMap { ($0 as? NSAccessibilityElement)?.accessibilityLabel() } ?? []
-    print("VoiceOver:", names)
+    // VoiceOver: the whole book as a tree, and work done through it.
+    let names = run.spoken.map { $0.accessibilityLabel() ?? "" }
+    print("VoiceOver:", names.count, "elements,", names.prefix(14), "…", names.filter { $0.hasPrefix("Pages ") })
     run.expect("VoiceOver finds every month and spread", names.filter { $0.hasPrefix("Pages ") }.count == model.year.spreads.count - 1
         && (1...12).allSatisfy { month in names.contains { $0.hasPrefix(model.year.name(month)) } })
+    func isRight(_ all: [Spoken]) -> Bool {
+        let view = stage.view, inside = view.window!.convertToScreen(view.convert(view.bounds, to: nil)).insetBy(dx: -1, dy: -1)
+        let wrong = all.filter { ($0.accessibilityLabel() ?? "").isEmpty || !inside.contains($0.accessibilityFrame()) || $0.isInSight == ($0.accessibilityHelp() != nil) }
+        if !wrong.isEmpty { print("wrong for VoiceOver:", wrong.prefix(8).map { ($0.key, $0.accessibilityLabel() ?? "", $0.accessibilityFrame()) }) }
+        return wrong.isEmpty && !all.isEmpty
+    }
+    for kind in [ViewKind.flow, .live, .book, .canvas] {
+        stage.show(kind); await run.settle()
+        let all = run.spoken
+        run.expect("\(kind.name): every element has a name, and a place in the window or a word that it is out of sight", isRight(all))
+        run.expect("\(kind.name): something of the book is in sight", all.contains { $0.isInSight && [.image, .group].contains($0.accessibilityRole()) })
+    }
+    let home = model.year.month(7)!.pages.last { $0.placed.count > 1 }!, chosen = home.placed[0].photo, places = model.year.month(7)!.pages.map { $0.placed.map(\.id) }
+    func element() -> Spoken? { run.spoken.first { $0.key == .photo(PhotoID(photo: chosen.id)) } }
+    _ = element()?.accessibilityPerformPress(); await run.settle()
+    run.expect("pressing a photo's element goes there and selects it", stage.focused.isClose && stage.focused.photo?.photo == chosen.id && stage.focused.page == home.id)
+    run.shot("7-chosen-by-voice")
+    _ = element()?.accessibilityCustomActions()?.first { $0.name == "Take off the Page" }?.handler?(); await run.settle()
+    run.expect("its action takes it to the tray", model.year.page(of: chosen.id) == nil && model.loose[7]!.contains { $0.id == chosen.id } && element()?.accessibilityLabel()?.contains("In the tray") == true)
+    run.expect("and says so", stage.view.voice.said == "In the tray")
+    run.shot("8-in-the-tray-by-voice")
+    model.undo(); await run.settle()
+    run.expect("undo brings it back and says so", model.year.month(7)!.pages.map { $0.placed.map(\.id) } == places && stage.view.voice.said == "Undone")
     run.expect("no problem came up", model.problem == nil)
+}
+
+extension CheckRun {
+    /// Everything VoiceOver finds on the stage, in the order it is read.
+    var spoken: [Spoken] {
+        func all(_ element: Any) -> [Spoken] { (element as? Spoken).map { [$0] + ($0.accessibilityChildren() ?? []).flatMap(all) } ?? [] }
+        return (stage.view.accessibilityChildren() ?? []).flatMap(all)
+    }
 }
 #endif

@@ -636,16 +636,8 @@ final class FlowPlacement: Placement {
     func makePages(_ month: Int) -> (at: Anchor, side: Pin.Side) { isAtWall ? (.own("month \(month)"), .end) : (.label("month \(month)"), .trailing) }
     func rect(of own: String, size: CGSize) -> CGRect? { sheet.flatMap { sheet in sheet.cells.first { "month \($0.key)" == own }.map { FlowWall.button($0.value, after: sheet.year.name($0.key)) } } }
 
-    func elements(on stage: Stage) -> [(name: String, rect: CGRect, press: () -> Void)] {
-        if isAtWall { return [(String(localized: "Open the book"), FlowWall.cover(stage.size), { [weak self, weak stage] in if let stage { self?.openBook(stage) } })] }
-        let window = CGRect(x: 0, y: 56, width: stage.size.width, height: stage.size.height - 56)
-        return stage.scene.photos.compactMap { spot in
-            let r = stage.camera.toScreen(spot.place.rect, stage.size)
-            guard window.contains(r.middle), stage.camera.morph == stage.camera.morph.rounded() else { return nil }
-            let number = spot.home.page.flatMap { id in stage.year.pages.firstIndex { $0.id == id } }
-            let date = spot.photo.date.formatted(date: .long, time: .shortened)
-            return (number.map { String(localized: "Photo, \(date), page \($0 + 1)") } ?? (spot.home.isLoose ? String(localized: "Photo, \(date), not in the book") : String(localized: "Photo, \(date), on the cover")), r, { [weak stage] in stage?.select(spot.id, page: spot.home.page) })
-        }
+    func elements(on stage: Stage) -> [(id: String, name: String, rect: CGRect, press: () -> Void)] {
+        isAtWall ? [("book", String(localized: "Open the book"), FlowWall.cover(stage.size), { [weak self, weak stage] in if let stage { self?.openBook(stage) } })] : []
     }
 
     func controls(stage: Stage) -> AnyView { AnyView(FlowControl(stage: stage, flow: self)) }

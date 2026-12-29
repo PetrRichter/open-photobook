@@ -101,8 +101,7 @@ import BookCore
     let was = stage.focused.spread
     run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.settle()
     run.expect("the right arrow goes on", stage.focused.spread != was && stage.camera.morph == 0)
-    let names = stage.view.accessibilityChildren()?.compactMap { ($0 as? NSAccessibilityElement)?.accessibilityLabel() } ?? []
-    run.expect("VoiceOver finds photos", names.contains { $0.hasPrefix("Photo, ") })
+    run.expect("VoiceOver finds photos", run.spoken.contains { $0.isInSight && $0.accessibilityLabel()?.hasPrefix("Photo, ") == true })
 
     // Other windows.
     for (name, size) in [("12-small", CGSize(width: 820, height: 560)), ("13-wide", CGSize(width: 1700, height: 860))] {

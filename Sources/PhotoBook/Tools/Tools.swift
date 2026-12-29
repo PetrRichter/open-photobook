@@ -64,6 +64,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
             if held != nil, let typing, typing == note, string(typing).isEmpty { endTyping(); return true }
             return false
         }
+        model.says = { [weak stage] in stage?.say($0) }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.endCrop(keep: true) }
         }
@@ -500,7 +501,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
 
     func removePhoto() {
         endCrop(keep: false)
-        if let side, stage.focused.photo != nil { stage.select(nil, page: stage.focused.page); change { $0.cover.setPhoto(nil, on: side); return [] } } else { stage.removeSelected(); stage.refresh() }
+        if let side, stage.focused.photo != nil { stage.select(nil, page: stage.focused.page); change { $0.cover.setPhoto(nil, on: side); return [] }; stage.say(String(localized: "Taken off the cover")) } else { stage.removeSelected(); stage.refresh() }
     }
     /// A loose photo joins the open page with the fewest photos, or the page it is given.
     func putOnPage(_ photo: Photo, _ chosen: UUID? = nil) {
@@ -511,7 +512,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
         let open = stage.scene.pages.filter { $0.spread == near ?? stage.focused.spread && $0.month != nil }.compactMap { model.year.page($0.id) }
         guard let page = chosen ?? open.min(by: { $0.placed.count < $1.placed.count })?.id else { return }
         change { $0.drop(photo, on: .add(page)) }
-        if let new = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home == .page(page) }) { stage.select(new.id, page: page) }
+        if let new = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home == .page(page) }) { stage.select(new.id, page: page); sayMoved(to: page) }
     }
 
     // MARK: Pages
@@ -520,7 +521,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
         guard let id = stage.focused.page, page != nil else { return }
         var new: UUID?
         change { new = $0.edit(monthOf: id) { $0.addPage(after: id) }; return [] }
-        if let new { follow(to: new) }
+        if let new { follow(to: new); stage.say(String(localized: "Page added")) }
     }
     private func follow(to page: UUID) {
         guard let spread = model.year.spreads.first(where: { $0.left?.id == page || $0.right?.id == page }) else { return }
@@ -538,7 +539,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
         guard let id = stage.focused.page, let other = neighbour(step) else { return }
         endTyping(); endCrop(keep: true)
         change { $0.movePage(id, to: other); return [] }
-        follow(to: id)
+        follow(to: id); sayMoved(to: id)
     }
     /// One switch for the whole book.
     var hasPageNumbers: Bool {
@@ -551,6 +552,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
         endTyping(); endCrop(keep: false)
         stage.select(nil, page: nil)
         change { $0.edit(monthOf: id) { $0.deletePage(id) }; return [] }
+        stage.say(String(localized: "Page removed"))
     }
 
     // MARK: Texts

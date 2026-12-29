@@ -722,13 +722,13 @@ final class LivePlacement: Placement {
 
     func back(stage: Stage) { if abs(goalShare - LiveFrame.normal) > 0.01 { setShare(LiveFrame.normal, on: stage) } else { stage.show(.canvas) } }
 
-    func elements(on stage: Stage) -> [(name: String, rect: CGRect, press: () -> Void)] {
+    func elements(on stage: Stage) -> [(id: String, name: String, rect: CGRect, press: () -> Void)] {
         let frame = frame(stage.size), window = CGRect(x: 0, y: 56, width: frame.split, height: stage.size.height - 56)
         return frame.rows(from: lastTop, to: lastTop + stage.size.height).compactMap { i in
             let photo = listing.photos[i], r = frame.rect(i).offsetBy(dx: 0, dy: -lastTop), page = book?.pages[photo.id]
             guard window.contains(r.middle) else { return nil }
             let date = photo.date.formatted(date: .long, time: .shortened)
-            return (page.map { String(localized: "Photo, \(date), page \($0.number)") } ?? String(localized: "Photo, \(date), add to the open page"), r, { [weak self, weak stage] in
+            return (photo.id, page.map { String(localized: "Photo, \(date), page \($0.number)") } ?? String(localized: "Photo, \(date), add to the open page"), r, { [weak self, weak stage] in
                 guard let self, let stage, let spot = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home.isLoose }) else { return }
                 clickInGrid(spot, stage)
             })
