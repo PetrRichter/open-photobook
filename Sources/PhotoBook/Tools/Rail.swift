@@ -82,6 +82,8 @@ private struct PageMenu: View {
                 Button("Move Back", systemImage: "arrow.left") { tools.movePage(-1) }.disabled(!tools.canMovePage(-1))
                 Button("Move Forward", systemImage: "arrow.right") { tools.movePage(1) }.disabled(!tools.canMovePage(1))
                 Button("Remove Page", systemImage: "trash") { tools.removePage() }.disabled(!tools.canRemovePage)
+                Divider()
+                Toggle("Page Numbers in the Whole Book", isOn: Bindable(tools).hasPageNumbers).disabled(!tools.canHavePageNumbers)
             } label: { NamedIcon("Page", "ellipsis").frame(height: ui(40)).contentShape(.rect) }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(tools.page == nil).help("Page").accessibilityLabel("Page")
         }
