@@ -41,6 +41,7 @@ Run workflow). `[baseline]` in the message also runs them on `main`, to tell wha
 Writing a check that holds on any Mac and with any photos: take positions from the scene (`stage.rect(of:)`, `stage.view.frame(ofPin:)`, `control`), wait for a state with `until` or
 `expectSoon`, give a time to `quick` and not to `expect`, and ask `run.july(atLeast:)` before `july[4]`: an index too far ends the app without a word.
 Let every step start at a place of its own (`from` in `BookCheck`), or one that goes wrong makes all after it wrong as well.
+What only shows for a while is held until it was looked at, as `SuggestCheck` holds the model's answer; a picture alone can take a second at GitHub.
 Compare a remembered book with `model.year.isLike(before)`, never with `==`: what a photo shows is found out in the background and written into the book.
 
 ## What the pictures do not show
