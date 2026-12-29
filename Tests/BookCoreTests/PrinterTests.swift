@@ -94,12 +94,13 @@ import Testing
         #expect(pdf.pageCount == 26, "an empty page before the first and one after the last")
         for i in [0, 1, 25] {
             let page = try #require(pdf.page(at: i))
-            #expect(abs(page.bounds(for: .mediaBox).width * mm - 298) < 0.01 && abs(page.bounds(for: .mediaBox).height * mm - 298) < 0.01)
-            #expect(abs(page.bounds(for: .trimBox).width * mm - 292) < 0.01 && abs(page.bounds(for: .trimBox).minX * mm - 3) < 0.01)
+            #expect(abs(page.bounds(for: .mediaBox).width * mm - 295) < 0.01 && abs(page.bounds(for: .mediaBox).height * mm - 298) < 0.01)
+            // Bleed at the top, the bottom and outside, none at the fold: so are the pages of CEWE's own InDesign templates (docs/printers-to-add.md).
+            #expect(abs(page.bounds(for: .trimBox).width * mm - 292) < 0.01 && abs(page.bounds(for: .trimBox).minX * mm - (i % 2 == 0 ? 0 : 3)) < 0.01)
         }
         #expect(pdf.page(at: 24)?.string?.contains("The last one") == true && pdf.page(at: 25)?.string?.isEmpty != false)
         let photo = try Ink(url, page: 3), empty = try Ink(url, page: 1)
-        #expect([0.4, 297.6].allSatisfy { x in [0.4, 297.6].allSatisfy { photo.isRed(x, $0) } }, "into the bleed on all four sides")
+        #expect([0.4, 294.6].allSatisfy { x in [0.4, 297.6].allSatisfy { photo.isRed(x, $0) } }, "from the fold into the bleed on the other three sides")
         #expect(abs(empty.red(100, 100) - Look.night.paper.red) < 0.02, "it looks like the page beside it")
         let file = String(decoding: try Data(contentsOf: url).prefix(8), as: UTF8.self)
         #expect(file == "%PDF-1.3", "the version CEWE's own export has")

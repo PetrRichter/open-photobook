@@ -4,7 +4,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Writes the pages as the printer wants them: double pages or single ones, each with bleed around it, sRGB photos at 300 dpi, fonts embedded.
+/// Writes the pages as the printer wants them: double pages or single ones, each with the bleed the printer wants around it, sRGB photos at 300 dpi, fonts embedded.
 /// Page 1 is a left page. At Saal it is printed on the inside of the front cover; elsewhere an empty right page comes before it.
 /// `image` gets a photo and the pixels its longer side needs. Any error stops the export; an existing file stays as it was.
 public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFormat(.saal28), progress: (Double) -> Void = { _ in },
@@ -14,9 +14,12 @@ public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFo
     let pages = product.hasSpreads ? pages : [Page(id: UUID(), like: pages.first)] + pages + [Page(id: UUID(), like: pages.last)]
     let sides = product.hasSpreads ? 2 : 1, bleed = product.bleed / format.scale, tall = format.pageHeight ?? PageSize.trim, height = tall + 2 * bleed
     /// How much of the sheet belongs to one page.
-    let part = product.hasSpreads ? bleed + PageSize.trim : PageSize.trim + 2 * bleed
-    let sheet = Sheet(width: Double(sides) * part, height: height, bleedX: bleed, bleedY: bleed, scale: format.scale, image: image)
-    try await write(to: url, sheet, count: (pages.count + sides - 1) / sides, progress: progress) { pdf, i in
+    let part = product.hasSpreads || !product.bleedsAtFold ? bleed + PageSize.trim : PageSize.trim + 2 * bleed
+    /// Where the finished paper begins from the left. Sheet 0 is a right page: without bleed at the fold it begins at once.
+    func start(_ sheet: Int) -> Double { product.hasSpreads || product.bleedsAtFold || !sheet.isMultiple(of: 2) ? bleed : 0 }
+    let sheet = Sheet(width: Double(sides) * part, height: height, scale: format.scale, image: image)
+    let trim = { (i: Int) in Slot(x: start(i), y: bleed, width: Double(sides) * PageSize.trim, height: tall) }
+    try await write(to: url, sheet, count: (pages.count + sides - 1) / sides, trim: trim, progress: progress) { pdf, i in
         for side in 0..<sides {
             let x = Double(side) * part, at = i * sides + side
             // A borderless photo ends at the fold, it does not run onto the page next to it.
@@ -26,7 +29,7 @@ public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFo
             let look = pages[min(at, pages.count - 1)].appearance
             sheet.fill(look.paper, Slot(x: x, y: 0, width: part, height: height), pdf)
             guard at < pages.count else { continue }
-            let page = pages[at], left = side == 0 ? bleed : part
+            let page = pages[at], left = side == 0 ? start(i) : part
             func moved(_ s: Slot) -> Slot { Slot(x: s.x + left, y: s.y + bleed, width: s.width, height: s.height) }
             for (i, placed) in page.placed.enumerated() {
                 if page.edge(of: i) > 0 { sheet.fill(look.paper, moved(placed.slot.grown(page.edge(of: i))), pdf) }
@@ -48,8 +51,8 @@ public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFo
 public func writeCover(_ cover: Cover, pages: Int, to url: URL, image: @escaping (Photo, Int) async throws -> CGImage) async throws {
     let format = cover.format, size = CoverSheet(pages: pages, format)
     if format.lacksSizes(pages: pages) { throw LayoutError(String(localized: "\(format.product.printer)’s sizes for this many pages are missing.")) }
-    let sheet = Sheet(width: size.width, height: size.height, bleedX: size.bleedX, bleedY: size.bleedY, scale: size.scale, image: image)
-    try await write(to: url, sheet, count: 1) { pdf, _ in
+    let sheet = Sheet(width: size.width, height: size.height, scale: size.scale, image: image)
+    try await write(to: url, sheet, count: 1, trim: { _ in size.trimmed }) { pdf, _ in
         for item in cover.items(on: size) {
             switch item {
             case .paper(let slot): sheet.fill(cover.look.paper, slot, pdf)
@@ -72,18 +75,19 @@ private extension Slot {
     }
 }
 
-private func write(to url: URL, _ sheet: Sheet, count: Int, progress: (Double) -> Void = { _ in },
+/// `trim` is the finished paper of each sheet.
+private func write(to url: URL, _ sheet: Sheet, count: Int, trim: (Int) -> Slot, progress: (Double) -> Void = { _ in },
                    draw: (CGContext, Int) async throws -> Void) async throws {
     let draft = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
     defer { try? FileManager.default.removeItem(at: draft) }
     let real = CGAffineTransform(scaleX: sheet.scale, y: sheet.scale)
     var media = sheet.rect(Slot(x: 0, y: 0, width: sheet.width, height: sheet.height)).applying(real)
-    var trim = sheet.rect(Slot(x: sheet.bleedX, y: sheet.bleedY, width: sheet.width - 2 * sheet.bleedX, height: sheet.height - 2 * sheet.bleedY)).applying(real)
     guard let pdf = CGContext(draft as CFURL, mediaBox: &media, nil) else { throw LayoutError(String(localized: "Could not create the PDF.")) }
-    let info = [kCGPDFContextTrimBox: NSData(bytes: &trim, length: MemoryLayout<CGRect>.size),
-                kCGPDFContextBleedBox: NSData(bytes: &media, length: MemoryLayout<CGRect>.size)] as CFDictionary
     for i in 0..<count {
         try Task.checkCancellation()
+        var cut = sheet.rect(trim(i)).applying(real)
+        let info = [kCGPDFContextTrimBox: NSData(bytes: &cut, length: MemoryLayout<CGRect>.size),
+                    kCGPDFContextBleedBox: NSData(bytes: &media, length: MemoryLayout<CGRect>.size)] as CFDictionary
         pdf.beginPDFPage(info)
         pdf.concatenate(real)
         try await draw(pdf, i)
@@ -101,7 +105,7 @@ private func write(to url: URL, _ sheet: Sheet, count: Int, progress: (Double) -
 
 /// One sheet of paper. Slots count in mm from its top left, PDFs in points from the bottom left. Printed it is `scale` times as large.
 private struct Sheet {
-    let width, height, bleedX, bleedY, scale: Double
+    let width, height, scale: Double
     let image: (Photo, Int) async throws -> CGImage
 
     func rect(_ s: Slot) -> CGRect {

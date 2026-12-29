@@ -19,6 +19,9 @@ public struct PrintProduct: Hashable, Identifiable, Sendable {
     /// True: each sheet of the file is a double page, and page 1 is the inside of the front cover.
     /// False: each sheet is one page, the first is a right page and the last a left one.
     let hasSpreads: Bool
+    /// False: the edge of a single page that goes into the binding ends where the page ends, and only the other three have bleed.
+    /// Page 1 of the file, a right page, then has its bleed on the right, page 2 on the left.
+    let bleedsAtFold: Bool
     /// In points.
     let smallestSans, smallestSerif: Double
     let covers: CoverTable?
@@ -110,7 +113,7 @@ extension PrintProduct {
     public static let saal28 = PrintProduct(
         id: "saal-28x28", printer: "Saal", name: "28 x 28 cm",
         choice: saalChoice("28x28"), note: saalNote,
-        side: PageSize.trim, nominal: 280, bleed: PageSize.bleed, pageCounts: 26...160, step: 2, hasSpreads: true, smallestSans: 8, smallestSerif: 10,
+        side: PageSize.trim, nominal: 280, bleed: PageSize.bleed, pageCounts: 26...160, step: 2, hasSpreads: true, bleedsAtFold: true, smallestSans: 8, smallestSerif: 10,
         covers: CoverTable(mm: 25.4 / 300, height: 3402, bleedX: 110, bleedY: 83, rows: [
             [26, 6833, 142, 106], [32, 6833, 154, 106], [34, 6848, 154, 106], [38, 6848, 165, 106], [42, 6868, 165, 106], [44, 6868, 177, 106],
             [50, 6868, 189, 106], [52, 6880, 189, 106], [56, 6880, 213, 130], [58, 6891, 213, 130], [62, 6891, 224, 130], [64, 6902, 224, 130],
@@ -125,7 +128,7 @@ extension PrintProduct {
     public static let saal19 = PrintProduct(
         id: "saal-19x19", printer: "Saal", name: "19 x 19 cm",
         choice: saalChoice("19x19"), note: saalNote,
-        side: 188, nominal: 190, bleed: 3, pageCounts: 26...130, step: 2, hasSpreads: true, smallestSans: 8, smallestSerif: 10,
+        side: 188, nominal: 190, bleed: 3, pageCounts: 26...130, step: 2, hasSpreads: true, bleedsAtFold: true, smallestSans: 8, smallestSerif: 10,
         covers: CoverTable(mm: 0.1, height: 2060, bleedX: 102, bleedY: 70, rows: [
             [26, 4144, 120, 90], [32, 4144, 130, 90], [34, 4158, 130, 90], [38, 4158, 140, 90], [42, 4164, 140, 90], [44, 4164, 150, 90],
             [46, 4171, 150, 90], [50, 4181, 160, 90], [56, 4194, 170, 110], [62, 4194, 180, 110], [64, 4204, 180, 110], [68, 4204, 190, 110],
@@ -137,7 +140,7 @@ extension PrintProduct {
     public static let saal28x19 = PrintProduct(
         id: "saal-28x19", printer: "Saal", name: "28 x 19 cm",
         choice: saalChoice("28x19"), note: saalNote,
-        side: 280, nominal: 280, bleed: 3, pageCounts: 26...160, step: 2, hasSpreads: true, smallestSans: 8, smallestSerif: 10,
+        side: 280, nominal: 280, bleed: 3, pageCounts: 26...160, step: 2, hasSpreads: true, bleedsAtFold: true, smallestSans: 8, smallestSerif: 10,
         covers: CoverTable(mm: 0.1, height: 2060, bleedX: 102, bleedY: 70, rows: [
             [26, 5984, 120, 90], [32, 5986, 130, 90], [34, 5998, 130, 90], [38, 5998, 140, 90], [42, 6004, 140, 90], [44, 6004, 150, 90],
             [46, 6011, 150, 90], [50, 6021, 160, 90], [56, 6034, 180, 110], [62, 6034, 190, 110], [64, 6044, 190, 110], [68, 6044, 200, 110],
@@ -151,7 +154,7 @@ extension PrintProduct {
     public static let saal21x28 = PrintProduct(
         id: "saal-21x28", printer: "Saal", name: "21 x 28 cm",
         choice: saalChoice("21x28"), note: saalNote,
-        side: 210, nominal: 210, bleed: 3, pageCounts: 26...160, step: 2, hasSpreads: true, smallestSans: 8, smallestSerif: 10,
+        side: 210, nominal: 210, bleed: 3, pageCounts: 26...160, step: 2, hasSpreads: true, bleedsAtFold: true, smallestSans: 8, smallestSerif: 10,
         covers: CoverTable(mm: 0.1, height: 2880, bleedX: 93, bleedY: 70, rows: [
             [26, 4585, 120, 90], [30, 4585, 130, 90], [34, 4598, 130, 90], [36, 4598, 140, 90], [42, 4615, 150, 90], [48, 4615, 160, 90],
             [52, 4625, 160, 90], [54, 4625, 180, 90], [56, 4625, 180, 110], [58, 4635, 180, 110], [60, 4635, 190, 110], [64, 4644, 190, 110],
@@ -170,7 +173,7 @@ extension PrintProduct {
             id: id, printer: "CEWE", name: name,
             choice: String(localized: "CEWE PHOTOBOOK \(product), hardcover, with the paper and the number of pages of your template"),
             note: String(localized: "The file has an empty page at the start and at the end, so your double pages stay together."),
-            side: nil, nominal: nominal, bleed: 3, pageCounts: 26...202, step: 8, hasSpreads: false, smallestSans: 6, smallestSerif: 6, covers: nil,
+            side: nil, nominal: nominal, bleed: 3, pageCounts: 26...202, step: 8, hasSpreads: false, bleedsAtFold: false, smallestSans: 6, smallestSerif: 6, covers: nil,
             shops: ["": Shop(upload: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-konfigurator.html")!,
                              template: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-bestellen.html")!),
                     "CH": Shop(upload: URL(string: "https://www.cewe.ch/de/fotobuch/cewe-fotobuch-von-pdf-konfigurator.html")!,

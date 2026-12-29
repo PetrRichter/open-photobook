@@ -213,7 +213,7 @@ private let squareCover = """
         try await laidOut(&year, year.setSizes(Self.landscape))
         try await writePDF(year.pages, to: url, format: year.cover.format) { _, _ in solid(400, 300, red: 1) }
         let box = try #require(PDFDocument(url: url)?.page(at: 1)).bounds(for: .mediaBox)
-        #expect(abs(box.width * mm - 288) < 0.01 && abs(box.height * mm - 212) < 0.01)
+        #expect(abs(box.width * mm - 285) < 0.01 && abs(box.height * mm - 212) < 0.01)
         try await writeCover(year.cover, pages: 26, to: url) { _, _ in solid(400, 300, red: 1) }
         let cover = try #require(PDFDocument(url: url)?.page(at: 0)).bounds(for: .mediaBox)
         #expect(abs(cover.width * mm - (590 + 24)) < 0.01 && abs(cover.height * mm - (212 + 24)) < 0.01)

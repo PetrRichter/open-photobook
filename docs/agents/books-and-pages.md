@@ -45,6 +45,8 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   published sizes has `side: nil`, and the app asks for `TemplateSizes`. Another paper or book needs its own table.
 - In the app every page is `PageSize.trim` wide and `CoverSheet` counts in the same mm, whatever is printed. Only `PrintPDF` makes files of the real
   size (`PrintFormat.scale`); compare points, dpi and real mm with it. A book without a `product` is Saal's 28x28.
+- Not every printer wants bleed on all four sides of a single page: CEWE and WhiteWall want none at the fold (`bleedsAtFold`). Then the finished page lies elsewhere on odd and even sheets,
+  so ask for the trim box of the one sheet, never `sheet.width - 2 * bleed`.
 - How high a page is follows the book's shape: `Page.tall` in mm, `YearBook.tall` as a part of the width; never write `width * side` or a square frame for a
   page. `Page.height` is nil in a square book, so its files stay as they were. Change the shape only with `YearBook.choose` or `setSizes`.
 - `Cover.items(on:)` decides where everything on the cover goes; the screen and the PDF both draw that list.

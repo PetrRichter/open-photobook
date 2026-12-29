@@ -49,9 +49,13 @@ import Testing
     /// Which sheet of the file a page is on, and the part of it that is the page's, in mm with bleed.
     func place(_ i: Int, _ format: PrintFormat) -> (sheet: Int, x: Double, width: Double) {
         let bleed = format.product.bleed, wide = page(format).width
-        if !format.product.hasSpreads { return (i + 1, 0, wide + 2 * bleed) }
+        if !format.product.hasSpreads { return (i + 1, 0, wide + (format.product.bleedsAtFold ? 2 : 1) * bleed) }
         return (i / 2, i % 2 == 0 ? 0 : bleed + wide, bleed + wide)
     }
+
+    /// Where the finished paper begins on a sheet, from its left edge. CEWE wants no bleed at the fold (its InDesign templates, docs/printers-to-add.md):
+    /// the file's first sheet is a right page, which has its fold on the left, the second one a left page.
+    func start(_ sheet: Int, _ product: PrintProduct) -> Double { product.hasSpreads || product.bleedsAtFold || sheet % 2 == 1 ? product.bleed : 0 }
 
     /// What crosses the cut edge goes on to the end of the bleed, and every text begins inside.
     func expectOnlyBleedOutsideTheTrim(_ sheet: PrintedSheet, _ name: String) {
@@ -74,12 +78,13 @@ import Testing
     @Test(arguments: PrintProduct.all) func thePagesHaveThePrintersSizes(product: PrintProduct) async throws {
         defer { try? FileManager.default.removeItem(at: url) }
         let format = Self.format(product, pages: 4), one = page(format), bleed = product.bleed, sides = product.hasSpreads ? 2.0 : 1
+        let across = product.bleedsAtFold ? 2 * bleed : bleed
         try await writePDF(try await pages(format), to: url, format: format) { _, _ in Self.picture(400, 300) }
         let file = try PrintedFile(url)
         #expect(file.sheets.count == (product.hasSpreads ? 2 : 6), "double pages, or single ones with an empty one before and after")
-        for sheet in file.sheets {
-            #expect(near(sheet.width, sides * one.width + 2 * bleed) && near(sheet.height, one.height + 2 * bleed), "\(sheet.width) x \(sheet.height)")
-            #expect(near(sheet.trim.minX, bleed) && near(sheet.trim.minY, bleed) && near(sheet.trim.width, sides * one.width) && near(sheet.trim.height, one.height), "\(sheet.trim)")
+        for (i, sheet) in file.sheets.enumerated() {
+            #expect(near(sheet.width, sides * one.width + across) && near(sheet.height, one.height + 2 * bleed), "\(sheet.width) x \(sheet.height)")
+            #expect(near(sheet.trim.minX, start(i, product)) && near(sheet.trim.minY, bleed) && near(sheet.trim.width, sides * one.width) && near(sheet.trim.height, one.height), "\(sheet.trim)")
             #expect(near(sheet.bleed.minX, 0) && near(sheet.bleed.minY, 0) && near(sheet.bleed.width, sheet.width) && near(sheet.bleed.height, sheet.height), "\(sheet.bleed)")
             if let said = Self.published[product.id] { #expect(near(sheet.width, said.0) && near(sheet.height, said.1)) }
         }
@@ -95,7 +100,7 @@ import Testing
 
         // The photo with a border is where the app shows it.
         let words = place(0, format), first = try #require(file.sheets[words.sheet].pictures.first), slot = pages[0].placed[0].slot, k = format.scale
-        #expect(near(first.box.minX, bleed + slot.x * k) && near(first.box.minY, bleed + slot.y * k), "\(first.box)")
+        #expect(near(first.box.minX, start(words.sheet, product) + slot.x * k) && near(first.box.minY, bleed + slot.y * k), "\(first.box)")
         #expect(near(first.box.width, slot.width * k) && near(first.box.height, slot.height * k), "\(first.box)")
         #expect(!file.sheets[words.sheet].texts.isEmpty)
 
