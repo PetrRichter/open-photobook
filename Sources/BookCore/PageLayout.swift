@@ -172,7 +172,8 @@ extension Page {
         template = arranged.template; arrangement = arranged.arrangement
     }
 
-    /// Tried on mixed pages of 2 to 8 photos: a favourite got a fifth more room on average, never less than without it, and the pages stayed as full.
+    /// On the 264 pages of the gallery with one favourite it gets nearly half as much room again, and the pages stay as full. That it never gets less than
+    /// without the mark is not this number's doing: `TreeLayouter` takes no such page.
     private static let favouriteImportance = 2.0
 
     /// On an automatic page `favourites` get the larger places.
