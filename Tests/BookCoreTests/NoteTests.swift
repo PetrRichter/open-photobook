@@ -170,7 +170,9 @@ import Testing
         page.put(Note(.bubble, "Cheese!", x: 95, y: 50, width: 50, tip: .init(x: 120, y: 62)))
         try await writePDF([page, Page()], to: url) { _, _ in Preflight.white }
         let ink = try Ink(url, page: 1), note = page.drawn(page.notes![0]), y = 3 + note.box.y + note.box.height + 1.2
-        #expect(note.tip.map(note.inside).map { abs($0.x) < note.box.width / 2 + 1 && abs($0.y) < note.box.height / 2 + 1 } == true, "no tip in the way")
+        let tip = note.tip.map(note.inside), wide: Double = note.box.width / 2 + 1, high: Double = note.box.height / 2 + 1
+        let isOutOfTheWay: Bool = tip.map { abs($0.x) < wide && abs($0.y) < high } ?? false
+        #expect(isOutOfTheWay, "no tip in the way")
         let onPhoto = ink.red(3 + 112, y), onPaper = ink.red(3 + 128, y)
         #expect(onPhoto < 0.9 && abs(onPhoto - onPaper) < 0.03, "\(onPhoto) on the photo, \(onPaper) on the paper")
     }
