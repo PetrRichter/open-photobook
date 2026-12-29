@@ -102,14 +102,15 @@ https://www.saal-digital.eu/photo-book/professional-zone/)
 | Pages | 26–202, the most depends on the paper | [XL][3], [Square][4] |
 | Steps | 4 (DE, UK), 8 ([CH][5]); templates only in sets of 8 (UK) | guides |
 | Smallest text | 6 pt, 8 pt on photo paper | guide DE, page 1 |
-| **Exact page size, cover size, spine** | **not published** | product pages say "ca. 30 x 30 cm" only |
+| **Exact page size, cover size, spine** | **not on any page**, but in CEWE's template generator: section 6 | product pages say "ca. 30 x 30 cm" only |
 
 - The app takes steps of 8: they are right in all three countries, the spine can only be looked up for them, and 202 is one of them.
+- **Superseded on 29 Dec 2026 by section 6:** the generator was unpacked and holds every size and spine. What follows is what the app does until they are in it.
 - The exact sizes are only in CEWE's Template Generator, a free download that opens its templates in Adobe InDesign. The upload page shows no sizes
   either: it takes both files and then says whether they fit a product. So the app asks for the page, the cover, the cover's bleed and the spine, and
   asks for the cover's width and the spine again when the number of pages changes. It estimates none of them.
-- Not verified: that CEWE takes a PDF that InDesign did not make, that "outside" means bleed on all four sides of a page, also at the fold,
-  and how the generator shows the spine (it was not downloaded).
+- Not verified: that CEWE takes a PDF that InDesign did not make. **Now known:** "outside" means top, bottom and the outer edge; at the fold there is no bleed (section 6). The app
+  still adds it there.
 - Upload: https://www.cewe.de/cewe-fotobuch-von-pdf-konfigurator.html · https://www.cewe.ch/de/fotobuch/cewe-fotobuch-von-pdf-konfigurator.html ·
   https://www.cewe.co.uk/photo-books/photobook-from-pdf.html. The app opens the one of the Mac's region, otherwise the German one.
 - Templates: https://www.cewe.de/cewe-fotobuch-von-pdf-bestellen.html · https://www.cewe.ch/de/fotobuch/cewe-fotobuch-von-pdf-bestellen.html ·
@@ -129,6 +130,106 @@ height of a page. Some of CEWE's pages name 178 pages as the most. Not in the ap
 [7]: https://www.cewe.de/cewe-fotobuch/gross.html
 [8]: https://www.cewe.co.uk/photo-books/large-landscape-photo-book.html
 [9]: https://www.cewe.co.uk/photo-books/large-portrait-photo-book.html
+
+## 6. Which printers take an own file, and in which sizes (read on 29 December 2026)
+
+Question: from which sizes can somebody choose for a new book, at each printer? Only the printers' own pages, calculators and template files were used.
+The numbers themselves, ready to be typed in, are in [`printers-to-add.md`](printers-to-add.md). Nothing was uploaded or printed.
+
+**Usable now: page, bleed, pages, cover and spine are all published**
+
+| Printer | Takes | Sizes with a hardcover | Pages | What is special | Sources |
+|---|---|---|---|---|---|
+| CEWE | 2 PDFs, single pages | 7: 20.5 x 20.5, 29 x 29, 27 x 20.5, 20.5 x 27, 19 x 14.8, 38.2 x 29, 27 x 35.6 cm | 26–202 | no bleed at the fold | [generator][10], [update list][11], [its page][12], [CZ][13] |
+| Bookfactory (CH) | 2 PDFs, single pages | 9, from 14.8 x 21 to 40 x 29.4 cm | 16–318 (Profibulk 170 g), steps of 2 | PDF/X-4, RGB is fine; delivers in Switzerland | [sizes][14], [file rules and samples][15], [cover][16] |
+| WhiteWall | 2 PDFs, single pages | 6: 20.5 x 20.5, 29 x 29, 27 x 20.5, 20.5 x 27, 38.2 x 29, 27 x 35.6 cm | 28–200, steps of 4 | no bleed at the fold; sRGB, PDF 1.4 or newer | [upload page][17], [sizes][18], [design][19], [PDF][20] |
+| Lulu | 2 PDFs, single pages | 7 in the size of a photo book, 7.5 x 7.5 in to A4 | 24–800 | sRGB; inches | [guide][21], [file rules][22], [cover][23], [templates][24] |
+| Blurb | 2 PDFs, single pages | 5, from 7 x 7 to 13 x 11 in | 20–440, even | no bleed at the fold; **CMYK, PDF/X-3**, which the app does not write | [calculator][25], [rules][26] |
+| Prodigi | 1 PDF with the cover's pages in it | 8 hardcover, 4 layflat | 24–300, layflat 18–122, even | no bleed, Prodigi makes the spine; an API too | [hardcover][27], [layflat][28], [technical guide][29] |
+
+- **CEWE's exact sizes are published after all**, in the template generator that CEWE hands out for this very purpose (version 0.1.25, 6 Sep 2023, still the newest in its update list). It was
+  unpacked and read, not run. The names are rounded up: "30 x 30" is 290 x 290 mm, "21 x 21" is 205 x 205 mm, "28 x 21" is 270 x 205 mm. The guides (PDF and pages) state no sizes.
+- **It also shows a mistake in the app:** a page has 3 mm of bleed at the top, the bottom and outside, but 0 mm at the fold. The app's CEWE pages have 3 mm there too, so they are 3 mm too wide.
+- CEWE's file contradicts itself for three spines (Large with 202 pages, Compact with 186); they are listed in `printers-to-add.md` and should not be offered.
+- Bookfactory's spines were read from the sample PDF of every page count for two sizes, and compared at three page counts for the others. WhiteWall's come from some 700 of its InDesign templates.
+
+**Usable with numbers the person must enter, or only in part**
+
+| Printer | What is published | What is missing |
+|---|---|---|
+| Saal, four more sizes | closed size: 15x15 = 15.1 x 15.1, 15x21 = 15.2 x 20.6, 21x15 = 20.5 x 15.0, 42x28 = 42.7 x 27.5 cm ([15x15][30], [15x21][31], [21x15][32], [42x28][33]); 15x15 also has 145 mm pages, 26–130 (section 5) | pages, bleed, cover and spines of the other three. They are in Saal's calculator, whose data service answered 403 to this machine; somebody has to open it in an ordinary browser |
+| Saal Professional Line | five more: 21x21, 30x30, 30x21, 40x30, 22x30 ([overview][34]) | all file sizes; same calculator, not read |
+| TIGRIS (CZ) | PDFs by e-mail: 209 x 296, 290 x 290, 230 x 230 mm; 40–112 pages in steps of 8; 3 mm bleed **with crop marks**; RGB or CMYK ([conditions][35]) | cover and spine: "we send a drawing on request". For professionals only, says the page |
+| MILK | every size of page and double page, with 3 mm bleed, as sRGB JPG at 300 dpi ([list][36]) | the cover is made in MILK's own editor; pages have to be placed there one by one |
+| Printique | cover bleed 0.25 in, 20–200 pages ([product][37]); templates for the inner pages in 15 sizes ([FAQ][38]) | spine: "varies by page count", to be looked up in the editor; the cover is made there |
+| Gelato | 1 PDF: cover as a sheet, an empty page, the pages, an empty page; 3 mm bleed, PDF/X-4, sRGB or CMYK, text from 7 pt; 30–200 pages ([photo books][39], [PDFs][40]) | sizes and spines are in a template for each product; the shop and the API's documentation answered 403 |
+| Peecho | 1 PDF, single pages, RGB, 220 dpi or more, 1 cm free at the edges ([how to][41]) | the page with the sizes answered 403. Peecho makes bleed and spine itself |
+| Mixbook | whole pages can be uploaded as pictures ([how to][42]) | the pixels are shown only inside its editor; the help pages answered 403 |
+
+**Not usable**
+
+| Printer | Why |
+|---|---|
+| ifolor (CH) | "Bedauerlicherweise ist es nicht möglich PDF-Dateien in Fotobücher zu importieren" ([FAQ][43]). Sizes it sells: 13x13, 13x19, 21x21, 28x28, A6, A5, A4, A3 ([books][44]) |
+| fotobuch.de | "Es ist nicht möglich, mit einem PDF … zu bestellen" ([FAQ][45]); it suggests 300 dpi JPGs as backgrounds in its own software |
+| fotobuch-profi.de | has closed: "Wir haben unseren Service eingestellt" ([page][46]) |
+| Pixum, Rossmann, dm, Mpix, Albelli, Bontia | no way to hand in a finished book found: [Pixum][47] and [Mpix][48] list photo formats only, [Rossmann's FAQ][49], [dm][50], [Albelli][51] and [Bontia][52] do not mention PDF for books. That is "not found", not a "no" from the printer |
+
+**Not verified**
+
+- That any of these printers accepts a PDF written by the app. PDF/X is asked for by Bookfactory, Blurb, Prodigi and Gelato; the app writes plain PDFs.
+- That CEWE's upload check still works with the sizes of 2023, and that CEWE Switzerland takes more pages than its generator of 2020 (178, Square 154).
+- Photobox and bonusprint (whose address now leads to Photobox): the help pages could not be read. Happy Foto, Fotolab and Copy General: no answer or nothing about own PDFs found. A search result said
+  that Copy General takes PDFs for photo books; its site did not answer.
+- The smallest text at Bookfactory, Lulu and Blurb, and the hinge at Blurb: not published.
+- Prices and delivery.
+
+**Recommendation.** Put in CEWE's exact numbers first (nobody has to type anything any more, and the page file gets right), then Bookfactory for Switzerland, then WhiteWall; Lulu is a cheap fourth.
+In "new book" choose the printer first, then its sizes by shape. The reasons and the order in detail are at the top of `printers-to-add.md`.
+
+[10]: https://dls.photoprintit.com/pdf2book/6822/CEWE_FOTOBUCH_Vorlagen_Generator_Install_Mac.zip
+[11]: https://dls.photoprintit.com/pdf2book/6822/updates.xml
+[12]: https://www.cewe.de/cewe-fotobuch-von-pdf-bestellen.html
+[13]: https://www.cewe.cz/cewe-fotosvet-profi.html
+[14]: https://pdf-to-book.bookfactory.ch/de/sortiment
+[15]: https://pdf-to-book.bookfactory.ch/de/gelungener-projektstart
+[16]: https://pdf-to-book.bookfactory.ch/de/umschlaggestaltung
+[17]: https://www.whitewall.com/eu/editor/pdf-coffee-table-book/create
+[18]: https://service.whitewall.com/hc/en-us/articles/4411250911377-03-Setting-the-correct-dimensions-for-cover-and-content-pages
+[19]: https://service.whitewall.com/hc/en-us/articles/4411236486929-04-Notes-on-design
+[20]: https://service.whitewall.com/hc/en-us/articles/4411222658321-05-PDF-file-requirements-and-export-instructions
+[21]: https://assets.lulu.com/media/guides/en/lulu-book-creation-guide.pdf
+[22]: https://help.lulu.com/en/support/solutions/articles/64000255519
+[23]: https://help.lulu.com/en/support/solutions/articles/64000308572-creating-your-hardcover-casewrap-cover
+[24]: https://www.lulu.com/pricing
+[25]: https://www.blurb.com/make/pdf_to_book/booksize_calculator
+[26]: https://www.blurb.com/pdf-to-book
+[27]: https://www.prodigi.com/download/print-guides/hardcover-photo-book-print-guide.pdf
+[28]: https://www.prodigi.com/download/print-guides/layflat-photo-book-print-guide.pdf
+[29]: https://www.prodigi.com/blog/photo-books-technical-guide/
+[30]: https://www.saal-digital.eu/photo-book/15-x-15-photo-book/
+[31]: https://www.saal-digital.eu/photo-book/15-x-21-photo-book/
+[32]: https://www.saal-digital.eu/photo-book/21-x-15-photo-book/
+[33]: https://www.saal-digital.eu/photo-book/42-x-28-photo-book/
+[34]: https://www.saal-digital.eu/photo-book/
+[35]: https://www.tigrisfotoknihy.cz/cs/tisk-fotoknihy-z-pdf-souboru/
+[36]: https://support.milkbooks.com/knowledge/custom-spreads
+[37]: https://www.printique.com/products/photo-books/
+[38]: https://www.printique.com/company/faq/
+[39]: https://support.gelato.com/en/articles/8996282-how-do-i-design-a-photo-book
+[40]: https://support.gelato.com/en/articles/8996349-what-are-the-design-requirements-for-pdf-uploads
+[41]: https://www.peecho.com/blog/pdf-to-book-printing
+[42]: https://www.mixbook.com/inspiration/creating-your-own-pages-for-your-photo-book
+[43]: https://www.ifolor.ch/kundendienst/faq/produkte/fotobuecher
+[44]: https://www.ifolor.ch/fotobuecher
+[45]: https://www.fotobuch.de/info/faq/bestellung/bestellung_per_pdf
+[46]: https://www.fotobuch-profi.de/
+[47]: https://www.pixum.de/service/uploadmoeglichkeiten
+[48]: https://www.mpix.com/help/topics?id=3
+[49]: https://www.rossmann-fotowelt.de/service/fragen-und-antworten
+[50]: https://foto.dm.de/
+[51]: https://www.albelli.nl/fotoboek-formaten
+[52]: https://www.bontia.cz/fotoknihy
 
 ## Not checked
 
