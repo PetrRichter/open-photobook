@@ -200,6 +200,21 @@ extension MonthBook {
         }
         #expect(aside == ["b"])
     }
+
+    @Test func aFavouriteStaysWhateverTheQualitySays() {
+        let quality = ["a": 0.1, "b": 0.9, "c": 0.3]
+        #expect(nearIdentical(photos, quality: quality, favourites: ["a"]) { _, _ in 0.1 } == ["b", "c"])
+        #expect(nearIdentical(photos, quality: quality, favourites: ["a", "c"]) { _, _ in 0.1 } == ["a", "b"], "of two favourites the better one")
+        let trip = Source(name: "Trip", photos: [photo("trip")]), roll = Source(name: "", photos: [photo("roll", minutes: 0.1)])
+        #expect(nearIdentical(in: [trip, roll], quality: [:]) { _, _ in 0.1 } == ["roll"])
+        #expect(nearIdentical(in: [trip, roll], quality: [:], favourites: ["roll"]) { _, _ in 0.1 } == ["trip"], "also against a trip's photo")
+    }
+
+    @Test func anEditedCopyStaysOnlyAsTheFavourite() {
+        let pair = [photo("original"), photo("copy", minutes: 60 * 24 * 17)]
+        #expect(nearIdentical(pair, quality: [:], favourites: ["copy"]) { _, _ in 0.057 } == ["original"])
+        #expect(nearIdentical(pair, quality: ["copy": 1], favourites: ["copy", "original"]) { _, _ in 0.057 } == ["copy"], "the right date decides again")
+    }
 }
 
 @Suite struct Opener {
@@ -216,5 +231,17 @@ extension MonthBook {
         let upright = Source(name: "Walk", photos: (0..<4).map { photo("u\($0)", w: 3000, h: 4000) })
         #expect(chooseOpener([upright], aside: [], quality: ["u2": 0.8]) == "u2")
         #expect(chooseOpener([roll, upright], aside: [], quality: quality) == "c0", "a landscape photo still comes first")
+    }
+
+    @Test func aFavouriteOfTheRightShapeOpensTheMonth() {
+        let trip = Source(name: "Trip", photos: (0..<4).map { photo("t\($0)") } + [photo("tall", w: 3000, h: 4000)])
+        let roll = Source(name: "Camera Roll", photos: (0..<5).map { photo("c\($0)") })
+        func opener(_ favourites: Set<String>, aside: Set<String> = []) -> String? { chooseOpener([roll, trip], aside: aside, quality: ["t2": 0.9, "c4": 1, "t0": 0.3], favourites: favourites) }
+        #expect(opener([]) == "t2")
+        #expect(opener(["t0", "t1"]) == "t0", "the best of the favourites")
+        #expect(opener(["c1"]) == "c1", "also from the camera roll")
+        #expect(opener(["c1", "t1"]) == "t1", "a trip still comes first")
+        #expect(opener(["tall"]) == "t2", "an upright one does not fit")
+        #expect(opener(["t1"], aside: ["t1"]) == "t2", "one that is left out opens nothing")
     }
 }

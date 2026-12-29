@@ -5,7 +5,8 @@
 ## What it does
 
 - **Any book:** a trip, a few albums, a span of days, or a whole year with its months as chapters; square, landscape or portrait.
-- **It makes the first version.** Near-identical shots are found and the best one stays, the rest are grouped by trip and date and laid out on pages. Whatever is left out waits beside the book, nothing is lost.
+- **It makes the first version.** Near-identical shots are found and the best one stays, the rest are grouped by trip and date and laid out on pages.
+  Your favourites in Apple Photos always stay and get the larger places. Whatever is left out waits beside the book, nothing is lost.
 - **Any photo, any layout.** Click a photo and take another one from all your albums, try dozens of layouts with your own photos in them, choose font, size and
   colour of every text, and write under your photos.
 - **Notes anywhere:** plain words, a paper note or a speech bubble, on the page or right on a photo.

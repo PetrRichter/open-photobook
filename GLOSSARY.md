@@ -7,6 +7,7 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Chapter:** a part of a book. In a year it is a month. *(Kapitel · kapitola)*
 - **Double page (spread):** the left and the right page that lie open together. *(Doppelseite · dvojstrana)*
 - **Tray:** where a chapter's photos wait that are on no page. *(Ablage · odkladiště)*
+- **Favourite:** a photo marked with the heart in Apple Photos. The app only reads it; nothing in a book remembers it. *(Favorit · oblíbená fotka)*
 - **View:** one of the four ways to see the same book. The names stay; plain words stand beside them. *(Ansicht · zobrazení)*
   - **Canvas:** see everything.
   - **Flow:** one row after the other, to tell the story.

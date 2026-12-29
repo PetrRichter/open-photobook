@@ -29,6 +29,8 @@ import SwiftUI
     private(set) var offered: [Int: [Photo]] = [:]
     /// Photos that are not on a page: what was left out of a filled month, or all photos of a month that has no pages yet.
     private(set) var loose: [Int: [Photo]] = [:]
+    /// The ids of the favourites in Apple Photos. Never saved in a book: they are read anew whenever a book is opened, photos are listed or pages are made.
+    private(set) var favourites: Set<String> = []
     private var history = YearHistory()
     /// Stays filled when saving fails, so the next change tries again.
     private var unsaved: Set<YearPart> = []
@@ -95,6 +97,7 @@ import SwiftUI
         guard fills.isEmpty, exporting == nil, !isOpen(number) else { return }
         let store = store, own = books.first { $0.number == number }
         let read = opened[number] == nil ? await Task.detached { store.load(year: number, own: own) }.value : nil
+        await readFavourites()
         // Everything first, so the year appears as a whole.
         var photos: [Int: [Photo]] = [:]
         for month in YearBook.numbers(of: own) {
@@ -116,6 +119,11 @@ import SwiftUI
             problem = String(localized: "This part of the saved book cannot be read and was left as it is: \(names.formatted())")
         }
         arrange(Set(year.pages.filter(\.needsLayout).map(\.id)))
+    }
+
+    func readFavourites() async {
+        let now = await library.favourites()
+        if now != favourites { favourites = now }
     }
 
     /// Before the years are known, `year` is only an empty stand-in.
@@ -257,7 +265,7 @@ import SwiftUI
     /// The next letter is a new step. Pages that need another layout for their new words wait for this moment.
     func endTyping() { history.endTyping(); arrange(Set(year.pages.filter(\.needsLayout).map(\.id))) }
     /// The page with its layout worked out, not in the book: for trying things on.
-    func laidOut(_ page: Page) async throws -> Page { try await page.laidOut(by: layouter) }
+    func laidOut(_ page: Page) async throws -> Page { try await page.laidOut(by: layouter, favourites: favourites) }
     /// What a tool holds that is not in the book yet is taken back first; true when there was something.
     @ObservationIgnored var takesBack: () -> Bool = { false }
     func drop(_ photo: Photo, on target: DropTarget) { edit { $0.drop(photo, on: target) } }
@@ -303,7 +311,7 @@ import SwiftUI
         }
     }
     private func arrange(_ page: Page) async throws {
-        let answer = try await page.laidOut(by: layouter)
+        let answer = try await laidOut(page)
         if let month = year.take(answer, for: page) { unsaved.insert(.month(month)); save() }
     }
 
@@ -346,11 +354,12 @@ import SwiftUI
     private func makePages(_ month: Int) async throws {
         fills[month]?.text = String(localized: "Looking…")  // no longer than "Make pages": it stands in the same room beside the month's name
         let sources = await photos(of: month, in: year.year)
+        await readFavourites()
         let analysed = try await analyse(Set(sources.flatMap(\.photos)).sorted { ($0.date, $0.id) < ($1.date, $1.id) }) { done in self.fills[month]?.progress = done * Fill.looking }
         fills[month]?.text = String(localized: "Making…")
-        let now = year, quality = analysed.mapValues(\.quality)
+        let now = year, quality = analysed.mapValues(\.quality), favourites = favourites
         var (book, events) = await Task.detached {
-            now.fill(month: month, from: sources, quality: quality) { a, b in
+            now.fill(month: month, from: sources, quality: quality, favourites: favourites) { a, b in
                 guard let x = analysed[a.id], let y = analysed[b.id] else { return nil }
                 return x.distance(to: y)
             }
@@ -358,12 +367,12 @@ import SwiftUI
         let layouter = layouter, pages = book.pages.filter(\.needsLayout)
         try await withThrowingTaskGroup(of: Page.self) { group in
             var rest = pages.makeIterator(), done = 0
-            for _ in 0..<4 { if let page = rest.next() { group.addTask { try await page.laidOut(by: layouter) } } }
+            for _ in 0..<4 { if let page = rest.next() { group.addTask { try await page.laidOut(by: layouter, favourites: favourites) } } }
             for try await page in group {
                 if let at = book.pages.firstIndex(where: { $0.id == page.id }) { book.pages[at] = page }
                 done += 1
                 fills[month]?.progress = Fill.looking + (1 - Fill.looking) * Double(done) / Double(pages.count)
-                if let page = rest.next() { group.addTask { try await page.laidOut(by: layouter) } }
+                if let page = rest.next() { group.addTask { try await page.laidOut(by: layouter, favourites: favourites) } }
             }
         }
         try Task.checkCancellation()

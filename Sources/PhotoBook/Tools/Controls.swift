@@ -161,6 +161,15 @@ struct SmallPhoto: View {
     }
 }
 
+extension View {
+    /// The small heart of a favourite, where Apple Photos has it too. It only shows what is marked there.
+    func heart(_ isFavourite: Bool) -> some View {
+        overlay(alignment: .bottomLeading) {
+            if isFavourite { Image(systemName: "heart.fill").font(.ui(size: 9, weight: .bold)).foregroundStyle(.white).shadow(color: .black.opacity(0.6), radius: 2).padding(4).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+    }
+}
+
 extension Look { var name: String { switch self { case .white: String(localized: "White"); case .warm: String(localized: "Warm"); case .sky: String(localized: "Sky"); case .forest: String(localized: "Forest"); case .night: String(localized: "Night") } } }
 extension Page.Border {
     var name: String { switch self { case .none: String(localized: "No Border"); case .thin: String(localized: "Thin Border"); case .wide: String(localized: "Wide Border") } }

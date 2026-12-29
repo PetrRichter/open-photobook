@@ -57,6 +57,30 @@ import Testing
         #expect(try await slots(aspects) == slots(aspects))
     }
 
+    /// Five of a kind have two large places and three small ones.
+    @Test(arguments: 0..<5) func aFavouriteGetsALargerPlace(favourite: Int) async throws {
+        let page = try await Page(photos: (0..<5).map { photo("\($0)", minutes: Double($0)) }).laidOut(by: TreeLayouter(), favourites: ["\(favourite)"])
+        let sizes = page.placed.map { size($0.slot) }
+        #expect(page.placed.map(\.id) == (0..<5).map(String.init) && !page.needsLayout)
+        #expect(sizes[favourite] > sizes.max()! - 1 && sizes[favourite] > sizes.min()! * 1.5)
+    }
+
+    @Test func aFavouriteIsNeverSmallerForIt() async throws {
+        for count in [2, 3, 6, 7] {
+            let aspects = Self.aspects(count, from: 3), plain = try await slots(aspects).map(size)
+            for i in 0..<count {
+                let chosen = try await TreeLayouter().slots(aspects: aspects, importance: aspects.indices.map { $0 == i ? 2 : 1 }, width: 250, height: 250)
+                expectGood(chosen, aspects, 250, 250)
+                #expect(size(chosen[i]) > plain[i] * 0.99, "photo \(i) of \(count)")
+            }
+        }
+    }
+
+    @Test func favouritesOnlyAreAPageLikeAnyOther() async throws {
+        let aspects = Self.aspects(6)
+        #expect(try await TreeLayouter().slots(aspects: aspects, importance: aspects.map { _ in 2 }, width: 250, height: 250) == slots(aspects))
+    }
+
     @Test func onePhotoFillsTheAreaCentred() async throws {
         #expect(try await slots([2], 200, 200) == [Slot(x: 0, y: 50, width: 200, height: 100)])
         #expect(try await slots([], 200, 200).isEmpty)

@@ -34,8 +34,13 @@ protocol PhotoLibrary: AnyObject, Sendable {
     func quick(_ id: String, pixels: Int) async -> CGImage?
     /// Where it was taken, if that is known.
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)?
+    /// The ids of all photos marked as a favourite.
+    func favourites() async -> Set<String>
 }
-extension PhotoLibrary { func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil } }
+extension PhotoLibrary {
+    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
+    func favourites() async -> Set<String> { [] }
+}
 
 final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
     /// Looking a photo up by its id is slow, so every photo that was listed once is remembered.
@@ -99,6 +104,14 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
             assets = PHAsset.fetchAssets(with: options)
         }
         return list(assets) { _ in true }
+    }
+
+    func favourites() async -> Set<String> {
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "mediaType == %d AND isFavorite == YES", PHAssetMediaType.image.rawValue)
+        var ids: Set<String> = []
+        PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in ids.insert(asset.localIdentifier) }
+        return ids
     }
 
     private func list(_ assets: PHFetchResult<PHAsset>, where isWanted: @escaping (PHAsset) -> Bool) -> [Photo] {

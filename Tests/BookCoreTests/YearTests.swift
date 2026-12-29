@@ -440,6 +440,15 @@ private func temporaryStore() -> BookStore { BookStore(folder: FileManager.defau
         #expect(year.months.isEmpty, "nothing is in the book before `put`")
     }
 
+    @Test func favouritesAreInTheFirstVersion() {
+        let year = YearBook(cover: Cover(year: 2025)), quality = ["s1": 1, "s0": 0.9]
+        let twins = { (a: Photo, b: Photo) -> Double? in Set([a.id, b.id]) == ["s1", "s1 again"] ? 0 : 1 }
+        let book = year.fill(month: 2, from: [trip], quality: quality, favourites: ["s1 again", "s4"], distance: twins).book
+        #expect(book.aside.map(\.id) == ["s1"], "the favourite stays, its better twin goes")
+        #expect(book.pages[0].placed.map(\.id) == ["s1 again"], "and opens the month")
+        #expect(Set(book.pages.flatMap(ids)) == ["s0", "s1 again", "s2", "s3", "s4"])
+    }
+
     @Test func photosOfAnotherMonthStayThere() async throws {
         var year = try await sampleYear()
         year.drop(photo("a"), on: .loose(4))  // moved into April by hand

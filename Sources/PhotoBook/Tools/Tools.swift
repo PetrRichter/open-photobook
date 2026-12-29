@@ -191,7 +191,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
             if let held, held.page == page.id { page.lay(held.note) }
             var new = year
             if new.page(page.id) != page { new.put(page) }
-            new.setCount(count, on: page.id, from: free)
+            new.setCount(count, on: page.id, from: free, favourites: model.favourites)
             return Outcome(pages: new.page(page.id).map { [settled($0, asking: !quickly)] } ?? [])
         case .border(let border): return Outcome(pages: all { $0.border = border })
         case .text(let field, let change):
@@ -254,8 +254,8 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
         if case .noteKind(_, let kind) = choice { newKind = kind }
         tried = nil; trial = nil
         if case .count(let count) = choice, let id = page?.id {
-            let free = free
-            change { $0.setCount(count, on: id, from: free); return self.put(new, into: &$0) }
+            let free = free, favourites = model.favourites
+            change { $0.setCount(count, on: id, from: free, favourites: favourites); return self.put(new, into: &$0) }
             if let photo = stage.focused.photo, page?.placed.contains(where: { $0.id == photo.photo }) == false { stage.select(nil, page: id) }
             return
         }

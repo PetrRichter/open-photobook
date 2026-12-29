@@ -11,10 +11,15 @@ public struct TreeLayouter: PageLayouter {
     public init() {}
 
     public func slots(aspects: [Double], width: Double, height: Double) async throws -> [Slot] {
+        try await slots(aspects: aspects, importance: aspects.map { _ in 1 }, width: width, height: height)
+    }
+    public func slots(aspects: [Double], importance: [Double], width: Double, height: Double) async throws -> [Slot] {
         if aspects.isEmpty { return [] }
+        // Around 1, so that size counts as much as ever against empty paper and order; a page of favourites only is a page like any other.
+        let mean = importance.reduce(0, +) / Double(importance.count), shares = importance.map { $0 / mean }
         // Thinner gaps only where so many photos share so little paper that gaps alone would fill it.
         for gap in [1, 0.5, 0.25, 0.1, 0].map({ $0 * PageSize.gap }) {
-            if let slots = best(aspects, width, height, gap) { return slots }
+            if let slots = best(aspects, shares, width, height, gap) { return slots }
         }
         throw LayoutError(String(localized: "There is no room for the photos on this page."))
     }
@@ -22,17 +27,18 @@ public struct TreeLayouter: PageLayouter {
     /// The first photo opens the page and may be a little larger.
     private func weight(_ photo: Int) -> Double { photo == 0 ? 1.1 : 1 }
 
-    private func best(_ aspects: [Double], _ width: Double, _ height: Double, _ gap: Double) -> [Slot]? {
+    private func best(_ aspects: [Double], _ importance: [Double], _ width: Double, _ height: Double, _ gap: Double) -> [Slot]? {
         var best: (slots: [Slot], cost: Double)?
+        let weights = importance.enumerated().map { weight($0.offset) * $0.element }
         // Two neighbours may change places when the page is clearly better for it. With many photos there is choice enough without.
         for swap in 0..<(aspects.count <= 12 ? aspects.count : 1) {
-            if swap > 0, aspects[swap - 1] == aspects[swap] { continue }
+            if swap > 0, aspects[swap - 1] == aspects[swap], importance[swap - 1] == importance[swap] { continue }
             var order = Array(aspects.indices)
             if swap > 0 { order.swapAt(swap - 1, swap) }
-            let runs = search(order.map { (aspects[$0], weight($0)) })
+            let runs = search(order.map { (aspects[$0], weights[$0]) })
             for top in runs[0][order.count] {
                 guard let placed = place(top, runs, order, width, height, gap) else { continue }
-                let cost = cost(placed, paper: width * height)
+                let cost = cost(placed, weights, paper: width * height)
                 if cost < best?.cost ?? .infinity { best = (placed, cost) }
             }
         }
@@ -112,9 +118,9 @@ public struct TreeLayouter: PageLayouter {
     }
 
     /// What is wrong with a page. The weights were chosen by looking at some 500 pages made from real photo shapes.
-    private func cost(_ slots: [Slot], paper: Double) -> Double {
+    private func cost(_ slots: [Slot], _ weights: [Double], paper: Double) -> Double {
         let n = Double(slots.count), sizes = slots.map { $0.width * $0.height }
-        let small = sizes.enumerated().reduce(0) { $0 + weight($1.offset) * (paper / n / $1.element).squareRoot() } / n
+        let small = sizes.enumerated().reduce(0) { $0 + weights[$1.offset] * (paper / n / $1.element).squareRoot() } / n
         let empty = 1 - sizes.reduce(0, +) / paper
         // Up to two and a half times as large looks lively, much more looks wrong.
         let uneven = pow(max(0, log2(sizes.max()! / sizes.min()! / 2.5)), 2)
