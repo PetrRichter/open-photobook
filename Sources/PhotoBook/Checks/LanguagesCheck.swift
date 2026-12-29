@@ -2,7 +2,7 @@
 import AppKit
 import BookCore
 
-/// Every place with words, in a normal and in the smallest window, moved by code: PB_LANG=de|cs ./check.sh Languages, with PB_LARGE=1 for
+/// Every place with words, in a normal and in the smallest window, moved by code: PB_LANG=de|cs|fr|it|es ./check.sh Languages, with PB_LARGE=1 for
 /// larger text. PART=Views|Panels|Guide|Shop picks one window. Look at the pictures: nothing cut off, no "…" that is not in the English, no English.
 @MainActor func languagesCheck(_ run: CheckRun) async {
     let model = run.model, stage = run.stage

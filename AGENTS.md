@@ -13,7 +13,7 @@ Swift + SwiftUI + Metal, macOS 26, built with SwiftPM from the command line. The
 
 ## Commands
 
-- `./test.sh` runs all tests; plain `swift test` cannot find Apple's Testing framework without Xcode. It also fails when a text the app shows has no German or Czech.
+- `./test.sh` runs all tests; plain `swift test` cannot find Apple's Testing framework without Xcode. It also fails when a text the app shows is missing in one of its languages.
 - `./check.sh <Name>` drives the real window by itself and leaves pictures in `.build/shots/<Name>`. How to choose a check and read its pictures: skill `see-it-run`.
 - `./make-app.sh` builds `Open Photobook.app`.
 - `Brand/make-icon.sh` makes `AppIcon.icns` from `Brand/bloom.js`; only needed after a change there.

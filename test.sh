@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs all tests. Without Xcode, Swift needs to be told where Apple's Testing framework lives.
-# Meanwhile the compiler lists every text the code shows, and Languages/check.py says which have no German or Czech.
+# Meanwhile the compiler lists every text the code shows, and Languages/check.py says which are missing in one of the languages.
 set -e
 cd "$(dirname "$0")"
 mkdir -p .build/strings

@@ -18,11 +18,11 @@ public func monthNumber(_ folderName: String) -> Int? {
     return (1...12).contains(n) ? n : nil
 }
 
-/// The language of the app, "en", "de" or "cs". Whatever the app writes by itself, also into a new book, is in this one. Tests always run in English.
+/// The language of the app, "en", "de", "cs", "fr", "it" or "es". Whatever the app writes by itself, also into a new book, is in this one. Tests always run in English.
 public let appLanguage = Bundle.main.preferredLocalizations.first.map { String($0.prefix(2)) } ?? "en"
 
 /// Not the Mac's own region, so that a book looks the same wherever it was made.
-func locale(_ language: String) -> Locale { Locale(identifier: language == "de" ? "de_DE" : language == "cs" ? "cs_CZ" : "en_GB") }
+func locale(_ language: String) -> Locale { Locale(identifier: ["de": "de_DE", "cs": "cs_CZ", "fr": "fr_FR", "it": "it_IT", "es": "es_ES"][language] ?? "en_GB") }
 
 func format(_ date: Date, _ pattern: String, in language: String = appLanguage) -> String {
     let f = DateFormatter()
@@ -31,36 +31,43 @@ func format(_ date: Date, _ pattern: String, in language: String = appLanguage) 
     return f.string(from: date)
 }
 
-/// As they stand alone, with a capital letter also in Czech.
+/// As they stand alone, with a capital letter in every language.
 public let monthNames: [String] = {
     let f = DateFormatter()
     f.locale = locale(appLanguage)
     return f.standaloneMonthSymbols.map(\.capitalized)
 }()
 
-public func monthTitle(year: Int, month: Int) -> String { "\(monthNames[month - 1]) \(year)" }
+public func monthTitle(year: Int, month: Int) -> String { dated(monthNames[month - 1], String(year)) }
+
+/// "July 2025", "Summer 2025"; "Julio de 2025".
+func dated(_ text: String, _ year: String, in language: String = appLanguage) -> String { language == "es" ? "\(text) de \(year)" : "\(text) \(year)" }
 
 /// "Jul" for "July" and "čvc" for "července", in all languages: a book keeps the names it was made with. Other words stay as they are.
 public func shortMonth(_ word: String) -> String { shortMonths[word] ?? word }
 private let shortMonths: [String: String] = {
     var all: [String: String] = [:]
-    for language in ["en", "de", "cs"] {
+    for language in ["en", "de", "cs", "fr", "it", "es"] {
         let f = DateFormatter()
         f.locale = locale(language)
         for month in 0..<12 {
-            // The first three letters of "červen" and "červenec" are the same.
-            let short = language == "cs" ? f.shortStandaloneMonthSymbols[month] : String(f.standaloneMonthSymbols[month].prefix(3))
+            // The first three letters of "červen" and "červenec" are the same, and those of "juin" and "juillet". No full stop, as in the others.
+            let short = ["cs", "fr"].contains(language) ? f.shortStandaloneMonthSymbols[month].replacing(".", with: "") : String(f.standaloneMonthSymbols[month].prefix(3))
             for name in [f.standaloneMonthSymbols[month], f.monthSymbols[month]] { all[name] = short; all[name.capitalized] = short.capitalized }
         }
     }
     return all
 }()
 
-/// "3 July", "3–9 July" or "30 June – 2 July"; "3.–9. Juli" and "3.–9. července".
+/// "3 July", "3–9 July" or "30 June – 2 July"; "3.–9. Juli", "3.–9. července", "1er–9 juillet", "3–9 luglio" and "3–9 de julio".
 func days(_ first: Date, _ last: Date, in language: String = appLanguage) -> String {
-    let dot = language == "en" ? "" : ".", end = format(last, "d\(dot) MMMM", in: language)
-    if format(first, "d\(dot) MMMM", in: language) == end { return end }
-    return format(first, "M") == format(last, "M") ? "\(format(first, "d"))\(dot)–\(end)" : "\(format(first, "d\(dot) MMMM", in: language)) – \(end)"
+    func number(_ date: Date) -> String {
+        let day = format(date, "d")
+        return switch language { case "de", "cs": day + "."; case "fr" where day == "1": "1er"; default: day }
+    }
+    func whole(_ date: Date) -> String { "\(number(date)) \(language == "es" ? "de " : "")\(format(date, "MMMM", in: language))" }
+    if whole(first) == whole(last) { return whole(last) }
+    return format(first, "M") == format(last, "M") ? "\(number(first))–\(whole(last))" : "\(whole(first)) – \(whole(last))"
 }
 
 func tripTitle(_ name: String, _ photos: [Photo]) -> String {

@@ -1,6 +1,6 @@
 /// How a text is set, where that differs from what the look of its page says. nil is the look's own.
 public struct TextStyle: Codable, Hashable, Sendable {
-    /// Fonts every Mac has, with all Czech and German letters.
+    /// Fonts every Mac has, with the letters of all the app's languages.
     public enum Face: String, Codable, CaseIterable, Sendable {
         case avenir, helvetica, futura, condensed, baskerville, georgia, didot, bodoni, clarendon, typewriter, handwriting, script
 

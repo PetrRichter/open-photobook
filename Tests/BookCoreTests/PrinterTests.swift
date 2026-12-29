@@ -42,6 +42,11 @@ import Testing
             #expect(product.side == nil || product.covers != nil, "what is not published is asked for")
         }
         #expect(PrintProduct.ceweXL.shop(in: "CH").upload.host() == "www.cewe.ch" && PrintProduct.ceweXL.shop(in: "FR").upload.host() == "www.cewe.de")
+        #expect(PrintProduct.saal28.shop(in: "FR").upload.host() == "www.saal-digital.fr" && PrintProduct.saal28.shop(in: "CH").upload.host() == "www.saal-digital.eu")
+        for product in [PrintProduct.saal28, .ceweXL, .whiteWallStorySquare] { #expect(product.shop(in: "IT").upload.absoluteString.contains(#/\.it/|\/it\//#), "\(product.id) has an Italian page") }
+        for product in [PrintProduct.saal28, .whiteWallStorySquare] { #expect(product.shop(in: "ES").upload.absoluteString.contains(#/\.es/|\/es\//#), "\(product.id) has a Spanish page") }
+        // Switzerland has two languages at WhiteWall.
+        #expect(["fr", "de"].map { PrintProduct.whiteWallStorySquare.shop(in: "CH", language: $0).upload.path() } == ["/ch-fr/beau-livre/telechargement-pdf", "/ch/bildband/pdf-upload"])
     }
 
     // MARK: Saal 19 x 19
@@ -211,15 +216,16 @@ import Testing
         #expect(PrintProduct.printers(in: "CH").first == "Bookfactory" && PrintProduct.printers(in: "CH")[1...2] == ["CEWE", "WhiteWall"], "with a shop for Switzerland")
         for region in ["DE", "CZ", "GB", "FR", "US", nil] { #expect(PrintProduct.printers(in: region).last == "Bookfactory", "it delivers in Switzerland only") }
         #expect(PrintProduct.printers(in: "DE").first == "CEWE" && PrintProduct.printers(in: "CZ").first == "CEWE")
-        #expect(PrintProduct.printers(in: "FR") == ["Saal", "CEWE", "WhiteWall", "Lulu", "Bookfactory"] && PrintProduct.printers(in: nil) == PrintProduct.printers(in: "FR"))
+        #expect(PrintProduct.printers(in: "FR") == ["Saal", "WhiteWall", "CEWE", "Lulu", "Bookfactory"], "CEWE has no page for PDFs in France")
+        #expect(PrintProduct.printers(in: "SE") == ["Saal", "CEWE", "WhiteWall", "Lulu", "Bookfactory"] && PrintProduct.printers(in: nil) == PrintProduct.printers(in: "SE"))
         #expect(PrintProduct.printers(in: "US").first == "Lulu", "the others are at home in Europe")
         #expect(PrintProduct.onlyRegion(of: "Bookfactory") == "CH" && PrintProduct.onlyRegion(of: "CEWE") == nil)
     }
 
     @Test func everySizeIsOfferedOnceUnderItsShape() {
-        for region in ["DE", "CH", nil] {
+        for region in ["DE", "CH", "IT", "BE", nil] {
             let offered = PrintProduct.printers(in: region).flatMap { printer in PrintProduct.Shape.allCases.flatMap { PrintProduct.sizes(of: printer, $0, in: region) } }
-            #expect(Set(offered).count == offered.count && Set(PrintProduct.all).subtracting(offered) == (region == "CH" ? [.ceweXXLLandscape] : []), "its spine is another one in Switzerland")
+            #expect(Set(offered).count == offered.count && Set(PrintProduct.all).subtracting(offered) == (["CH", "IT", "BE"].contains(region) ? [.ceweXXLLandscape] : []), "its spine is another one there")
         }
         #expect(PrintProduct.sizes(of: "Bookfactory", .square, in: "CH") == [.bookfactoryCarre, .bookfactoryMaxi], "30 x 29.4 cm counts as square")
         #expect(PrintProduct.sizes(of: "CEWE", .landscape, in: "DE") == [.ceweCompact, .ceweLandscape, .ceweXXLLandscape], "from small to large")

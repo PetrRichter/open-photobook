@@ -1,12 +1,12 @@
 #!/bin/bash
 # Checks the real window without a person: ./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery>
-# Opens a window with demo photos for at most 90 s (Languages: 240 s). Pictures land in .build/shots/<Name>. KEEP=1 keeps the books of the last run.
-# The checks find controls by their English names, so the app runs in English whatever the Mac is set to; PB_LANG=de or cs starts it in that language.
+# Opens a window with demo photos for at most 90 s (Languages: 240 s). Pictures land in .build/shots/<Name>, with PB_LANG in <Name>-<language>. KEEP=1 keeps the books of the last run.
+# The checks find controls by their English names, so the app runs in English whatever the Mac is set to; PB_LANG=de, cs, fr, it or es starts it in that language.
 set -eo pipefail
 cd "$(dirname "$0")"
 NAME=${1:?which check?}
 DEMO=${PB_DEMO:-$(cd .. && pwd)/demo-12}
-BOOKS="$PWD/.build/check-books/$NAME" SHOTS="$PWD/.build/shots/$NAME"
+BOOKS="$PWD/.build/check-books/$NAME" SHOTS="$PWD/.build/shots/$NAME${PB_LANG:+-$PB_LANG}"
 [ -d "$DEMO" ] || { echo "No demo photos at $DEMO"; exit 1; }
 if [ -z "$BUILT" ]; then
   LOG=$(./make-app.sh check 2>&1) || { echo "$LOG" | grep -A3 "error:"; exit 1; }

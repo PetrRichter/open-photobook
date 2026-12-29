@@ -35,9 +35,9 @@ import Testing
         for name in [look.titleFont, look.textFont] {
             let font = Fonts.named(name, 12)
             #expect(CTFontCopyPostScriptName(font) as String == name)
-            let letters = Array("ěščřžýáíéúůťďňŘŽßäöü–·".utf16)
+            let letters = Array("ěščřžýáíéúůťďňŘŽßäöü–·àâçèêëîïôœùûÿÀÉÈÊÇŒ«»ìòÈñÑóÁÍÓÚ¿¡".utf16)
             var glyphs = [CGGlyph](repeating: 0, count: letters.count)
-            #expect(CTFontGetGlyphsForCharacters(font, letters, &glyphs, letters.count), "Czech and German letters")
+            #expect(CTFontGetGlyphsForCharacters(font, letters, &glyphs, letters.count), "the letters of all languages")
         }
         func light(_ c: Look.Ink) -> Double {
             func part(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }

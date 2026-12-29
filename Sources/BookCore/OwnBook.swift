@@ -26,7 +26,7 @@ public struct OwnBook: Codable, Hashable, Identifiable, Sendable {
     public init(number: Int, name: String, chapters: [Chapter]) { self.number = number; self.name = name; self.chapters = chapters }
 
     /// "3–9 July 2025", for a book without a name.
-    public static func name(from: Date, to: Date) -> String { "\(days(from, to)) \(format(to, "y"))" }
+    public static func name(from: Date, to: Date) -> String { dated(days(from, to), format(to, "y")) }
 
     /// One chapter for each album, in the order they were taken; a single album is divided by its days. Empty albums are left out.
     public static func chapters(of albums: [(id: String, name: String, photos: [Photo])]) -> [Chapter] {
@@ -53,7 +53,7 @@ public struct OwnBook: Codable, Hashable, Identifiable, Sendable {
             func names(withYear: Bool) -> [String] {
                 groups.map { group in
                     let name = switch unit { case .month: monthNames[calendar.component(.month, from: group.first) - 1]; case .year: format(group.first, "y"); default: days(group.first, group.last) }
-                    return withYear && unit != .year ? "\(name) \(format(group.first, "y"))" : name
+                    return withYear && unit != .year ? dated(name, format(group.first, "y")) : name
                 }
             }
             let short = names(withYear: false), names = Set(short).count == short.count ? short : names(withYear: true)
@@ -63,6 +63,13 @@ public struct OwnBook: Codable, Hashable, Identifiable, Sendable {
         }
         return []
     }
+}
+
+/// Months short, and in Spanish without the "de" after the day. Other words stay as they are.
+func shortDate(_ name: String) -> String {
+    let words = name.split(separator: " ").map(String.init)
+    let isOf = { (i: Int) in words[i] == "de" && i > 0 && i + 1 < words.count && words[i - 1].last!.isNumber && shortMonth(words[i + 1]) != words[i + 1] }
+    return words.indices.filter { !isOf($0) }.map { shortMonth(words[$0]) }.joined(separator: " ")
 }
 
 extension YearBook {
@@ -80,10 +87,8 @@ extension YearBook {
         guard let own else { return monthNames.indices.contains(number - 1) ? monthNames[number - 1] : "" }
         return own.chapters.indices.contains(number - 1) ? own.chapters[number - 1].name : ""
     }
-    /// For where there is little room: "Jul", "3–9 Jul".
-    public func shortName(_ number: Int) -> String {
-        name(number).split(separator: " ").map { shortMonth(String($0)) }.joined(separator: " ")
-    }
+    /// For where there is little room: "Jul", "3–9 Jul"; also for "3–9 de julio".
+    public func shortName(_ number: Int) -> String { shortDate(name(number)) }
 
     /// The cover's title and spine go along as long as they are the name.
     public mutating func rename(to name: String) {
