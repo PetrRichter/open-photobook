@@ -31,7 +31,7 @@ import BookCore
     await run.until("there are offers", within: 20) { !suggester.isThinking }
     watch.cancel()
     print(String(format: "offers after %.1f s; the window waited %.0f ms at most", CACurrentMediaTime() - start, max(slow, most) * 1000))
-    run.expect("the window never waits", max(slow, most) < 0.12)
+    run.quick("the window never waits", max(slow, most) * 1000, under: 120)
     await run.wait(0.5); run.shot("3-offers"); print(suggester.offers)
     run.expect("there are three", suggester.offers.count == 3)
     guard let second = suggester.offers.dropFirst().first else { return }

@@ -2,7 +2,7 @@
 
 - `./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery>` checks the real window without a person: a folder of real photos in
   `PB_DEMO` (else `../demo-12`), books in `.build/check-books/<Name>`, pictures and frame times in `.build/shots/<Name>`.
-  It opens a window for at most 90 s. `KEEP=1` keeps the books of the last run, which skips the filling.
+  It opens a window for at most 90 s, or `PB_LIMIT=<seconds>`. `KEEP=1` keeps the books of the last run, which skips the filling.
   Tools, Trips, Shapes and Guide open several windows in turn; `PART=Replace|Layouts|Across|Texts|Numbers|Canvas|Flow|Words|Cover`, `PART=Albums|Dates|Year|Others`,
   `PART=Landscape|Portrait|New|Sizes` or `PART=Tour|Others|Familiar` picks one.
   `PB_LANG=de|cs ./check.sh Languages` (`PART=Views|Panels|Guide|Shop`, up to 240 s each) shows every place with words, normal and in the smallest window; look at the pictures.
@@ -20,6 +20,25 @@
   `PB_PAGES` the photos on it (`a.jpeg,b.jpeg/c.jpeg`).
 - `./make-app.sh store` builds the App Store version into `.build/store`: in Apple's sandbox, with an id and books of its own. `SANDBOX=1 ./check.sh <Name>` runs a
   check in the same sandbox.
+
+## At GitHub, without a Mac
+
+The same checks run on a virtual Mac there (`.github/workflows/checks.yml`): for a push whose last commit message holds `[checks]`, or by hand (Actions, Window checks,
+Run workflow). `[baseline]` in the message also runs them on `main`, to tell what a change broke from what was broken before.
+
+- **Reading a run.** The job summary lists for each check how many lines are true, every `false` line, and `the app crashed` or `stopped after`: whatever came after those two was
+  never looked at. Every line is meant to be true there, so a `false` is a finding. The pictures and the whole logs are in the artifact `shots-<group>`, kept for 14 days.
+- **Painted pictures.** `.github/demo-photos.swift` paints a year; its comments say what the checks need from it: a July of some 100 photos and 17 pages, three trips, 14 days with
+  photos up to the 24th. Change it together with a check that needs something else. Painted pictures have no faces, no favourites and no places of their own, nothing of Apple Photos
+  is there, and how the app chooses among them (twins, the opening photo) says nothing about real photos.
+- **`PB_SLOW=1`** is set there: frame times and other times are printed as `not judged here`, and `until` waits four times as long. Judge times on a real Mac. `PB_LIMIT=600` gives each
+  window ten minutes.
+- The screen there has 1024 x 768 points at one pixel each. The checks still get their 1440 x 900: `CheckRun.freeWindow` keeps macOS from making the window as low as the screen, and
+  the lower part lies outside. The first line of every check says the sizes.
+- The app is not in front there, so clicks and drags in SwiftUI lists are left out; the log says so.
+
+Writing a check that holds on any Mac and with any photos: take positions from the scene (`stage.rect(of:)`, `stage.view.frame(ofPin:)`, `control`), wait for a state with `until` or
+`expectSoon`, give a time to `quick` and not to `expect`, and ask `run.july(atLeast:)` before `july[4]`: an index too far ends the app without a word.
 
 ## What the pictures do not show
 

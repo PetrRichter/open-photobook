@@ -69,6 +69,16 @@ import BookCore
 /// An older book, which still asks for its sizes: a page that is not square has a sixth number.
 @MainActor private func sizes(_ run: CheckRun) async {
     let model = run.model, desk = run.stage.desk
+    // 32 pages, one of the numbers CEWE prints: it is only asked for sizes once that is right.
+    model.edit { new in
+        let rest = new.month(3).map { ($0.pages.count + 1) / 2 * 2 } ?? 0
+        new.edit(month: 7) { book in
+            while book.pages.count < 32 - rest { book.addPage(after: nil) }
+            book.pages = Array(book.pages.prefix(32 - rest))
+            for i in book.pages.indices where book.pages[i].placed.isEmpty { book.setText(book.pages[i].id, text: "A page for later") }
+        }
+        return []
+    }
     beginAsBefore(model, .cewePortrait); await run.settle()
     await run.until("the sizes are asked for") { desk.problems.contains { $0.kind == .sizesNeeded } }
     desk.toggle(); await run.wait(0.5); run.shot("sizes-1"); await run.dark(true); run.shot("sizes-1-dark"); await run.dark(false)
@@ -92,7 +102,8 @@ import BookCore
     let model = run.model, stage = run.stage, tools = stage.tools as! Tools, name = product.shape.rawValue, before = model.year
     func shot(_ what: String) { run.shot("\(name)-\(what)") }
     func dark(_ what: String) async { await run.dark(true); shot(what + "-dark"); await run.dark(false) }
-    let spreads = before.spreads.filter { $0.month == 7 }, some = spreads[3], aside = CGPoint(x: 330, y: 884)
+    guard let spreads = run.july(atLeast: 5) else { return }
+    let some = spreads[3], aside = CGPoint(x: 330, y: 884)
 
     stage.show(.canvas); stage.fly(to: .all); await run.settle()
     let desk = stage.desk

@@ -31,7 +31,10 @@ import BookCore
     // A book with one of each: enough pages, a photo zoomed in too far, a text that is too long, an empty page.
     let good = model.year
     var year = good
-    let filled = year.month(7)!.pages.filter { $0.placed.count > 1 }, softPage = filled[2], soft = softPage.placed[0], wordy = filled[4].id
+    let filled = year.month(7)!.pages.filter { $0.placed.count > 1 }
+    guard run.july(atLeast: 4) != nil, filled.count > 4 else { return run.expect("July has five pages with several photos", false) }
+    // Of a photo with many pixels a small part is still sharp, so it is the one with the fewest on an inch. Its page is on another spread than the wordy one.
+    let (softPage, soft) = filled.prefix(3).flatMap { page in page.placed.map { (page, $0) } }.min { $0.1.dpi < $1.1.dpi }!, wordy = filled[4].id
     year.edit(month: 7) { book in
         while book.pages.count < 40 { book.addPage(after: nil) }
         for i in book.pages.indices where book.pages[i].placed.isEmpty { book.setText(book.pages[i].id, text: "A page for later") }

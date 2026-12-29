@@ -95,7 +95,8 @@ private struct InRows: PageLayouter {
     await run.dark(true); run.shot("07-twelve-dark"); await run.dark(false)
 
     // Carrying a spread.
-    let year = model.year, july = year.spreads.filter { $0.month == 7 }
+    guard let july = run.july(atLeast: 6) else { return }
+    let year = model.year
     func middle(_ spread: Spread) -> CGPoint { stage.rect(of: .spread(spread.id))?.middle ?? .zero }
     let from = middle(july[1]), to = middle(july[5])
     stage.view.point(to: from); await run.settle(); run.shot("08-pointing")

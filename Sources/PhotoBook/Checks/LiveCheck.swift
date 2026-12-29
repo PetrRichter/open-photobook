@@ -10,7 +10,8 @@ import QuartzCore
     if model.year.month(7) == nil { for month in [7, 3, 5] { model.fill(month) } }
     await run.until("three months are filled", within: 40) { model.fills.isEmpty }
     await run.settle()
-    let july = model.year.spreads.filter { $0.month == 7 }, open = july.first { ($0.left?.placed.count ?? 0) > 1 && ($0.right?.placed.count ?? 0) > 0 && $0.number > july[1].number }!
+    guard let july = run.july(atLeast: 6) else { return }
+    let open = july.first { ($0.left?.placed.count ?? 0) > 1 && ($0.right?.placed.count ?? 0) > 0 && $0.number > july[1].number }!
     func frame() -> LiveFrame { live.frame(stage.size) }
     func top() -> Double { stage.camera.y - stage.size.height / 2 }
     /// Where a photo stands in the grid, on screen.
@@ -53,11 +54,13 @@ import QuartzCore
     await run.frames("scrolling the grid") { for i in 0..<34 { run.scroll(-24); if i == 28 { run.shot("10-scrolling") }; await run.wait(0.008) } }
     await rest()
     let now = model.year.spreads.first { $0.id == stage.focused.spread }!
+    print("scrolled from \(open.number) to \(now.number) of \(model.year.spreads.count - 1)")
     run.expect("the book follows the grid", now.id != before && shown(now))
     let y = stage.camera.y
     stage.view.point(to: nil)
     await run.frames("turning on") { for _ in 0..<2 { run.realClick(CGPoint(x: frame().page.maxX + 54, y: frame().page.maxY + 10 + 27)); await run.wait(0.25) }; await rest() }
     let later = model.year.spreads.first { $0.id == stage.focused.spread }!
+    print("turned to \(later.number)")
     run.expect("the grid follows the book", later.number == now.number + 2 && shown(later) && stage.camera.y != y)
     run.press("\u{F702}"); await run.wait(0.4)
     run.expect("the arrow keys turn too", stage.focused.spread == model.year.spreads[later.number - 1].id)
@@ -174,7 +177,8 @@ import QuartzCore
     live.show(.album("many 30000"), name: "Everything", albums: ["many 30000"], on: stage)
     while live.isLoading { await run.wait(0.002); let t = CACurrentMediaTime(); longest = max(longest, t - last); last = t }
     print("longest pause while listing 30,000 photos: \(Int(longest * 1000)) ms")
-    run.expect("listing leaves the window free", longest < 0.1 && live.listing.photos.count == 30_000)
+    run.expect("all of them are listed", live.listing.photos.count == 30_000)
+    run.quick("listing leaves the window free", longest * 1000, under: 100)
     await rest(); await pointIn(CGPoint(x: 200, y: 450))
     await run.frames("scrolling 30,000 photos") { for i in 0..<200 { run.scroll(i < 100 ? -40 : -160); if i == 90 { run.shot("24-many") }; await run.wait(0.008) } }
     print("spots in the scene:", stage.scene.photos.count)

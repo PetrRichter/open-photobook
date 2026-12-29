@@ -22,16 +22,20 @@ PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Replace Layouts Across Texts Nu
 [ "$NAME" != Guide ] || PARTS=${PART:-Tour Others Familiar}
 [ "$NAME" != Languages ] || PARTS=${PART:-Views Panels Guide Shop}
 # A slow Mac, like the virtual ones at GitHub, needs longer: PB_LIMIT=<seconds>.
+# PB_SLOW=1 goes on to the app: there it waits longer and tells times without judging them.
 CODE=0 LIMIT=${PB_LIMIT:-90}; [ "$NAME" != Languages ] || LIMIT=${PB_LIMIT:-240}
 for P in $PARTS; do
+  [ "$PARTS" = all ] || echo "part: $P"
   # After a crash macOS asks at the next start whether to reopen the windows, and every check would wait for that answer.
   PB_DEMO="$DEMO" PB_BOOKS="$BOOKS" PB_SHOTS="$SHOTS" PB_ONLY="$NAME" PB_PART="$P" ".build/Open Photobook Check.app/Contents/MacOS/PhotoBook" -ApplePersistenceIgnoreState YES -AppleLanguages "(${PB_LANG:-en})" 2>&1 &
   APP=$!
   ( sleep $LIMIT; kill $APP ) >/dev/null 2>&1 &
   TIMER=$!
-  wait $APP || CODE=$?
+  STATUS=0; wait $APP || STATUS=$?
   kill $TIMER 2>/dev/null || true; wait $TIMER 2>/dev/null || true
-  [ $CODE != 143 ] || echo "stopped after $LIMIT s"
+  [ $STATUS = 0 ] || CODE=$STATUS
+  # Whatever came after that was never looked at.
+  if [ $STATUS = 143 ]; then echo "stopped after $LIMIT s"; elif [ $STATUS -gt 128 ]; then echo "the app crashed (signal $((STATUS - 128))) after the last line above"; fi
 done
 # macOS stops updating Metal layers then, so the turner's picture stays old and the comparisons of Book fail.
 if ioreg -n Root -d1 | grep '"CGSSessionScreenIsLocked"=Yes' >/dev/null; then echo "The screen is locked: do not trust the pictures and times of this run."; fi

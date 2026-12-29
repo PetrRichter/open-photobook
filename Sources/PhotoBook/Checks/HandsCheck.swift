@@ -9,12 +9,13 @@ import BookCore
     await run.until("two months are filled", within: 30) { model.fills.isEmpty }
     await run.settle()
     run.expect("the whole year is in view again", stage.isHome)
-    let july = model.year.spreads.filter { $0.month == 7 }
+    guard let july = run.july(atLeast: 5) else { return }
     func middle(_ spread: Spread) -> CGPoint { stage.rect(of: .spread(spread.id))?.middle ?? .zero }
 
     // Clicks through the window.
-    let beside = stage.rect(of: .own("month 1"))!  // the button is at the right end, beside the name
-    run.realClick(CGPoint(x: beside.maxX - 30, y: beside.midY)); await run.wait(0.2)
+    // Where the button really is: a narrow month has only its symbol.
+    await run.until("January has a button") { stage.view.frame(ofPin: "make 1") != nil }
+    run.realClick(stage.view.frame(ofPin: "make 1")?.middle ?? .zero); await run.wait(0.2)
     run.expect("the button on January works", model.isFilling(1))
     model.cancelFill(1)
     run.realClick(middle(july[2])); await run.settle()

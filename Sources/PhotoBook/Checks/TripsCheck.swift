@@ -50,6 +50,7 @@ import BookCore
         shelf.unfolded = [model.folders[0].id, july.id]
         shelf.pick(long); shelf.pick(short)
         await run.until("the photos are counted") { shelf.canMake }
+        print("chapters:", shelf.plan?.chapters.map(\.name) ?? [], "with \(shelf.plan?.photos ?? 0) photos")
         run.expect("two chapters", shelf.plan?.chapters.map(\.name) == [short.name, long.name] && shelf.plan?.photos ?? 0 > 30)
         type("Summer"); await run.wait(0.3)
         run.expect("the name can be typed at once", shelf.name == "Summer")
@@ -61,6 +62,7 @@ import BookCore
         run.expect("the pages have the album's name and days", model.year.pages[0].title == short.name && model.year.pages.contains { $0.title.hasSuffix("July") })
         await views("03-summer")
         stage.fly(to: .month(2)); await run.settle(); run.shot("04-chapter")
+        print("the title: \(stage.whereabouts), the whole book in the window: \(stage.isHome)")
         run.expect("the title says the chapter", stage.whereabouts.title == long.name); stage.fly(to: .all); await run.settle()
 
         // All books, at the left.
@@ -102,6 +104,7 @@ import BookCore
         // By dates.
         shelf.open(); await run.wait(0.4); shelf.kind = .dates; shelf.from = day(7, 1); shelf.to = day(7, 24); await run.wait(0.1)
         await run.until("the days are counted") { shelf.canMake }; await run.wait(0.3)
+        print("chapters:", shelf.plan?.chapters.map(\.name) ?? [])
         run.expect("a chapter for each of 14 days", shelf.plan?.chapters.count == 14 && shelf.plan?.name == "1–24 July 2025"); await run.real("06-dates")
         shelf.make(); await opened("1–24 July 2025")
         run.shot("07-days-empty")

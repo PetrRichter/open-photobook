@@ -27,7 +27,8 @@ import Foundation
     await run.dark(true); run.shot("05-year-dark"); await run.dark(false)
 
     // Flying.
-    let july = model.year.spreads.filter { $0.month == 7 }, spread = july[2]
+    guard let july = run.july(atLeast: 6) else { return }
+    let spread = july[2]
     await run.frames("pointing across the year") {
         for other in model.year.spreads.dropFirst().prefix(24) { stage.view.point(to: stage.rect(of: .spread(other.id))?.middle); await run.wait(0.08) }
         stage.view.point(to: nil); await run.settle()

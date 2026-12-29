@@ -8,7 +8,8 @@ import BookCore
     if model.year.month(7) == nil { for month in [7, 3, 5] { model.fill(month) } }
     await run.until("three months are filled", within: 40) { model.fills.isEmpty }
     await run.settle()
-    let july = model.year.spreads.filter { $0.month == 7 }, flow = stage.placement(for: .flow) as! FlowPlacement
+    guard let july = run.july(atLeast: 4) else { return }
+    let flow = stage.placement(for: .flow) as! FlowPlacement
     func rect(_ id: PhotoID) -> CGRect { stage.rect(of: .photo(id)) ?? .zero }
     func pictures(_ name: String) async { await run.settle(); run.shot(name); await run.dark(true); run.shot(name + "-dark"); await run.dark(false) }
     func pinch(_ amounts: [Double], at p: CGPoint) async {
@@ -68,8 +69,11 @@ import BookCore
     run.shot("8-names")
     let rail = flow.rail
     run.expect("the scrubber is there", rail.shown.isHere && rail.window != nil)
-    rail.point(to: rail.bounds.height * 0.75); await run.wait(0.6); run.shot("9-scrubber")
-    run.expect("it shows a small spread", rail.shown.stop != nil && !rail.shown.pictures.isEmpty)
+    // From three quarters up to the first mark that is a spread: a month without pages has a mark too, but nothing to show.
+    for part in stride(from: 0.75, through: 0.2, by: -0.01) { rail.point(to: rail.bounds.height * part); await run.wait(0.05); if rail.shown.stop?.spread != nil { break } }
+    await run.wait(0.6)
+    await run.expectSoon("it shows a small spread") { rail.shown.stop?.spread != nil && !rail.shown.pictures.isEmpty }
+    run.shot("9-scrubber")
     await run.frames("travelling") {
         rail.hold(at: rail.bounds.height * 0.6)
         for i in 0...40 { rail.pull(to: rail.bounds.height * (0.6 - 0.56 * Double(i) / 40)); await run.wait(0.012) }
@@ -80,20 +84,26 @@ import BookCore
 
     // Editing in rows.
     stage.fly(to: .spread(july[2].id)); await run.settle(); flow.morph(to: 0, stage: stage); await run.settle()
-    let a = july[2].left!.placed[0], b = july[3].left!.placed[0], before = model.year
     func inRow(_ photo: String) -> CGRect { stage.scene.photos.first { $0.photo.id == photo && $0.home.page != nil }.map { rect($0.id) } ?? .zero }
+    // Two photos of different spreads that stand close to each other in the rows, brought to the middle of the window as a hand would by scrolling.
+    let here = july[2].left!, before = model.year, away = july.filter { $0.id != july[2].id }.flatMap { [$0.left, $0.right] }.compactMap { $0 }
+    let pairs: [(a: Placed, b: Placed, there: Page)] = here.placed.flatMap { a in away.flatMap { page in page.placed.map { (a, $0, page) } } }
+    func apart(_ pair: (a: Placed, b: Placed, there: Page)) -> Double { let a = inRow(pair.a.id).middle, b = inRow(pair.b.id).middle; return hypot(a.x - b.x, a.y - b.y) }
+    guard let (a, b, there) = pairs.min(by: { apart($0) < apart($1) }) else { return run.expect("two pages have photos", false) }
+    stage.pan(by: CGSize(width: 0, height: stage.size.height / 2 - (inRow(a.id).midY + inRow(b.id).midY) / 2)); await run.settle()
+    print("the two photos at", inRow(a.id), inRow(b.id))
     run.realClick(inRow(a.id).middle); await run.wait(0.3)
     run.expect("a click selects in rows", stage.focused.photo?.photo == a.id && stage.camera.morph == 0)
     run.shot("10-selected")
     await run.drag(from: inRow(a.id).middle, to: inRow(b.id).middle); await run.wait(0.6); run.shot("11-dragging-in-rows")
-    let others = july[2].left!.placed.dropFirst().map { inRow($0.id) }
+    let others = here.placed.filter { $0.id != a.id }.map { inRow($0.id) }
     run.expect("the other photos stay", others.allSatisfy { $0.width > 40 && abs($0.minY - others[0].minY) < 300 })
-    run.expect("the page that would change is shown", stage.scene.pages.contains { $0.id == july[3].left!.id } && stage.drag?.goal == .swap(b.id) && model.year == before)
+    run.expect("the page that would change is shown", stage.scene.pages.contains { $0.id == there.id } && stage.drag?.goal == .swap(b.id) && model.year == before)
     stage.back(); run.release(at: .zero); await run.settle()
     run.expect("Escape puts it back", model.year == before && stage.drag == nil && stage.kind == .flow)
     let to = inRow(b.id).middle
     await run.drag(from: inRow(a.id).middle, to: to); run.release(at: to); await run.settle()
-    run.expect("they changed places", model.year.page(of: a.id)?.id == july[3].left!.id && model.year.page(of: b.id)?.id == july[2].left!.id)
+    run.expect("they changed places", model.year.page(of: a.id)?.id == there.id && model.year.page(of: b.id)?.id == here.id)
     model.undo(); await run.settle()
     run.realClick(inRow(a.id).middle); await run.wait(0.2); run.press("\u{7f}", code: 51); await run.settle()
     run.expect("Delete makes it loose", model.year.page(of: a.id) == nil)

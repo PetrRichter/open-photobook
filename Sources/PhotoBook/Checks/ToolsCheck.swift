@@ -40,7 +40,10 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
 /// Photos to the edges and over each other look the same in every view, and while the page turns.
 @MainActor private func layouts(_ run: CheckRun, _ tools: Tools) async {
     let model = run.model, stage = run.stage, before = model.year
-    let spread = model.year.spreads.first { $0.month == 7 && (3...4).contains($0.left!.placed.count) && (3...4).contains($0.right!.placed.count) }!
+    guard let july = run.july(atLeast: 1) else { return }
+    // The full layouts are for up to five photos; the right page needs more than two, for the tray.
+    func fits(_ spread: Spread, _ left: ClosedRange<Int>, _ right: ClosedRange<Int>) -> Bool { left.contains(spread.left!.placed.count) && right.contains(spread.right!.placed.count) }
+    guard let spread = july.first(where: { fits($0, 3...4, 3...4) }) ?? july.first(where: { fits($0, 2...5, 3...6) }) else { return run.expect("July has a double page with three or four photos on both sides", false) }
     func all(_ page: Page) -> [LayoutTemplate] { LayoutTemplate.all(for: page.placed.count) }
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
     stage.select(nil, page: spread.left!.id); tools.show(.layouts); await run.settle(); await run.wait(0.6); run.shot("Layouts-1")
@@ -98,7 +101,9 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
 /// Fonts, size, colour and place of the texts, and words under photos: chosen in the side bar, the same in every view.
 @MainActor private func texts(_ run: CheckRun, _ tools: Tools) async {
     let model = run.model, stage = run.stage
-    let spread = model.year.spreads.first { $0.month == 7 && !$0.left!.title.isEmpty && $0.left!.placed.count > 1 && $0.right!.placed.count > 1 }!, left = spread.left!, right = spread.right!, title = Field.title(left.id)
+    // At most five on the left: only those have a full layout, which comes at the end.
+    guard let july = run.july(atLeast: 1), let spread = july.first(where: { !$0.left!.title.isEmpty && (2...5).contains($0.left!.placed.count) && $0.right!.placed.count > 1 }) else { return run.expect("a trip begins on a left page of July", false) }
+    let left = spread.left!, right = spread.right!, title = Field.title(left.id)
     func type(_ text: String) async { for letter in text { (run.window?.firstResponder as? NSTextView)?.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0)); await run.wait(0.02) } }
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
     let before = model.year
@@ -320,7 +325,11 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     await run.press(control: "Take off the Page"); await run.settle()
     run.expect("\(name): the photo is loose", model.year.page(of: photo.id) == nil)
     if let loose = stage.scene.photos.first(where: { $0.photo.id == photo.id }) {
-        if kind == .flow { stage.fly(to: .spread(july[0].id)); await run.settle() }  // there they lie under the trip's first pages
+        if kind == .flow {  // there it lies under the pages with the photo taken closest to it, which need not be those it came from
+            let y = stage.rect(of: .photo(loose.id))?.minY ?? 0
+            func away(_ spread: Spread) -> Double { stage.rect(of: .spread(spread.id)).map { abs(y - $0.maxY) } ?? .infinity }
+            stage.fly(to: .spread(july.min { away($0) < away($1) }!.id)); await run.settle()
+        }
         stage.select(loose.id, page: nil); await run.wait(0.4); run.shot("\(name)-11-loose")
         await run.press(control: "Put on Page"); await run.settle()
         run.expect("\(name): and back on a page", model.year.page(of: photo.id) != nil)

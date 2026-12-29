@@ -60,11 +60,11 @@ jobs:
           defaults write com.apple.universalaccess reduceMotion -bool false || true
           for CHECK in ${{ matrix.checks }}; do
             echo "::group::$CHECK"
-            # This Mac is a virtual one: it fills a year far more slowly than a real one, so every window gets five minutes.
-            PB_LIMIT=300 PB_DEMO="$RUNNER_TEMP/demo" BUILT=1 ./check.sh $CHECK 2>&1 | tee "$RUNNER_TEMP/$CHECK.log" || true
+            # This Mac is a virtual one: every window gets ten minutes, and how long something takes is told but not judged.
+            PB_LIMIT=600 PB_SLOW=1 PB_DEMO="$RUNNER_TEMP/demo" BUILT=1 ./check.sh $CHECK 2>&1 | tee "$RUNNER_TEMP/$CHECK.log" || true
             echo "::endgroup::"
-            # What a check found wrong, without the frame times, which mean nothing here.
-            { echo "### $CHECK"; grep -E ": false$|stopped after|Fatal|rashed" "$RUNNER_TEMP/$CHECK.log" | grep -v "stays under" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
+            # What a check found wrong. Checks of main from before PB_SLOW still judge frame times, which mean nothing here.
+            { echo "### $CHECK: $(grep -c ": true$" "$RUNNER_TEMP/$CHECK.log" || true) lines are true"; grep -E ": false$|stopped after|Fatal|crashed|was covered" "$RUNNER_TEMP/$CHECK.log" | grep -v "stays under" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
           done
       - name: Keep the pictures
         if: always()
