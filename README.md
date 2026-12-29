@@ -10,6 +10,7 @@
 - **From Apple Photos or a folder.** A folder's sub-folders are its albums. All books take their photos from one of the two at a time; change it under File, Photos From.
 - **Any photo, any layout.** Click a photo and take another one from all your albums, try dozens of layouts with your own photos in them, choose font, size and
   colour of every text, and write under your photos.
+- **One photo across both pages.** A panorama fills the whole double page, with faces kept away from the fold where the photo has the room.
 - **Page numbers** if you want them: one switch for the whole book, and they match the pages of the printed one.
 - **Notes anywhere:** plain words, a paper note or a speech bubble, on the page or right on a photo.
 - **Words when you ask for them.** "Suggest" offers titles and captions from the place, the date and what is in your photos, "Add Place" writes the town.
@@ -22,7 +23,7 @@
 - **For VoiceOver and the keyboard too.** VoiceOver reads the whole book, from the chapters down to every photo and its caption, in all four views. Moving and
   swapping photos, pages and double pages is also in the Page menu and among VoiceOver's actions.
 - **English, German and Czech,** whichever your Mac speaks.
-- **Checked before printing:** photos too small for their place, faces that are cut off, text that does not fit, empty pages, wrong page counts.
+- **Checked before printing:** photos too small for their place, faces that are cut off, faces in the fold, text that does not fit, empty pages, wrong page counts.
 - **Starts from what can be printed:** choose a printer and one of its sizes for a new book, or only a shape, and the printer later.
 - **PDF files for printers** such as Saal Digital, CEWE and WhiteWall. You upload and order there yourself.
 - **A proof to share:** one small PDF of the whole book, for the family to look through before you order.

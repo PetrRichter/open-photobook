@@ -128,7 +128,7 @@ final class FlowPlacement: Placement {
                         guard let leaf else { continue }
                         var unused = PhotoNames()
                         let rect = CGRect(x: left + (side2 == .right ? side : 0), y: page, width: side, height: high)
-                        let spots = leaf.spots(at: rect, side: side2, month: month, spread: spread.id, number: numbers?[spread, isLeft: side2 == .left], names: &unused)
+                        let spots = spread.shown(leaf).spots(at: rect, side: side2, month: month, spread: spread.id, number: numbers?[spread, isLeft: side2 == .left], names: &unused)
                         var middle = CGPoint.zero
                         for photo in spots.photos {
                             let index = leaf.placed.firstIndex { $0.id == photo.photo.id }!, before = rows[photo.photo.id] ?? rect
@@ -179,7 +179,7 @@ final class FlowPlacement: Placement {
                     guard let page, let leaf = sheet.pages.firstIndex(where: { $0.spot.id == page.id }) else { continue }
                     var unused = PhotoNames()
                     sheet.pages[leaf].wall = CGRect(x: side == .left ? rect.minX : rect.midX, y: rect.minY, width: rect.width / 2, height: rect.height)
-                    for spot in page.spots(at: sheet.pages[leaf].wall, side: side, month: month, spread: spread.id, number: nil, names: &unused).photos { small[PhotoID(photo: spot.photo.id)] = spot }
+                    for spot in spread.shown(page).spots(at: sheet.pages[leaf].wall, side: side, month: month, spread: spread.id, number: nil, names: &unused).photos { small[PhotoID(photo: spot.photo.id)] = spot }
                 }
             }
             for i in mine where !sheet.photos[i].spot.home.isLoose { sheet.photos[i].small = small[PhotoID(photo: sheet.photos[i].spot.photo.id)] }

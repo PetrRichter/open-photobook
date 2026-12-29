@@ -3,7 +3,7 @@ import BookCore
 import SwiftUI
 
 /// Something that can be tried on with the pointer and kept with a click.
-enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Border), look(Look), text(Field, TextChange), words(Field, String), noteKind(Field, Note.Kind), titlePlace(Page.TitlePlace), design(Cover.Design), photo(Photo) }
+enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), border(Page.Border), look(Look), text(Field, TextChange), words(Field, String), noteKind(Field, Note.Kind), titlePlace(Page.TitlePlace), design(Cover.Design), photo(Photo) }
 
 /// What the tools work on and what they hold. Nothing here is in the book until it is kept: what is tried on, the crop under the
 /// hand and the opened cover are laid over the scene (`laid`).
@@ -186,7 +186,14 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
         }
         var cover = year.cover
         switch choice {
-        case .layout(let template): return Outcome(pages: page.map { [settled($0.arranged(template), asking: !quickly)] } ?? [])
+        case .layout(let template):
+            // A photo across both pages is alone on its page then.
+            return Outcome(pages: page.map { var page = $0; if isAcross { page.endAcross() }; return [settled(page.arranged(template), asking: !quickly)] } ?? [])
+        case .across(let isOn):
+            guard let id = page?.id, let open = year.openPages(with: id) else { return Outcome() }
+            var new = year
+            if !isOn { new.endAcross(id) } else if let one = photoToLay { new.layAcross(one.photo.id, of: one.page) }
+            return new == year ? Outcome() : Outcome(pages: [open.left.id, open.right.id].compactMap { new.page($0) })
         case .count(let count):
             guard var page else { return Outcome() }
             if let held, held.page == page.id { page.lay(held.note) }
@@ -220,7 +227,8 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
     }
     func isChosen(_ choice: Choice) -> Bool {
         switch choice {
-        case .layout(let template): page?.template == template?.id
+        case .layout(let template): page?.template == template?.id && !isAcross
+        case .across(let isOn): isAcross == isOn
         case .count(let count): page?.placed.count == count
         case .border(let border): page?.border == border
         case .text(let field, let change): isChosen(change, for: field)
@@ -251,6 +259,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
             stopTrying()
             return stage.shop.offer { if self.stage.focused.page == page { self.keep(choice) } }
         }
+        if case .across(let isOn) = choice { tried = nil; trial = nil; return setAcross(isOn) }
         let new = outcome(choice)
         if case .noteKind(_, let kind) = choice { newKind = kind }
         tried = nil; trial = nil
@@ -347,7 +356,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
             case .loose: break
             }
         }
-        if !pages.isEmpty { scene.lay(pages) }
+        if !pages.isEmpty { scene.lay(pages, in: stage.year) }
         if isCoverOpen || cover != known { layCover(cover, over: &scene) }
         if let cropping, let at = scene.photos.firstIndex(where: { $0.id == cropping.photo }) {
             // The hidden part shows faintly around the frame.
@@ -465,7 +474,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
     func seat(of spot: PhotoSpot) -> Placed? {
         if let cropping, cropping.photo == spot.id { return cropping.placed }
         switch spot.home {
-        case .page(let id): return model.year.page(id)?.placed.first { $0.id == spot.photo.id }
+        case .page(let id): return model.year.shownPage(id)?.placed.first { $0.id == spot.photo.id }
         case .cover(let side): return model.year.cover.placed(side, on: sheet)
         case .loose: return nil
         }
@@ -562,8 +571,13 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
         case nil: []
         case Self.backID: [.back]
         case Self.spineID: [.spine]
-        case let id?: id == coverID ? [.coverTitle, .subtitle] : [.title(id), .text(id)] + (model.year.page(id)?.placed.map { .caption(id, $0.id) } ?? []) + notes(of: id)
+        case let id?: id == coverID ? [.coverTitle, .subtitle] : words(on: id)
         }
+    }
+    /// Under a photo across both pages title and text wait.
+    private func words(on id: UUID) -> [Field] {
+        let words: [Field] = model.year.isAcross(id) ? [] : [.title(id), .text(id)], captions: [Field] = model.year.page(id)?.placed.map { .caption(id, $0.id) } ?? []
+        return words + captions + notes(of: id)
     }
     func string(_ field: Field) -> String {
         let year = model.year
@@ -663,7 +677,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
         switch field {
         case .title: false
         case .text(let id): model.year.page(id)?.textIsCut ?? false
-        case .caption(let id, let photo): model.year.page(id).map { page in page.placed.firstIndex { $0.id == photo }.map { page.captionIsCut($0) } ?? false } ?? false
+        case .caption(let id, let photo): model.year.shownPage(id).map { page in page.placed.firstIndex { $0.id == photo }.map { page.captionIsCut($0) } ?? false } ?? false
         case .note: drawn(field)?.note.isCut ?? false
         case .coverTitle, .subtitle: model.year.cover.tooLong(on: sheet).contains(.front)
         case .spine: model.year.cover.tooLong(on: sheet).contains(.spine)
@@ -770,8 +784,9 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
 
 extension StageScene {
     /// Lays other versions of these pages over the ones that are shown. Pages stay where they are, photos keep their names.
-    mutating func lay(_ changed: [UUID: Page]) {
-        var placed: [UUID: [String: PhotoSpot]] = [:]
+    mutating func lay(_ changed: [UUID: Page], in year: YearBook) {
+        let changed = year.shown(with: changed)
+        var placed: [UUID: [String: PhotoSpot]] = [:], across: [UUID: [String: PhotoSpot]] = [:], beside: [UUID: UUID] = [:]
         for i in pages.indices {
             let old = pages[i]
             guard let page = changed[old.id], let month = old.month else { continue }
@@ -780,9 +795,13 @@ extension StageScene {
             pages[i] = new.page
             pages[i].place = old.place
             placed[old.id] = Dictionary(new.photos.map { ($0.photo.id, $0) }) { a, _ in a }
+            if page.isAcross { beside[old.id] = old.spread; if old.side == .left { across[old.spread] = placed[old.id] } }
         }
         for i in photos.indices {
-            guard case .page(let page) = photos[i].home, let new = placed[page]?[photos[i].photo.id] else { continue }
+            guard case .page(let page) = photos[i].home else { continue }
+            // It may come from the right page, and the others of both pages go to the tray.
+            let spread = beside[page]
+            guard let new = (spread.flatMap { across[$0] } ?? placed[page])?[photos[i].photo.id] else { if spread != nil { photos[i].place.opacity = 0 }; continue }
             photos[i].place.rect = new.place.rect
             photos[i].crop = new.crop
         }

@@ -8,6 +8,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
   `Stage/Scene.swift` is the contract. Views never touch layers; the book changes only through `BookModel.edit` and `drop`.
 - `Placement.scene` runs for every frame the camera moves: pure, and cached for whatever does not depend on the camera.
   Name photos with `PhotoNames`, pages first, then loose, or they jump instead of flying when the view changes.
+- Ask `spread.shown(page)` for the page before `spots`. A photo across both pages is one `PhotoSpot`, the left page's, as wide as both; `isHalf: true` gives each page its part, for pictures of
+  one page (the turner's textures, the side bar). What lays other versions of pages over a scene goes through `year.shown(with:)`, or the page beside is forgotten.
 - In Live a photo on a page is there twice: the page has its real name, the grid `PhotoID.inGrid`. Look photos up by id, not by
   `photo.id`, and move only the real one. What stays in the window while the grid scrolls has `Place.isInWindow`.
 - A placement with a state of its own calls `stage.changed()` (things spring there) or `stage.again()` (straight, next frame too).

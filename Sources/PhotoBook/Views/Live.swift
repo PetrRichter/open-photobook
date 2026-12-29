@@ -60,7 +60,7 @@ final class LivePlacement: Placement {
             for spread in byMonth[month] ?? [] {
                 for (page, side) in [(spread.left, PageSpot.Side.left), (spread.right, .right)] {
                     guard let page else { continue }
-                    let spots = page.spots(at: unit, side: side, month: month, spread: spread.id, number: numbers?[spread, isLeft: side == .left], names: &names)
+                    let spots = spread.shown(page).spots(at: unit, side: side, month: month, spread: spread.id, number: numbers?[spread, isLeft: side == .left], names: &names)
                     for placed in page.placed { new.pages[placed.id] = Where(page: page.id, spread: spread.id, number: side == .left ? spread.leftNumber : spread.rightNumber, id: PhotoID(photo: placed.id)) }
                     for spot in spots.photos { new.pages[spot.photo.id]!.id = spot.id }
                     new.leaves.append((spots.page, spots.photos))

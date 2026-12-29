@@ -352,10 +352,12 @@ final class ActionItem: NSMenuItem {
 }
 
 extension Tools {
-    /// The page the crop is on, on screen: what is trimmed off there cannot be taken hold of.
+    /// The page the crop is on, or both, on screen: what is trimmed off there cannot be taken hold of.
     var visiblePage: CGRect? {
         guard let cropping else { return nil }
         let id: UUID? = switch cropping.home { case .page(let id): id; case .cover(.back): Self.backID; default: stage.scene.pages.first { $0.month == nil }?.id }
-        return stage.page(id).map { onScreen($0.place.rect) }
+        guard let page = stage.page(id) else { return nil }
+        let beside = id.flatMap { model.year.isAcross($0) ? model.year.openPages(with: $0)?.right.id : nil }.flatMap { stage.page($0) }
+        return onScreen(beside.map { page.place.rect.union($0.place.rect) } ?? page.place.rect)
     }
 }

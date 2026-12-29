@@ -128,9 +128,18 @@ extension Page {
     public func captionArea(_ i: Int) -> Slot? {
         guard placed[i].slot != .none, let h = placed[i].captionHeight else { return nil }
         let s = placed[i].slot, x = max(s.x, 5)
+        // Across both pages there is no paper under it: the words lie on it, as a title can.
+        if s.isAcross { return Slot(x: PageSize.margin, y: tall - 9 - h, width: innerWidth, height: h) }
         return Slot(x: x, y: s.y + s.height + 1.5, width: min(s.x + s.width, PageSize.trim - 5) - x, height: h)
     }
     private func captionHeight(_ i: Int, width: Double) -> Double { PageText.height(placed[i].caption ?? "", font: appearance.text(captionStyle), size: captionPoints, width: max(width, 1)) }
+    /// White can be read on a photo where the ink of the paper cannot.
+    var captionLettering: Lettering {
+        let set = appearance.text(captionStyle)
+        return isAcross && set.ink == nil ? Lettering(set.font, align: set.align, ink: TextStyle.Colour.white.ink) : set
+    }
+    /// The caption of a photo that lies across both pages takes no room from it.
+    mutating func setCaptionOnPhoto() { placed[0].captionHeight = placed[0].caption?.isEmpty == false ? min(captionHeight(0, width: innerWidth), tall * 0.4) : nil }
     /// The end of it is not printed.
     public func captionIsCut(_ i: Int) -> Bool { captionArea(i).map { captionHeight(i, width: $0.width) > $0.height + 0.001 } ?? false }
 

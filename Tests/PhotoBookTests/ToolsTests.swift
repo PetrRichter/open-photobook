@@ -156,6 +156,54 @@ private final class NoLibrary: PhotoLibrary {
         #expect(tools.cropping == nil && desk.model.year == before, "Command-Z in a crop only ends it")
     }
 
+    @Test func aPhotoIsLaidAcrossBothPagesTriedAndUndone() async {
+        let desk = await Desk(), tools = desk.tools, before = desk.model.year, left = desk.left, right = desk.right
+        #expect(!tools.canLayAcross, "a page of four photos does not say which")
+        desk.stage.select(desk.spot("p5").id, page: right)
+        #expect(tools.canLayAcross && !tools.isAcross)
+        func both() -> CGRect { desk.stage.page(left)!.place.rect.union(desk.stage.page(right)!.place.rect) }
+        func lies() -> Bool { let r = desk.spot("p5").place.rect, b = both(); return abs(r.minX - b.minX) < 0.01 && abs(r.width - b.width) < 0.01 && abs(r.height - b.height) < 0.01 }
+        tools.hover(.across(true), true); desk.settle()
+        #expect(desk.model.year == before && lies() && desk.spot("p1").place.opacity == 0 && desk.spot("p6").place.opacity == 0, "it shows itself, without the others")
+        tools.hover(.across(true), false); desk.settle()
+        #expect(!lies() && desk.spot("p1").place.opacity == 1)
+
+        tools.keep(.across(true)); desk.settle()
+        #expect(tools.isAcross && lies() && desk.model.year.page(left)?.placed.map(\.id) == ["p5"] && desk.model.loose[7]?.count == 6)
+        #expect(desk.stage.focused.photo?.photo == "p5" && desk.stage.focused.page == left)
+        #expect(desk.stage.page(left)!.words.isEmpty && tools.fields(of: left) == [.caption(left, "p5")] && tools.fields(of: right).isEmpty, "the title waits")
+        #expect(tools.isChosen(.across(true)) && !tools.isChosen(.layout(nil)))
+        // Words on the photo.
+        tools.type(.caption(left, "p5")); tools.typed("The whole lake"); desk.settle()
+        #expect(tools.line(.caption(left, "p5"))?.line.string == "The whole lake" && lies())
+        tools.typed(""); tools.endTyping()
+        // Another layout ends it, as the switch does.
+        tools.hover(.layout(LayoutTemplate.all(for: 1)[2]), true); desk.settle()
+        #expect(!lies() && desk.stage.page(left)!.words.count == 1)
+        tools.hover(.layout(LayoutTemplate.all(for: 1)[2]), false); desk.settle()
+        #expect(lies())
+        tools.keep(.across(false)); desk.settle()
+        #expect(!tools.isAcross && !lies() && desk.model.year.page(left)?.placed.map(\.id) == ["p5"])
+        desk.model.undo()
+        #expect(tools.isAcross)
+        while desk.model.year.isAcross(left), desk.model.canUndo { desk.model.undo() }
+        #expect(desk.model.year == before, "one step brought everything back")
+    }
+
+    @Test func theVisiblePartIsChosenOverBothPages() async {
+        let desk = await Desk(), tools = desk.tools
+        desk.stage.select(desk.spot("p2").id, page: desk.left)
+        tools.setAcross(true); desk.settle()
+        let made = desk.model.year, page = desk.stage.page(desk.left)!.place.rect
+        tools.zoomCrop(to: 1.5); tools.moveCrop(by: CGSize(width: 40, height: 0)); desk.settle()
+        let frame = tools.frame(of: tools.cropping!)!.rect, seen = tools.visiblePage!, wide = desk.stage.camera.zoom * page.width * 2
+        #expect(abs(seen.width - wide) < 0.01 && abs(frame.width / frame.height - 546.0 / 276) < 0.001, "the frame is as wide as both pages")
+        tools.endCrop(keep: true); desk.settle()
+        #expect(desk.model.year.page(desk.left)?.placed[0].focus?.zoom == 1.5 && tools.isAcross)
+        desk.model.undo()
+        #expect(desk.model.year == made)
+    }
+
     @Test func aPhotoFromTheSideBarTakesThePlaceOfTheSelectedOne() async {
         let desk = await Desk(), tools = desk.tools, before = desk.model.year
         func on(_ page: UUID) -> Set<String> { Set(desk.model.year.page(page)!.placed.map(\.id)) }

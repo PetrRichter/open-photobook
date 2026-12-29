@@ -92,6 +92,28 @@ import BookCore
     desk.toggle(); await run.wait(0.4); run.shot("11-ready"); await run.dark(true); run.shot("11-ready-dark"); await run.dark(false)
     desk.close()
 
+    // A face in the fold of a photo across both pages. The painted pictures have none, so the book is told of one.
+    let beforeAcross = model.year, home = beforeAcross.month(7)!.pages.first { $0.placed.contains { $0.photo.aspect > 1.9 } }?.id ?? softPage.id
+    model.edit { new in
+        guard var page = new.page(home), let wide = page.placed.max(by: { $0.photo.aspect < $1.photo.aspect })?.photo else { return [] }
+        page.placed = Page(photos: [wide]).placed; page.see(PhotoSubject(x: 0.47, y: 0.4, width: 0.06, height: 0.2, hasFaces: true), in: wide.id)
+        page.fitAtOnce(); new.put(page)
+        new.layAcross(wide.id, of: home)
+        let left = new.openPages(with: home)!.left.id
+        new.edit(monthOf: left) { $0.setFocus(wide.id, .middle) }
+        return Set(new.pages.filter(\.needsLayout).map(\.id))
+    }
+    func fold() -> PrintProblem? { desk.problems.first { if case .onFold = $0.kind { true } else { false } } }
+    await run.until("the face in the fold is found") { fold() != nil }
+    if let problem = fold() {
+        await go(problem.kind, .canvas, "11b-face-in-the-fold"); await run.dark(true); run.shot("11b-face-in-the-fold-dark"); await run.dark(false)
+        run.realClick(onNote(solve)); await run.settle()
+        run.expect("it is on one page now", fold() == nil && model.year.isAcross(home)); run.shot("11c-off-the-fold")
+        run.press("\u{1b}", code: 53); await run.wait(0.2)
+    }
+    while model.year != beforeAcross, model.canUndo { model.undo() }
+    await run.settle()
+
     // A small window, the keyboard, less motion.
     model.undo(); stage.show(.canvas); stage.isCalm = true; stage.fly(to: .all); await run.settle()
     run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.settle()

@@ -66,7 +66,11 @@ extension Tools {
             add(String(localized: "Replace…"), "arrow.triangle.2.circlepath") { if self.open != .photos { self.show(.photos) } }
             add(String(localized: "Choose Visible Part"), "crop") { self.startCrop() }
             if let field = caption { add(string(field).isEmpty ? String(localized: "Add Caption") : String(localized: "Edit Caption"), "text.below.photo") { self.type(field) } }
-            if !isOnCover { add(String(localized: "Words on Photo"), "character.textbox") { self.addWordsOnPhoto() } }
+            if !isOnCover {
+                add(String(localized: "Words on Photo"), "character.textbox") { self.addWordsOnPhoto() }
+                let isAcross = isAcross
+                add(isAcross ? String(localized: "Put Back on One Page") : String(localized: "Lay across Both Pages"), "rectangle.split.2x1", isOn: canLayAcross) { self.setAcross(!isAcross) }
+            }
             add(String(localized: "Look Closer"), "plus.magnifyingglass") { self.look(at: photo.id) }
             line()
             add(isOnCover ? String(localized: "Take off the Cover") : String(localized: "Take off the Page"), "minus.circle") { self.removePhoto() }

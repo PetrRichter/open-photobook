@@ -38,6 +38,22 @@ extension Slot {
         return Focus(x: part(subject.x + subject.width / 2, whole.width, width, clear.x - x + clear.width / 2),
                      y: part(subject.y + subject.height / 2, whole.height, height, clear.y - y + clear.height / 2), zoom: zoom)
     }
+    /// The same for a photo that lies across both pages: the subject comes to the middle of one of them, the one with the shorter way. nil when
+    /// the photo has no room to move it off the fold. `paper` is what is left when it is cut.
+    func focus(besideFoldFor subject: PhotoSubject, aspect: Double, zoom: Double = 1, on paper: Slot? = nil) -> Focus? {
+        guard isAcross else { return nil }
+        let clear = paper.map(inside) ?? self
+        return [clear.x, fold].map { focus(on: subject, aspect: aspect, zoom: zoom, clear: Slot(x: $0, y: clear.y, width: clear.width / 2, height: clear.height)) }.filter { new in
+            let box = box(of: subject, aspect: aspect, focus: new)
+            return !box.isOver(fold) && box.x > clear.x - 0.5 && box.x + box.width < clear.x + clear.width + 0.5
+        }.min { abs($0.x - 0.5) < abs($1.x - 0.5) }
+    }
+    /// Where the subject of a photo in this place lies.
+    fileprivate func box(of subject: PhotoSubject, aspect: Double, focus: Focus?) -> Slot {
+        let whole = covered(byAspect: aspect, focus: focus)
+        return Slot(x: whole.x + subject.x * whole.width, y: whole.y + subject.y * whole.height, width: subject.width * whole.width, height: subject.height * whole.height)
+    }
+    fileprivate func isOver(_ fold: Double) -> Bool { x < fold - 0.5 && x + width > fold + 0.5 }
     fileprivate func inside(_ s: Slot) -> Slot {
         let left = max(x, s.x), top = max(y, s.y)
         return Slot(x: left, y: top, width: min(x + width, s.x + s.width) - left, height: min(y + height, s.y + s.height) - top)
@@ -46,7 +62,7 @@ extension Slot {
 
 extension Placed {
     /// The part that shows: chosen by hand, or else the one around the photo's subject. nil shows the middle. Draw this one, never `focus`.
-    public var shown: Focus? { focus ?? subject.map { slot.focus(on: $0, aspect: photo.aspect) } }
+    public var shown: Focus? { focus ?? subject.map { slot.focus(besideFoldFor: $0, aspect: photo.aspect) ?? slot.focus(on: $0, aspect: photo.aspect) } }
 
     /// A face goes over the edge of its place, or of the paper once that is cut.
     func cutsFace(on paper: Slot) -> Bool {
@@ -62,6 +78,24 @@ extension Placed {
         for zoom in Array(stride(from: focus?.zoom ?? 1, to: 1, by: -0.1)) + [1] {
             new.focus = slot.focus(on: subject, aspect: photo.aspect, zoom: zoom, clear: slot.inside(paper))
             if !new.cutsFace(on: paper) { return new.focus }
+        }
+        return nil
+    }
+
+    /// A photo across both pages has a face in the fold, or else the one thing that draws the eye. What is wider than a page has to be there.
+    var liesOnFold: Bool {
+        guard slot.isAcross, let subject else { return false }
+        let box = slot.box(of: subject, aspect: photo.aspect, focus: shown)
+        return box.isOver(slot.fold) && (subject.hasFaces || box.width < slot.width / 2)
+    }
+    /// The visible part that has it on one page: zoomed in as far as now, or less, or else a little more as long as `least` dpi are left. nil when there is none.
+    func besideFold(on paper: Slot, least: Double) -> Focus? {
+        guard let subject else { return nil }
+        let now = focus?.zoom ?? 1, more = stride(from: now + 0.1, through: now + 0.5, by: 0.1).filter { $0 <= 4 && dpi * now / $0 >= least }
+        for zoom in Array(stride(from: now, to: 1, by: -0.1)) + [1] + more {
+            var new = self
+            new.focus = slot.focus(besideFoldFor: subject, aspect: photo.aspect, zoom: zoom, on: paper)
+            if new.focus != nil, !new.cutsFace(on: paper) { return new.focus }
         }
         return nil
     }
@@ -103,7 +137,7 @@ extension YearBook {
             for page in changed {
                 for placed in page.placed where placed.subject == nil {
                     if let was = before[placed.id], was.placed.subject == nil, was.placed.focus == placed.focus, was.page.template == page.template,
-                       was.page.border == page.border, was.page.height == page.height, was.placed.slot.isShaped(like: placed.slot) { continue }
+                       was.page.border == page.border, was.page.height == page.height, was.page.across == page.across, was.placed.slot.isShaped(like: placed.slot) { continue }
                     found.insert(.page(placed.photo))
                 }
             }

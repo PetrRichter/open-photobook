@@ -593,3 +593,19 @@
 "Put Photo on Cover" = "Foto auf den Einband legen";
 "Move Double Page Back" = "Doppelseite nach vorne verschieben";
 "Move Double Page Forward" = "Doppelseite nach hinten verschieben";
+
+/* One photo across a double page */
+"Across Both Pages" = "Über beide Seiten";
+"Across both pages" = "Über beide Seiten gelegt";
+"Lay across Both Pages" = "Über beide Seiten legen";
+"Put Back on One Page" = "Wieder auf eine Seite legen";
+"Now across both pages" = "Liegt jetzt über beiden Seiten";
+"On one page again" = "Wieder auf einer Seite";
+"A photo lies across both pages" = "Ein Foto liegt über beiden Seiten";
+"A photo lies across both pages." = "Ein Foto liegt über beiden Seiten.";
+"A photo lies across both pages. The title and the text wait until it is on one page again." = "Ein Foto liegt über beiden Seiten. Titel und Text warten, bis es wieder auf einer Seite ist.";
+"The photo fills the left and the right page. The others go to the tray." = "Das Foto füllt die linke und die rechte Seite. Die anderen kommen in die Ablage.";
+"Select the photo for it first." = "Wähle zuerst das Foto dafür aus.";
+"A face lies in the fold" = "Ein Gesicht liegt im Falz";
+"The main thing lies in the fold" = "Das Wichtigste liegt im Falz";
+"Move off the Fold" = "Vom Falz wegrücken";

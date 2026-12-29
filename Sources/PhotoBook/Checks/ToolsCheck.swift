@@ -20,6 +20,7 @@ import BookCore
         if part == "Cover" { await cover(run, tools, kind) }
     }
     if part == "Layouts" { await layouts(run, tools) }
+    if part == "Across" { await across(run, tools) }
     if part == "Texts" { await texts(run, tools) }
     if part == "Numbers" { await numbers(run, tools) }
     if part == "Cover" { await tray(run, tools) }
@@ -57,6 +58,41 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     for kind in [ViewKind.flow, .live, .book] { stage.show(kind); await run.settle(); await run.wait(0.3); run.shot("Layouts-4-\(kind.name)") }
     stage.select(nil, page: nil); run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.3); run.shot("Layouts-5-turning"); await run.settle()
     await undo(run, "the layouts", to: before, steps: 2)
+}
+
+/// One photo over both pages: made in the side bar, moved in its frame, the same in every view and while the page turns, and one undo brings the others back.
+@MainActor private func across(_ run: CheckRun, _ tools: Tools) async {
+    let model = run.model, stage = run.stage, before = model.year, turner = (stage.placement(for: .book) as! BookPlacement).turner
+    // The widest photo that shares its double page with others.
+    let july = before.spreads.filter { $0.month == 7 && !$0.left!.placed.isEmpty && !$0.right!.placed.isEmpty }
+    let (spread, photo) = july.flatMap { spread in (spread.left!.placed + spread.right!.placed).map { (spread, $0.photo) } }.max { $0.1.aspect < $1.1.aspect }!
+    let left = spread.left!.id, right = spread.right!.id, others = spread.left!.placed.count + spread.right!.placed.count - 1, loose = model.loose[7]?.count ?? 0
+    func spot() -> PhotoSpot? { stage.scene.photos.first { $0.photo.id == photo.id && $0.home == .page(left) } }
+    stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
+    stage.select(stage.scene.photos.first { $0.photo.id == photo.id && $0.home.page == before.page(of: photo.id)?.id }!.id, page: before.page(of: photo.id)!.id); tools.show(.layouts); await run.settle(); await run.wait(0.4); run.shot("Across-1-before")
+    tools.hover(.across(true), true); await run.settle(); run.shot("Across-2-tried")
+    run.expect("it is only tried on", model.year == before); tools.hover(.across(true), false); await run.settle()
+    await run.press(control: "Across Both Pages"); await run.settle(); await run.wait(0.4)
+    run.expect("the photo lies across, the others are in the tray", model.year.isAcross(left) && model.year.page(right)?.placed.isEmpty == true && model.loose[7]?.count == loose + others)
+    let page = stage.page(left)!.place.rect
+    run.expect("from edge to edge over both pages", spot().map { abs($0.place.rect.width - 2 * page.width) < 0.01 && abs($0.place.rect.minX - page.minX) < 0.01 } ?? false)
+    run.shot("Across-3-canvas"); await run.dark(true); run.shot("Across-3-canvas-dark"); await run.dark(false)
+    tools.startCrop(); tools.zoomCrop(to: 1.3); tools.moveCrop(by: CGSize(width: -120, height: 20)); await run.settle(); await run.wait(0.3); run.shot("Across-4-crop")
+    tools.endCrop(keep: true); await run.settle()
+    run.expect("the visible part is in the book", model.year.page(left)?.placed.first?.focus?.zoom == 1.3 && model.year.isAcross(left))
+    tools.type(.caption(left, photo.id)); await run.settle()
+    for letter in "From one end of the lake to the other" { (run.window?.firstResponder as? NSTextView)?.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0)); await run.wait(0.02) }
+    run.shot("Across-5-caption"); tools.endTyping(); tools.show(.text); tools.choose(.title); await run.settle(); await run.wait(0.4); run.shot("Across-6-title-waits")
+    tools.show(nil); stage.select(nil, page: nil); await run.settle()
+    for kind in [ViewKind.flow, .live, .book] { stage.show(kind); await run.settle(); await run.wait(0.3); run.shot("Across-7-\(kind.name)") }
+    stage.view.point(to: CGPoint(x: 330, y: 884)); await run.settle()
+    await run.same("a photo across both pages", turner, CGRect(origin: .zero, size: stage.size))
+    await run.dark(true); run.shot("Across-7-Book-dark"); await run.dark(false)
+    run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.35); run.shot("Across-8-turning"); await run.settle()
+    run.press(String(UnicodeScalar(NSLeftArrowFunctionKey)!)); await run.wait(0.35); run.shot("Across-9-turning-back"); await run.settle()
+    stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
+    while let one = model.year.page(left)?.placed.first, one.caption != nil || one.focus != nil, model.canUndo { model.undo() }
+    await undo(run, "the photo across both pages", to: before); run.shot("Across-10-undone")
 }
 
 /// Fonts, size, colour and place of the texts, and words under photos: chosen in the side bar, the same in every view.

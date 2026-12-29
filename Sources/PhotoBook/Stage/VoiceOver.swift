@@ -131,7 +131,9 @@ import BookCore
     private func name(page id: UUID) -> String {
         guard let facts, let page = facts.page(id), let number = facts.numbers[id] else { return "" }
         let isEmpty = page.placed.isEmpty && page.title.isEmpty && page.text.isEmpty && page.notes == nil
-        return listed([facts.spread(of: id)?.left?.id == id ? String(localized: "Page \(number), left") : String(localized: "Page \(number), right"),
+        let spread = facts.spread(of: id), side = spread?.left?.id == id ? String(localized: "Page \(number), left") : String(localized: "Page \(number), right")
+        if spread?.isAcross == true { return listed([side, String(localized: "A photo lies across both pages")]) }
+        return listed([side,
                        isEmpty ? String(localized: "This page is empty") : String(localized: "\(page.placed.count) photos"), page.title.isEmpty ? nil : name(.title(id))])
     }
     private func name(_ field: Field) -> String {
@@ -168,14 +170,16 @@ import BookCore
             switch (problem.kind, home) {
             case (.softPhoto(let id, let page), .page(let here)) where id == photo.id && page == here: String(localized: "Too small for its place")
             case (.cutFace(let id, let page), .page(let here)) where id == photo.id && page == here: problem.title
+            case (.onFold(let id, let page, _), .page(let here)) where id == photo.id && page == here: problem.title
             case (.softCover(let side), .cover(let here)) where side == here: String(localized: "Too small for its place")
             case (.cutCoverFace(let side), .cover(let here)) where side == here: problem.title
             default: nil
             }
         }
+        let isAcross = home.page.flatMap { facts.spread(of: $0) }?.isAcross == true
         // That is the date of a photo without one.
         let date = photo.date == .distantPast ? nil : photo.date.formatted(date: .long, time: .shortened)
-        return listed([String(localized: "Photo"), date, shape, facts.state.favourites.contains(photo.id) ? String(localized: "Favourite") : nil, caption, home.isLoose ? String(localized: "In the tray") : nil] + problems)
+        return listed([String(localized: "Photo"), date, shape, facts.state.favourites.contains(photo.id) ? String(localized: "Favourite") : nil, isAcross ? String(localized: "Across both pages") : nil, caption, home.isLoose ? String(localized: "In the tray") : nil] + problems)
     }
 
     // MARK: The tree
@@ -235,8 +239,9 @@ import BookCore
                 isSelected: { [weak self] in self?.stage.map { $0.focused.page == id && $0.focused.photo == nil } ?? false }, deeds: { [weak self] in self?.deeds(page: id) ?? [] }, kids: { [weak self] page in
             guard let self, let now = facts?.page(id) else { return [] }
             var all: [Spoken] = []
-            if !now.title.isEmpty { all.append(words(.title(id), in: page)) }
-            if !now.text.isEmpty { all.append(words(.text(id), in: page)) }
+            let waits = facts?.spread(of: id)?.isAcross == true  // under a photo across both pages
+            if !waits, !now.title.isEmpty { all.append(words(.title(id), in: page)) }
+            if !waits, !now.text.isEmpty { all.append(words(.text(id), in: page)) }
             for placed in now.inOrder {
                 all.append(photo(placed.photo, .page(id), in: page))
                 if placed.caption?.isEmpty == false { all.append(words(.caption(id, placed.id), in: page)) }
@@ -335,9 +340,11 @@ import BookCore
     private func deeds(page id: UUID) -> [Spoken.Deed] {
         guard let tools, let page = facts?.page(id) else { return [] }
         func deed(_ name: String, _ act: @escaping (Tools) -> Void) -> Spoken.Deed { .init(name: name) { [weak self] in self?.on(page: id) { $0.stage.select(nil, page: id); act($0) } } }
-        var all = [Field.title(id), .text(id)].map { field in deed(tools.string(field).isEmpty ? field.add : field.edit) { $0.type(field) } }
+        let isAcross = facts?.spread(of: id)?.isAcross == true
+        var all = (isAcross ? [] : [Field.title(id), .text(id)]).map { field in deed(tools.string(field).isEmpty ? field.add : field.edit) { $0.type(field) } }
         all.append(deed(String(localized: "Add Note")) { $0.addNote() })
         if !page.placed.isEmpty { all += [deed(String(localized: "Next Layout")) { $0.nextLayout(1) }, deed(String(localized: "Previous Layout")) { $0.nextLayout(-1) }] }
+        if isAcross || page.placed.count == 1 { all.append(deed(acrossName(isAcross)) { $0.setAcross(!isAcross) }) }
         all.append(deed(String(localized: "Add Empty Page")) { $0.addPage() })
         let mine = facts?.year.months.first { $0.pages.contains { $0.id == id } }?.pages.map(\.id) ?? []
         if let first = mine.first, first != id { all.append(deed(String(localized: "Move Page Back")) { $0.movePage(-1) }) }
@@ -345,6 +352,7 @@ import BookCore
         if !mine.isEmpty { all.append(deed(String(localized: "Remove Page")) { $0.removePage() }) }
         return all
     }
+    private func acrossName(_ isAcross: Bool) -> String { isAcross ? String(localized: "Put Back on One Page") : String(localized: "Lay across Both Pages") }
     private func deeds(_ photo: Photo, _ id: PhotoID, _ home: Home) -> [Spoken.Deed] {
         guard let tools else { return [] }
         func deed(_ name: String, onPages: Bool = true, _ act: @escaping (Tools) -> Void) -> Spoken.Deed { .init(name: name) { [weak self] in self?.on(photo, id, home, onPages: onPages, act) } }
@@ -364,6 +372,8 @@ import BookCore
             if tools.page(beside: page, 1) != nil { all.append(deed(String(localized: "Move Photo to Next Page"), onPages: false) { $0.movePhoto(1) }) }
             if tools.photo(beside: photo.id, -1) != nil { all.append(deed(String(localized: "Swap with Photo Before"), onPages: false) { $0.swapPhoto(-1) }) }
             if tools.photo(beside: photo.id, 1) != nil { all.append(deed(String(localized: "Swap with Next Photo"), onPages: false) { $0.swapPhoto(1) }) }
+            let isAcross = facts?.spread(of: page)?.isAcross == true
+            all.append(deed(acrossName(isAcross)) { $0.setAcross(!isAcross) })
             return all + [deed(String(localized: "Next Layout")) { $0.nextLayout(1) }, deed(String(localized: "Previous Layout")) { $0.nextLayout(-1) }, crop,
                           deed(tools.string(caption).isEmpty ? caption.add : caption.edit) { $0.type(caption) }, deed(String(localized: "Words on Photo")) { $0.addWordsOnPhoto() }, replace, toCover]
         }

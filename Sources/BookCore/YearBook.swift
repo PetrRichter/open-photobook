@@ -140,6 +140,10 @@ public struct YearBook: Hashable, Sendable {
     /// Ask the book as it was before the drag, not the preview, or the answer flickers.
     public func dropTarget(for photoID: String, x: Double, y: Double, on pageID: UUID) -> DropTarget? {
         guard let page = page(pageID) else { return nil }
+        // A photo across both pages is taken from either of them, and nothing joins it there.
+        if let there = page.placed.first ?? openPages(with: pageID)?.left.placed.first, isAcross(pageID) {
+            return there.id == photoID ? nil : self.page(of: photoID) == nil ? .replace(there.id) : .swap(there.id)
+        }
         let isHome = page.placed.contains { $0.id == photoID }
         for placed in page.placed.reversed() where placed.id != photoID {  // the uppermost first
             let s = placed.slot, fromSide = min(x - s.x, s.x + s.width - x), fromTop = min(y - s.y, s.y + s.height - y)
@@ -224,7 +228,7 @@ public struct YearBook: Hashable, Sendable {
             for photo in new { _ = lift(photo.id) }
             change(id) { $0.placed = ($0.placed + new.map { Placed(photo: $0, slot: .none) }).sorted { ($0.photo.date, $0.id) < ($1.photo.date, $1.id) } }
         }
-        change(id) { $0.template = nil; $0.fitAtOnce() }
+        change(id) { $0.endAcross(); $0.template = nil; $0.fitAtOnce() }
         return self.page(id)?.needsLayout == true ? [id] : []
     }
     private func pageBefore(_ id: UUID) -> [Photo] {
@@ -374,6 +378,7 @@ extension MonthBook {
 private extension Page {
     /// Puts other photos in the places of these, which keep their slots if the shapes allow it.
     mutating func exchange(_ new: [String: Placed]) {
+        if let old = across, let other = new[old] { across = other.photo.id }
         for i in placed.indices {
             if let other = new[placed[i].id] { placed[i] = Placed(photo: other.photo, slot: placed[i].slot, focus: other.focus, caption: other.caption, captionHeight: placed[i].captionHeight, subject: other.subject) }
         }

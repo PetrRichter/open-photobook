@@ -593,3 +593,19 @@
 "Put Photo on Cover" = "Dát fotku na obálku";
 "Move Double Page Back" = "Posunout dvojstranu zpět";
 "Move Double Page Forward" = "Posunout dvojstranu dál";
+
+/* One photo across a double page */
+"Across Both Pages" = "Přes obě stránky";
+"Across both pages" = "Přes obě stránky dvojstrany";
+"Lay across Both Pages" = "Položit přes obě stránky";
+"Put Back on One Page" = "Vrátit na jednu stránku";
+"Now across both pages" = "Teď leží přes obě stránky";
+"On one page again" = "Zase na jedné stránce";
+"A photo lies across both pages" = "Přes obě stránky leží fotka";
+"A photo lies across both pages." = "Přes obě stránky leží fotka.";
+"A photo lies across both pages. The title and the text wait until it is on one page again." = "Přes obě stránky leží fotka. Nadpis a text počkají, až bude zase na jedné stránce.";
+"The photo fills the left and the right page. The others go to the tray." = "Fotka vyplní levou i pravou stránku. Ostatní se přesunou do odkladiště.";
+"Select the photo for it first." = "Nejdřív pro to vyberte fotku.";
+"A face lies in the fold" = "Obličej leží v ohybu";
+"The main thing lies in the fold" = "To hlavní leží v ohybu";
+"Move off the Fold" = "Posunout mimo ohyb";

@@ -506,13 +506,13 @@ import simd
     }
 
     private func texture(_ place: Int, _ side: PageSpot.Side, isSmall: Bool, _ stage: Stage, _ textures: PageTextures, _ work: MTLCommandBuffer) -> MTLTexture? {
-        guard spreads.indices.contains(place), let page = side == .left ? spreads[place].left : spreads[place].right, let month = spreads[place].month else { return textures.blank }
+        guard spreads.indices.contains(place), let page = (side == .left ? spreads[place].left : spreads[place].right).map(spreads[place].shown), let month = spreads[place].month else { return textures.blank }
         let picture = small?.picture(page.id), scale = scale(stage), pixels = Int((shape.side * scale).rounded()), high = Int((shape.high * scale).rounded())
         if isSmall, let picture { return textures.wrap(picture) }
         let number = year?.pageNumbers?[spreads[place], isLeft: side == .left]
         let full = textures.full(page.id, .page(page, number), width: pixels, height: high, scale: scale, stage: stage, work) {
             var names = PhotoNames()
-            return page.spots(at: CGRect(x: 0, y: 0, width: shape.side, height: shape.high), side: side, month: month, spread: spreads[place].id, number: number, names: &names)
+            return page.spots(at: CGRect(x: 0, y: 0, width: shape.side, height: shape.high), side: side, month: month, spread: spreads[place].id, number: number, isHalf: true, names: &names)
         }
         return full ?? picture.flatMap(textures.wrap) ?? textures.blank
     }

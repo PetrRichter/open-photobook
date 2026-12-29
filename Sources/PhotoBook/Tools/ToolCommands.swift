@@ -27,6 +27,7 @@ struct ToolCommands: Commands {
                 .disabled(page?.placed.isEmpty ?? true)
                 Button("Next Layout") { tools.nextLayout(1) }.keyboardShortcut("l").disabled(page?.placed.isEmpty ?? true)
                 Button("Previous Layout") { tools.nextLayout(-1) }.keyboardShortcut("l", modifiers: [.command, .shift]).disabled(page?.placed.isEmpty ?? true)
+                Toggle("Across Both Pages", isOn: Binding(get: { tools.isAcross }, set: { tools.setAcross($0) })).disabled(page == nil || !tools.canLayAcross)
                 Menu("Border") { ForEach(Page.Border.allCases, id: \.self) { choice(tools, .border($0), $0.name) } }.disabled(page == nil)
                 Menu("Look") { ForEach(Look.allCases, id: \.self) { choice(tools, .look($0), $0.name) } }.disabled(!isAny)
                 Picker("Border and Look Apply To", selection: Bindable(tools).scope) {

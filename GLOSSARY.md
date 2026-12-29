@@ -7,6 +7,8 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Version:** the whole book as it was at one moment, to go back to. Kept by hand, or by the app before large changes. *(Fassung · verze)*
 - **Chapter:** a part of a book. In a year it is a month. *(Kapitel · kapitola)*
 - **Double page (spread):** the left and the right page that lie open together. *(Doppelseite · dvojstrana)*
+- **Across both pages:** one photo that fills a double page, from edge to edge. It belongs to the left page, and the right one has no photos meanwhile. *(Über beide Seiten · přes obě stránky)*
+- **Fold:** the line in the middle of a double page, where the pages go into the binding. *(Falz · ohyb)*
 - **Tray:** where a chapter's photos wait that are on no page. *(Ablage · odkladiště)*
 - **Favourite:** a photo marked with the heart in Apple Photos. The app only reads it; nothing in a book remembers it. *(Favorit · oblíbená fotka)*
 - **View:** one of the four ways to see the same book. The names stay; plain words stand beside them. *(Ansicht · zobrazení)*
