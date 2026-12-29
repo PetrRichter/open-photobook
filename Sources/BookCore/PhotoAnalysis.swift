@@ -4,21 +4,20 @@ import Vision
 /// What Apple's on-device analysis says about one photo. Nothing leaves the Mac.
 public struct PhotoAnalysis: Sendable {
     public let quality: Double
-    public let subject: PhotoSubject?
     let print: FeaturePrintObservation
 
     public static func of(_ image: CGImage) async throws -> PhotoAnalysis {
         async let print = GenerateImageFeaturePrintRequest().perform(on: image)
         async let score = CalculateImageAestheticsScoresRequest().perform(on: image)
-        async let subject = PhotoSubject.of(image)
-        return try await PhotoAnalysis(quality: Double(score.overallScore), subject: subject, print: print)
+        return try await PhotoAnalysis(quality: Double(score.overallScore), print: print)
     }
 
     public func distance(to other: PhotoAnalysis) -> Double? { try? print.distance(to: other.print) }
 }
 
 extension PhotoSubject {
-    /// Faces first; only without any, the part of the photo that draws the eye.
+    /// Faces first; only without any, the part of the photo that draws the eye. Not a part of `PhotoAnalysis`: a fill would wait for it, and most
+    /// photos are never cropped.
     public static func of(_ image: CGImage) async -> PhotoSubject? {
         /// Vision counts from the bottom.
         func box(_ found: NormalizedRect) -> CGRect { let r = found.cgRect; return CGRect(x: r.minX, y: 1 - r.maxY, width: r.width, height: r.height) }

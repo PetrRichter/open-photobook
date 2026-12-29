@@ -126,18 +126,16 @@ extension YearBook {
         public var photo: Photo { switch self { case .page(let photo), .cover(_, let photo): photo } }
     }
 
-    /// Photos whose subject is not known here and that an edit put somewhere, or whose crop it changed. All others stay as they are: a book from
-    /// before there were subjects does not change by itself.
+    /// Photos whose subject is not known here and that an edit put where they may be cropped, or whose crop it changed. An automatic page shows them
+    /// whole. All others stay as they are: a book from before there were subjects does not change by itself.
     public func unseen(since old: YearBook) -> Set<Seat> {
         var found: Set<Seat> = []
         let changed = months.filter { month in month != old.month(month.month) && month.pages.contains { $0.placed.contains { $0.subject == nil } } }.flatMap(\.pages)
         if !changed.isEmpty {
-            var before: [String: (page: Page, placed: Placed)] = [:]
-            for page in old.months.flatMap(\.pages) { for placed in page.placed { before[placed.id] = (page, placed) } }
+            let before = old.places
             for page in changed {
-                for placed in page.placed where placed.subject == nil {
-                    if let was = before[placed.id], was.placed.subject == nil, was.placed.focus == placed.focus, was.page.template == page.template,
-                       was.page.border == page.border, was.page.height == page.height, was.page.across == page.across, was.placed.slot.isShaped(like: placed.slot) { continue }
+                for placed in page.placed where placed.subject == nil && (page.template != nil || page.across != nil || placed.isCropped) {
+                    if let was = before[placed.id], was.placed.subject == nil, placed.lies(on: page, as: was) { continue }
                     found.insert(.page(placed.photo))
                 }
             }
@@ -145,11 +143,46 @@ extension YearBook {
         if cover == old.cover || unreadable.contains(.cover) { return found }
         for side in [Cover.Side.front, .back] {
             guard let picture = cover.picture(on: side), picture.subject == nil else { continue }
-            if let was = old.cover.picture(on: side), was.photo.id == picture.photo.id, was.subject == nil, was.focus == picture.focus,
-               old.tall == tall, side == .back || old.cover.design == cover.design { continue }
+            if let was = old.cover.picture(on: side), was.subject == nil, coverIsCropped(as: old, on: side) { continue }
             found.insert(.cover(side, picture.photo))
         }
         return found
+    }
+
+    private var places: [String: (page: Page, placed: Placed)] {
+        var all: [String: (page: Page, placed: Placed)] = [:]
+        for page in months.flatMap(\.pages) { for placed in page.placed { all[placed.id] = (page, placed) } }
+        return all
+    }
+    private func coverIsCropped(as old: YearBook, on side: Cover.Side) -> Bool {
+        let a = cover.picture(on: side), b = old.cover.picture(on: side)
+        return a?.photo.id == b?.photo.id && a?.focus == b?.focus && old.tall == tall && (side == .back || old.cover.design == cover.design)
+    }
+
+    /// Those of them that are cropped now and whose subject is still not known. Ask when the pages have their layout.
+    public func cropped(_ seats: Set<Seat>) -> Set<Seat> {
+        if seats.isEmpty { return [] }
+        let places = places, sheet = sheet
+        return seats.filter { seat in
+            switch seat {
+            case .page(let photo): places[photo.id].map { $0.placed.subject == nil && $0.placed.slot != .none && $0.placed.isCropped } ?? false
+            case .cover(let side, let photo): cover.placed(side, on: sheet).map { $0.id == photo.id && $0.subject == nil && $0.isCropped } ?? false
+            }
+        }
+    }
+
+    /// An undo brings back an older book, but not that a photo had not been looked at yet: those that lie as they do in `now` keep their subject.
+    public mutating func keepSubjects(of now: YearBook) {
+        let places = now.places
+        for m in months.indices where months[m] != now.month(months[m].month) {
+            for p in months[m].pages.indices {
+                let page = months[m].pages[p]
+                for (i, placed) in page.placed.enumerated() where placed.subject == nil {
+                    if let known = places[placed.id], let subject = known.placed.subject, placed.lies(on: page, as: known) { months[m].pages[p].placed[i].subject = subject }
+                }
+            }
+        }
+        for side in [Cover.Side.front, .back] { if let subject = now.cover.picture(on: side)?.subject, coverIsCropped(as: now, on: side) { cover.see(subject, on: side) } }
     }
 
     /// Tells these photos what they show, and returns what has to be saved. A visible part chosen by hand stays.
@@ -179,6 +212,13 @@ extension YearBook {
     public func subject(of photoID: String) -> PhotoSubject? {
         for book in months { for page in book.pages { for placed in page.placed where placed.id == photoID { if let subject = placed.subject { return subject } } } }
         return [cover.front, cover.back].compactMap { $0 }.first(where: { $0.photo.id == photoID && $0.subject != nil })?.subject
+    }
+}
+
+private extension Placed {
+    /// Cropped in the same way as there.
+    func lies(on page: Page, as other: (page: Page, placed: Placed)) -> Bool {
+        other.placed.focus == focus && other.page.template == page.template && other.page.border == page.border && other.page.height == page.height && other.page.across == page.across && other.placed.slot.isShaped(like: slot)
     }
 }
 
