@@ -245,7 +245,9 @@ import SwiftUI
     /// The only way to change the book. Returns, from `change`, the pages that need a new layout. Typing in one `field` is one undo step.
     func edit(typing field: String? = nil, _ change: (inout YearBook) -> Set<UUID>) {
         var new = year
-        let pages = change(&new), parts = new.changes(since: year)
+        let pages = change(&new), seats = new.unseen(since: year)
+        new.see(known(seats))
+        let parts = new.changes(since: year)
         if parts.isEmpty { return }
         // A month that is being filled is about to be replaced.
         if parts.contains(where: { if case .month(let month) = $0 { isFilling(month) } else { false } }) { return NSSound.beep() }
@@ -253,6 +255,7 @@ import SwiftUI
         year = new
         save()
         arrange(pages)
+        look(at: seats)
     }
     /// The next letter is a new step. Pages that need another layout for their new words wait for this moment.
     func endTyping() { history.endTyping(); arrange(Set(year.pages.filter(\.needsLayout).map(\.id))) }
@@ -286,7 +289,7 @@ import SwiftUI
 
     @ObservationIgnored private var toArrange: Set<UUID> = []
     @ObservationIgnored private var arranging = 0
-    var isArranging: Bool { arranging > 0 || !toArrange.isEmpty }
+    var isArranging: Bool { arranging > 0 || !toArrange.isEmpty || isLooking }
 
     /// Works out new positions in the background, four pages at a time. An answer that is out of date by then is dropped.
     private func arrange(_ pages: Set<UUID>) {
@@ -305,6 +308,54 @@ import SwiftUI
     private func arrange(_ page: Page) async throws {
         let answer = try await page.laidOut(by: layouter)
         if let month = year.take(answer, for: page) { unsaved.insert(.month(month)); save() }
+    }
+
+    // MARK: What the photos show
+
+    /// Of the photos looked at since the app started; nil when nothing in one stands out. Those on a page or the cover are also kept in the book.
+    @ObservationIgnored private var subjects: [String: PhotoSubject?] = [:]
+    @ObservationIgnored private var toLookAt: Set<YearBook.Seat> = []
+    /// The year they are in: the same photos in another book are none of this.
+    @ObservationIgnored private var lookingIn = 0
+    @ObservationIgnored private var isLooking = false
+
+    func subject(of photoID: String) -> PhotoSubject? { if let known = subjects[photoID] { known } else { year.subject(of: photoID) } }
+    private func known(_ seats: Set<YearBook.Seat>) -> [YearBook.Seat: PhotoSubject] {
+        var found: [YearBook.Seat: PhotoSubject] = [:]
+        for seat in seats { if let subject = subject(of: seat.photo.id) { found[seat] = subject } }
+        return found
+    }
+
+    /// Looks at photos put on a page that no fill has looked at, in the background. Like a new layout, what is found is no undo step.
+    private func look(at seats: Set<YearBook.Seat>) {
+        if lookingIn != year.year { toLookAt = []; lookingIn = year.year }
+        toLookAt.formUnion(seats.filter { !subjects.keys.contains($0.photo.id) && year.subject(of: $0.photo.id) == nil })
+        if isLooking || toLookAt.isEmpty { return }
+        isLooking = true
+        let library = library
+        Task {
+            while !toLookAt.isEmpty {
+                let some = Set(toLookAt.prefix(8)), number = lookingIn
+                toLookAt.subtract(some)
+                await withTaskGroup(of: (String, PhotoSubject?)?.self) { group in
+                    for photo in Set(some.map(\.photo)) {
+                        // 640: a little more than for a fill, for small faces.
+                        group.addTask {
+                            guard let image = await Self.image(for: photo, from: library, pixels: 640) else { return nil }
+                            return (photo.id, await PhotoSubject.of(image))
+                        }
+                    }
+                    for await found in group { if let (id, subject) = found { subjects.updateValue(subject, forKey: id) } }
+                }
+                if year.year != lookingIn { toLookAt = [] }
+                if year.year != number { continue }
+                let found = known(some)
+                if found.isEmpty { continue }
+                let parts = year.see(found)
+                if !parts.isEmpty { unsaved.formUnion(parts); save() }
+            }
+            isLooking = false
+        }
     }
 
     // MARK: Filling
@@ -347,6 +398,7 @@ import SwiftUI
         fills[month]?.text = String(localized: "Looking…")  // no longer than "Make pages": it stands in the same room beside the month's name
         let sources = await photos(of: month, in: year.year)
         let analysed = try await analyse(Set(sources.flatMap(\.photos)).sorted { ($0.date, $0.id) < ($1.date, $1.id) }) { done in self.fills[month]?.progress = done * Fill.looking }
+        for (id, analysis) in analysed { subjects.updateValue(analysis.subject, forKey: id) }
         fills[month]?.text = String(localized: "Making…")
         let now = year, quality = analysed.mapValues(\.quality)
         var (book, events) = await Task.detached {
@@ -397,14 +449,14 @@ import SwiftUI
         return result
     }
     /// A photo that iCloud does not send within 20 s is judged by the small picture on this Mac.
-    private nonisolated static func image(for photo: Photo, from library: PhotoLibrary) async -> CGImage? {
+    private nonisolated static func image(for photo: Photo, from library: PhotoLibrary, pixels: Int = 600) async -> CGImage? {
         await withTaskGroup(of: CGImage?.self) { group in
-            group.addTask { try? await library.image(photo.id, pixels: 600) }
+            group.addTask { try? await library.image(photo.id, pixels: pixels) }
             group.addTask { try? await Task.sleep(for: .seconds(20)); return nil }
             let first = await group.next() ?? nil
             group.cancelAll()
             if let first { return first }
-            return await library.quick(photo.id, pixels: 600)
+            return await library.quick(photo.id, pixels: pixels)
         }
     }
 
@@ -426,6 +478,7 @@ import SwiftUI
         exporting = 0; saved = []
         exportWork = Task {
             do {
+                while isLooking { try await Task.sleep(for: .milliseconds(50)) }  // or the files would be cropped in another way than the pages soon after
                 try await arrangeAll()  // an error here names the real reason
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let book = year, load = { @Sendable [library] (photo: Photo, pixels: Int) in try await library.image(photo.id, pixels: pixels) }

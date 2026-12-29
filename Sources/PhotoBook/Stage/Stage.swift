@@ -558,7 +558,7 @@ import SwiftUI
         select(nil, page: nil)
         stop()
         let photo = placement.pickedUp(photo, on: self)
-        drag = Drag(photo: photo.photo, id: photo.id, from: photo.home, base: model.year, point: point, start: scene, new: photo)
+        drag = Drag(photo: photo.photo, id: photo.id, from: photo.home, base: model.year, point: point, start: scene, new: photo, subject: model.subject(of: photo.photo.id))
         moveDrag(to: point)
     }
     func moveDrag(to point: CGPoint) {

@@ -63,7 +63,7 @@ import Metal
         let size = CoverSheet(pages: pages, cover.format), area = size.trimmed, k = 1100 / area.height, items = cover.items(on: size)
         var photos: [String: CGImage] = [:]
         for case .photo(let placed) in items {
-            let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.focus)
+            let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.shown)
             photos[placed.id] = try? await library.image(placed.id, pixels: Int(max(whole.width, whole.height) * k))
         }
         return drawnSurface(Int((area.width * k).rounded()), 1100, opaque: true) { context in
@@ -76,7 +76,7 @@ import Metal
                 case .photo(let placed):
                     guard let image = photos[placed.id] else { continue }
                     context.saveGState(); context.clip(to: box(placed.slot))
-                    context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.focus)))
+                    context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.shown)))
                     context.restoreGState()
                 case .text(let string, let font, let points, let slot, let turned): PageText.draw(string, font: font, size: points, ink: cover.look.ink, in: box(slot), turned: turned, context)
                 case .note: break

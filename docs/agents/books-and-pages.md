@@ -19,6 +19,9 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - `LayoutTemplate.all` is what someone can choose; automatic work (`best`, `PrintCheck`) only takes `plain`, where nothing overlaps. Books keep the ids: change
   or remove none. In a template a photo over another one has paper around it (`Page.edge(of:)`), which every view, the turner and the PDF draw themselves.
 - `Page.seat` puts a photo into its cell with its caption under it; `Placed.slot` is always the photo alone. Never set a slot past it.
+- `Placed.focus` and `Cover.Picture.focus` are only what a hand chose. Draw `Placed.shown`: without a choice it keeps the photo's `subject` in sight.
+  The subject is saved with the place, not with the `Photo`, and only for photos that an edit places or crops anew (`YearBook.unseen`): a book from
+  before must not get other crops by being opened. `BookModel.edit` fills it in, so nothing that builds pages has to.
 - How a text is set is `TextStyle` (nil: as the look says) and reaches the drawing as `Lettering`. `Page.words` and `Cover.items` are drawn over the photos.
 - Where a note lies on the page (`Page.notes`) is only what the hand wanted: `Page.drawn(_:)` keeps it where it is printed safely. Draw, measure and grip that one.
   A note in the hand or without a letter yet is `Tools.held`, not in the book.
