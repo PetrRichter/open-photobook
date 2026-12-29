@@ -41,6 +41,8 @@ jobs:
         run: ./make-app.sh check
       - name: ./check.sh ${{ matrix.check }}
         run: |
+          # GitHub's Macs are set to reduce motion; the checks want to see things fly.
+          defaults write com.apple.universalaccess reduceMotion -bool false || true
           system_profiler SPDisplaysDataType | grep -E "Resolution|Metal|Chipset" || true
           PB_DEMO="$RUNNER_TEMP/demo" BUILT=1 ./check.sh ${{ matrix.check }} 2>&1 | tee "$RUNNER_TEMP/check.log"
       - name: Keep the pictures
