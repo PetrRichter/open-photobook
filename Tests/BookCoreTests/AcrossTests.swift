@@ -87,6 +87,7 @@ private func everyPhoto(_ year: YearBook) -> [String] { year.months.flatMap { $0
         #expect([left, right].allSatisfy { page in page.words.contains { if case .note = $0 { true } else { false } } })
         let caption = try #require(left.captionArea(0))
         #expect(caption.x >= 5 && caption.x + caption.width <= 265 && caption.y + caption.height < 265 && left.captionLettering.ink == TextStyle.Colour.white.ink)
+        #expect(left.captionPoints == 12 && year.pages[0].captionPoints == 9, "larger on the photo, as ever on paper")
     }
 
     // MARK: When it no longer fits

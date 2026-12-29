@@ -85,7 +85,10 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     run.expect("the visible part is in the book", model.year.page(left)?.placed.first?.focus?.zoom == 1.3 && model.year.isAcross(left))
     tools.type(.caption(left, photo.id)); await run.settle()
     for letter in "From one end of the lake to the other" { (run.window?.firstResponder as? NSTextView)?.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0)); await run.wait(0.02) }
-    run.shot("Across-5-caption"); tools.endTyping(); tools.show(.text); tools.choose(.title); await run.settle(); await run.wait(0.4); run.shot("Across-6-title-waits")
+    await run.settle(); run.shot("Across-5-caption")  // the letters are drawn beside the main thread
+    run.expect("the caption is a little larger than one on paper", stage.page(left)!.words.contains { if case .text(_, _, let size, _, _) = $0 { size == 12 } else { false } } && tools.points(of: .caption(left, photo.id)) == 12)
+    tools.endTyping(); if tools.open != .text { tools.show(.text) }; tools.choose(.title); await run.settle(); await run.wait(0.4); run.shot("Across-6-title-waits")
+    await run.dark(true); run.shot("Across-6-title-waits-dark"); await run.dark(false)
     tools.show(nil); stage.select(nil, page: nil); await run.settle()
     for kind in [ViewKind.flow, .live, .book] { stage.show(kind); await run.settle(); await run.wait(0.3); run.shot("Across-7-\(kind.name)") }
     stage.view.point(to: CGPoint(x: 330, y: 884)); await run.settle()

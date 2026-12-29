@@ -95,7 +95,7 @@ import BookCore
     // MARK: Cursor, marks and the crop's corners
 
     private final class Ink: NSView {
-        enum What { case typing(caret: CGRect?, marks: [CGRect], turned: Bool, hint: ((CGContext) -> Void)?, spin: Spin?), pointing(CGRect), frame(CGRect), note(NoteMarks) }
+        enum What { case typing(caret: CGRect?, marks: [CGRect], turned: Bool, hint: ((CGContext) -> Void)?, spin: Spin?), pointing(CGRect), frame(CGRect, fold: Double?), note(NoteMarks) }
         /// A note is turned around its middle, and what lies on it with it.
         struct Spin { let middle: CGPoint, turn: Double
             func apply(to context: CGContext) { context.translateBy(x: middle.x, y: middle.y); context.rotate(by: turn); context.translateBy(x: -middle.x, y: -middle.y) }
@@ -124,7 +124,12 @@ import BookCore
                     let bar = turned ? CGRect(x: caret.minX, y: caret.minY - 1, width: caret.width, height: 2) : CGRect(x: caret.minX - 1, y: caret.minY, width: 2, height: caret.height)
                     NSBezierPath(roundedRect: bar, xRadius: 1, yRadius: 1).fill()
                 }
-            case .frame(let r):
+            case .frame(let r, let fold):
+                // The photo lies over the fold while it is moved, so a quiet line says where that is.
+                if let fold {
+                    NSColor.black.withAlphaComponent(0.22).setFill(); NSBezierPath(rect: CGRect(x: fold - 1.5, y: r.minY, width: 3, height: r.height)).fill()
+                    NSColor.white.withAlphaComponent(0.85).setFill(); NSBezierPath(rect: CGRect(x: fold - 0.5, y: r.minY, width: 1, height: r.height)).fill()
+                }
                 // Corners like those in Photos, just outside the frame.
                 let l = min(22, r.width / 3, r.height / 3), o = r.insetBy(dx: -2, dy: -2), path = NSBezierPath()
                 for (x, sx) in [(o.minX, 1.0), (o.maxX, -1.0)] {
@@ -168,7 +173,10 @@ import BookCore
     /// Puts everything where the page is now.
     func place() {
         blink?.invalidate(); blink = nil
-        if let cropping = tools.cropping, let rect = tools.frame(of: cropping)?.rect { show(.frame(visible(rect)), in: visible(rect).insetBy(dx: -10, dy: -10)); return }
+        if let cropping = tools.cropping, let rect = tools.frame(of: cropping)?.rect {
+            let isAcross = cropping.home.page.map(tools.model.year.isAcross) ?? false
+            return show(.frame(visible(rect), fold: isAcross ? rect.midX : nil), in: visible(rect).insetBy(dx: -10, dy: -10))
+        }
         guard let field = tools.typing else { return placeNote() }
         guard !stage.isMoving, let (line, page) = tools.line(field), let caret = caretOnScreen else { return show(nil, in: .zero) }
         let picked = input.selectedRange(), rect = tools.onScreen(page.place.rect), k = rect.width / page.width

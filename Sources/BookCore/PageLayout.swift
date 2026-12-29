@@ -31,6 +31,8 @@ public enum PageText {
     public static let mmPerPoint = 25.4 / 72
     public static func titleSize(_ style: Page.Style) -> Double { style == .month ? 44 : 17 }
     public static let textSize = 11.0, captionSize = 9.0
+    /// On a photo across both pages: thin white letters on a picture need more than dark ones on paper.
+    static let captionOnPhotoSize = 12.0
 
     static func attributed(_ string: String, font: Lettering, size: Double, ink: Look.Ink = Look.white.ink) -> CFAttributedString {
         let ink = font.ink ?? ink
@@ -78,7 +80,7 @@ extension Page {
     // How the texts are set.
     public var titlePoints: Double { titleStyle?.size ?? PageText.titleSize(style) }
     public var textPoints: Double { textStyle?.size ?? PageText.textSize }
-    public var captionPoints: Double { captionStyle?.size ?? PageText.captionSize }
+    public var captionPoints: Double { captionStyle?.size ?? (isAcross ? PageText.captionOnPhotoSize : PageText.captionSize) }
     /// On photos white can be read where the ink of the paper cannot.
     var titleLettering: Lettering {
         let set = appearance.title(titleStyle)
