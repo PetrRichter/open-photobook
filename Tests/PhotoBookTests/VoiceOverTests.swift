@@ -21,9 +21,12 @@ private final class NoLibrary: PhotoLibrary {
     init(isCalm: Bool = true) async {
         model = BookModel(library: NoLibrary(), store: BookStore(folder: folder), layouter: TreeLayouter())
         await model.start()
-        let photos = (0..<18).map { Photo(id: "secret\($0)", width: $0 % 3 == 0 ? 3000 : 4000, height: $0 % 3 == 0 ? 4000 : 3000, date: Date(timeIntervalSince1970: 1_750_000_000 + Double($0) * 3600)) }
+        let photos: [Photo] = (0..<18).map { i in
+            let isTall = i % 3 == 0
+            return Photo(id: "secret\(i)", width: isTall ? 3000 : 4000, height: isTall ? 4000 : 3000, date: Date(timeIntervalSince1970: 1_750_000_000 + Double(i) * 3600))
+        }
         var book = MonthBook(year: model.year.year, month: 7), rest = photos[...]
-        book.pages = [4, 3, 2, 2, 3, 3].map { count in
+        book.pages = [4, 3, 2, 2, 3, 3].map { (count: Int) -> Page in
             var page = Page(photos: Array(rest.prefix(count)))
             rest = rest.dropFirst(count)
             page.template = LayoutTemplate.all(for: count)[0].id
