@@ -128,7 +128,10 @@ private final class Free: Cashier {
 
     @Test func aPhotoIsLookedAtAgainWhenTheFirstLookWasStopped() async {
         let desk = await Desk(), caption = Field.caption(desk.left, "a")
-        desk.suggester.suggest(caption); try? await Task.sleep(for: .milliseconds(10)); desk.suggester.stop(); try? await Task.sleep(for: .milliseconds(60))
+        desk.suggester.suggest(caption)
+        // Stopped as soon as the look has begun, however busy the Mac is: a fixed wait was too short on a slow one.
+        for _ in 0..<2000 where desk.library.looks == 0 { try? await Task.sleep(for: .milliseconds(1)) }
+        desk.suggester.stop(); try? await Task.sleep(for: .milliseconds(60))
         let before = desk.library.looks
         desk.suggester.suggest(caption); await desk.thought()
         #expect(before == 1 && desk.library.looks == 2)
