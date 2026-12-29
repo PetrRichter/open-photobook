@@ -71,6 +71,8 @@ struct TopBar: View {
                         ViewThatFits(in: .horizontal) { steps(named: true); steps(named: false) }
                         .buttonStyle(.plain).padding(.horizontal, ui(3)).glassEffect(.regular.interactive(), in: .capsule)
                     }
+                    // Before the first page is the best moment: later all pages are laid out anew.
+                    if model.year.pages.isEmpty, model.fills.isEmpty, !model.year.unreadable.contains(.cover) { GlassButton("Size and Printer", "ruler", word: "Size") { stage.desk.toggleSizes() } }
                     if !model.year.pages.isEmpty, let tools = stage.tools as? Tools { GlassButton("Looks", "paintpalette") { tools.showLooks() } }
                     HStack(spacing: 8) {
                         PrintCheckButton(model: model, stage: stage)

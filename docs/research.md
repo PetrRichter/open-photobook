@@ -53,7 +53,7 @@ Automatic ordering through Prodigi can wait: it only saves the upload step.
 
 ## 5. File rules of each product in the app (read on 27 December 2026)
 
-All of this is data in `Sources/BookCore/Printers.swift`. Nothing has been uploaded or printed yet, at neither printer.
+All of this is data in `Sources/BookCore/Printers.swift`. Nothing has been uploaded or printed yet, at no printer.
 
 **Saal, hardcover 28x28 and 19x19**, unpadded, photo cover, glossy, matte or silk photo paper. Source: the tables at
 https://www.saal-digital.eu/photo-book/professional-zone/ (choose the size, then "Image resolution" → Spine, Fold-over, Bleed).
@@ -105,12 +105,10 @@ https://www.saal-digital.eu/photo-book/professional-zone/)
 | **Exact page size, cover size, spine** | **not on any page**, but in CEWE's template generator: section 6 | product pages say "ca. 30 x 30 cm" only |
 
 - The app takes steps of 8: they are right in all three countries, the spine can only be looked up for them, and 202 is one of them.
-- **Superseded on 29 Dec 2026 by section 6:** the generator was unpacked and holds every size and spine. What follows is what the app does until they are in it.
-- The exact sizes are only in CEWE's Template Generator, a free download that opens its templates in Adobe InDesign. The upload page shows no sizes
-  either: it takes both files and then says whether they fit a product. So the app asks for the page, the cover, the cover's bleed and the spine, and
-  asks for the cover's width and the spine again when the number of pages changes. It estimates none of them.
+- **In the app since 29 Dec 2026:** the exact sizes and spines from CEWE's template generator (section 6), for Digitaldruck Standard. A book that was made before keeps the numbers somebody
+  typed in, or goes on asking for them, until a size is chosen again; the Large ones then get pages of 205 x 270 mm instead of the 210 x 280 of their name.
 - Not verified: that CEWE takes a PDF that InDesign did not make. **Now known:** "outside" means top, bottom and the outer edge; at the fold there is no bleed (section 6). The app
-  still adds it there.
+  leaves it out there since 29 Dec 2026.
 - Upload: https://www.cewe.de/cewe-fotobuch-von-pdf-konfigurator.html · https://www.cewe.ch/de/fotobuch/cewe-fotobuch-von-pdf-konfigurator.html ·
   https://www.cewe.co.uk/photo-books/photobook-from-pdf.html. The app opens the one of the Mac's region, otherwise the German one.
 - Templates: https://www.cewe.de/cewe-fotobuch-von-pdf-bestellen.html · https://www.cewe.ch/de/fotobuch/cewe-fotobuch-von-pdf-bestellen.html ·
@@ -123,8 +121,7 @@ https://www.saal-digital.eu/photo-book/professional-zone/)
 [5]: https://dls.photoprintit.com/cops-ch/cewe/pdf2book/User_Guide-CEWEFOTOBUCH_mit_Adobe_InDesign_gestalten.pdf
 
 **CEWE, landscape and portrait.** "Large Landscape", about 28 x 21 cm, and "Large Portrait", about 21 x 28 cm, 26–202 pages, with a hardcover
-([formats][6], [Groß][7], [UK landscape][8], [UK portrait][9], read 28 Dec 2026). The exact sizes are not published here either, so the app also asks for the
-height of a page. Some of CEWE's pages name 178 pages as the most. Not in the app: the XXL sizes, 38 x 29 and 28 x 36 cm.
+([formats][6], [Groß][7], [UK landscape][8], [UK portrait][9], read 28 Dec 2026). The exact sizes are in the generator only (section 6). Some of CEWE's pages name 178 pages as the most. The XXL sizes, 38 x 29 and 28 x 36 cm, came later, from the generator too.
 
 [6]: https://www.cewe.de/cewe-fotobuch/formate.html
 [7]: https://www.cewe.de/cewe-fotobuch/gross.html
@@ -149,7 +146,7 @@ The numbers themselves, ready to be typed in, are in [`printers-to-add.md`](prin
 
 - **CEWE's exact sizes are published after all**, in the template generator that CEWE hands out for this very purpose (version 0.1.25, 6 Sep 2023, still the newest in its update list). It was
   unpacked and read, not run. The names are rounded up: "30 x 30" is 290 x 290 mm, "21 x 21" is 205 x 205 mm, "28 x 21" is 270 x 205 mm. The guides (PDF and pages) state no sizes.
-- **It also shows a mistake in the app:** a page has 3 mm of bleed at the top, the bottom and outside, but 0 mm at the fold. The app's CEWE pages have 3 mm there too, so they are 3 mm too wide.
+- **It also showed a mistake in the app, corrected on 29 Dec 2026:** a page has 3 mm of bleed at the top, the bottom and outside, but 0 mm at the fold. The app's CEWE pages had 3 mm there too.
 - CEWE's file contradicts itself for three spines (Large with 202 pages, Compact with 186); they are listed in `printers-to-add.md` and should not be offered.
 - Bookfactory's spines were read from the sample PDF of every page count for two sizes, and compared at three page counts for the others. WhiteWall's come from some 700 of its InDesign templates.
 
@@ -184,7 +181,22 @@ The numbers themselves, ready to be typed in, are in [`printers-to-add.md`](prin
 - The smallest text at Bookfactory, Lulu and Blurb, and the hinge at Blurb: not published.
 - Prices and delivery.
 
-**Recommendation.** Put in CEWE's exact numbers first (nobody has to type anything any more, and the page file gets right), then Bookfactory for Switzerland, then WhiteWall; Lulu is a cheap fourth.
+**In the app** (`Sources/BookCore/Printers.swift`, added 29 Dec 2026; the numbers and their sources: `printers-to-add.md`)
+
+- CEWE: all seven sizes, for Digitaldruck Standard. The most pages: 202 for XL and Square, 194 for the two Large (its table contradicts itself at 202). The new ones end where all countries still
+  print: 74 for 19 x 15, 178 for the two XXL (the most named on https://www.cewe.co.uk/photo-books.html and in the Swiss generator, read 29 Dec 2026). CEWE Switzerland may stop at 154 (Square) or 178
+  (XL, Large), which the note after saving says. XXL Landscape is not offered in Switzerland: the generator there has other spines for it.
+- Bookfactory: the nine hardcovers with glued binding, Profibulk 1.1 with 170 g. The Flatbook is not in the app: its page 1 lies inside the front cover. The three other sizes (Pocket, Taschenbuch, Notebook) are
+  not sold as this hardcover.
+- WhiteWall: all six, silk-matt inkjet paper. Its other papers have other spines.
+- Lulu: the three hardcover sizes nearest to a photo book, 8.5 x 8.5, 11 x 8.5 and 8.5 x 11 in.
+- Left out, because they want another kind of file: Blurb (CMYK, PDF/X-3), Prodigi and Peecho (one PDF with the covers in it, no bleed), Gelato (one PDF with the cover as a sheet).
+- Smallest text: of the new printers none names one, so the print check says nothing there. No CEWE size is left out for it: on the smallest, 19 x 15, texts of 11 pt come out as 7.7 pt and captions of 9 pt
+  as 6.3 pt, and CEWE allows 6. On Bookfactory's A5 they become 6.0 and 4.9 pt, which no rule of the printer forbids, but is small.
+- Words on the spine: the thinnest spines are 6 mm (Bookfactory) and 6.35 mm (Lulu), where 10 pt do not fit. There the app goes down to 8 pt: a rule of our own, not a printer's.
+- WhiteWall wants PDF 1.4 or newer, Bookfactory PDF/X-4; CoreGraphics writes PDF 1.3 as long as nothing is see-through. One upload at each has to show whether they mind.
+
+**Recommendation** (followed on 29 Dec 2026). Put in CEWE's exact numbers first (nobody has to type anything any more, and the page file gets right), then Bookfactory for Switzerland, then WhiteWall; Lulu is a cheap fourth.
 In "new book" choose the printer first, then its sizes by shape. The reasons and the order in detail are at the top of `printers-to-add.md`.
 
 [10]: https://dls.photoprintit.com/pdf2book/6822/CEWE_FOTOBUCH_Vorlagen_Generator_Install_Mac.zip

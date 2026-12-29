@@ -20,7 +20,8 @@
 - **It shows you around.** A guide leads through your own first book and can be called again from the Help menu. There are words under the symbols, larger text and buttons if you want them, and the keys you know from Apple Photos.
 - **English, German and Czech,** whichever your Mac speaks.
 - **Checked before printing:** photos too small for their place, faces that are cut off, text that does not fit, empty pages, wrong page counts.
-- **PDF files for printers** such as Saal Digital and CEWE. You upload and order there yourself.
+- **Starts from what can be printed:** choose a printer and one of its sizes for a new book, or only a shape, and the printer later.
+- **PDF files for printers** such as Saal Digital, CEWE and WhiteWall. You upload and order there yourself.
 
 It reads Apple Photos or a folder of photos, and changes neither. The app makes no network connections; a photo that is only in iCloud is loaded by macOS.
 
@@ -39,13 +40,19 @@ This makes `Open Photobook.app` in the same folder. Open it and allow access to 
 
 ## Printing
 
-Choose the shape of the pages and the printer in the print check, at the top right. A new book has its shape from the start; changing
-it later lays the pages out anew.
+For a new book you choose the printer and one of its sizes, or only the shape and the printer later. Before the first page you find this under
+“Size” at the top right, afterwards in the print check; another shape lays the pages out anew.
 
-| Printer | Books | What to know |
+| Printer | Finished pages, in cm | What to know |
 |---|---|---|
-| Saal Digital | 28 x 28 cm, 19 x 19 cm, landscape 28 x 19 cm, portrait 21 x 28 cm | The app knows all sizes. |
-| CEWE | 30 x 30 cm, 21 x 21 cm, landscape 28 x 21 cm, portrait 21 x 28 cm | CEWE does not publish its exact sizes. The app asks for five numbers (six when the pages are not square) from CEWE's own template, which opens in Adobe InDesign. |
+| Saal Digital | 27 x 27, 18.8 x 18.8, landscape 28 x 18.8, portrait 21 x 27 | Pages lie flat. |
+| CEWE | 20.5 x 20.5, 29 x 29, landscape 19 x 14.8, 27 x 20.5, 38.2 x 29, portrait 20.5 x 27, 27 x 35.6 | Digital printing on standard paper. The sizes come from CEWE's own template generator of 2023. |
+| Bookfactory | 20.5 x 20.5, 30 x 29.4, landscape 20.5 x 15, 27 x 20.5, 29.7 x 21, 40 x 29.4, portrait 14.8 x 21, 20.5 x 27, 21 x 29.7 | Delivers in Switzerland only. It asks for PDF/X-4, which the app does not make: not known yet whether it takes the files. |
+| WhiteWall | 20.5 x 20.5, 29 x 29, landscape 27 x 20.5, 38.2 x 29, portrait 20.5 x 27, 27 x 35.6 | Silk-matt inkjet paper. It asks for PDF 1.4 or newer: not known yet whether it takes the files. |
+| Lulu | 21.6 x 21.6, landscape 27.9 x 21.6, portrait 21.6 x 27.9 | For outside Europe too. Plainer paper than a photo book has. |
+
+The app knows all these sizes from the printers themselves, and nothing has to be typed in. Only a book that was made for CEWE with an earlier version still
+asks for them, until you choose its size once more.
 
 No book has been printed from this app yet. Look at the printer's own preview before you order, and please report how it went.
 
@@ -83,4 +90,4 @@ By [GeoNames](https://www.geonames.org) (places with more than 500 people), unde
 
 ## Not connected with
 
-Apple, Saal Digital or CEWE. Apple Photos and Mac are trademarks of Apple Inc.
+Apple, Saal Digital, CEWE, Bookfactory, WhiteWall or Lulu. Apple Photos and Mac are trademarks of Apple Inc.

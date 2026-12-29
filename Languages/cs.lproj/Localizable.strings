@@ -366,6 +366,11 @@
 "For %@: %lld to %lld pages" = "Pro %@: %lld až %lld stran";
 "For %@: %lld, %lld, %lld … to %lld pages" = "Pro %@: %lld, %lld, %lld … až %lld stran";
 "Print With" = "Tisk u";
+"Size and Printer" = "Velikost a tiskárna";
+"Decide Later" = "Rozhodnout později";
+"Only the shape for now. You can choose the printer at any time." = "Zatím jen formát. Tiskárnu si můžete vybrat kdykoli.";
+"Switzerland only" = "Jen Švýcarsko";
+"%@ × %@ cm" = "%@ × %@ cm";
 "Shape of the Pages" = "Formát stránek";
 "Square" = "Čtverec";
 "Landscape" = "Na šířku";

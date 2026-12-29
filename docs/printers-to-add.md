@@ -3,6 +3,9 @@
 Read on 29 December 2026, only on the printers' own pages, in their own calculators and in the template files they hand out. Nothing here is estimated.
 How each number was found, and what was looked at in vain: [`research.md`](research.md), section 6. Nothing has been uploaded or printed.
 
+**In the app since 29 Dec 2026:** CEWE (all seven, Digitaldruck Standard), Bookfactory's nine glued hardcovers, WhiteWall's six on silk-matt paper, and Lulu's 8.5 x 8.5, 11 x 8.5 and 8.5 x 11 in;
+bleed at the fold is a field of each product (`bleedsAtFold`). What follows is what was found and advised before that. It stays, because it holds the source of every number and the tables that are not in the app yet.
+
 ## Which first
 
 1. **CEWE: give the four books in the app their exact sizes**, and correct their page file (next section). Then add XXL 38 x 29, XXL 28 x 36 and Compact 19 x 15.
@@ -27,7 +30,7 @@ number of pages, not the page. Mark a book whose numbers the app has to ask for;
 | Prodigi, Peecho | one PDF: front cover, pages, back cover, all without bleed | no |
 | Gelato | one PDF: the cover as a sheet, an empty page, the pages, an empty page | no |
 
-- **CEWE is wrong in the app today.** Every page template of CEWE has 0 mm bleed at the fold. The app's page is 3 mm too wide; for XL it must be 293 x 296 mm, not 296 x 296 mm.
+- **CEWE was wrong in the app until then.** Every page template of CEWE has 0 mm bleed at the fold. The app's page is 3 mm too wide; for XL it must be 293 x 296 mm, not 296 x 296 mm.
   Pages with an odd number are right pages: their bleed is on the right. A new field such as `bleedsAtFold` (true for Saal, Bookfactory and Lulu) is enough.
 - `rows` in the tables below are `[from this many pages on, spine]`. The width that `CoverTable` wants, with bleed, is always `2 * half + spine + 2 * bleedX`, so one table of spines serves
   every size of a printer. Fold: see each printer.

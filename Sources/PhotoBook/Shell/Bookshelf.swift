@@ -13,7 +13,8 @@ struct Bookshelf: View {
                 // A click beside it folds it away.
                 Color.black.opacity(0.08).contentShape(.rect).onTapGesture { shelf.close() }.transition(.opacity).accessibilityHidden(true)
                 Group {
-                    if shelf.isNew { NewBook(model: model, stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
+                    if shelf.isNew, shelf.isChoosingSize { NewBookSize(stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
+                    else if shelf.isNew { NewBook(model: model, stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
                     else if shelf.showsVersions { Versions(model: model, stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
                     else { AllBooks(model: model, stage: stage).transition(isCalm ? .opacity : .move(edge: .leading).combined(with: .opacity)) }
                 }
@@ -297,12 +298,13 @@ private struct NewBook: View {
             .padding(.leading, -6)
             HStack(alignment: .center, spacing: 18) {
                 StandingBook(book: shelf.draft, photos: [], side: ui(156), isLifted: false) { shelf.picture($0) }.frame(width: ui(156), height: ui(156)).accessibilityHidden(true)
-                    .animation(stage.reduceMotion ? nil : .smooth(duration: 0.25), value: shelf.shape)
+                    .animation(stage.reduceMotion ? nil : .smooth(duration: 0.25), value: shelf.product)
                 VStack(alignment: .leading, spacing: 12) {
                     TextField("Name", text: $shelf.name, prompt: (shelf.canMake ? shelf.plan?.name : nil).map { Text($0) } ?? Text("Name"))
                         .textFieldStyle(.plain).font(.ui(size: 15, weight: .semibold)).padding(.horizontal, ui(14)).frame(height: ui(40))
                         .background { Capsule().fill(.primary.opacity(0.06)) }.focused($hasKeys).onSubmit { shelf.make() }
-                    ShapePicker(chosen: shelf.shape) { shelf.shape = $0 }
+                    ShapePicker(chosen: shelf.shape) { shelf.choose($0) }
+                    PrintWith(product: shelf.size) { shelf.chooseSize() }
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -357,6 +359,27 @@ private struct NewBook: View {
             }
             .scrollBounceBehavior(.basedOnSize).scrollEdgeEffectStyle(.soft, for: .all)
         }
+    }
+}
+
+/// Where it will be printed, and how large.
+private struct NewBookSize: View {
+    let stage: Stage
+
+    var body: some View {
+        let shelf = stage.shelf
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 6) {
+                Button { shelf.showForm() } label: { Image(systemName: "chevron.left").font(.ui(size: 14, weight: .semibold)).frame(width: ui(28), height: ui(28)).contentShape(.rect) }
+                    .buttonStyle(.plain).accessibilityLabel("New Book").help("New Book")
+                Text("Size and Printer").font(.ui(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                CloseButton { shelf.close() }
+            }
+            .padding(.leading, -6)
+            SizeChooser(chosen: shelf.size, later: shelf.size == nil ? shelf.shape : nil, isCalm: stage.reduceMotion, choose: { shelf.choose($0) }, wait: { shelf.decideLater($0) })
+        }
+        .padding(.leading, 20).padding(.trailing, 16).padding(.top, 14).padding(.bottom, 18)
     }
 }
 

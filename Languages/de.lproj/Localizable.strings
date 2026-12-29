@@ -366,6 +366,11 @@
 "For %@: %lld to %lld pages" = "Für %@: %lld bis %lld Seiten";
 "For %@: %lld, %lld, %lld … to %lld pages" = "Für %@: %lld, %lld, %lld … bis %lld Seiten";
 "Print With" = "Drucken bei";
+"Size and Printer" = "Größe und Druckerei";
+"Decide Later" = "Später entscheiden";
+"Only the shape for now. You can choose the printer at any time." = "Vorerst nur das Format. Die Druckerei kannst du jederzeit wählen.";
+"Switzerland only" = "Nur Schweiz";
+"%@ × %@ cm" = "%@ × %@ cm";
 "Shape of the Pages" = "Format der Seiten";
 "Square" = "Quadrat";
 "Landscape" = "Querformat";

@@ -24,5 +24,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   `PB_LARGE=1` starts any check that way. A button that is only a symbol gets its name under it: `NamedIcon`, `ToolButton(word:)`; a cross that closes, plain arrows and text alignment need none.
 - The bookshelf (`Shell/Bookshelf.swift`, state in `Shell/Shelf.swift`) is where books are opened, made, renamed and thrown away, and their versions kept. It looks at closed books through
   `BookModel.glance`, which loads them without opening them.
+- `SizeChooser` is the one list of printers and sizes: in the form for a new book (`BookShelf.isChoosingSize`) and in the print panel (`PrintDesk.Panel.sizes`), which a book without pages
+  opens with “Size” at the top. `BookShelf.size` is nil while only the shape is decided; the book is Saal's then, as ever.
 - What grows under the pointer in a list needs air around the list (`PageGrid.air`): a scroll view cuts off what reaches over its edge.
 - "Photos on this page" is `Choice.count`: the smallest photos go to the tray, favourites last, the nearest in time join (`YearBook.setCount`).

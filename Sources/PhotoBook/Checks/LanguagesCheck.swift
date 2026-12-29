@@ -61,7 +61,7 @@ import BookCore
 
 @MainActor private func panels(_ run: CheckRun, _ size: String) async {
     let model = run.model, stage = run.stage, desk = stage.desk, shelf = stage.shelf, before = model.year
-    desk.toggle(); await run.settle(); await run.wait(0.4); run.shot("\(size)-check"); desk.close()
+    desk.toggle(); await run.settle(); await run.wait(0.4); run.shot("\(size)-check"); desk.toggleSizes(); await run.wait(0.4); run.shot("\(size)-check-printers"); desk.close()
     // One of each: a photo zoomed in too far, a text that is too long, an empty page.
     let filled = model.year.month(7)!.pages.filter { !$0.placed.isEmpty }, soft = filled[1].placed[0]
     model.edit { new in
@@ -89,6 +89,7 @@ import BookCore
     shelf.unfolded = Set(model.folders.prefix(1).map(\.id)); shelf.open(); await run.wait(0.5)
     if let first = model.folders.first?.albums.first, !shelf.has(first) { shelf.pick(first) }
     await run.until("the photos are counted") { shelf.canMake }; run.shot("\(size)-new-albums")
+    shelf.chooseSize(); await run.wait(0.5); run.shot("\(size)-new-sizes"); shelf.showForm(); await run.wait(0.4)
     shelf.kind = .dates; shelf.from = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 3))!; shelf.to = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 24))!
     await run.wait(0.3); await run.until("the days are counted") { shelf.canMake }; run.shot("\(size)-new-dates"); print("name:", shelf.plan?.name ?? "")
     shelf.kind = .albums; shelf.close(); await run.settle()

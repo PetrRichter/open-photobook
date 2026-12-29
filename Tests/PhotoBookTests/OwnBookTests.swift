@@ -196,6 +196,56 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         #expect(model.year.cover.front != nil, "the first fill still makes the cover")
     }
 
+    @Test func aNewBookStartsFromWhatCanBePrinted() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), shelf = stage.shelf
+        Self.stages.append(stage)
+        #expect(shelf.size == nil && shelf.product == .saal28, "nothing is decided")
+        shelf.open(); shelf.pick(model.folders[0].children![0]); await shelf.count()
+        let plan = shelf.plan
+        shelf.chooseSize(); #expect(shelf.isChoosingSize)
+        shelf.choose(.ceweXL)
+        #expect(!shelf.isChoosingSize && shelf.shape == .square && shelf.product == .ceweXL && shelf.draft.cover.format == PrintFormat(.ceweXL))
+        await shelf.count(); #expect(shelf.plan?.choice == plan?.choice && shelf.canMake)
+        shelf.choose(.landscape)
+        #expect(shelf.size == .ceweLandscape, "the same printer's book of another shape")
+        shelf.decideLater(.portrait)
+        #expect(shelf.size == nil && shelf.product == .saal21x28)
+        shelf.choose(.ceweLandscape); shelf.make()
+        while model.year.own == nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.year.cover.format == PrintFormat(.ceweLandscape) && !model.canUndo && shelf.size == nil && shelf.shape == .square)
+        #expect(desk.store.load(year: model.year.year, own: model.year.own) == model.year, "with CEWE's own height, also after a new start")
+        model.fill(1)
+        while model.isFilling(1) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.year.pages.allSatisfy { abs($0.tall - 205) < 1e-9 && !$0.needsLayout })
+    }
+
+    @Test func aYearGetsItsSizeBeforeItsFirstPage() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), print = stage.desk
+        Self.stages.append(stage)
+        #expect(model.year.own == nil && model.year.pages.isEmpty)
+        print.toggleSizes(); print.pick(.ceweCompact)
+        #expect(print.panel == .sizes && print.product == .ceweCompact && model.canUndo, "the list stays: there are no pages to check yet")
+        model.fill(7)
+        while model.isFilling(7) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!model.year.pages.isEmpty && model.year.pages.allSatisfy { $0.height == model.year.pageHeight && !$0.needsLayout })
+        print.pick(.ceweSquare)
+        #expect(print.panel == .problems && print.product == .ceweSquare)
+    }
+
+    @Test func sizesTypedLongAgoAreLeftBehindByChoosingAgain() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), print = stage.desk
+        Self.stages.append(stage)
+        _ = await desk.makeTrip()
+        let typed = TemplateSizes(pages: 32, side: 206, height: 284, coverWidth: 430, coverHeight: 292, spine: 14, coverBleed: 12)
+        model.edit { $0.cover.product = PrintProduct.cewePortrait.id; return $0.setSizes(nil) }
+        #expect(print.format.isTyped)
+        print.setSizes(typed); #expect(model.year.cover.template == typed)
+        print.setSizes(nil)
+        #expect(print.format.lacksSizes(pages: 32) && abs(model.year.tall - 284.0 / 206) < 1e-9, "what cannot be right prints nothing and moves nothing")
+        print.choose(.cewePortrait)
+        #expect(!print.format.isTyped && model.year.cover.template == nil)
+    }
+
     @Test func anotherShapeIsOneStep() async throws {
         let desk = await Desk(), model = desk.model, stage = Stage(model: model), print = stage.desk
         Self.stages.append(stage)

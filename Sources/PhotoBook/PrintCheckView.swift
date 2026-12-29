@@ -5,7 +5,7 @@ import SwiftUI
 /// What is wrong with the book before it is printed, and the way to the printer. The list opens from the page counter; a problem that is
 /// clicked is looked at in the current view, where a small note offers to solve it.
 @MainActor @Observable final class PrintDesk {
-    enum Panel { case problems, saved }
+    enum Panel { case problems, sizes, saved }
     private(set) var panel: Panel?
     private(set) var problems: [PrintProblem] = []
     var mustFix: [PrintProblem] { problems.filter(\.isMustFix) }
@@ -58,6 +58,9 @@ import SwiftUI
     // MARK: The list
 
     func toggle() { if panel == nil { open(.problems) } else { close() } }
+    /// All printers and sizes. For a book without pages it is reached from the bar at the top.
+    func toggleSizes() { if panel == .sizes { close() } else { open(.sizes) } }
+    func showProblems() { open(.problems) }
     private func open(_ new: Panel) { going?.cancel(); note = nil; place(); selected = nil; withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.22)) { panel = new } }
     func close() { withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.18)) { panel = nil } }
     /// Escape: closes the list, or takes the note away. False when there was neither.
@@ -161,6 +164,11 @@ import SwiftUI
         model.endTyping()
         left[model.year.year, default: [:]][self.product.shape] = self.product
         model.edit { $0.choose(product) }
+    }
+    /// From the list of all sizes, and back to what is checked.
+    func pick(_ product: PrintProduct) {
+        choose(product)
+        if !model.year.pages.isEmpty { showProblems() }
     }
     /// The same printer's book of another shape. Pages that are just being made would come in the old one.
     var canReshape: Bool { canChoose && model.fills.isEmpty }
@@ -373,16 +381,17 @@ struct PrintPanel: View {
                 Group {
                     switch panel {
                     case .problems: problems(desk, room: window.size.height - ui(250) - Self.printer)
+                    case .sizes: sizes(desk, room: window.size.height - max(58, ui(TopBar.height) + 18) - 20)
                     case .saved: saved(desk)
                     }
                 }
                 .frame(width: ui(320))
                 .glassEffect(.regular, in: .rect(cornerRadius: 24))
                 .focusable().focusEffectDisabled().focused($hasKeys)
-                .onKeyPress(.upArrow) { desk.select(-1); return .handled }
-                .onKeyPress(.downArrow) { desk.select(1); return .handled }
+                .onKeyPress(.upArrow) { if panel != .problems { return .ignored }; desk.select(-1); return .handled }
+                .onKeyPress(.downArrow) { if panel != .problems { return .ignored }; desk.select(1); return .handled }
                 .onKeyPress(.return) {
-                    guard let problem = desk.problems.first(where: { $0.id == desk.selected }) else { return .ignored }
+                    guard panel == .problems, let problem = desk.problems.first(where: { $0.id == desk.selected }) else { return .ignored }
                     desk.show(problem); return .handled
                 }
                 .onExitCommand { desk.close() }
@@ -421,7 +430,7 @@ struct PrintPanel: View {
             .monospacedDigit().padding(.leading, 18).padding(.trailing, 12).padding(.top, 14).padding(.bottom, 8)
             VStack(spacing: 8) {
                 ShapePicker(chosen: product.shape, choose: desk.choose).disabled(!desk.canReshape)
-                printer(desk)
+                PrintWith(product: product) { desk.toggleSizes() }.disabled(!desk.canChoose)
             }
             .padding(.horizontal, 14).frame(height: Self.printer, alignment: .top)
             if asks || !desk.problems.isEmpty {
@@ -444,25 +453,26 @@ struct PrintPanel: View {
         }
     }
 
-    /// Which book the files are made for.
-    private func printer(_ desk: PrintDesk) -> some View {
-        Menu {
-            Picker("Print With", selection: Binding(get: { desk.product.id }, set: { id in PrintProduct.all.first { $0.id == id }.map(desk.choose) })) {
-                ForEach(PrintProduct.all) { Text("\($0.printer) \($0.name)").tag($0.id) }
-            }
-            .pickerStyle(.inline)
-        } label: {
+    /// Another size, or another printer. A book without pages has nothing to check yet, so there the panel is only this.
+    private func sizes(_ desk: PrintDesk, room: Double) -> some View {
+        let isEmpty = model.year.pages.isEmpty, saved = model.year.cover.product, product = desk.product
+        let wait: ((PrintProduct.Shape) -> Void)? = isEmpty ? { desk.pick(PrintProduct.saal28.other($0) ?? .saal28) } : nil
+        return VStack(spacing: 8) {
             HStack(spacing: 6) {
-                Text("Print With").foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                Text("\(desk.product.printer) \(desk.product.name)").fontWeight(.medium)
-                Image(systemName: "chevron.down").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary)
+                if !isEmpty {
+                    Button { desk.showProblems() } label: { Image(systemName: "chevron.left").font(.ui(size: 13, weight: .semibold)).frame(width: ui(28), height: ui(28)).contentShape(.rect) }
+                        .buttonStyle(.plain).accessibilityLabel("Back").help("Back")
+                }
+                Text("Size and Printer").font(.ui(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                CloseButton { desk.close() }
             }
-            .font(.ui(size: 13)).padding(.horizontal, 13).frame(maxWidth: .infinity).frame(height: ui(36))
-            .background { Capsule().fill(.primary.opacity(0.06)) }.contentShape(.capsule)
+            .padding(.leading, isEmpty ? 18 : 10).padding(.trailing, 12)
+            SizeChooser(chosen: isEmpty && saved == nil ? nil : product, later: isEmpty && PrintProduct.saal28.other(product.shape) == product ? product.shape : nil, isCalm: stage.reduceMotion,
+                        choose: { desk.pick($0) }, wait: wait)
+                .disabled(!desk.canReshape).padding(.horizontal, 10)
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(!desk.canChoose)
-        .accessibilityLabel("Print With").accessibilityValue("\(desk.product.printer) \(desk.product.name)")
+        .padding(.top, 12).padding(.bottom, 10).frame(height: min(ui(520), max(room, 200)))
     }
 
     @ViewBuilder private func section(_ name: LocalizedStringKey, _ problems: [PrintProblem], _ desk: PrintDesk) -> some View {
@@ -567,7 +577,7 @@ private struct SizesForm: View {
 /// Three little pages to click: square, landscape, portrait.
 struct ShapePicker: View {
     static var height: Double { ui(56) }
-    let chosen: PrintProduct.Shape, choose: (PrintProduct.Shape) -> Void
+    let chosen: PrintProduct.Shape?, choose: (PrintProduct.Shape) -> Void
 
     var body: some View {
         HStack(spacing: 2) { ForEach(PrintProduct.Shape.allCases, id: \.self) { button($0) } }

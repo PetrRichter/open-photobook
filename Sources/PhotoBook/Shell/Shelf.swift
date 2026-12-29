@@ -14,7 +14,11 @@ import SwiftUI
     private(set) var showsVersions = false
     var name = ""
     var kind = Kind.albums
+    /// What the book is made for; nil while only its shape is decided.
+    private(set) var size: PrintProduct?
     var shape = PrintProduct.Shape.square
+    /// The printers and their sizes, in place of the form.
+    private(set) var isChoosingSize = false
     /// The chosen albums, and the folders that show what is in them.
     private(set) var picked: Set<String> = []
     var unfolded: Set<String> = []
@@ -34,7 +38,8 @@ import SwiftUI
 
     func open() {
         guard stage.shop.extras.allowsBook(beside: model.books.count) else { return stage.shop.offer { self.open() } }
-        if model.canChange { move { isNew = true; showsVersions = false; isOpen = true } }
+        if !isOpen || !isNew { plan = nil }  // photos may have come since
+        if model.canChange { move { isNew = true; isChoosingSize = false; showsVersions = false; isOpen = true } }
     }
     /// All books, at the left; again, and it folds away.
     func toggle() {
@@ -123,9 +128,19 @@ import SwiftUI
     struct Choice: Equatable { let kind: Kind, picked: Set<String>, from, to: Date }
     var choice: Choice { Choice(kind: kind, picked: picked, from: from, to: to) }
 
+    func chooseSize() { move { isChoosingSize = true } }
+    func showForm() { move { isChoosingSize = false } }
+    func choose(_ product: PrintProduct) { size = product; shape = product.shape; showForm() }
+    func decideLater(_ shape: PrintProduct.Shape) { size = nil; self.shape = shape; showForm() }
+    /// The chosen printer's book of another shape.
+    func choose(_ new: PrintProduct.Shape) { size = size?.other(new); shape = new }
+    /// Until a printer is chosen it is Saal's first one, as ever.
+    var product: PrintProduct { size ?? PrintProduct.saal28.other(shape) ?? .saal28 }
+
     /// Looks up the photos of the choice. Cancelled when the choice changes meanwhile.
     func count() async {
         let asked = choice
+        if plan?.choice == asked { return }  // the form was only away for a moment
         plan = nil
         let new: Plan
         switch asked.kind {
@@ -157,7 +172,7 @@ import SwiftUI
     var draft: YearBook {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         var cover = Cover(year: OwnBook.numbers.lowerBound, name: name.isEmpty ? plan?.name ?? "" : name)
-        cover.product = (PrintProduct.saal28.other(shape) ?? .saal28).id
+        cover.choose(product)
         cover.front = plan?.first.map { Cover.Picture($0) }
         return YearBook(cover: cover)
     }
@@ -166,11 +181,11 @@ import SwiftUI
     func make() {
         guard canMake, let plan else { return }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let number = model.make(name.isEmpty ? plan.name : name, plan.chapters, for: PrintProduct.saal28.other(shape) ?? .saal28) else { return }
+        guard let number = model.make(name.isEmpty ? plan.name : name, plan.chapters, for: product) else { return }
         close()
         self.name = ""
         picked = []
-        shape = .square
+        shape = .square; size = nil
         stage.changeYear(number)
     }
 

@@ -18,7 +18,7 @@ rm -rf "$SHOTS"; mkdir -p "$BOOKS" "$SHOTS"
 # The tools, the trips, the shapes and the guide have too much to show for one window, so they open several, one after the other.
 PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Replace Layouts Texts Canvas Flow Words Cover}
 [ "$NAME" != Trips ] || PARTS=${PART:-Albums Dates Year Others}
-[ "$NAME" != Shapes ] || PARTS=${PART:-Landscape Portrait New}
+[ "$NAME" != Shapes ] || PARTS=${PART:-Landscape Portrait New Sizes}
 [ "$NAME" != Guide ] || PARTS=${PART:-Tour Others Familiar}
 [ "$NAME" != Languages ] || PARTS=${PART:-Views Panels Guide Shop}
 CODE=0 LIMIT=90; [ "$NAME" != Languages ] || LIMIT=240

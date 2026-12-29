@@ -26,6 +26,8 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Suggest:** the app proposes a title or a caption when asked. It never writes by itself. *(Vorschlagen · Navrhnout)*
 - **Guide:** the tour through the running app that explains it. The **intro** is what comes before the first book. *(Rundgang, Einführung · průvodce, úvod)*
 - **Shape:** square, landscape or portrait. *(Format: Quadrat, Querformat, Hochformat · formát: čtverec, na šířku, na výšku)*
+- **Printer:** the company that prints the book. *Decide later* leaves it open and settles only the shape. *(Druckerei; Später entscheiden · tiskárna; Rozhodnout později)*
+- **Size:** a printer's book by its finished page, in centimetres as measured. The printer's own name for it stands beside it and is often rounded. *(Größe · velikost)*
 - **Extras:** what the App Store version unlocks for one payment. *(Extras · doplňky)*
 - **Cover, front, back, spine:** the outside of the book. *(Einband, Vorderseite, Rückseite, Rücken · obálka, přední strana, zadní strana, hřbet)*
 - **Border:** the paper around the photos of a page. *(Rand · okraj)*
