@@ -21,3 +21,34 @@ jobs:
         run: sw_vers && xcode-select -p && swift --version
       - name: Tests, and German and Czech for every text
         run: ./test.sh
+
+  checks:
+    # The app plays itself in a real window, with painted pictures in place of photos. The pictures it takes are kept for 14 days.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [Stage, Print]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Paint a year of pictures
+        run: |
+          swiftc -O .github/demo-photos.swift -o "$RUNNER_TEMP/demo-photos"
+          "$RUNNER_TEMP/demo-photos" "$RUNNER_TEMP/demo"
+      - name: Build the app that checks itself
+        run: ./make-app.sh check
+      - name: ./check.sh ${{ matrix.check }}
+        run: |
+          system_profiler SPDisplaysDataType | grep -E "Resolution|Metal|Chipset" || true
+          PB_DEMO="$RUNNER_TEMP/demo" BUILT=1 ./check.sh ${{ matrix.check }} 2>&1 | tee "$RUNNER_TEMP/check.log"
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.check }}
+          path: |
+            .build/shots
+            ${{ runner.temp }}/check.log
+          retention-days: 14
