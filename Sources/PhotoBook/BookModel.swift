@@ -51,11 +51,13 @@ import SwiftUI
     private(set) var lastFill: (month: Int, events: [FillEvent])?
     @ObservationIgnored private var waiting: [Int] = []
     @ObservationIgnored private var filling: (month: Int, work: Task<Void, Never>)?
-    /// nil when nothing is being saved for printing.
+    /// nil when nothing is being saved for printing or as a proof.
     private(set) var exporting: Double?
     private var exportWork: Task<Void, Never>?
     /// The two files of the last time.
     private(set) var saved: [URL] = []
+    /// The last proof.
+    private(set) var proof: URL?
     var problem: String?
 
     init(library: PhotoLibrary, store: BookStore, layouter: PageLayouter) {
@@ -537,17 +539,31 @@ import SwiftUI
     /// Two files, as the printer takes them: all pages, and the cover.
     func export(to folder: URL) {
         guard canExport else { return }
-        exporting = 0; saved = []
+        saved = []
+        write { [self] book, load in
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let pages = folder.appending(path: String(localized: "\(book.fileName) pages.pdf")), cover = folder.appending(path: String(localized: "\(book.fileName) cover.pdf"))
+            try await writePDF(book.pages, to: pages, format: book.cover.format, numbers: book.pageNumbers, progress: { if !Task.isCancelled { self.exporting = $0 * 0.98 } }, image: load)
+            try await writeCover(book.cover, pages: book.pages.count, to: cover, image: load)
+            saved = [pages, cover]
+        }
+    }
+    /// One small file of the whole book, for a screen. It needs no printer's sizes.
+    func exportProof(to url: URL) {
+        guard canExport else { return }
+        proof = nil
+        write { [self] book, load in
+            try await writeProof(book, to: url, progress: { if !Task.isCancelled { self.exporting = $0 } }, image: load)
+            proof = url
+        }
+    }
+    private func write(_ files: @escaping @MainActor (YearBook, @escaping @Sendable (Photo, Int) async throws -> CGImage) async throws -> Void) {
+        exporting = 0
         exportWork = Task {
             do {
                 while isLooking { try await Task.sleep(for: .milliseconds(50)) }  // or the files would be cropped in another way than the pages soon after
                 try await arrangeAll()  // an error here names the real reason
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                let book = year, load = { @Sendable [library] (photo: Photo, pixels: Int) in try await library.image(photo.id, pixels: pixels) }
-                let pages = folder.appending(path: String(localized: "\(book.fileName) pages.pdf")), cover = folder.appending(path: String(localized: "\(book.fileName) cover.pdf"))
-                try await writePDF(book.pages, to: pages, format: book.cover.format, progress: { if !Task.isCancelled { self.exporting = $0 * 0.98 } }, image: load)
-                try await writeCover(book.cover, pages: book.pages.count, to: cover, image: load)
-                saved = [pages, cover]
+                try await files(year) { [library] photo, pixels in try await library.image(photo.id, pixels: pixels) }
             } catch { if !Task.isCancelled { problem = error.localizedDescription } }
             exporting = nil
         }

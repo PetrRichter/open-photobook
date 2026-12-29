@@ -24,7 +24,7 @@ private let typedCover = """
 """
 
 @Suite struct Shapes {
-    static let others: [PrintProduct] = [.saal28x19, .saal21x28, .ceweLandscape, .cewePortrait, .bookfactoryJumbo, .bookfactoryA5Hoch, .luluLandscape]
+    static let others: [PrintProduct] = [.saal28x19, .saal21x28, .ceweLandscape, .cewePortrait, .bookfactoryJumbo, .bookfactoryA4Hoch, .luluLandscape]
     let mm = 25.4 / 72
 
     /// Made up, as somebody may have typed it in before the app knew CEWE's sizes.
@@ -136,7 +136,7 @@ private let typedCover = """
         let heights = [PrintProduct.saal28x19: 188.0 / 280 * 270, .saal21x28: 270.0 / 210 * 270, .ceweLandscape: 205, .cewePortrait: 270.0 / 205 * 270,
                        .ceweCompact: 148.0 / 190 * 270, .ceweXXLLandscape: 290.0 / 382 * 270, .ceweXXLPortrait: 356,
                        .bookfactoryMaxi: 264.6, .bookfactoryWide: 205, .bookfactoryA4Quer: 210.0 / 297 * 270, .bookfactoryPanorama: 150.0 / 205 * 270, .bookfactoryJumbo: 294.0 / 400 * 270,
-                       .bookfactoryStandard: 270.0 / 205 * 270, .bookfactoryA4Hoch: 297.0 / 210 * 270, .bookfactoryA5Hoch: 210.0 / 148 * 270,
+                       .bookfactoryStandard: 270.0 / 205 * 270, .bookfactoryA4Hoch: 297.0 / 210 * 270,
                        .whiteWallExhibitionLandscape: 205, .whiteWallPortfolioLandscape: 290.0 / 382 * 270, .whiteWallExhibitionPortrait: 270.0 / 205 * 270, .whiteWallPortfolioPortrait: 356,
                        .luluLandscape: 8.5 / 11 * 270, .luluPortrait: 11 / 8.5 * 270]
         for product in PrintProduct.all {

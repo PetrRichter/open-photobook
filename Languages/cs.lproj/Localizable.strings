@@ -181,6 +181,8 @@
 "Move Back" = "Posunout zpět";
 "Move Forward" = "Posunout dál";
 "Remove Page" = "Odstranit stránku";
+"Page Numbers" = "Čísla stránek";
+"At the foot of every page, on the outer side" = "Dole na každé stránce, u vnějšího okraje";
 "Applies to" = "Platí pro";
 "The Cover" = "Obálka";
 "This Page" = "Tato stránka";
@@ -428,6 +430,13 @@
 "Use the Sizes the App Knows" = "Použít známé rozměry";
 "The app knows %@’s sizes for standard paper by now. Your pages follow them, and nothing has to be typed." = "Aplikace už zná rozměry %@ pro standardní papír. Stránky se podle nich upraví a nemusíte nic vyplňovat.";
 "Choose %lld pages in %@’s Template Generator. InDesign shows the sizes under Document Setup; measure the spine on the cover." = "V generátoru šablon %2$@ zvolte počet stran %1$lld. InDesign ukazuje rozměry v Nastavení dokumentu; hřbet změřte na obálce.";
+"Save a Proof…" = "Uložit nátisk…";
+"Save a proof" = "Uložte nátisk";
+"One small PDF of the whole book, to look at on a screen and to send. It is not for printing." = "Jedno malé PDF celé knihy k prohlížení na obrazovce a k poslání. Není určené pro tisk.";
+"%@ proof" = "%@ nátisk";
+"The Proof Is Ready" = "Nátisk je připravený";
+"Send it to your family and let them leaf through it before you order. It is only for the screen, not for printing." = "Pošlete ho rodině a nechte ji v něm před objednáním zalistovat. Je jen pro obrazovku, ne pro tisk.";
+"Show File" = "Ukázat soubor";
 
 /* What the printers call their books */
 "CEWE PHOTOBOOK %@, hardcover, with the paper and the number of pages of your template" = "CEWE FOTOKNIHA %@, pevná vazba, s papírem a počtem stran podle vaší šablony";

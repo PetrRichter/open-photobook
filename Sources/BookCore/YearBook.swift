@@ -25,8 +25,11 @@ public struct Spread: Hashable, Identifiable, Sendable {
     /// The title of the trip these pages belong to.
     public let trip: String?
     public let left, right: Page?
-    /// 0 is the cover; spread n holds pages 2n - 1 and 2n.
+    /// 0 is the cover, 1 the first pages.
     public let number: Int
+    /// The numbers of its pages; those that are printed, when the book has page numbers.
+    public let leftNumber: Int
+    public var rightNumber: Int { leftNumber + 1 }
 }
 
 /// What happened while a month was filled, in this order.
@@ -54,8 +57,8 @@ public struct YearBook: Hashable, Sendable {
     /// The cover as long as nobody changes it.
     private var plainCover: Cover {
         var plain = Cover(year: year, name: own?.name, months: months)
-        // Where it is printed is no change to the cover.
-        plain.product = cover.product; plain.template = cover.template; plain.knowsHeight = cover.knowsHeight
+        // Where it is printed, and with which numbers, is no change to the cover.
+        plain.product = cover.product; plain.template = cover.template; plain.knowsHeight = cover.knowsHeight; plain.pageNumbers = cover.pageNumbers
         return plain
     }
     /// Nor is what the photo on it shows.
@@ -78,13 +81,14 @@ public struct YearBook: Hashable, Sendable {
 
     /// The cover, then the double pages; a month starts on a left page.
     public var spreads: [Spread] {
-        var all = [Spread(id: fixedID(year: year, month: 0), month: nil, trip: nil, left: nil, right: nil, number: 0)]
+        var all = [Spread(id: fixedID(year: year, month: 0), month: nil, trip: nil, left: nil, right: nil, number: 0, leftNumber: 0)]
+        let first = firstNumber
         for book in months {
             let pages = yearPages([book])
             var trip: String?
             for i in stride(from: 0, to: pages.count, by: 2) {
                 let titles = pages[i...i + 1].filter { $0.style == .normal && !$0.title.isEmpty }.map(\.title)
-                all.append(Spread(id: pages[i].id, month: book.month, trip: titles.first ?? trip, left: pages[i], right: pages[i + 1], number: all.count))
+                all.append(Spread(id: pages[i].id, month: book.month, trip: titles.first ?? trip, left: pages[i], right: pages[i + 1], number: all.count, leftNumber: first + 2 * (all.count - 1)))
                 trip = titles.last ?? trip
             }
         }

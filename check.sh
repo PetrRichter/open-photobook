@@ -1,5 +1,5 @@
 #!/bin/bash
-# Checks the real window without a person: ./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages>
+# Checks the real window without a person: ./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery>
 # Opens a window with demo photos for at most 90 s (Languages: 240 s). Pictures land in .build/shots/<Name>. KEEP=1 keeps the books of the last run.
 # The checks find controls by their English names, so the app runs in English whatever the Mac is set to; PB_LANG=de or cs starts it in that language.
 set -eo pipefail
@@ -16,7 +16,7 @@ fi
 [ -n "$KEEP" ] || rm -rf "$BOOKS"
 rm -rf "$SHOTS"; mkdir -p "$BOOKS" "$SHOTS"
 # The tools, the trips, the shapes and the guide have too much to show for one window, so they open several, one after the other.
-PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Replace Layouts Texts Canvas Flow Words Cover}
+PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Replace Layouts Texts Numbers Canvas Flow Words Cover}
 [ "$NAME" != Trips ] || PARTS=${PART:-Albums Dates Year Others}
 [ "$NAME" != Shapes ] || PARTS=${PART:-Landscape Portrait New Sizes}
 [ "$NAME" != Guide ] || PARTS=${PART:-Tour Others Familiar}

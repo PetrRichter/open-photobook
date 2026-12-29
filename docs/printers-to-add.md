@@ -3,7 +3,7 @@
 Read on 29 December 2026, only on the printers' own pages, in their own calculators and in the template files they hand out. Nothing here is estimated.
 How each number was found, and what was looked at in vain: [`research.md`](research.md), section 6. Nothing has been uploaded or printed.
 
-**In the app since 29 Dec 2026:** CEWE (all seven, Digitaldruck Standard), Bookfactory's nine glued hardcovers, WhiteWall's six on silk-matt paper, and Lulu's 8.5 x 8.5, 11 x 8.5 and 8.5 x 11 in;
+**In the app since 29 Dec 2026:** CEWE (all seven, Digitaldruck Standard), eight of Bookfactory's nine glued hardcovers (not A5 hoch, whose captions would be 4.9 pt), WhiteWall's six on silk-matt paper, and Lulu's 8.5 x 8.5, 11 x 8.5 and 8.5 x 11 in;
 bleed at the fold is a field of each product (`bleedsAtFold`). What follows is what was found and advised before that. It stays, because it holds the source of every number and the tables that are not in the app yet.
 
 ## Which first

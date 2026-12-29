@@ -183,7 +183,7 @@ extension PrintProduct {
     /// `other` takes a printer's first one of a shape.
     public static let all = [saal28, saal19, saal28x19, saal21x28,
                              ceweXL, ceweSquare, ceweLandscape, cewePortrait, ceweCompact, ceweXXLLandscape, ceweXXLPortrait,
-                             bookfactoryCarre, bookfactoryMaxi, bookfactoryWide, bookfactoryA4Quer, bookfactoryPanorama, bookfactoryJumbo, bookfactoryStandard, bookfactoryA4Hoch, bookfactoryA5Hoch,
+                             bookfactoryCarre, bookfactoryMaxi, bookfactoryWide, bookfactoryA4Quer, bookfactoryPanorama, bookfactoryJumbo, bookfactoryStandard, bookfactoryA4Hoch,
                              whiteWallStorySquare, whiteWallGallerySquare, whiteWallExhibitionLandscape, whiteWallPortfolioLandscape, whiteWallExhibitionPortrait, whiteWallPortfolioPortrait,
                              luluSquare, luluLandscape, luluPortrait]
 
@@ -293,7 +293,7 @@ extension PrintProduct {
 
     // Bookfactory (Switzerland): sizes and cover from its own sample PDFs, 29 Dec 2026; docs/printers-to-add.md. All in tenths of a mm, half-matt photo paper Profibulk 1.1, 170 g.
 
-    /// For Carré, Panorama, A5 hoch and Standard.
+    /// For Carré, Panorama and Standard.
     private static let bookfactoryA = [
         [16, 60], [28, 61], [30, 63], [32, 65], [34, 67], [36, 69], [38, 71], [40, 72], [42, 74], [44, 76], [46, 78], [48, 80], [50, 82], [52, 84], [54, 86], [56, 87],
         [58, 89], [60, 91], [62, 93], [64, 95], [66, 97], [68, 99], [70, 101], [72, 103], [74, 104], [76, 106], [78, 108], [80, 110], [82, 112], [84, 114], [86, 116],
@@ -338,7 +338,7 @@ extension PrintProduct {
     public static let bookfactoryWide = bookfactory("wide", "Wide", 270, 205, spines: bookfactoryB)
     public static let bookfactoryA4Quer = bookfactory("a4-quer", "A4 quer", 297, 210, spines: bookfactoryB)
     public static let bookfactoryJumbo = bookfactory("jumbo-quer", "Jumbo quer", 400, 294, spines: bookfactoryB)
-    public static let bookfactoryA5Hoch = bookfactory("a5-hoch", "A5 hoch", 148, 210, spines: bookfactoryA)
+    // Not A5 hoch (148 x 210): on such a small page captions come out as 4.9 pt and texts as 6.0. Saal's 15 x 15 is missing for the same reason.
     public static let bookfactoryStandard = bookfactory("standard", "Standard", 205, 270, spines: bookfactoryA)
     public static let bookfactoryA4Hoch = bookfactory("a4-hoch", "A4 hoch", 210, 297, spines: bookfactoryB)
 

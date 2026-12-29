@@ -38,8 +38,9 @@ struct ToolCommands: Commands {
                 Button("Choose Visible Part of Photo") { tools.startCrop() }.keyboardShortcut("k").disabled(!isAny || stage.focused.photo == nil)
                 Button("Take Photo off the Page") { tools.removePhoto() }.disabled(!isAny || stage.focused.photo == nil)
                 Menu("Put Photo on Page") {
+                    let first = model.year.firstNumber
                     ForEach(Array(model.year.pages.enumerated()).filter { model.year.month(stage.month ?? 0)?.pages.contains($0.element) ?? false }, id: \.element.id) { i, other in
-                        Button(other.title.isEmpty ? "Page \(i + 1)" : "Page \(i + 1): \(other.title)") { if let photo = tools.selectedPhoto?.photo { tools.putOnPage(photo, other.id) } }
+                        Button(other.title.isEmpty ? "Page \(i + first)" : "Page \(i + first): \(other.title)") { if let photo = tools.selectedPhoto?.photo { tools.putOnPage(photo, other.id) } }
                     }
                 }
                 .disabled(stage.focused.photo == nil || isCover)
@@ -51,6 +52,8 @@ struct ToolCommands: Commands {
                 Button("Move Page Back") { tools.movePage(-1) }.keyboardShortcut("[").disabled(page == nil || !tools.canMovePage(-1))
                 Button("Move Page Forward") { tools.movePage(1) }.keyboardShortcut("]").disabled(page == nil || !tools.canMovePage(1))
                 Button("Remove Page") { tools.removePage() }.keyboardShortcut(.delete).disabled(page == nil || !tools.canRemovePage || tools.typing != nil || stage.focused.photo != nil)  // in a text, Command-Delete deletes a line
+                Divider()
+                Toggle("Page Numbers", isOn: Bindable(tools).hasPageNumbers).disabled(!tools.canHavePageNumbers)
             }
         }
     }

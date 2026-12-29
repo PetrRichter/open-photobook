@@ -28,6 +28,13 @@ if [ "$1" = store ] || { [ "$1" = check ] && [ -n "$SANDBOX" ]; }; then
     /usr/libexec/PlistBuddy -c "Add :$KEY array" -c "Add :$KEY:0 string $(cd .. && pwd -P)/" .build/rights.plist
   fi
 fi
-# The fixed requirement lets macOS remember the Photos permission across rebuilds.
-codesign -f -s - "${RIGHTS[@]}" -r="designated => identifier \"$ID\"" "$APP"
+if [ -n "$SIGN" ]; then
+  # For a download: SIGN names a Developer ID certificate in the keychain. Apple only notarizes apps with the hardened runtime,
+  # and under it reading Photos has to be asked for by name.
+  [ ${#RIGHTS[@]} -gt 0 ] || { cp Brand/Download.entitlements .build/rights.plist; RIGHTS=(--entitlements .build/rights.plist); }
+  codesign -f -s "$SIGN" --options runtime --timestamp "${RIGHTS[@]}" "$APP"
+else
+  # The fixed requirement lets macOS remember the Photos permission across rebuilds.
+  codesign -f -s - ${RIGHTS[@]+"${RIGHTS[@]}"} -r="designated => identifier \"$ID\"" "$APP"
+fi
 echo "Built $APP"

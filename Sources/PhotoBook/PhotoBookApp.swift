@@ -114,6 +114,7 @@ struct BookCommands: Commands {
             Divider()
             Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(model.year.pages.isEmpty && model.year.unreadable.isEmpty)
             Button("Save for Printing…") { stage.desk.save() }.keyboardShortcut("p").disabled(!model.canExport)
+            Button("Save a Proof…") { stage.desk.saveProof() }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(!model.canExport)
         }
         CommandGroup(replacing: .undoRedo) {
             Button("Undo") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo || stage.shelf.isOpen)

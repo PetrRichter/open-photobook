@@ -21,6 +21,7 @@ import BookCore
     }
     if part == "Layouts" { await layouts(run, tools) }
     if part == "Texts" { await texts(run, tools) }
+    if part == "Numbers" { await numbers(run, tools) }
     if part == "Cover" { await tray(run, tools) }
     run.expect("no problem came up", model.problem == nil)
 }
@@ -109,6 +110,30 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     run.expect("the spine is in sight", tools.isCoverOpen && tools.field == .spine)
     tools.openCover(false); tools.show(nil); await run.settle()
     await undo(run, "the texts", to: before, steps: 14)
+}
+
+/// Page numbers: one switch for the whole book, the same in every view and while the page turns.
+@MainActor private func numbers(_ run: CheckRun, _ tools: Tools) async {
+    let model = run.model, stage = run.stage, before = model.year, turner = (stage.placement(for: .book) as! BookPlacement).turner
+    let spread = before.spreads.first { $0.month == 7 && $0.left!.placed.count > 1 && $0.right!.placed.count > 1 }!, left = spread.left!, right = spread.right!
+    func shown(_ id: UUID, _ number: Int) -> Bool { stage.page(id)?.words.contains { if case .text(String(number), _, _, _, _) = $0 { true } else { false } } ?? false }
+    stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
+    stage.select(nil, page: left.id); tools.show(.text); tools.scope = .book; await run.settle(); await run.wait(0.5); run.shot("Numbers-1-off")
+    await run.press(control: "Page Numbers"); await run.settle(); await run.wait(0.4)
+    run.expect("the switch is on", tools.hasPageNumbers)
+    if !tools.hasPageNumbers { tools.hasPageNumbers = true; await run.settle() }
+    run.expect("both pages have their number", shown(left.id, spread.leftNumber) && shown(right.id, spread.rightNumber))
+    run.expect("no photo has moved", model.year.months == before.months)
+    run.shot("Numbers-2-on"); await run.dark(true); run.shot("Numbers-3-on-dark"); await run.dark(false)
+    tools.scope = .page; tools.keep(.look(.night)); stage.select(nil, page: right.id); tools.keep(.border(.none))
+    await run.until("the page is arranged") { !model.year.page(right.id)!.needsLayout }; await run.settle(); run.shot("Numbers-4-night-and-borderless")
+    run.expect("the number has the look's ink on the left", shown(left.id, spread.leftNumber))
+    tools.show(nil); stage.select(nil, page: nil); await run.settle()
+    for kind in [ViewKind.flow, .live, .book] { stage.show(kind); await run.settle(); await run.wait(0.3); run.shot("Numbers-5-\(kind.name)") }
+    await run.dark(true); run.shot("Numbers-6-Book-dark"); await run.dark(false); stage.view.point(to: CGPoint(x: 330, y: 884)); await run.settle()
+    await run.same("pages with numbers", turner, CGRect(origin: .zero, size: stage.size))
+    run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.45); run.shot("Numbers-7-turning"); await run.settle()
+    await undo(run, "the numbers", to: before, steps: 3)
 }
 
 /// Another photo for the selected one: from the side bar, by click and by hand.

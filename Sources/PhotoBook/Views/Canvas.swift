@@ -142,7 +142,7 @@ final class CanvasPlacement: Placement {
             new.scene.photos += photos
             new.spreads += photos.map { _ in page.spread }; new.months += photos.map { _ in page.month ?? 0 }
         }
-        let cover = wall.year.coverSpots(at: wall.cover)
+        let cover = wall.year.coverSpots(at: wall.cover), numbers = wall.year.pageNumbers
         add(cover.page, cover.photos)
         for block in wall.blocks {
             for (i, spread) in block.spreads.enumerated() {
@@ -150,7 +150,7 @@ final class CanvasPlacement: Placement {
                 for (page, side) in [(spread.left, PageSpot.Side.left), (spread.right, .right)] {
                     guard let page else { continue }
                     let half = CGRect(x: cell.minX + (side == .right ? cell.width / 2 : 0), y: cell.minY, width: cell.width / 2, height: cell.height)
-                    let spots = page.spots(at: half, side: side, month: block.month, spread: spread.id, names: &names)
+                    let spots = page.spots(at: half, side: side, month: block.month, spread: spread.id, number: numbers?[spread, isLeft: side == .left], names: &names)
                     add(spots.page, spots.photos)
                 }
             }
@@ -235,7 +235,7 @@ final class CanvasPlacement: Placement {
         }
         if focus.isClose, let open = wall.spreads.first(where: { $0.spread.id == focus.spread }), open.spread.month != nil {
             for side in [0, 1] {
-                labels.append(LabelSpot(id: "number \(side)", text: String(open.spread.number * 2 - 1 + side), weight: .medium,
+                labels.append(LabelSpot(id: "number \(side)", text: String(open.spread.leftNumber + side), weight: .medium,
                                         place: Place(rect: CGRect(x: side == 0 ? open.rect.minX : open.rect.maxX - 14 / z, y: open.rect.maxY + 8 / z, width: 0, height: 11 / z), opacity: 0.45, depth: 2)))
             }
         }

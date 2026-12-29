@@ -176,7 +176,7 @@ import Testing
         (.bookfactoryCarre, 40, 418, 210, 7.2, 17, 17, 10), (.bookfactoryCarre, 100, 418, 210, 12.9, 17, 17, 10), (.bookfactoryCarre, 318, 418, 210, 33.4, 17, 17, 10),
         (.bookfactoryMaxi, 40, 608, 299, 7.4, 17, 17, 10), (.bookfactoryMaxi, 16, 608, 299, 6, 17, 17, 10), (.bookfactoryWide, 100, 548, 210, 13.1, 17, 17, 10),
         (.bookfactoryStandard, 100, 418, 275, 12.9, 17, 17, 10), (.bookfactoryA4Hoch, 100, 428, 302, 13.1, 17, 17, 10), (.bookfactoryA4Quer, 40, 602, 215, 7.4, 17, 17, 10),
-        (.bookfactoryJumbo, 100, 808, 299, 13.1, 17, 17, 10), (.bookfactoryPanorama, 40, 418, 155, 7.2, 17, 17, 10), (.bookfactoryA5Hoch, 16, 304, 215, 6, 17, 17, 10),
+        (.bookfactoryJumbo, 100, 808, 299, 13.1, 17, 17, 10), (.bookfactoryPanorama, 40, 418, 155, 7.2, 17, 17, 10), (.bookfactoryCarre, 16, 418, 210, 6, 17, 17, 10),
         (.whiteWallGallerySquare, 60, 592, 296, 11.4, 10, 10, 12), (.whiteWallGallerySquare, 200, 592, 296, 23.4, 10, 10, 12), (.whiteWallStorySquare, 28, 420, 210, 8.4, 10, 10, 12),
         (.whiteWallExhibitionLandscape, 44, 550, 210, 9.9, 10, 10, 12), (.whiteWallExhibitionPortrait, 124, 420, 275, 17.4, 10, 10, 12),
         (.whiteWallPortfolioLandscape, 100, 778, 296, 14.4, 15, 10, 12), (.whiteWallPortfolioPortrait, 28, 552, 362, 8.4, 10, 10, 12)]
@@ -194,10 +194,15 @@ import Testing
 
     @Test func whatAPrinterDoesNotSayIsNotInvented() async throws {
         #expect(PrintProduct.all.filter { $0.smallestSans == nil }.allSatisfy { ["Bookfactory", "WhiteWall", "Lulu"].contains($0.printer) && $0.smallestSerif == nil })
-        // 11 pt come out as 6 pt on A5. No rule of the printer's is broken, so nothing is said.
-        var year = try await year(14, .bookfactoryA5Hoch)
-        year.months[0].pages[5].text = "A long day."
+        var year = try await year(14, .bookfactoryCarre), small = TextStyle()
+        small.size = 7
+        year.months[0].pages[5].text = "A long day."; year.months[0].pages[5].textStyle = small
         #expect(!kinds(year).contains { if case .smallText = $0 { true } else { false } })
+    }
+
+    /// A rule of our own where the printer has none: Saal's 15 x 15 and Bookfactory's A5 hoch are not offered, because words of the usual size get too small on them.
+    @Test func captionsStayLegibleInEverySize() {
+        for product in PrintProduct.all { #expect(PageText.captionSize * PrintFormat(product).scale >= 6, "\(product.id)") }
     }
 
     // MARK: Who is offered first

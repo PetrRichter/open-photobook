@@ -186,13 +186,14 @@ The numbers themselves, ready to be typed in, are in [`printers-to-add.md`](prin
 - CEWE: all seven sizes, for Digitaldruck Standard. The most pages: 202 for XL and Square, 194 for the two Large (its table contradicts itself at 202). The new ones end where all countries still
   print: 74 for 19 x 15, 178 for the two XXL (the most named on https://www.cewe.co.uk/photo-books.html and in the Swiss generator, read 29 Dec 2026). CEWE Switzerland may stop at 154 (Square) or 178
   (XL, Large), which the note after saving says. XXL Landscape is not offered in Switzerland: the generator there has other spines for it.
-- Bookfactory: the nine hardcovers with glued binding, Profibulk 1.1 with 170 g. The Flatbook is not in the app: its page 1 lies inside the front cover. The three other sizes (Pocket, Taschenbuch, Notebook) are
-  not sold as this hardcover.
+- Bookfactory: eight hardcovers with glued binding, Profibulk 1.1 with 170 g. The ninth, A5 hoch (148 x 210), is left out for the reason that keeps Saal's 15x15 out: texts of 11 pt would come
+  out as 6.0 pt and captions of 9 pt as 4.9. Bookfactory names no smallest text, so this is a rule of our own: captions stay at 6 pt or more in every size the app offers.
+  The Flatbook is not in the app: its page 1 lies inside the front cover. The three other sizes (Pocket, Taschenbuch, Notebook) are not sold as this hardcover.
 - WhiteWall: all six, silk-matt inkjet paper. Its other papers have other spines.
 - Lulu: the three hardcover sizes nearest to a photo book, 8.5 x 8.5, 11 x 8.5 and 8.5 x 11 in.
 - Left out, because they want another kind of file: Blurb (CMYK, PDF/X-3), Prodigi and Peecho (one PDF with the covers in it, no bleed), Gelato (one PDF with the cover as a sheet).
 - Smallest text: of the new printers none names one, so the print check says nothing there. No CEWE size is left out for it: on the smallest, 19 x 15, texts of 11 pt come out as 7.7 pt and captions of 9 pt
-  as 6.3 pt, and CEWE allows 6. On Bookfactory's A5 they become 6.0 and 4.9 pt, which no rule of the printer forbids, but is small.
+  as 6.3 pt, and CEWE allows 6.
 - Words on the spine: the thinnest spines are 6 mm (Bookfactory) and 6.35 mm (Lulu), where 10 pt do not fit. There the app goes down to 8 pt: a rule of our own, not a printer's.
 - WhiteWall wants PDF 1.4 or newer, Bookfactory PDF/X-4; CoreGraphics writes PDF 1.3 as long as nothing is see-through. One upload at each has to show whether they mind.
 

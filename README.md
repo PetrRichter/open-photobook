@@ -10,6 +10,7 @@
 - **From Apple Photos or a folder.** A folder's sub-folders are its albums. All books take their photos from one of the two at a time; change it under File, Photos From.
 - **Any photo, any layout.** Click a photo and take another one from all your albums, try dozens of layouts with your own photos in them, choose font, size and
   colour of every text, and write under your photos.
+- **Page numbers** if you want them: one switch for the whole book, and they match the pages of the printed one.
 - **Notes anywhere:** plain words, a paper note or a speech bubble, on the page or right on a photo.
 - **Words when you ask for them.** "Suggest" offers titles and captions from the place, the date and what is in your photos, "Add Place" writes the town.
   Both work on your Mac alone: the app brings its own list of towns, and Apple's model in macOS finds the words, if it is switched on. Nothing is written without your click.
@@ -22,6 +23,7 @@
 - **Checked before printing:** photos too small for their place, faces that are cut off, text that does not fit, empty pages, wrong page counts.
 - **Starts from what can be printed:** choose a printer and one of its sizes for a new book, or only a shape, and the printer later.
 - **PDF files for printers** such as Saal Digital, CEWE and WhiteWall. You upload and order there yourself.
+- **A proof to share:** one small PDF of the whole book, for the family to look through before you order.
 
 It reads Apple Photos or a folder of photos, and changes neither. The app makes no network connections; a photo that is only in iCloud is loaded by macOS.
 
@@ -47,7 +49,7 @@ For a new book you choose the printer and one of its sizes, or only the shape an
 |---|---|---|
 | Saal Digital | 27 x 27, 18.8 x 18.8, landscape 28 x 18.8, portrait 21 x 27 | Pages lie flat. |
 | CEWE | 20.5 x 20.5, 29 x 29, landscape 19 x 14.8, 27 x 20.5, 38.2 x 29, portrait 20.5 x 27, 27 x 35.6 | Digital printing on standard paper. The sizes come from CEWE's own template generator of 2023. |
-| Bookfactory | 20.5 x 20.5, 30 x 29.4, landscape 20.5 x 15, 27 x 20.5, 29.7 x 21, 40 x 29.4, portrait 14.8 x 21, 20.5 x 27, 21 x 29.7 | Delivers in Switzerland only. It asks for PDF/X-4, which the app does not make: not known yet whether it takes the files. |
+| Bookfactory | 20.5 x 20.5, 30 x 29.4, landscape 20.5 x 15, 27 x 20.5, 29.7 x 21, 40 x 29.4, portrait 20.5 x 27, 21 x 29.7 | Delivers in Switzerland only. It asks for PDF/X-4, which the app does not make: not known yet whether it takes the files. |
 | WhiteWall | 20.5 x 20.5, 29 x 29, landscape 27 x 20.5, 38.2 x 29, portrait 20.5 x 27, 27 x 35.6 | Silk-matt inkjet paper. It asks for PDF 1.4 or newer: not known yet whether it takes the files. |
 | Lulu | 21.6 x 21.6, landscape 27.9 x 21.6, portrait 21.6 x 27.9 | For outside Europe too. Plainer paper than a photo book has. |
 

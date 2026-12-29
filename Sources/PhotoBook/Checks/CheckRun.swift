@@ -12,7 +12,7 @@ import QuartzCore
 
     /// Packages 3 to 8 have their file ready, so nobody needs to edit this list.
     static let checks: [String: (CheckRun) async -> Void] = [
-        "Stage": stageCheck, "Hands": handsCheck, "Canvas": canvasCheck, "Flow": flowCheck, "Live": liveCheck, "Book": bookCheck, "Tools": toolsCheck, "Print": printCheck, "Trips": tripsCheck, "Pictures": picturesCheck, "Intro": introCheck, "Shop": shopCheck, "Notes": notesCheck, "Shapes": shapesCheck, "Suggest": suggestCheck, "Guide": guideCheck, "Languages": languagesCheck,
+        "Stage": stageCheck, "Hands": handsCheck, "Canvas": canvasCheck, "Flow": flowCheck, "Live": liveCheck, "Book": bookCheck, "Tools": toolsCheck, "Print": printCheck, "Trips": tripsCheck, "Pictures": picturesCheck, "Intro": introCheck, "Shop": shopCheck, "Notes": notesCheck, "Shapes": shapesCheck, "Suggest": suggestCheck, "Guide": guideCheck, "Languages": languagesCheck, "Gallery": galleryCheck,
         "Showcase": showcase, "ShowPrepare": showPrepare,
     ]
 

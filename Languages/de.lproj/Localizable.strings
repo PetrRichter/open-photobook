@@ -181,6 +181,8 @@
 "Move Back" = "Nach vorne verschieben";
 "Move Forward" = "Nach hinten verschieben";
 "Remove Page" = "Seite entfernen";
+"Page Numbers" = "Seitenzahlen";
+"At the foot of every page, on the outer side" = "Unten auf jeder Seite, am äußeren Rand";
 "Applies to" = "Gilt für";
 "The Cover" = "Der Einband";
 "This Page" = "Diese Seite";
@@ -428,6 +430,13 @@
 "Use the Sizes the App Knows" = "Bekannte Maße nehmen";
 "The app knows %@’s sizes for standard paper by now. Your pages follow them, and nothing has to be typed." = "Die App kennt die Maße von %@ für Standardpapier inzwischen. Deine Seiten richten sich danach, und du musst nichts eintragen.";
 "Choose %lld pages in %@’s Template Generator. InDesign shows the sizes under Document Setup; measure the spine on the cover." = "Wähle %lld Seiten im Vorlagengenerator von %@. InDesign zeigt die Maße unter „Dokument einrichten“; miss den Rücken auf dem Einband.";
+"Save a Proof…" = "Korrekturabzug sichern …";
+"Save a proof" = "Korrekturabzug sichern";
+"One small PDF of the whole book, to look at on a screen and to send. It is not for printing." = "Ein kleines PDF des ganzen Buchs, zum Ansehen am Bildschirm und zum Verschicken. Es ist nicht für den Druck.";
+"%@ proof" = "%@ Korrekturabzug";
+"The Proof Is Ready" = "Der Korrekturabzug ist bereit";
+"Send it to your family and let them leaf through it before you order. It is only for the screen, not for printing." = "Schick ihn deiner Familie, und lass sie darin blättern, bevor du bestellst. Er ist nur für den Bildschirm, nicht für den Druck.";
+"Show File" = "Datei zeigen";
 
 /* What the printers call their books */
 "CEWE PHOTOBOOK %@, hardcover, with the paper and the number of pages of your template" = "CEWE FOTOBUCH %@, Hardcover, mit dem Papier und der Seitenzahl deiner Vorlage";

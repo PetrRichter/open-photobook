@@ -1,0 +1,74 @@
+# Builds "Open Photobook.app" as a download. Runs by hand (Actions, Release, Run workflow) or when a tag like v1.1 is pushed;
+# a tag also makes a release on GitHub with the app attached.
+#
+# Without the secrets below the app is only signed for the Mac that built it: macOS will refuse to open the download until its owner
+# allows it under System Settings, Privacy & Security. With them it is signed with a Developer ID and notarized by Apple, and just opens.
+#   DEVELOPER_ID_P12       the Developer ID Application certificate with its key, exported as .p12, then base64
+#   DEVELOPER_ID_PASSWORD  the password of that .p12
+#   DEVELOPER_ID_NAME      its name, e.g. "Developer ID Application: Jane Doe (ABCDE12345)"
+#   NOTARY_APPLE_ID, NOTARY_TEAM_ID, NOTARY_PASSWORD   an Apple ID, its team, and an app-specific password for notarytool
+# The signed path has not run yet: nobody has given it a certificate.
+name: Release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      HAS_CERTIFICATE: ${{ secrets.DEVELOPER_ID_P12 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The version is the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${GITHUB_REF_NAME#v}" Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" Info.plist
+      - name: The Developer ID certificate, in a keychain of its own
+        if: env.HAS_CERTIFICATE == 'true'
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/release.keychain-db" PASSWORD="$(uuidgen)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/id.p12"
+          security create-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/id.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          rm "$RUNNER_TEMP/id.p12"
+      - name: Build, signed for everyone
+        if: env.HAS_CERTIFICATE == 'true'
+        env:
+          SIGN: ${{ secrets.DEVELOPER_ID_NAME }}
+        run: ./make-app.sh
+      - name: Build, signed for this Mac only
+        if: env.HAS_CERTIFICATE != 'true'
+        run: ./make-app.sh
+      - name: Pack
+        run: ditto -c -k --keepParent "Open Photobook.app" "Open-Photobook.zip"
+      - name: Let Apple notarize it
+        if: env.HAS_CERTIFICATE == 'true'
+        env:
+          APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+          APP_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+        run: |
+          xcrun notarytool submit "Open-Photobook.zip" --apple-id "$APPLE_ID" --team-id "$TEAM_ID" --password "$APP_PASSWORD" --wait
+          xcrun stapler staple "Open Photobook.app"
+          rm "Open-Photobook.zip" && ditto -c -k --keepParent "Open Photobook.app" "Open-Photobook.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Open-Photobook
+          path: Open-Photobook.zip
+      - name: A release on GitHub
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "Open-Photobook.zip" --title "Open Photobook ${GITHUB_REF_NAME#v}" --generate-notes

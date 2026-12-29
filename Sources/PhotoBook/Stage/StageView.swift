@@ -1050,13 +1050,13 @@ import SwiftUI
         }
         let inSight = Set(stage.scene.pages.filter { $0.place.opacity > 0 }.map(\.spread))
         let spreads = stage.year.spreads.filter { inSight.contains($0.id) }.compactMap { spread in
-            element(spread.month == nil ? String(localized: "Cover") : String(localized: "Pages \(spread.number * 2 - 1) and \(spread.number * 2)") + (spread.trip.map { ", " + $0 } ?? ""), stage.rect(of: .spread(spread.id))) { stage.fly(to: .spread(spread.id)) }
+            element(spread.month == nil ? String(localized: "Cover") : String(localized: "Pages \(spread.leftNumber) and \(spread.rightNumber)") + (spread.trip.map { ", " + $0 } ?? ""), stage.rect(of: .spread(spread.id))) { stage.fly(to: .spread(spread.id)) }
         }
         // Close up, the open pages and their photos, so that the tools can be reached.
-        let open = stage.focused.isClose ? stage.scene.pages.filter { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 } : [], numbers = stage.year.pages.map(\.id)
+        let open = stage.focused.isClose ? stage.scene.pages.filter { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 } : [], numbers = stage.year.pages.map(\.id), first = stage.year.firstNumber
         let tools = stage.tools as? Tools
         let things = open.flatMap { page -> [NSAccessibilityElement?] in
-            let number = numbers.firstIndex(of: page.id).map { $0 + 1 }
+            let number = numbers.firstIndex(of: page.id).map { $0 + first }
             let mine = stage.scene.photos.filter { $0.home == .page(page.id) || page.month == nil && $0.home == .cover(.front) }
             let notes = page.notes.map { note -> NSAccessibilityElement? in
                 element(String(localized: "Note on page \(number ?? 0): \(note.string)"), tools?.onScreen(note.around, on: page)) { tools?.select(note: .note(page.id, note.id)) }

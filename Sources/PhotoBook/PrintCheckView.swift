@@ -1,11 +1,12 @@
 import AppKit
 import BookCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// What is wrong with the book before it is printed, and the way to the printer. The list opens from the page counter; a problem that is
 /// clicked is looked at in the current view, where a small note offers to solve it.
 @MainActor @Observable final class PrintDesk {
-    enum Panel { case problems, sizes, saved }
+    enum Panel { case problems, sizes, saved, proof }
     private(set) var panel: Panel?
     private(set) var problems: [PrintProblem] = []
     var mustFix: [PrintProblem] { problems.filter(\.isMustFix) }
@@ -28,6 +29,7 @@ import SwiftUI
         watch { [unowned self] in _ = (model.year, model.offered) } then: { [unowned self] in check() }
         watch { [unowned stage] in _ = (stage.focused, stage.kind) } then: { [unowned self] in place() }
         watch { [unowned self] in _ = model.saved } then: { [unowned self] in if !model.saved.isEmpty { close(); open(.saved) } }
+        watch { [unowned self] in _ = model.proof } then: { [unowned self] in if model.proof != nil { close(); open(.proof) } }
         check()
     }
     private func watch(_ read: @escaping () -> Void, then changed: @escaping () -> Void) {
@@ -206,13 +208,22 @@ import SwiftUI
         }
     }
 
+    /// One small file to look at and to send. Whatever the printer still needs, the book can already be shown around.
+    func saveProof() {
+        guard model.canExport, let url = askForProof() else { return }
+        close()
+        model.exportProof(to: url)
+    }
+    private var proofName: String { String(localized: "\(model.year.fileName) proof") }
+
     #if CHECKS
     /// A check never opens a dialog, the browser or Finder: it says where to save, and reads here what would have opened.
     @ObservationIgnored var folder: URL?
     @ObservationIgnored private(set) var opened: [URL] = []
     private func askForFolder() -> URL? { folder }
+    private func askForProof() -> URL? { folder?.appending(path: "\(proofName).pdf") }
     func open(_ page: URL) { opened.append(page) }
-    func showFiles() { opened += model.saved }
+    func show(_ files: [URL]) { opened += files }
     #else
     private func askForFolder() -> URL? {
         let panel = NSSavePanel()
@@ -221,8 +232,16 @@ import SwiftUI
         panel.nameFieldStringValue = String(localized: "\(model.year.fileName) for printing")
         return panel.runModal() == .OK ? panel.url : nil
     }
+    private func askForProof() -> URL? {
+        let panel = NSSavePanel()
+        panel.title = String(localized: "Save a proof")
+        panel.message = String(localized: "One small PDF of the whole book, to look at on a screen and to send. It is not for printing.")
+        panel.nameFieldStringValue = proofName
+        panel.allowedContentTypes = [.pdf]
+        return panel.runModal() == .OK ? panel.url : nil
+    }
     func open(_ page: URL) { NSWorkspace.shared.open(page) }
-    func showFiles() { NSWorkspace.shared.activateFileViewerSelecting(model.saved) }
+    func show(_ files: [URL]) { NSWorkspace.shared.activateFileViewerSelecting(files) }
     #endif
 }
 
@@ -380,9 +399,10 @@ struct PrintPanel: View {
             if let panel = desk.panel {
                 Group {
                     switch panel {
-                    case .problems: problems(desk, room: window.size.height - ui(250) - Self.printer)
+                    case .problems: problems(desk, room: window.size.height - ui(292) - Self.printer)
                     case .sizes: sizes(desk, room: window.size.height - max(58, ui(TopBar.height) + 18) - 20)
                     case .saved: saved(desk)
+                    case .proof: proof(desk)
                     }
                 }
                 .frame(width: ui(320))
@@ -449,7 +469,11 @@ struct PrintPanel: View {
             }
             Button { desk.save(anyway: true) } label: { Text(must.isEmpty ? "Save for Printing…" : "Save Anyway…").frame(maxWidth: .infinity) }
                 .buttonStyle(PanelButton(isProminent: must.isEmpty)).disabled(!desk.canSave)
-                .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 14)
+                .padding(.horizontal, 14).padding(.top, 10)
+            Button { desk.saveProof() } label: { Text("Save a Proof…").frame(maxWidth: .infinity) }
+                .buttonStyle(PanelButton(isProminent: false)).disabled(!model.canExport)
+                .help("One small PDF of the whole book, to look at on a screen and to send. It is not for printing.")
+                .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 14)
         }
     }
 
@@ -486,27 +510,40 @@ struct PrintPanel: View {
 
     private func saved(_ desk: PrintDesk) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Sign(kind: .fine, size: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Two Files Are Ready").font(.ui(size: 15, weight: .semibold))
-                    Text(model.saved.first?.deletingLastPathComponent().lastPathComponent ?? "").font(.ui(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                }
-                Spacer()
-                CloseButton { desk.close() }
-            }
+            ready("Two Files Are Ready", model.saved.first?.deletingLastPathComponent(), desk)
             Text("Choose at \(desk.product.printer)").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 16)
             Text(desk.format.choice).font(.ui(size: 13, weight: .medium)).padding(.top, 3).textSelection(.enabled)
             Text(desk.product.note).font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
             Text("Upload both files there and look at them in \(desk.product.printer)’s preview before you order.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
             HStack(spacing: 8) {
-                Button { desk.showFiles() } label: { Text("Show Files").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false))
+                Button { desk.show(model.saved) } label: { Text("Show Files").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false))
                 Button { desk.open(desk.shop.upload) } label: { Text("Open \(desk.product.printer)’s Page").fixedSize().frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true)).help("The page to upload both files to")
             }
             .lineLimit(1).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 18).padding([.trailing, .vertical], 14)
+    }
+    private func proof(_ desk: PrintDesk) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ready("The Proof Is Ready", model.proof, desk)
+            Text("Send it to your family and let them leaf through it before you order. It is only for the screen, not for printing.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 12)
+            Button { desk.show([model.proof].compactMap { $0 }) } label: { Text("Show File").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true)).padding(.top, 16)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, 18).padding([.trailing, .vertical], 14)
+    }
+    /// What was saved, and the name it has there.
+    private func ready(_ title: LocalizedStringKey, _ place: URL?, _ desk: PrintDesk) -> some View {
+        HStack(spacing: 10) {
+            Sign(kind: .fine, size: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.ui(size: 15, weight: .semibold))
+                Text(place?.lastPathComponent ?? "").font(.ui(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            }
+            Spacer()
+            CloseButton { desk.close() }
+        }
     }
 }
 

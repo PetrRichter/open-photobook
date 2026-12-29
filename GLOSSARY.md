@@ -21,6 +21,7 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Title / Text:** the heading and the longer words of a page. A page has at most one of each. *(Titel, Text · nadpis, text)*
 - **Caption:** words under a photo. They go where the photo goes. *(Bildtext · popisek)*
 - **Note:** words laid anywhere on a page, also over a photo: plain, a paper note or a speech bubble. Not a caption: it belongs to the page. *(Notiz (Notizzettel, Sprechblase) · poznámka (papírek, bublina))*
+- **Page numbers:** at the foot of every page, on the outer side; one switch for the whole book. *(Seitenzahlen · čísla stránek)*
 - **Your folder:** a folder of photos that all books take their photos from, in place of Apple Photos. Its sub-folders are the albums. *(Dein Ordner · vaše složka)*
 - **Place:** the name of the nearest town to where a photo was taken, found on the Mac itself. *(Ort · místo)*
 - **Suggest:** the app proposes a title or a caption when asked. It never writes by itself. *(Vorschlagen · Navrhnout)*
@@ -31,4 +32,5 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Extras:** what the App Store version unlocks for one payment. *(Extras · doplňky)*
 - **Cover, front, back, spine:** the outside of the book. *(Einband, Vorderseite, Rückseite, Rücken · obálka, přední strana, zadní strana, hřbet)*
 - **Border:** the paper around the photos of a page. *(Rand · okraj)*
+- **Proof:** one small PDF of the whole book, for the screen and the family, before it is ordered. Never for the printer. *(Korrekturabzug · nátisk)*
 - **Bleed, template:** the printer's words for the paper that is cut off, and for the file with a book's sizes. *(Beschnitt, Vorlage · spadávka, šablona)*

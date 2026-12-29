@@ -35,6 +35,9 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   The subject is saved with the place, not with the `Photo`, and only for photos that an edit places or crops anew (`YearBook.unseen`): a book from
   before must not get other crops by being opened. `BookModel.edit` fills it in, so nothing that builds pages has to.
 - How a text is set is `TextStyle` (nil: as the look says) and reaches the drawing as `Lettering`. `Page.words` and `Cover.items` are drawn over the photos.
+- Page numbers (`PageNumbers`) are a choice of the book (`Cover.pageNumbers`, like its printer) and no part of a page: whoever draws one calls `Page.words(with:)` with
+  `year.pageNumbers?[place]`. They stand in the 10 mm that every page with a border keeps free, so `photoArea` and `needsLayout` know nothing of them and no photo moves. Where something
+  covers that spot there is none. At printers with an empty first page our first is 2: name pages by `Spread.leftNumber` and `YearBook.firstNumber`, never by `number * 2 - 1`.
 - Where a note lies on the page (`Page.notes`) is only what the hand wanted: `Page.drawn(_:)` keeps it where it is printed safely. Draw, measure and grip that one.
   A note in the hand or without a letter yet is `Tools.held`, not in the book.
 - Fonts for measuring and PDFs go through `Fonts`: asking macOS for them from many threads at once froze the app.
@@ -55,5 +58,8 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - `Cover.items(on:)` decides where everything on the cover goes; the screen and the PDF both draw that list.
 - `PrintCheck` measures with the code that draws. A new way for a page or the cover to go wrong in print gets its `Kind` there.
 - `PreflightTests` reads the written PDFs back and checks sizes, bleed, dpi, colour and fonts; a new product in `PrintProduct.all` is checked by itself.
-  CoreGraphics chooses the PDF version and has no key for it. The shadows of notes are see-through, which PDF 1.3 (CEWE's guide) does not have:
-  a known issue in those tests. Put nothing else see-through into the files.
+- A proof (`writeProof`) is drawn by the same code on the same sheets, only `Sheet.shown` is the trimmed part, so what is changed for print shows there too. It may be see-through
+  and must work without a printer's sizes.
+- Print files must stay free of transparency: CoreGraphics chooses the PDF version itself, and PDF 1.3 (CEWE's guide) has nothing see-through. So no alpha below 1,
+  no `setShadow`, soft mask or blend mode where a print file is drawn. The shadow of a note is mixed with the paper there and lies under the photos (`Note.Drawn.shade`);
+  the screen keeps its faint shapes.
