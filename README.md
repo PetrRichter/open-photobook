@@ -14,10 +14,11 @@
   Both work on your Mac alone: the app brings its own list of towns, and Apple's model in macOS finds the words, if it is switched on. Nothing is written without your click.
 - **You change everything by dragging.** Swap photos, move them to another page, carry whole double pages, crop, try a layout or a cover before you choose it.
 - **Versions of your book.** Keep one before you try something bold, and go back whenever you like. The app also keeps one by itself before large changes.
+- **Faces stay in the picture.** Where a layout or the cover crops a photo, it keeps the faces, or whatever draws the eye, until you choose the visible part yourself.
 - **Four views of the same book:** *Canvas* shows every page at once, *Flow* scrolls from a wall of photos into finished pages, *Live* puts your library beside the open book, and *Book* lets you leaf through it.
 - **It shows you around.** A guide leads through your own first book and can be called again from the Help menu. There are words under the symbols, larger text and buttons if you want them, and the keys you know from Apple Photos.
 - **English, German and Czech,** whichever your Mac speaks.
-- **Checked before printing:** photos too small for their place, text that does not fit, empty pages, wrong page counts.
+- **Checked before printing:** photos too small for their place, faces that are cut off, text that does not fit, empty pages, wrong page counts.
 - **PDF files for printers** such as Saal Digital and CEWE. You upload and order there yourself.
 
 It reads your Apple Photos library and never changes it. The app makes no network connections; a photo that is only in iCloud is loaded by macOS.

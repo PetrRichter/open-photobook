@@ -17,6 +17,8 @@ struct Drag {
     /// Off every page there is no place to show.
     var isLeavingItsPage: Bool { if case .loose = goal { true } else { false } }
     var preview: (pages: [Page], cover: YearBook?)?
+    /// What the photo shows, if that is known: it is cropped in the air as it will be on the page.
+    var subject: PhotoSubject?
 
     /// What a drop at this point of the space would do.
     @MainActor func target(at p: CGPoint, in scene: StageScene, _ model: BookModel) -> DropTarget? {
@@ -32,8 +34,13 @@ struct Drag {
     }
 
     func previewed(dropping goal: DropTarget) -> (pages: [Page], cover: YearBook?) {
-        if case .cover = goal { var after = base; after.drop(photo, on: goal); return ([], after) }
-        return (base.preview(dropping: photo, on: goal), nil)
+        if case .cover(let side) = goal {
+            var after = base
+            after.drop(photo, on: goal)
+            if let subject { after.see([.cover(side, photo): subject]) }
+            return ([], after)
+        }
+        return (base.preview(dropping: photo, on: goal).map { var page = $0; if let subject { page.see(subject, in: photo.id) }; return page }, nil)
     }
 
     /// Near the edge of the window the space moves along, in points per second.

@@ -383,6 +383,7 @@
 "The text is cut off" = "Text je uříznutý";
 "The cover text is too long" = "Text na obálce je příliš dlouhý";
 "This photo will look soft" = "Tato fotka bude neostrá";
+"A face is cut off" = "Obličej je oříznutý";
 "This page is empty" = "Tato stránka je prázdná";
 "The cover has no photo" = "Na obálce není fotka";
 "%@ prints books from %lld pages" = "%@ tiskne knihy od %lld stran";
@@ -399,6 +400,7 @@
 "Make Smaller" = "Zmenšit";
 "Shorten" = "Zkrátit";
 "Use First Photo" = "Použít první fotku";
+"Show Whole Face" = "Ukázat celý obličej";
 "Solved" = "Vyřešeno";
 "Next Problem" = "Další problém";
 "Two Files Are Ready" = "Dva soubory jsou připravené";

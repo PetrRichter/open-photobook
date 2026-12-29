@@ -58,6 +58,12 @@ public struct YearBook: Hashable, Sendable {
         plain.product = cover.product; plain.template = cover.template
         return plain
     }
+    /// Nor is what the photo on it shows.
+    private func isPlain(_ cover: Cover) -> Bool {
+        var a = cover, b = plainCover
+        a.front?.subject = nil; b.front?.subject = nil
+        return a == b
+    }
 
     // MARK: Looking things up
 
@@ -173,12 +179,12 @@ public struct YearBook: Hashable, Sendable {
         case .add(let id):
             guard let page = page(id), !page.placed.contains(where: { $0.id == photo.id }) else { return [] }
             let old = lift(photo.id)
-            change(id) { $0.placed.append(Placed(photo: photo, slot: .none, focus: old.placed?.focus, caption: old.placed?.caption)); $0.arrangeAtOnce(keepingOrder: false) }
+            change(id) { $0.placed.append(Placed(photo: photo, slot: .none, focus: old.placed?.focus, caption: old.placed?.caption, subject: old.placed?.subject)); $0.arrangeAtOnce(keepingOrder: false) }
             return old.pages.union([id])
         case .replace(let other):
             guard photo.id != other, let page = page(of: other), let theirs = page.placed.first(where: { $0.id == other }) else { return [] }
             let old = lift(photo.id), copies = lift(other, except: page.id).pages
-            change(page.id) { $0.exchange([other: Placed(photo: photo, slot: .none, focus: old.placed?.focus, caption: old.placed?.caption)]) }
+            change(page.id) { $0.exchange([other: Placed(photo: photo, slot: .none, focus: old.placed?.focus, caption: old.placed?.caption, subject: old.placed?.subject)]) }
             edit(monthOf: page.id) { $0.aside.append(theirs.photo) }
             return old.pages.union(copies).union([page.id])
         case .swap(let other):
@@ -270,9 +276,9 @@ public struct YearBook: Hashable, Sendable {
         let taken = photos(outside: new.month)
         for p in new.pages.indices { new.pages[p].placed.removeAll { taken.contains($0.id) } }
         new.aside.removeAll { taken.contains($0.id) }
-        let coverIsUntouched = !unreadable.contains(.cover) && cover == plainCover
+        let coverIsUntouched = !unreadable.contains(.cover) && isPlain(cover)
         guard edit(month: new.month, { $0 = new }) != nil else { return [] }
-        if coverIsUntouched { cover = plainCover }
+        if coverIsUntouched, !isPlain(cover) { cover = plainCover }
         return Set(month(new.month)?.pages.filter(\.needsLayout).map(\.id) ?? [])
     }
 
@@ -366,7 +372,7 @@ private extension Page {
     /// Puts other photos in the places of these, which keep their slots if the shapes allow it.
     mutating func exchange(_ new: [String: Placed]) {
         for i in placed.indices {
-            if let other = new[placed[i].id] { placed[i] = Placed(photo: other.photo, slot: placed[i].slot, focus: other.focus, caption: other.caption, captionHeight: placed[i].captionHeight) }
+            if let other = new[placed[i].id] { placed[i] = Placed(photo: other.photo, slot: placed[i].slot, focus: other.focus, caption: other.caption, captionHeight: placed[i].captionHeight, subject: other.subject) }
         }
         arrangeAtOnce(keepingOrder: true)
     }

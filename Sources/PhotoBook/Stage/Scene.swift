@@ -304,7 +304,7 @@ func placedPhoto(_ placed: Placed, inside: Slot, rect: CGRect) -> (rect: CGRect,
     let k = rect.width / inside.width, s = placed.slot
     let x0 = max(s.x, inside.x), y0 = max(s.y, inside.y)
     let w = max(min(s.x + s.width, inside.x + inside.width) - x0, 0), h = max(min(s.y + s.height, inside.y + inside.height) - y0, 0)
-    let whole = s.covered(byAspect: placed.photo.aspect, focus: placed.focus)
+    let whole = s.covered(byAspect: placed.photo.aspect, focus: placed.shown)
     let crop = Crop(x: whole.width - w > 0.001 ? (x0 - whole.x) / (whole.width - w) : 0.5,
                     y: whole.height - h > 0.001 ? (y0 - whole.y) / (whole.height - h) : 0.5,
                     zoom: w > 0 && h > 0 ? whole.width / max(w, h * placed.photo.aspect) : 1)

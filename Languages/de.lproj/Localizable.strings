@@ -383,6 +383,7 @@
 "The text is cut off" = "Der Text ist abgeschnitten";
 "The cover text is too long" = "Text auf dem Einband zu lang";
 "This photo will look soft" = "Dieses Foto wird unscharf";
+"A face is cut off" = "Ein Gesicht ist angeschnitten";
 "This page is empty" = "Diese Seite ist leer";
 "The cover has no photo" = "Der Einband hat kein Foto";
 "%@ prints books from %lld pages" = "%@ druckt Bücher ab %lld Seiten";
@@ -399,6 +400,7 @@
 "Make Smaller" = "Verkleinern";
 "Shorten" = "Kürzen";
 "Use First Photo" = "Erstes Foto nehmen";
+"Show Whole Face" = "Ganzes Gesicht zeigen";
 "Solved" = "Gelöst";
 "Next Problem" = "Nächstes Problem";
 "Two Files Are Ready" = "Zwei Dateien sind bereit";

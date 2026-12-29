@@ -50,7 +50,9 @@ public struct Cover: Codable, Hashable, Sendable {
     public struct Picture: Codable, Hashable, Sendable {
         public let photo: Photo
         public var focus: Focus?
-        public init(_ photo: Photo) { self.photo = photo }
+        /// As in `Placed`.
+        public internal(set) var subject: PhotoSubject?
+        public init(_ photo: Photo, subject: PhotoSubject? = nil) { self.photo = photo; self.subject = subject }
     }
 
     public let year: Int
@@ -73,7 +75,7 @@ public struct Cover: Codable, Hashable, Sendable {
     public init(year: Int, name: String? = nil, months: [MonthBook] = []) {
         self.year = year
         title = name ?? String(year); spine = title
-        front = months.lazy.flatMap(\.pages).flatMap(\.placed).first.map { Picture($0.photo) }
+        front = months.lazy.flatMap(\.pages).flatMap(\.placed).first.map { Picture($0.photo, subject: $0.subject) }
     }
 
     /// The spine takes no photo. The photo it already has keeps its visible part.
@@ -105,7 +107,7 @@ public struct Cover: Codable, Hashable, Sendable {
 
     public func placed(_ side: Side, on sheet: CoverSheet) -> Placed? {
         let picture = side == .front ? front : side == .back ? back : nil
-        return picture.map { Placed(photo: $0.photo, slot: side == .front ? frontPhoto(sheet) : backPhoto(sheet), focus: $0.focus) }
+        return picture.map { Placed(photo: $0.photo, slot: side == .front ? frontPhoto(sheet) : backPhoto(sheet), focus: $0.focus, subject: $0.subject) }
     }
 
     private func frontPhoto(_ sheet: CoverSheet) -> Slot {

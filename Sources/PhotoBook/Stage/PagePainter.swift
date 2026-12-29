@@ -141,7 +141,7 @@ import IOSurface
         let k = Double(pixels) / PageSize.trim, high = Int((page.tall * k).rounded())
         var photos: [(CGImage, Placed, Double)] = []
         for (i, placed) in page.placed.enumerated() where placed.slot != .none {
-            let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.focus)
+            let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.shown)
             if let image = try? await library.image(placed.id, pixels: Int(max(whole.width, whole.height) * k)) { photos.append((image, placed, page.edge(of: i))) }
         }
         return drawnSurface(pixels, high, opaque: true) { context in
@@ -151,7 +151,7 @@ import IOSurface
             for (image, placed, edge) in photos {
                 if edge > 0 { context.fill(box(placed.slot.grown(edge))) }
                 context.saveGState(); context.clip(to: box(placed.slot))
-                context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.focus)))
+                context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.shown)))
                 context.restoreGState()
             }
             context.scaleBy(x: k * PageText.mmPerPoint, y: k * PageText.mmPerPoint)

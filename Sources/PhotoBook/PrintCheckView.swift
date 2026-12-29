@@ -101,13 +101,13 @@ import SwiftUI
 
     private func photo(of problem: PrintProblem) -> PhotoSpot? {
         let home: Home
-        switch problem.kind { case .softPhoto(_, let page): home = .page(page); case .softCover(let side): home = .cover(side); default: return nil }
+        switch problem.kind { case .softPhoto(_, let page), .cutFace(_, let page): home = .page(page); case .softCover(let side), .cutCoverFace(let side): home = .cover(side); default: return nil }
         return stage.scene.photos.first { $0.home == home && $0.photo.id == problem.photo?.id }
     }
     private func anchor(_ problem: PrintProblem) -> Anchor? {
         if let photo = photo(of: problem) { return .photo(photo.id) }
         return switch problem.kind {
-        case .titleIsCut(let page), .textIsCut(let page), .captionIsCut(_, let page), .noteIsCut(_, let page), .emptyPage(let page), .softPhoto(_, let page): .page(page)
+        case .titleIsCut(let page), .textIsCut(let page), .captionIsCut(_, let page), .noteIsCut(_, let page), .emptyPage(let page), .softPhoto(_, let page), .cutFace(_, let page): .page(page)
         default: problem.spread.map { .page($0) }
         }
     }
@@ -233,6 +233,7 @@ extension PrintProblem {
         case .textIsCut: String(localized: "The text is cut off")
         case .coverTextIsCut: String(localized: "The cover text is too long")
         case .softPhoto, .softCover: String(localized: "This photo will look soft")
+        case .cutFace, .cutCoverFace: String(localized: "A face is cut off")
         case .emptyPage: String(localized: "This page is empty")
         case .coverWithoutPhoto: String(localized: "The cover has no photo")
         }
@@ -246,7 +247,7 @@ extension PrintProblem {
         case .smallText(let points, let least): String(localized: "\(points.formatted()) pt here, \(product.printer) advises \(least.formatted())")
         case .unreadable(.cover): String(localized: "Its file is damaged, a plain one would be printed")
         case .unreadable: String(localized: "Its file is damaged, it would be missing")
-        case .coverTextIsCut(let side), .softCover(let side): side == .front ? String(localized: "Front of the cover") : side == .spine ? String(localized: "Spine") : String(localized: "Back of the cover")
+        case .coverTextIsCut(let side), .softCover(let side), .cutCoverFace(let side): side == .front ? String(localized: "Front of the cover") : side == .spine ? String(localized: "Spine") : String(localized: "Back of the cover")
         case .coverWithoutPhoto: String(localized: "Front of the cover")
         default: String(localized: "\(place ?? ""), page \(page ?? 0)")
         }
@@ -260,6 +261,7 @@ extension PrintProblem {
         case .smallText: "textformat.size.smaller"
         case .emptyPage: "doc"
         case .softPhoto, .softCover, .coverWithoutPhoto: "photo"
+        case .cutFace, .cutCoverFace: "person.crop.rectangle"
         }
     }
 }
@@ -272,6 +274,7 @@ extension PrintFix {
         case .shorten: String(localized: "Shorten")
         case .removePage: String(localized: "Remove Page")
         case .useFirstPhoto: String(localized: "Use First Photo")
+        case .showFace: String(localized: "Show Whole Face")
         }
     }
 }

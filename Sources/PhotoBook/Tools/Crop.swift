@@ -13,12 +13,12 @@ extension Placed {
 
     /// The visible part after moving the photo this many millimetres. Its edges never come inside the frame.
     func moved(_ dx: Double, _ dy: Double) -> Focus {
-        let now = focus ?? .middle, whole = slot.covered(byAspect: photo.aspect, focus: now), roomX = whole.width - slot.width, roomY = whole.height - slot.height
+        let now = shown ?? .middle, whole = slot.covered(byAspect: photo.aspect, focus: now), roomX = whole.width - slot.width, roomY = whole.height - slot.height
         return Focus(x: roomX > 0.01 ? now.x - dx / roomX : now.x, y: roomY > 0.01 ? now.y - dy / roomY : now.y, zoom: now.zoom)
     }
     /// The visible part after zooming, with what lies at this point of the frame (in millimetres) staying there.
     func zoomed(to zoom: Double, x: Double, y: Double) -> Focus {
-        let now = focus ?? .middle, whole = slot.covered(byAspect: photo.aspect, focus: now), zoom = clamp(zoom, Self.zooms.lowerBound, Self.zooms.upperBound), k = zoom / now.zoom
+        let now = shown ?? .middle, whole = slot.covered(byAspect: photo.aspect, focus: now), zoom = clamp(zoom, Self.zooms.lowerBound, Self.zooms.upperBound), k = zoom / now.zoom
         func part(_ at: Double, _ start: Double, _ length: Double, _ frame: Double, _ old: Double) -> Double {
             let room = length * k - frame
             return room > 0.01 ? ((at - start) * k - at) / room : old

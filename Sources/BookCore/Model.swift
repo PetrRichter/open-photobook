@@ -59,11 +59,13 @@ public struct Slot: Codable, Hashable, Sendable {
 public struct Placed: Codable, Hashable, Identifiable, Sendable {
     public var photo: Photo
     public var slot: Slot
-    /// nil shows the middle.
+    /// The visible part someone chose. Nobody has when it is nil; what shows then says `shown`.
     public var focus: Focus?
     public var caption: String?
     /// What the caption takes under the photo, in mm.
     var captionHeight: Double?
+    /// What the photo shows; nil when nobody has looked yet, as in books saved before there was this.
+    public internal(set) var subject: PhotoSubject?
     public var id: String { photo.id }
 
     /// Enough of the photo is hidden to be worth moving it.

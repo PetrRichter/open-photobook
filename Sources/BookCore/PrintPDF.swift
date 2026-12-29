@@ -30,7 +30,7 @@ public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFo
             func moved(_ s: Slot) -> Slot { Slot(x: s.x + left, y: s.y + bleed, width: s.width, height: s.height) }
             for (i, placed) in page.placed.enumerated() {
                 if page.edge(of: i) > 0 { sheet.fill(look.paper, moved(placed.slot.grown(page.edge(of: i))), pdf) }
-                try await sheet.draw(placed.photo, focus: placed.focus, in: moved(placed.slot.reaching(bleed, tall)), pdf)
+                try await sheet.draw(placed.photo, focus: placed.shown, in: moved(placed.slot.reaching(bleed, tall)), pdf)
             }
             for word in page.words {
                 switch word {
@@ -53,7 +53,7 @@ public func writeCover(_ cover: Cover, pages: Int, to url: URL, image: @escaping
         for item in cover.items(on: size) {
             switch item {
             case .paper(let slot): sheet.fill(cover.look.paper, slot, pdf)
-            case .photo(let placed): try await sheet.draw(placed.photo, focus: placed.focus, in: placed.slot, pdf)
+            case .photo(let placed): try await sheet.draw(placed.photo, focus: placed.shown, in: placed.slot, pdf)
             case .text(let string, let font, let points, let slot, let turned):
                 sheet.draw(string, font: font, size: points, ink: cover.look.ink, in: slot, turned: turned, pdf)
             case .note: break
