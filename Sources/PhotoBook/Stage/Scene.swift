@@ -201,8 +201,8 @@ struct Pin: Identifiable {
     func target(of drag: Drag, at point: CGPoint, stage: Stage) -> DropTarget?
     /// Zooming with keys, for views that do not zoom the camera; true when the view has done it.
     func zoomStep(_ amount: Double, stage: Stage) -> Bool
-    /// More things for VoiceOver.
-    func elements(on stage: Stage) -> [(name: String, rect: CGRect, press: () -> Void)]
+    /// More things for VoiceOver than the book itself, which `VoiceOver` reads in every view.
+    func elements(on stage: Stage) -> [(id: String, name: String, rect: CGRect, press: () -> Void)]
     /// A row of its own above the view switch.
     func shelf(stage: Stage) -> AnyView
 
@@ -246,7 +246,7 @@ extension Placement {
     func takesOff(at point: CGPoint) -> Bool { true }
     func target(of drag: Drag, at point: CGPoint, stage: Stage) -> DropTarget? { nil }
     func zoomStep(_ amount: Double, stage: Stage) -> Bool { false }
-    func elements(on stage: Stage) -> [(name: String, rect: CGRect, press: () -> Void)] { [] }
+    func elements(on stage: Stage) -> [(id: String, name: String, rect: CGRect, press: () -> Void)] { [] }
     func shelf(stage: Stage) -> AnyView { AnyView(EmptyView()) }
     func join(_ stage: Stage) {}
     func go(to goal: Goal, stage: Stage) -> Bool { false }

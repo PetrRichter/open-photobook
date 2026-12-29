@@ -257,12 +257,7 @@
 "Place in the book" = "Místo v knize";
 "Map of the book" = "Mapa knihy";
 "Photo, %@, page %lld" = "Fotka, %@, strana %lld";
-"Photo, %@, not in the book" = "Fotka, %@, není v knize";
-"Photo, %@, on the cover" = "Fotka, %@, na obálce";
 "Photo, %@, add to the open page" = "Fotka, %@, přidat na otevřenou stránku";
-"Photo %lld of %lld on page %lld" = "Fotka %lld z %lld na straně %lld";
-"Photo %lld of %lld on the cover" = "Fotka %lld z %lld na obálce";
-"Note on page %lld: %@" = "Poznámka na straně %lld: %@";
 
 /* Texts */
 "Title" = "Nadpis";
@@ -546,3 +541,34 @@
 "Choose another photo from your folder" = "Vybrat jinou fotku z vaší složky";
 "A photo is not in your folder: %@" = "Fotka není ve vaší složce: %@";
 "A photo could not be read: %@" = "Fotku se nepodařilo přečíst: %@";
+
+/* VoiceOver and the keyboard */
+"Page %lld, left" = "Strana %lld, vlevo";
+"Page %lld, right" = "Strana %lld, vpravo";
+"Title: %@" = "Nadpis: %@";
+"Subtitle: %@" = "Podnadpis: %@";
+"Text: %@" = "Text: %@";
+"Caption: %@" = "Popisek: %@";
+"Note: %@" = "Poznámka: %@";
+"Text on the spine: %@" = "Text na hřbetu: %@";
+"Text on the back: %@" = "Text na zadní straně: %@";
+"In the tray" = "V odkladišti";
+"Too small for its place" = "Na své místo příliš malá";
+"Out of sight. Press to go there." = "Mimo okno. Stisknutím tam přejdete.";
+"The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Šipky fotku posouvají, plus a minus ji přibližují a oddalují, Return ji ponechá.";
+"Undone" = "Vráceno zpět";
+"Redone" = "Provedeno znovu";
+"Moved to page %lld" = "Přesunuto na stranu %lld";
+"Swapped with a photo on page %lld" = "Vyměněno s fotkou na straně %lld";
+"Now pages %lld and %lld" = "Teď strany %lld a %lld";
+"Now on the cover" = "Teď na obálce";
+"Taken off the cover" = "Odebráno z obálky";
+"Page added" = "Stránka přidána";
+"Page removed" = "Stránka odstraněna";
+"Move Photo to Page Before" = "Přesunout fotku na předchozí stránku";
+"Move Photo to Next Page" = "Přesunout fotku na další stránku";
+"Swap with Photo Before" = "Vyměnit s předchozí fotkou";
+"Swap with Next Photo" = "Vyměnit s další fotkou";
+"Put Photo on Cover" = "Dát fotku na obálku";
+"Move Double Page Back" = "Posunout dvojstranu zpět";
+"Move Double Page Forward" = "Posunout dvojstranu dál";

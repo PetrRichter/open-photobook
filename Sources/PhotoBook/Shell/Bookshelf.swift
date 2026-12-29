@@ -95,7 +95,7 @@ private struct NewCard: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain).onHover { isHovered = $0 }.animation(.easeOut(duration: 0.15), value: isHovered)
-        .accessibilityElement(children: .ignore).accessibilityLabel("New Book").accessibilityAddTraits(.isButton)
+        .accessibilityElement(children: .ignore).accessibilityLabel("New Book").accessibilityAddTraits(.isButton).accessibilityAction { action() }
     }
 }
 
@@ -123,7 +123,7 @@ private struct BookCard: View {
                 }
                 .frame(width: side, height: side, alignment: .bottom).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(isOpen ? .isSelected : [])
+            .buttonStyle(.plain).accessibilityLabel(name).accessibilityValue(detail(glance, isOpen)).accessibilityAddTraits(isOpen ? .isSelected : [])
             HStack(spacing: 2) {
                 BookWords(title: Text(name), detail: detail(glance, isOpen)).accessibilityHidden(true)
                 Spacer(minLength: 0)
@@ -308,7 +308,7 @@ private struct NewBook: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Which photos?").font(.ui(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 2) { ForEach(BookShelf.Kind.allCases, id: \.self) { kind($0, shelf) } }
-                    .padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
+                    .padding(3).background { Capsule().fill(.primary.opacity(0.05)) }.accessibilityElement(children: .contain).accessibilityLabel("Which photos?")
             }
             if shelf.kind == .albums { albums(shelf).frame(maxHeight: .infinity) } else {
                 VStack(spacing: 10) {
@@ -382,7 +382,7 @@ private struct AlbumRow: View {
                 }
                 .padding(.trailing, 6).frame(height: Self.height).contentShape(.rect)
             }
-            .accessibilityLabel(album.name).accessibilityAddTraits(hasAll ? .isSelected : [])
+            .accessibilityLabel(album.name).accessibilityValue(face.map { Text("\($0.count) photos") } ?? Text(verbatim: "")).accessibilityAddTraits(hasAll ? .isSelected : [])
         }
         .buttonStyle(.plain).padding(.leading, Double(depth) * 16)
         .task { await shelf.look(into: album) }

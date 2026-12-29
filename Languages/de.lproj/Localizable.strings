@@ -257,12 +257,7 @@
 "Place in the book" = "Stelle im Buch";
 "Map of the book" = "Übersicht des Buchs";
 "Photo, %@, page %lld" = "Foto, %@, Seite %lld";
-"Photo, %@, not in the book" = "Foto, %@, nicht im Buch";
-"Photo, %@, on the cover" = "Foto, %@, auf dem Einband";
 "Photo, %@, add to the open page" = "Foto, %@, zur offenen Seite hinzufügen";
-"Photo %lld of %lld on page %lld" = "Foto %lld von %lld auf Seite %lld";
-"Photo %lld of %lld on the cover" = "Foto %lld von %lld auf dem Einband";
-"Note on page %lld: %@" = "Notiz auf Seite %lld: %@";
 
 /* Texts */
 "Title" = "Titel";
@@ -546,3 +541,34 @@
 "Choose another photo from your folder" = "Ein anderes Foto aus deinem Ordner wählen";
 "A photo is not in your folder: %@" = "Ein Foto ist nicht in deinem Ordner: %@";
 "A photo could not be read: %@" = "Ein Foto konnte nicht gelesen werden: %@";
+
+/* VoiceOver and the keyboard */
+"Page %lld, left" = "Seite %lld, links";
+"Page %lld, right" = "Seite %lld, rechts";
+"Title: %@" = "Titel: %@";
+"Subtitle: %@" = "Untertitel: %@";
+"Text: %@" = "Text: %@";
+"Caption: %@" = "Bildtext: %@";
+"Note: %@" = "Notiz: %@";
+"Text on the spine: %@" = "Text auf dem Rücken: %@";
+"Text on the back: %@" = "Text auf der Rückseite: %@";
+"In the tray" = "In der Ablage";
+"Too small for its place" = "Zu klein für seinen Platz";
+"Out of sight. Press to go there." = "Nicht im Fenster. Drücken, um hinzugehen.";
+"The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Die Pfeiltasten verschieben das Foto, Plus und Minus zoomen, der Zeilenschalter behält es.";
+"Undone" = "Widerrufen";
+"Redone" = "Wiederholt";
+"Moved to page %lld" = "Jetzt auf Seite %lld";
+"Swapped with a photo on page %lld" = "Mit einem Foto auf Seite %lld getauscht";
+"Now pages %lld and %lld" = "Jetzt Seiten %lld und %lld";
+"Now on the cover" = "Jetzt auf dem Einband";
+"Taken off the cover" = "Vom Einband genommen";
+"Page added" = "Seite hinzugefügt";
+"Page removed" = "Seite entfernt";
+"Move Photo to Page Before" = "Foto auf die vorige Seite legen";
+"Move Photo to Next Page" = "Foto auf die nächste Seite legen";
+"Swap with Photo Before" = "Mit dem vorigen Foto tauschen";
+"Swap with Next Photo" = "Mit dem nächsten Foto tauschen";
+"Put Photo on Cover" = "Foto auf den Einband legen";
+"Move Double Page Back" = "Doppelseite nach vorne verschieben";
+"Move Double Page Forward" = "Doppelseite nach hinten verschieben";

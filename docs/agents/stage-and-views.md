@@ -21,6 +21,14 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 - A layer over the stage must take the size it is offered. One that asks for the stage's size makes the window grow.
 - SwiftUI glass that changes size costs 5 to 10 ms a frame. Do not animate it while the camera flies.
 
+## VoiceOver
+
+- `Stage/VoiceOver.swift` reads the book as one tree, the same in every view, made from the scene only when somebody asks. An element (`Spoken`) looks up its name and
+  place each time, so the camera costs nothing, and it stays the same object while its photo is in the book. `Placement.elements` is only for what is not in the book itself.
+- Its actions call what the menus call, through `Stage.arrive(at:)`, which first opens the pages: far away `Stage.look` takes back what is selected. Something new that can be
+  done by dragging gets a step in `Tools/ByKey.swift`, the Page menu and `deeds`, and says in a few words what happened (`Stage.say`, silent for the pointer).
+- SwiftUI: `.accessibilityElement(children: .ignore)` on a button takes its press away; add `.accessibilityAction`.
+
 ## Single views
 
 - The Canvas wall (`WallShape`) gives a month without pages the room its pages will need, so filling moves no other month.

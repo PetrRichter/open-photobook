@@ -313,12 +313,14 @@ import SwiftUI
     func laidOut(_ page: Page) async throws -> Page { try await page.laidOut(by: layouter, favourites: favourites) }
     /// What a tool holds that is not in the book yet is taken back first; true when there was something.
     @ObservationIgnored var takesBack: () -> Bool = { false }
+    /// Hears in words what was done without a pointer.
+    @ObservationIgnored var says: (String) -> Void = { _ in }
     func drop(_ photo: Photo, on target: DropTarget) { edit { $0.drop(photo, on: target) } }
 
     var canUndo: Bool { history.canUndo && fills.isEmpty }
     var canRedo: Bool { history.canRedo && fills.isEmpty }
-    func undo() { if takesBack() { return }; if canUndo { step { $0.undo(&$1) } } }
-    func redo() { if canRedo { step { $0.redo(&$1) } } }
+    func undo() { if takesBack() { return }; if canUndo { step { $0.undo(&$1) }; says(String(localized: "Undone")) } }
+    func redo() { if canRedo { step { $0.redo(&$1) }; says(String(localized: "Redone")) } }
     private func step(_ step: (inout YearHistory, inout YearBook) -> Set<YearPart>) {
         var new = year
         let parts = step(&history, &new)

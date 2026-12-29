@@ -111,6 +111,8 @@ import SwiftUI
     func changed() { sceneIsOld = true; wake() }
     func again() { cameraMoved = true; goesOn = true; wake() }
     @ObservationIgnored private var goesOn = false
+    /// What is to be done where the camera is on its way to, asked in every frame until it is done; see `arrive`. Any other way taken meanwhile forgets it.
+    @ObservationIgnored var arrival: (time: Double, act: (Double) -> Bool)?
     func fade() { view.fade() }
     /// The view shows something else now: with springs, or at once for what follows a hand.
     func redraw(springing: Bool) { if springing { sceneIsOld = true } else { cameraMoved = true }; wake() }
@@ -245,7 +247,7 @@ import SwiftUI
     // MARK: Going places
 
     func fly(to goal: Goal) {
-        goes += 1
+        goes += 1; arrival = nil
         view.finishOpening()
         if goal != .all, focused.photo != nil { focused.photo = nil }
         if placement.go(to: goal, stage: self) { return }
@@ -335,7 +337,7 @@ import SwiftUI
     // MARK: Moving the camera by hand
 
     /// Everything that moves by itself stops as soon as a hand is on it.
-    func stop() { flight = nil; zooming = nil; speed = .zero; gliding = .zero }
+    func stop() { flight = nil; zooming = nil; speed = .zero; gliding = .zero; arrival = nil }
 
     func pan(by d: CGSize) {
         flight = nil; zooming = nil; gliding = .zero; idle = 0
@@ -406,6 +408,7 @@ import SwiftUI
         }
 
         look()
+        goOnArriving(dt)
         let plays = placement.play(dt, stage: self)
         if sceneIsOld || cameraMoved {
             let isNew = sceneIsOld, isHandheld = followsHand
@@ -419,7 +422,7 @@ import SwiftUI
             && camera.morph == before.morph && camera.rows == before.rows
         let flies = !isStill || flight != nil || zooming != nil || speed != .zero || gliding != .zero || idle < 0.2
         if flies || changesView, !isMoving { isMoving = true } else if !flies, !changesView, isMoving { isMoving = false }
-        return flies || plays || drag != nil || goesOn
+        return flies || plays || drag != nil || goesOn || arrival != nil
     }
 
     /// Finds out what is under the eye now.
@@ -506,6 +509,7 @@ import SwiftUI
 
     private func sceneChanged() {
         sceneNumber += 1
+        view.voice.sceneChanged()
         let model = model, kind = kind
         let months = year.numbers.filter { model.isFilling($0) || (year.month($0)?.pages.isEmpty ?? true) && loose[$0] != nil && model.canFill($0) }
         let places = months.map { placement.makePages($0).at }
@@ -602,5 +606,6 @@ import SwiftUI
         guard let id = focused.photo, let spot = scene.photos.first(where: { $0.id == id }), case .page(let page) = spot.home, let month = self.page(page)?.month else { return }
         select(nil, page: page)
         model.drop(spot.photo, on: .loose(month))
+        if model.year.page(of: spot.photo.id) == nil { say(String(localized: "In the tray")) }
     }
 }
