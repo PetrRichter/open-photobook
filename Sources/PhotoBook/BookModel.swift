@@ -2,7 +2,7 @@ import AppKit
 import BookCore
 import SwiftUI
 
-/// The open year, or book of its own: its book, its photos in Apple Photos, undo, saving, and everything that takes a while.
+/// The open year, or book of its own: its book, its photos, undo, saving, and everything that takes a while.
 @MainActor @Observable final class BookModel {
     let library: PhotoLibrary
     private let store: BookStore
@@ -16,7 +16,7 @@ import SwiftUI
     private(set) var books: [OwnBook] = []
     /// The albums in a year's month folders. A year without month folders takes its photos from the library by date.
     private var albums: [Int: [Int: [Album]]] = [:]
-    /// Everything in Apple Photos that has a name, as it is sorted there.
+    /// Everything in Apple Photos that has a name, as it is sorted there; or the sub-folders of the chosen folder.
     private(set) var folders: [Album] = []
 
     private(set) var year: YearBook {
@@ -63,10 +63,12 @@ import SwiftUI
 
     // MARK: Opening
 
+    /// The folder all photos come from; nil when they come from Apple Photos.
+    var photoFolder: URL? { (library as? PhotoSource)?.folder }
     var hasSavedBooks: Bool { let own = store.ownBooks(); return !store.saved().isEmpty || !own.books.isEmpty || !own.unreadable.isEmpty }
     /// Nothing to show: no photos, and no book.
     var isEmpty: Bool { years == [] && books.isEmpty && year.pages.isEmpty }
-    @ObservationIgnored private var isStarting = false
+    @ObservationIgnored private(set) var isStarting = false
 
     /// Asks macOS for the photos and opens the first book. Again, when there was no access or no photo the last time.
     func start() async {
@@ -280,6 +282,16 @@ import SwiftUI
         catch { problem = String(localized: "Your last change is not saved yet. Keep the app open, fix the cause, then change anything to save again. (\(error.localizedDescription))") }
         // What another year could not save tries again too; it had its message when it failed.
         for (number, other) in opened where !other.unsaved.isEmpty { try? store.save(other.year, &opened[number]!.unsaved) }
+    }
+
+    /// Tries once more to save what is not saved yet, also of other books. False, with a message, when that fails.
+    func saveAll() -> Bool {
+        save()
+        for (number, other) in opened where !other.unsaved.isEmpty {
+            do { try store.save(other.year, &opened[number]!.unsaved) }
+            catch { problem = String(localized: "Your last change is not saved yet. Keep the app open, fix the cause, then change anything to save again. (\(error.localizedDescription))") }
+        }
+        return unsaved.isEmpty && !opened.contains { !$0.value.unsaved.isEmpty }
     }
 
     // MARK: Arranging

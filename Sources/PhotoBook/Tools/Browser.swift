@@ -115,7 +115,7 @@ struct PhotosTab: View {
     }
     private struct Asked: Equatable { let place: Browser.Place, book: Int }
     private var hint: LocalizedStringKey {
-        if browser.isChoosing { return "Everything in Apple Photos" }
+        if browser.isChoosing { return tools.model.photoFolder == nil ? "Everything in Apple Photos" : "Everything in your folder" }
         if tools.side == .spine { return "The spine has no photo" }
         if tools.side != nil { return "Click a photo for the cover" }
         return tools.stage.focused.photo != nil ? "Click a photo to replace the selected one" : "Click or drag a photo onto the page"

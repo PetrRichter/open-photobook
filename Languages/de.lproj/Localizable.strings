@@ -493,3 +493,24 @@
 "Book is for leafing through" = "Book ist zum Blättern";
 "Turn the pages, as it will be printed." = "Blättere durch das Buch, wie es gedruckt wird.";
 "You start in Canvas. Stay in the one you like best:\nyou can change your book in all four." = "Du beginnst in Canvas. Bleib, wo es dir am besten gefällt:\nÄndern kannst du dein Buch in allen vier.";
+
+/* Photos from a folder */
+"Photos From" = "Fotos aus";
+"Apple Photos" = "Apple Fotos";
+"A Folder…" = "Einem Ordner …";
+"Use a Folder Instead…" = "Stattdessen einen Ordner nehmen …";
+"Use Apple Photos" = "Apple Fotos nehmen";
+"Choose a Folder…" = "Ordner wählen …";
+"Use Folder" = "Ordner nehmen";
+"Choose the folder with your photos. It is only read, never changed. All your books take their photos from one place at a time: while it is this folder, those from Apple Photos or another folder are missing." = "Wähle den Ordner mit deinen Fotos. Er wird nur gelesen und nie verändert. Alle deine Bücher nehmen ihre Fotos von einem einzigen Ort: Solange es dieser Ordner ist, fehlen die aus Apple Fotos oder einem anderen Ordner.";
+"Take All Photos from Apple Photos?" = "Alle Fotos aus Apple Fotos nehmen?";
+"All your books take their photos from one place at a time. Those from your folder are missing until you choose it again. Your books and your folder stay as they are." = "Alle deine Bücher nehmen ihre Fotos von einem einzigen Ort. Die aus deinem Ordner fehlen, bis du ihn wieder wählst. Deine Bücher und dein Ordner bleiben, wie sie sind.";
+"Your folder\nis not there." = "Dein Ordner\nist nicht da.";
+"“%@” cannot be opened. Connect its disk,\nor choose the folder again if it was moved:\nyour books find their photos in it." = "„%@“ lässt sich nicht öffnen. Schließ die Festplatte an,\noder wähle den Ordner neu, wenn er verschoben wurde:\nDeine Bücher finden ihre Fotos darin wieder.";
+"There are no photos in “%@”.\nAdd some, or choose another folder." = "In „%@“ sind keine Fotos.\nFüge welche hinzu, oder wähle einen anderen Ordner.";
+"There are no photos in your folder." = "In deinem Ordner sind keine Fotos.";
+"Years in your folder" = "Jahre in deinem Ordner";
+"Everything in your folder" = "Alles in deinem Ordner";
+"Choose another photo from your folder" = "Ein anderes Foto aus deinem Ordner wählen";
+"A photo is not in your folder: %@" = "Ein Foto ist nicht in deinem Ordner: %@";
+"A photo could not be read: %@" = "Ein Foto konnte nicht gelesen werden: %@";

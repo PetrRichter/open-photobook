@@ -12,6 +12,13 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - Only the App Store version sells (`Shop`, `Extras`; `-DSTORE`). Elsewhere `stage.shop` has no cashier and nothing is locked. Ask `shop.extras` only before
   something new is made; a book that is there must always open, change and print. `./check.sh Shop` has a stand-in for the App Store.
 
+## Where photos come from
+
+- `PhotoSource` stands before `ApplePhotos` and `FolderPhotos` and holds the person's choice; one place for all books. Everything keeps what it knows of photos by their ids,
+  so after the first photo was shown a change goes through `Workbench`, which starts book and stage anew. `FolderLibrary` is only the checks' stand-in.
+- A photo's id in a folder is its path from that folder on: never the whole path, or a moved folder loses every book. "Trips/" is the album of what lies beside the sub-folders of "Trips".
+- `FolderPhotos` looks at the folder again only in `albums()`, at every start. What it read lies in `PhotoBook/Folders` in the app's support folder; nothing is written into the person's folder.
+
 ## Pages
 
 - A page is either automatic (`TreeLayouter`, photos whole) or uses a `LayoutTemplate` (photos cropped to its cells).

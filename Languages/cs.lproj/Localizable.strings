@@ -493,3 +493,24 @@
 "Book is for leafing through" = "Book je na listování";
 "Turn the pages, as it will be printed." = "Listujte knihou tak, jak se vytiskne.";
 "You start in Canvas. Stay in the one you like best:\nyou can change your book in all four." = "Začínáte v Canvasu. Zůstaňte tam, kde se vám líbí:\nknihu můžete měnit ve všech čtyřech.";
+
+/* Photos from a folder */
+"Photos From" = "Fotky odkud";
+"Apple Photos" = "Aplikace Fotky";
+"A Folder…" = "Ze složky…";
+"Use a Folder Instead…" = "Použít raději složku…";
+"Use Apple Photos" = "Použít aplikaci Fotky";
+"Choose a Folder…" = "Vybrat složku…";
+"Use Folder" = "Použít složku";
+"Choose the folder with your photos. It is only read, never changed. All your books take their photos from one place at a time: while it is this folder, those from Apple Photos or another folder are missing." = "Vyberte složku se svými fotkami. Bude se jen číst, nikdy se nezmění. Všechny vaše knihy berou fotky vždy z jednoho místa: dokud je to tato složka, chybí ty z aplikace Fotky nebo z jiné složky.";
+"Take All Photos from Apple Photos?" = "Brát všechny fotky z aplikace Fotky?";
+"All your books take their photos from one place at a time. Those from your folder are missing until you choose it again. Your books and your folder stay as they are." = "Všechny vaše knihy berou fotky vždy z jednoho místa. Ty z vaší složky budou chybět, dokud ji znovu nevyberete. Vaše knihy i složka zůstanou, jak jsou.";
+"Your folder\nis not there." = "Vaše složka\ntu není.";
+"“%@” cannot be opened. Connect its disk,\nor choose the folder again if it was moved:\nyour books find their photos in it." = "„%@“ nelze otevřít. Připojte její disk,\nnebo složku vyberte znovu, pokud byla přesunuta:\nvaše knihy v ní své fotky najdou.";
+"There are no photos in “%@”.\nAdd some, or choose another folder." = "Ve složce „%@“ nejsou žádné fotky.\nPřidejte nějaké, nebo vyberte jinou složku.";
+"There are no photos in your folder." = "Ve vaší složce nejsou žádné fotky.";
+"Years in your folder" = "Roky ve vaší složce";
+"Everything in your folder" = "Vše ve vaší složce";
+"Choose another photo from your folder" = "Vybrat jinou fotku z vaší složky";
+"A photo is not in your folder: %@" = "Fotka není ve vaší složce: %@";
+"A photo could not be read: %@" = "Fotku se nepodařilo přečíst: %@";
