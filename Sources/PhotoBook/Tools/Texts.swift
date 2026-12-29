@@ -126,8 +126,8 @@ struct TextTab: View {
 
     var body: some View {
         if tools.parts.isEmpty { Missing("Click a page.") } else {
+            if tools.scope == .book, tools.side == nil { numbers }
             HStack(spacing: 2) { ForEach(tools.parts, id: \.self) { part in segment(part) } }.padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
-            if tools.scope == .book, tools.side == nil, tools.part != .notes { numbers }
             if tools.part == .notes, tools.side == nil, let page = tools.page { NoteList(tools: tools, page: page) }
             if let field = tools.field {
                 if field.part == .notes { kinds(field) } else if field.part == .captions, let page = tools.page { captions(page) } else { words(field) }
@@ -150,19 +150,22 @@ struct TextTab: View {
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
-    /// For the whole book, so it is here when that is what the texts are set for.
+    /// For the whole book, so it is here when that is what the texts are set for, above the tabs: it belongs to none of them. The Page menus always have it.
     private var numbers: some View {
         let isOn = tools.hasPageNumbers
         return Toggle(isOn: Bindable(tools).hasPageNumbers) {
             HStack(spacing: 8) {
-                Text("Page Numbers").font(.ui(size: 13)).lineLimit(1)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Page Numbers").font(.ui(size: 13)).lineLimit(1)
+                    Text("Whole Book").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                }
                 Spacer(minLength: 0)
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.ui(size: 15)).foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             }
-            .padding(.horizontal, 11).padding(.vertical, 8).background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(0.06)) }.contentShape(.rect)
+            .padding(.horizontal, 11).padding(.vertical, 7).background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(0.06)) }.contentShape(.rect)
         }
         .toggleStyle(.button).buttonStyle(.plain).disabled(!tools.canHavePageNumbers)
-        .help("At the foot of every page, on the outer side").accessibilityLabel("Page Numbers")
+        .help("At the foot of every page, on the outer side").accessibilityLabel("Page Numbers in the Whole Book")
     }
 
     private func words(_ field: Field) -> some View {

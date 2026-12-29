@@ -158,18 +158,32 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     let model = run.model, stage = run.stage, before = model.year, turner = (stage.placement(for: .book) as! BookPlacement).turner
     let spread = before.spreads.first { $0.month == 7 && $0.left!.placed.count > 1 && $0.right!.placed.count > 1 }!, left = spread.left!, right = spread.right!
     func shown(_ id: UUID, _ number: Int) -> Bool { stage.page(id)?.words.contains { if case .text(String(number), _, _, _, _) = $0 { true } else { false } } ?? false }
+    /// The lower outer corner of a page, 60 mm of it, or the foot of both pages, with a little of what is around the paper.
+    func zoom(to id: UUID, isLeft: Bool = true, both: Bool = false) async {
+        guard let page = stage.page(id)?.place.rect else { return run.expect("the page is there to zoom in on", false) }
+        let mm = page.width / PageSize.trim, out = 6 * mm, wide = both ? 2 * page.width + 2 * out : 66 * mm, high = 34 * mm
+        let foot = CGRect(x: isLeft ? page.minX - out : page.maxX + out - wide, y: page.maxY + out - high, width: wide, height: high)
+        stage.camera = Camera.framing(foot, in: CGRect(x: 20, y: 80, width: stage.size.width - 40, height: stage.size.height - 170), of: stage.size)
+        await run.settle(); await run.wait(0.6)
+    }
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
     stage.select(nil, page: left.id); tools.show(.text); tools.scope = .book; await run.settle(); await run.wait(0.5); run.shot("Numbers-1-off")
-    await run.press(control: "Page Numbers"); await run.settle(); await run.wait(0.4)
+    await run.press(control: "Page Numbers in the Whole Book"); await run.settle(); await run.wait(0.4)
     run.expect("the switch is on", tools.hasPageNumbers)
     if !tools.hasPageNumbers { tools.hasPageNumbers = true; await run.settle() }
     run.expect("both pages have their number", shown(left.id, spread.leftNumber) && shown(right.id, spread.rightNumber))
     run.expect("no photo has moved", model.year.months == before.months)
     run.shot("Numbers-2-on"); await run.dark(true); run.shot("Numbers-3-on-dark"); await run.dark(false)
+    tools.show(nil); await run.settle()
+    await zoom(to: left.id); run.shot("Numbers-3a-left-corner"); await run.dark(true); run.shot("Numbers-3b-left-corner-dark"); await run.dark(false)
+    await zoom(to: right.id, isLeft: false); run.shot("Numbers-3c-right-corner")
+    await zoom(to: left.id, both: true); run.shot("Numbers-3d-both-feet")
+    stage.fly(to: .spread(spread.id)); await run.settle(); stage.select(nil, page: left.id); tools.show(.text); await run.settle()
     tools.scope = .page; tools.keep(.look(.night)); stage.select(nil, page: right.id); tools.keep(.border(.none))
     await run.until("the page is arranged") { !model.year.page(right.id)!.needsLayout }; await run.settle(); run.shot("Numbers-4-night-and-borderless")
     run.expect("the number has the look's ink on the left", shown(left.id, spread.leftNumber))
-    tools.show(nil); stage.select(nil, page: nil); await run.settle()
+    tools.show(nil); await run.settle(); await zoom(to: left.id); run.shot("Numbers-4b-night-corner")
+    stage.fly(to: .spread(spread.id)); await run.settle(); stage.select(nil, page: nil); await run.settle()
     for kind in [ViewKind.flow, .live, .book] { stage.show(kind); await run.settle(); await run.wait(0.3); run.shot("Numbers-5-\(kind.name)") }
     await run.dark(true); run.shot("Numbers-6-Book-dark"); await run.dark(false); stage.view.point(to: CGPoint(x: 330, y: 884)); await run.settle()
     await run.same("pages with numbers", turner, CGRect(origin: .zero, size: stage.size))
