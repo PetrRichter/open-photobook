@@ -194,7 +194,7 @@ struct TextTab: View {
                         .padding(4).background { RoundedRectangle(cornerRadius: 10).fill(.primary.opacity(field == tools.field ? 0.12 : 0.05)) }  // the one "Suggest" is for
                         .overlay { if isTyped { RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 1.5) } }.contentShape(.rect)
                     }
-                    .buttonStyle(.plain).accessibilityLabel(caption.isEmpty ? "Add Caption" : "Caption").accessibilityValue(caption)
+                    .buttonStyle(.plain).accessibilityLabel(caption.isEmpty ? "Add Caption" : "Caption").accessibilityValue(caption.isEmpty ? placed.photo.date.formatted(date: .long, time: .shortened) : caption)
                 }
             }
         }
@@ -265,7 +265,7 @@ struct TextTab: View {
             .overlay { if isOn { RoundedRectangle(cornerRadius: 11).strokeBorder(.tint, lineWidth: 2) } }.contentShape(.rect)
         }
         .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.animation(.snappy(duration: 0.18), value: isTried)
-        .help(label).accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        .help(label).accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.keep(choice) }
     }
 }
 

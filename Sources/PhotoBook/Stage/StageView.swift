@@ -1034,42 +1034,7 @@ import SwiftUI
 
     // MARK: VoiceOver
 
-    override func accessibilityChildren() -> [Any]? {
-        guard let stage, stage.intro.scene == nil else { return nil }
-        func element(_ name: String, _ rect: CGRect?, _ press: @escaping () -> Void) -> NSAccessibilityElement? {
-            guard let rect, rect.intersects(bounds) else { return nil }
-            let e = PressElement(press)
-            e.setAccessibilityRole(.button); e.setAccessibilityLabel(name); e.setAccessibilityParent(self)
-            let r = rect.intersection(bounds)
-            e.setAccessibilityFrameInParentSpace(NSRect(x: r.minX, y: bounds.height - r.maxY, width: r.width, height: r.height))
-            return e
-        }
-        let months = stage.scene.labels.compactMap { label -> NSAccessibilityElement? in
-            guard case .month(let month) = label.goal else { return nil }
-            return element([label.text, label.detail].filter { !$0.isEmpty }.joined(separator: ", "), stage.rect(of: .label(label.id))) { stage.fly(to: .month(month)) }
-        }
-        let inSight = Set(stage.scene.pages.filter { $0.place.opacity > 0 }.map(\.spread))
-        let spreads = stage.year.spreads.filter { inSight.contains($0.id) }.compactMap { spread in
-            element(spread.month == nil ? String(localized: "Cover") : String(localized: "Pages \(spread.leftNumber) and \(spread.rightNumber)") + (spread.trip.map { ", " + $0 } ?? ""), stage.rect(of: .spread(spread.id))) { stage.fly(to: .spread(spread.id)) }
-        }
-        // Close up, the open pages and their photos, so that the tools can be reached.
-        let open = stage.focused.isClose ? stage.scene.pages.filter { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 } : [], numbers = stage.year.pages.map(\.id), first = stage.year.firstNumber
-        let tools = stage.tools as? Tools
-        let things = open.flatMap { page -> [NSAccessibilityElement?] in
-            let number = numbers.firstIndex(of: page.id).map { $0 + first }
-            let mine = stage.scene.photos.filter { $0.home == .page(page.id) || page.month == nil && $0.home == .cover(.front) }
-            let notes = page.notes.map { note -> NSAccessibilityElement? in
-                element(String(localized: "Note on page \(number ?? 0): \(note.string)"), tools?.onScreen(note.around, on: page)) { tools?.select(note: .note(page.id, note.id)) }
-            }
-            return [element(number.map { String(localized: "Page \($0)") } ?? String(localized: "Cover"), stage.rect(of: .page(page.id))) { stage.select(nil, page: page.id) }]
-                + mine.enumerated().map { i, photo in element(number.map { String(localized: "Photo \(i + 1) of \(mine.count) on page \($0)") } ?? String(localized: "Photo \(i + 1) of \(mine.count) on the cover"), stage.rect(of: .photo(photo.id))) { stage.select(photo.id, page: page.id) } } + notes
-        }.compactMap { $0 }
-        let own = stage.placement.elements(on: stage).compactMap { element($0.name, $0.rect, $0.press) }
-        return months + spreads + things + own + pins.filter { !$0.host.isHidden }.map(\.host)
-    }
-    private final class PressElement: NSAccessibilityElement {
-        let press: () -> Void
-        init(_ press: @escaping () -> Void) { self.press = press; super.init() }
-        override func accessibilityPerformPress() -> Bool { press(); return true }
-    }
+    /// See `VoiceOver.swift`.
+    private(set) lazy var voice = VoiceOver(self)
+    override func accessibilityChildren() -> [Any]? { stage?.intro.scene == nil ? voice.children(and: pins.filter { !$0.host.isHidden }.map(\.host)) : nil }
 }

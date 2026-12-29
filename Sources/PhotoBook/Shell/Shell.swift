@@ -224,7 +224,7 @@ struct MakePages: View {
             .background { Capsule().fill(.primary.opacity(isPointed ? 0.12 : 0)) }.contentShape(.capsule)
         }
         .buttonStyle(.plain).foregroundStyle(isPointed || fill != nil ? .primary : .secondary).fixedSize().onHover { isPointed = $0 }
-        .accessibilityLabel(fill == nil ? "Make pages for \(model.year.name(month))" : "Stop making pages for \(model.year.name(month))").help(fill == nil ? "Make pages for \(model.year.name(month))" : "Stop")
+        .accessibilityLabel(fill == nil ? "Make pages for \(model.year.name(month))" : "Stop making pages for \(model.year.name(month))").accessibilityValue(fill?.text ?? "").help(fill == nil ? "Make pages for \(model.year.name(month))" : "Stop")
     }
 }
 
