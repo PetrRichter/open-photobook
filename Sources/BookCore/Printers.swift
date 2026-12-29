@@ -182,7 +182,10 @@ extension PrintProduct {
 extension PrintProduct {
     /// `other` takes a printer's first one of a shape.
     public static let all = [saal28, saal19, saal28x19, saal21x28,
-                             ceweXL, ceweSquare, ceweLandscape, cewePortrait, ceweCompact, ceweXXLLandscape, ceweXXLPortrait]
+                             ceweXL, ceweSquare, ceweLandscape, cewePortrait, ceweCompact, ceweXXLLandscape, ceweXXLPortrait,
+                             bookfactoryCarre, bookfactoryMaxi, bookfactoryWide, bookfactoryA4Quer, bookfactoryPanorama, bookfactoryJumbo, bookfactoryStandard, bookfactoryA4Hoch, bookfactoryA5Hoch,
+                             whiteWallStorySquare, whiteWallGallerySquare, whiteWallExhibitionLandscape, whiteWallPortfolioLandscape, whiteWallExhibitionPortrait, whiteWallPortfolioPortrait,
+                             luluSquare, luluLandscape, luluPortrait]
 
     /// For books of single pages.
     private static let emptyPagesNote = String(localized: "The file has an empty page at the start and at the end, so your double pages stay together.")
@@ -287,4 +290,103 @@ extension PrintProduct {
     public static let ceweCompact = cewe("cewe-compact", "19 x 15 cm", String(localized: "Small Landscape"), 190, 150, side: 190, high: 148, half: 1950, coverHigh: 1530, bleedX: 150, most: 74)
     public static let ceweXXLLandscape = cewe("cewe-xxl-landscape", "38 x 29 cm", String(localized: "XXL Landscape"), 380, 290, side: 382, high: 290, half: 3890, coverHigh: 2960, bleedX: 150, spines: ceweXXLSpines, most: 178, notIn: ["CH"])
     public static let ceweXXLPortrait = cewe("cewe-xxl-portrait", "28 x 36 cm", String(localized: "XXL Portrait"), 280, 360, side: 270, high: 356, half: 2760, coverHigh: 3620, most: 178)
+
+    // Bookfactory (Switzerland): sizes and cover from its own sample PDFs, 29 Dec 2026; docs/printers-to-add.md. All in tenths of a mm, half-matt photo paper Profibulk 1.1, 170 g.
+
+    /// For Carré, Panorama, A5 hoch and Standard.
+    private static let bookfactoryA = [
+        [16, 60], [28, 61], [30, 63], [32, 65], [34, 67], [36, 69], [38, 71], [40, 72], [42, 74], [44, 76], [46, 78], [48, 80], [50, 82], [52, 84], [54, 86], [56, 87],
+        [58, 89], [60, 91], [62, 93], [64, 95], [66, 97], [68, 99], [70, 101], [72, 103], [74, 104], [76, 106], [78, 108], [80, 110], [82, 112], [84, 114], [86, 116],
+        [88, 118], [90, 119], [92, 121], [94, 123], [96, 125], [98, 127], [100, 129], [102, 131], [104, 133], [106, 134], [108, 136], [110, 138], [112, 140], [114, 142],
+        [116, 144], [118, 146], [120, 148], [122, 150], [124, 151], [126, 153], [128, 155], [130, 157], [132, 159], [134, 161], [136, 163], [138, 165], [140, 166],
+        [142, 168], [144, 170], [146, 172], [148, 174], [150, 176], [152, 178], [154, 180], [156, 181], [158, 183], [160, 185], [162, 187], [164, 189], [166, 191],
+        [168, 193], [170, 195], [172, 197], [174, 198], [176, 200], [178, 202], [180, 204], [182, 206], [184, 208], [186, 210], [188, 212], [190, 213], [192, 215],
+        [194, 217], [196, 219], [198, 221], [200, 223], [202, 225], [204, 227], [206, 228], [208, 230], [210, 232], [212, 234], [214, 236], [216, 238], [218, 240],
+        [220, 242], [222, 244], [224, 245], [226, 247], [228, 249], [230, 251], [232, 253], [234, 255], [236, 257], [238, 259], [240, 260], [242, 262], [244, 264],
+        [246, 266], [248, 268], [250, 270], [252, 272], [254, 274], [256, 275], [258, 277], [260, 279], [262, 281], [264, 283], [266, 285], [268, 287], [270, 289],
+        [272, 291], [274, 292], [276, 294], [278, 296], [280, 298], [282, 300], [284, 302], [286, 304], [288, 306], [290, 307], [292, 309], [294, 311], [296, 313],
+        [298, 315], [300, 317], [302, 319], [304, 321], [306, 322], [308, 324], [310, 326], [312, 328], [314, 330], [316, 332], [318, 334]]
+    /// For all others.
+    private static let bookfactoryB = [
+        [16, 60], [26, 61], [28, 63], [30, 65], [32, 67], [34, 69], [36, 70], [38, 72], [40, 74], [42, 76], [44, 78], [46, 80], [48, 82], [50, 84], [52, 85], [54, 87],
+        [56, 89], [58, 91], [60, 93], [62, 95], [64, 97], [66, 99], [68, 101], [70, 102], [72, 104], [74, 106], [76, 108], [78, 110], [80, 112], [82, 114], [84, 116],
+        [86, 117], [88, 119], [90, 121], [92, 123], [94, 125], [96, 127], [98, 129], [100, 131], [102, 132], [104, 134], [106, 136], [108, 138], [110, 140], [112, 142],
+        [114, 144], [116, 146], [118, 148], [120, 149], [122, 151], [124, 153], [126, 155], [128, 157], [130, 159], [132, 161], [134, 163], [136, 164], [138, 166],
+        [140, 168], [142, 170], [144, 172], [146, 174], [148, 176], [150, 178], [152, 179], [154, 181], [156, 183], [158, 185], [160, 187], [162, 189], [164, 191],
+        [166, 193], [168, 195], [170, 196], [172, 198], [174, 200], [176, 202], [178, 204], [180, 206], [182, 208], [184, 210], [186, 211], [188, 213], [190, 215],
+        [192, 217], [194, 219], [196, 221], [198, 223], [200, 225], [202, 226], [204, 228], [206, 230], [208, 232], [210, 234], [212, 236], [214, 238], [216, 240],
+        [218, 242], [220, 243], [222, 245], [224, 247], [226, 249], [228, 251], [230, 253], [232, 255], [234, 257], [236, 258], [238, 260], [240, 262], [242, 264],
+        [244, 266], [246, 268], [248, 270], [250, 272], [252, 273], [254, 275], [256, 277], [258, 279], [260, 281], [262, 283], [264, 285], [266, 287], [268, 289],
+        [270, 290], [272, 292], [274, 294], [276, 296], [278, 298], [280, 300], [282, 302], [284, 304], [286, 305], [288, 307], [290, 309], [292, 311], [294, 313],
+        [296, 315], [298, 317], [300, 319], [302, 320], [304, 322], [306, 324], [308, 326], [310, 328], [312, 330], [314, 332], [316, 334], [318, 336]]
+
+    private static func bookfactory(_ id: String, _ name: String, _ width: Double, _ height: Double, spines: [[Int]]) -> PrintProduct {
+        let isSquare = width == height
+        return PrintProduct(
+            id: "bookfactory-" + id, printer: "Bookfactory", name: name,
+            choice: String(localized: "hardcover \(name), glued binding, paper Profibulk 1.1 with 170 g/m², “PDF mit 3mm Beschnitt”"),
+            note: [emptyPagesNote, String(localized: "Bookfactory delivers inside Switzerland only."), String(localized: "It asks for PDF/X-4, and this app makes plain PDFs: see first whether the upload takes them.")].joined(separator: " "),
+            side: width, nominal: width, bleed: 3, pageCounts: 16...318, step: 2, hasSpreads: false, bleedsAtFold: true, smallestSans: nil, smallestSerif: nil,
+            // Every cover is 4 mm wider than the page, and 5 mm higher.
+            covers: CoverTable(half: Int(width * 10) + 40, high: Int(height * 10) + 50, bleedX: 170, bleedY: 170, fold: 100, spines: spines),
+            shops: ["": Shop(upload: URL(string: "https://pdf-to-book.bookfactory.ch/de-CH/konfigurator/start")!, template: URL(string: "https://pdf-to-book.bookfactory.ch/de/gelungener-projektstart")!)],
+            high: isSquare ? nil : height, nominalHigh: isSquare ? nil : height, reach: .only("CH"))
+    }
+    public static let bookfactoryCarre = bookfactory("carre", "Carré", 205, 205, spines: bookfactoryA)
+    public static let bookfactoryMaxi = bookfactory("maxi", "Maxi", 300, 294, spines: bookfactoryB)
+    public static let bookfactoryPanorama = bookfactory("panorama", "Panorama", 205, 150, spines: bookfactoryA)
+    public static let bookfactoryWide = bookfactory("wide", "Wide", 270, 205, spines: bookfactoryB)
+    public static let bookfactoryA4Quer = bookfactory("a4-quer", "A4 quer", 297, 210, spines: bookfactoryB)
+    public static let bookfactoryJumbo = bookfactory("jumbo-quer", "Jumbo quer", 400, 294, spines: bookfactoryB)
+    public static let bookfactoryA5Hoch = bookfactory("a5-hoch", "A5 hoch", 148, 210, spines: bookfactoryA)
+    public static let bookfactoryStandard = bookfactory("standard", "Standard", 205, 270, spines: bookfactoryA)
+    public static let bookfactoryA4Hoch = bookfactory("a4-hoch", "A4 hoch", 210, 297, spines: bookfactoryB)
+
+    // WhiteWall, coffee table book: from the page of its PDF upload and its InDesign templates, 29 Dec 2026; docs/printers-to-add.md. All in tenths of a mm.
+
+    /// Inkjet silk-matt (Sappi Magno Volume 170 g). Its other papers have other spines.
+    private static let whiteWallSpines = [
+        [28, 84], [44, 99], [60, 114], [76, 129], [92, 144], [108, 159], [124, 174], [140, 189], [156, 204], [172, 219], [188, 234]]
+
+    private static func whiteWall(_ id: String, _ name: String, _ width: Double, _ height: Double, half: Int, coverHigh: Int, bleedX: Int = 100) -> PrintProduct {
+        let isSquare = width == height, upload = URL(string: "https://www.whitewall.com/eu/coffee-table-book/pdf-upload")!
+        return PrintProduct(
+            id: "whitewall-" + id, printer: "WhiteWall", name: name,
+            choice: String(localized: "Coffee Table Book \(name), hardcover, silk-matt inkjet paper"),
+            note: [emptyPagesNote, String(localized: "WhiteWall recommends texts of 11 pt or larger."), String(localized: "It asks for PDF 1.4 or newer, and this app often makes PDF 1.3: see first whether the upload takes them.")].joined(separator: " "),
+            side: width, nominal: width, bleed: 3, pageCounts: 28...200, step: 4, hasSpreads: false, bleedsAtFold: false, smallestSans: nil, smallestSerif: nil,
+            // "10 to 12 mm from the spine onto the cover" bends.
+            covers: CoverTable(half: half, high: coverHigh, bleedX: bleedX, bleedY: 100, fold: 120, spines: whiteWallSpines),
+            shops: ["": Shop(upload: upload), "CH": Shop(upload: URL(string: "https://www.whitewall.com/ch/bildband/pdf-upload")!)],
+            high: isSquare ? nil : height, nominalHigh: isSquare ? nil : height)
+    }
+    public static let whiteWallStorySquare = whiteWall("story-square", "Story Square", 205, 205, half: 2100, coverHigh: 2100)
+    public static let whiteWallGallerySquare = whiteWall("gallery-square", "Gallery Square", 290, 290, half: 2960, coverHigh: 2960)
+    public static let whiteWallExhibitionLandscape = whiteWall("exhibition-landscape", "Exhibition A4 Landscape", 270, 205, half: 2750, coverHigh: 2100)
+    public static let whiteWallPortfolioLandscape = whiteWall("portfolio-landscape", "Portfolio A3 Landscape", 382, 290, half: 3890, coverHigh: 2960, bleedX: 150)
+    public static let whiteWallExhibitionPortrait = whiteWall("exhibition-portrait", "Exhibition A4 Portrait", 205, 270, half: 2100, coverHigh: 2750)
+    public static let whiteWallPortfolioPortrait = whiteWall("portfolio-portrait", "Portfolio A3 Portrait", 270, 356, half: 2760, coverHigh: 3620)
+
+    // Lulu, hardcover casewrap: from its book creation guide and its cover templates, 29 Dec 2026; docs/printers-to-add.md. All in thousandths of an inch.
+
+    private static let luluSpines = [
+        [24, 250], [85, 500], [141, 625], [169, 688], [195, 750], [223, 813], [251, 875], [279, 938], [307, 1000], [335, 1063], [361, 1125], [389, 1188], [417, 1250],
+        [445, 1313], [473, 1375], [501, 1438], [529, 1500], [557, 1563], [583, 1625], [611, 1688], [639, 1750], [667, 1813], [695, 1875], [723, 1938], [751, 2000],
+        [779, 2063], [800, 2125]]
+
+    /// In inches. The template adds a wrap of 0.625 in to a cover that is 0.25 in wider and 0.5 in higher than the page.
+    private static func lulu(_ id: String, _ name: String, _ size: String, _ width: Double, _ height: Double) -> PrintProduct {
+        let isSquare = width == height, inch = 25.4
+        return PrintProduct(
+            id: "lulu-" + id, printer: "Lulu", name: size,
+            choice: String(localized: "Photo Book, \(name) \(size), Hardcover Case Wrap, Premium Color, 80# Coated"),
+            note: [emptyPagesNote, String(localized: "Lulu’s paper is plainer than that of a photo book.")].joined(separator: " "),
+            side: width * inch, nominal: width * inch, bleed: 0.125 * inch, pageCounts: 24...800, step: 2, hasSpreads: false, bleedsAtFold: true, smallestSans: nil, smallestSerif: nil,
+            covers: CoverTable(mm: inch / 1000, half: Int(width * 1000) + 250, high: Int(height * 1000) + 500, bleedX: 625, bleedY: 625, fold: 250, spines: luluSpines),
+            shops: ["": Shop(upload: URL(string: "https://www.lulu.com/create")!, template: URL(string: "https://www.lulu.com/pricing")!)],
+            high: isSquare ? nil : height * inch, nominalHigh: isSquare ? nil : height * inch, fullName: "\(name) · \(size)", reach: .world)
+    }
+    public static let luluSquare = lulu("square", "Square", "8.5 x 8.5 in", 8.5, 8.5)
+    public static let luluLandscape = lulu("landscape", "US Letter Landscape", "11 x 8.5 in", 11, 8.5)
+    public static let luluPortrait = lulu("portrait", "US Letter", "8.5 x 11 in", 8.5, 11)
 }

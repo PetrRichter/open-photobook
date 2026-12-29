@@ -72,10 +72,16 @@ import Testing
 
     // MARK: Pages
 
-    /// A sheet with bleed as Saal's table says it, worked out from its pixels, and as in CEWE's InDesign files: so a wrong number in `Printers.swift` is found too.
-    static let published = ["saal-28x28": (546.0, 276.0), "saal-19x19": (382.0, 194.0), "saal-28x19": (566.0, 194.0), "saal-21x28": (426.0, 276.0),
+    /// A sheet with bleed as Saal's table says it, worked out from its pixels, and as the others' own templates have it (docs/printers-to-add.md): so a wrong number in `Printers.swift` is found too.
+    static let published: [String: (Double, Double)] = ["saal-28x28": (546.0, 276.0), "saal-19x19": (382.0, 194.0), "saal-28x19": (566.0, 194.0), "saal-21x28": (426.0, 276.0),
                             "cewe-xl": (293, 296), "cewe-square": (208, 211), "cewe-landscape": (273, 211), "cewe-portrait": (208, 276), "cewe-compact": (193, 154),
-                            "cewe-xxl-landscape": (385, 296), "cewe-xxl-portrait": (273, 362)]
+                            "cewe-xxl-landscape": (385, 296), "cewe-xxl-portrait": (273, 362),
+                            "bookfactory-carre": (211, 211), "bookfactory-maxi": (306, 300), "bookfactory-panorama": (211, 156), "bookfactory-wide": (276, 211), "bookfactory-a4-quer": (303, 216),
+                            "bookfactory-jumbo-quer": (406, 300), "bookfactory-a5-hoch": (154, 216), "bookfactory-standard": (211, 276), "bookfactory-a4-hoch": (216, 303),
+                            "whitewall-story-square": (208, 211), "whitewall-gallery-square": (293, 296), "whitewall-exhibition-landscape": (273, 211),
+                            "whitewall-portfolio-landscape": (385, 296), "whitewall-exhibition-portrait": (208, 276), "whitewall-portfolio-portrait": (273, 362),
+                            // 8.75 and 11.25 in
+                            "lulu-square": (222.25, 222.25), "lulu-landscape": (285.75, 222.25), "lulu-portrait": (222.25, 285.75)]
 
     @Test(arguments: PrintProduct.all) func thePagesHaveThePrintersSizes(product: PrintProduct) async throws {
         defer { try? FileManager.default.removeItem(at: url) }
@@ -88,7 +94,8 @@ import Testing
             #expect(near(sheet.width, sides * one.width + across) && near(sheet.height, one.height + 2 * bleed), "\(sheet.width) x \(sheet.height)")
             #expect(near(sheet.trim.minX, start(i, product)) && near(sheet.trim.minY, bleed) && near(sheet.trim.width, sides * one.width) && near(sheet.trim.height, one.height), "\(sheet.trim)")
             #expect(near(sheet.bleed.minX, 0) && near(sheet.bleed.minY, 0) && near(sheet.bleed.width, sheet.width) && near(sheet.bleed.height, sheet.height), "\(sheet.bleed)")
-            if let said = Self.published[product.id] { #expect(near(sheet.width, said.0) && near(sheet.height, said.1)) }
+            let said = try #require(Self.published[product.id])
+            #expect(near(sheet.width, said.0) && near(sheet.height, said.1))
         }
         if !product.hasSpreads { #expect([0, 5].allSatisfy { file.sheets[$0].pictures.isEmpty && file.sheets[$0].texts.isEmpty }) }
     }

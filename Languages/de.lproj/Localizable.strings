@@ -439,6 +439,14 @@
 "hardcover %@, unpadded, photo cover, glossy, matte or silk photo paper" = "Hardcover %@, unwattiert, Fotoeinband, Fotopapier glänzend, matt oder seidenmatt";
 "HighEnd print, padded and special covers differ." = "HighEnd-Druck, wattierte und besondere Einbände haben andere Maße.";
 "The file has an empty page at the start and at the end, so your double pages stay together." = "Die Datei hat am Anfang und am Ende eine leere Seite, damit deine Doppelseiten zusammenbleiben.";
+"hardcover %@, glued binding, paper Profibulk 1.1 with 170 g/m², “PDF mit 3mm Beschnitt”" = "Hardcover %@, Klebebindung, Papier Profibulk 1.1 mit 170 g/m², „PDF mit 3mm Beschnitt“";
+"Bookfactory delivers inside Switzerland only." = "Bookfactory liefert nur innerhalb der Schweiz.";
+"It asks for PDF/X-4, and this app makes plain PDFs: see first whether the upload takes them." = "Dort wird PDF/X-4 verlangt, und diese App macht einfache PDFs: Sieh zuerst nach, ob sie beim Hochladen angenommen werden.";
+"Coffee Table Book %@, hardcover, silk-matt inkjet paper" = "Coffee Table Book %@, Hardcover, Inkjet-Papier seidenmatt";
+"WhiteWall recommends texts of 11 pt or larger." = "WhiteWall empfiehlt Texte ab 11 pt.";
+"It asks for PDF 1.4 or newer, and this app often makes PDF 1.3: see first whether the upload takes them." = "Dort wird PDF 1.4 oder neuer verlangt, und diese App macht oft PDF 1.3: Sieh zuerst nach, ob sie beim Hochladen angenommen werden.";
+"Photo Book, %@ %@, Hardcover Case Wrap, Premium Color, 80# Coated" = "Photo Book, %@ %@, Hardcover Case Wrap, Premium Color, 80# Coated";
+"Lulu’s paper is plainer than that of a photo book." = "Das Papier von Lulu ist einfacher als das eines Fotobuchs.";
 
 /* The extras of the App Store version */
 "All Extras" = "Alle Extras";

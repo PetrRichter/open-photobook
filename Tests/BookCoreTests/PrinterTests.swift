@@ -168,6 +168,60 @@ import Testing
         }
     }
 
+    // MARK: Bookfactory, WhiteWall and Lulu
+
+    /// The same as for CEWE. Bookfactory's from the sample covers its page makes, WhiteWall's from its InDesign templates (Gallery Square with 60 pages is 603.4 mm wide; the others
+    /// were noted for another paper, so only their sides are from there); docs/printers-to-add.md.
+    static let otherCovers: [(product: PrintProduct, pages: Int, sides: Double, height: Double, spine: Double, bleedX: Double, bleedY: Double, fold: Double)] = [
+        (.bookfactoryCarre, 40, 418, 210, 7.2, 17, 17, 10), (.bookfactoryCarre, 100, 418, 210, 12.9, 17, 17, 10), (.bookfactoryCarre, 318, 418, 210, 33.4, 17, 17, 10),
+        (.bookfactoryMaxi, 40, 608, 299, 7.4, 17, 17, 10), (.bookfactoryMaxi, 16, 608, 299, 6, 17, 17, 10), (.bookfactoryWide, 100, 548, 210, 13.1, 17, 17, 10),
+        (.bookfactoryStandard, 100, 418, 275, 12.9, 17, 17, 10), (.bookfactoryA4Hoch, 100, 428, 302, 13.1, 17, 17, 10), (.bookfactoryA4Quer, 40, 602, 215, 7.4, 17, 17, 10),
+        (.bookfactoryJumbo, 100, 808, 299, 13.1, 17, 17, 10), (.bookfactoryPanorama, 40, 418, 155, 7.2, 17, 17, 10), (.bookfactoryA5Hoch, 16, 304, 215, 6, 17, 17, 10),
+        (.whiteWallGallerySquare, 60, 592, 296, 11.4, 10, 10, 12), (.whiteWallGallerySquare, 200, 592, 296, 23.4, 10, 10, 12), (.whiteWallStorySquare, 28, 420, 210, 8.4, 10, 10, 12),
+        (.whiteWallExhibitionLandscape, 44, 550, 210, 9.9, 10, 10, 12), (.whiteWallExhibitionPortrait, 124, 420, 275, 17.4, 10, 10, 12),
+        (.whiteWallPortfolioLandscape, 100, 778, 296, 14.4, 15, 10, 12), (.whiteWallPortfolioPortrait, 28, 552, 362, 8.4, 10, 10, 12)]
+    @Test func theOthersCoversAreAsPublished() {
+        for row in Self.otherCovers { expectCover(row.product, row.pages, row.sides + row.spine, row.height, row.spine, bleed: (row.bleedX, row.bleedY), fold: row.fold) }
+    }
+    /// The whole file with its wrap, in inches, as Lulu's own cover templates have it.
+    @Test func lulusCoversAreItsTemplates() {
+        for (product, pages, width, height) in [(.luluSquare, 60, 19, 10.25), (.luluSquare, 224, 19.563, 10.25), (.luluLandscape, 86, 24.25, 10.25)] as [(PrintProduct, Int, Double, Double)] {
+            let sheet = CoverSheet(pages: pages - 2, PrintFormat(product)), inch = 25.4 / sheet.scale
+            #expect(abs(sheet.width / inch - width) < 0.001 && abs(sheet.height / inch - height) < 0.001 && abs(sheet.bleedX / inch - 0.625) < 0.001, "\(product.id), \(pages) pages")
+        }
+        #expect(abs(CoverSheet(pages: 82, PrintFormat(.luluPortrait)).height * PrintFormat(.luluPortrait).scale / 25.4 - 12.75) < 0.001)
+    }
+
+    @Test func whatAPrinterDoesNotSayIsNotInvented() async throws {
+        #expect(PrintProduct.all.filter { $0.smallestSans == nil }.allSatisfy { ["Bookfactory", "WhiteWall", "Lulu"].contains($0.printer) && $0.smallestSerif == nil })
+        // 11 pt come out as 6 pt on A5. No rule of the printer's is broken, so nothing is said.
+        var year = try await year(14, .bookfactoryA5Hoch)
+        year.months[0].pages[5].text = "A long day."
+        #expect(!kinds(year).contains { if case .smallText = $0 { true } else { false } })
+    }
+
+    // MARK: Who is offered first
+
+    @Test func printersOfTheRegionComeFirst() {
+        #expect(PrintProduct.printers(in: "CH").first == "Bookfactory" && PrintProduct.printers(in: "CH")[1...2] == ["CEWE", "WhiteWall"], "with a shop for Switzerland")
+        for region in ["DE", "CZ", "GB", "FR", "US", nil] { #expect(PrintProduct.printers(in: region).last == "Bookfactory", "it delivers in Switzerland only") }
+        #expect(PrintProduct.printers(in: "DE").first == "CEWE" && PrintProduct.printers(in: "CZ").first == "CEWE")
+        #expect(PrintProduct.printers(in: "FR") == ["Saal", "CEWE", "WhiteWall", "Lulu", "Bookfactory"] && PrintProduct.printers(in: nil) == PrintProduct.printers(in: "FR"))
+        #expect(PrintProduct.printers(in: "US").first == "Lulu", "the others are at home in Europe")
+        #expect(PrintProduct.onlyRegion(of: "Bookfactory") == "CH" && PrintProduct.onlyRegion(of: "CEWE") == nil)
+    }
+
+    @Test func everySizeIsOfferedOnceUnderItsShape() {
+        for region in ["DE", "CH", nil] {
+            let offered = PrintProduct.printers(in: region).flatMap { printer in PrintProduct.Shape.allCases.flatMap { PrintProduct.sizes(of: printer, $0, in: region) } }
+            #expect(Set(offered).count == offered.count && Set(PrintProduct.all).subtracting(offered) == (region == "CH" ? [.ceweXXLLandscape] : []), "its spine is another one in Switzerland")
+        }
+        #expect(PrintProduct.sizes(of: "Bookfactory", .square, in: "CH") == [.bookfactoryCarre, .bookfactoryMaxi], "30 x 29.4 cm counts as square")
+        #expect(PrintProduct.sizes(of: "CEWE", .landscape, in: "DE") == [.ceweCompact, .ceweLandscape, .ceweXXLLandscape], "from small to large")
+    }
+
+    // MARK: Every table
+
     @Test func theSpineGrowsWithThePages() throws {
         for product in PrintProduct.all {
             let table = try #require(product.covers), range = product.pageCounts

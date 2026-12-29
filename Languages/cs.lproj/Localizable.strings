@@ -439,6 +439,14 @@
 "hardcover %@, unpadded, photo cover, glossy, matte or silk photo paper" = "pevná vazba %@, bez vycpávky, fotoobálka, fotopapír lesklý, matný nebo hedvábný";
 "HighEnd print, padded and special covers differ." = "Tisk HighEnd, vycpané a speciální obálky mají jiné rozměry.";
 "The file has an empty page at the start and at the end, so your double pages stay together." = "Soubor má na začátku a na konci prázdnou stránku, aby vaše dvojstrany zůstaly pohromadě.";
+"hardcover %@, glued binding, paper Profibulk 1.1 with 170 g/m², “PDF mit 3mm Beschnitt”" = "pevná vazba %@, lepená, papír Profibulk 1.1 s 170 g/m², „PDF mit 3mm Beschnitt“";
+"Bookfactory delivers inside Switzerland only." = "Bookfactory doručuje jen ve Švýcarsku.";
+"It asks for PDF/X-4, and this app makes plain PDFs: see first whether the upload takes them." = "Vyžaduje PDF/X-4 a tato aplikace vytváří obyčejná PDF: nejdřív ověřte, zda je při nahrání přijme.";
+"Coffee Table Book %@, hardcover, silk-matt inkjet paper" = "Coffee Table Book %@, pevná vazba, hedvábně matný inkoustový papír";
+"WhiteWall recommends texts of 11 pt or larger." = "WhiteWall doporučuje texty od 11 b.";
+"It asks for PDF 1.4 or newer, and this app often makes PDF 1.3: see first whether the upload takes them." = "Vyžaduje PDF 1.4 nebo novější a tato aplikace často vytváří PDF 1.3: nejdřív ověřte, zda je při nahrání přijme.";
+"Photo Book, %@ %@, Hardcover Case Wrap, Premium Color, 80# Coated" = "Photo Book, %@ %@, Hardcover Case Wrap, Premium Color, 80# Coated";
+"Lulu’s paper is plainer than that of a photo book." = "Papír u Lulu je obyčejnější než ve fotoknize.";
 
 /* The extras of the App Store version */
 "All Extras" = "Všechny doplňky";
