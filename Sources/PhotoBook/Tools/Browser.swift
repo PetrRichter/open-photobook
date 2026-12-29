@@ -63,6 +63,7 @@ import SwiftUI
         let place = place, year = model.year, offered = model.offered
         func inBook(_ number: Int) -> [Photo] { (offered[number] ?? []) + (year.month(number).map { $0.pages.flatMap(\.placed).map(\.photo) + $0.aside } ?? []) }
         isLoading = true
+        await model.readFavourites()
         var found: [Photo] = []
         switch place {
         case .book: found = year.numbers.flatMap(inBook)
@@ -147,8 +148,8 @@ private struct BrowserPhoto: View {
     @State private var isHeld = false
 
     var body: some View {
-        let isSelected = tools.stage.focused.photo?.photo == photo.id
-        SmallPhoto(tools: tools, photo: photo, width: side, height: side).clipShape(.rect(cornerRadius: 6))
+        let isSelected = tools.stage.focused.photo?.photo == photo.id, isFavourite = tools.model.favourites.contains(photo.id)
+        SmallPhoto(tools: tools, photo: photo, width: side, height: side).heart(isFavourite).clipShape(.rect(cornerRadius: 6))
             .overlay(alignment: .bottomTrailing) {
                 if let page { Text("\(page)").font(.ui(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(height: 16).background(.black.opacity(0.55), in: .capsule).padding(4) }
             }
@@ -160,7 +161,7 @@ private struct BrowserPhoto: View {
                 tools.stage.moveDrag(to: drag.location)
             }.onEnded { _ in isHeld = false; tools.stage.drop() })
             .onTapGesture { tools.use(photo) }
-            .accessibilityElement().accessibilityLabel(page.map { "Photo, on page \($0)" } ?? "Photo, not in the book").accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.use(photo) }
+            .accessibilityElement().accessibilityLabel(page.map { "Photo, on page \($0)" } ?? "Photo, not in the book").accessibilityValue(isFavourite ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.use(photo) }
             .help(photo.date.formatted(date: .long, time: .shortened))
     }
 }

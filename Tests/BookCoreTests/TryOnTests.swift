@@ -140,6 +140,16 @@ import Testing
         #expect(year.page(id)!.template == nil, "it is arranged anew by itself")
     }
 
+    @Test func favouritesGoLast() {
+        let (year, id) = july(tray: []), sizes = year.page(id)!.placed.sorted { $0.slot.width * $0.slot.height < $1.slot.width * $1.slot.height }.map(\.id)
+        var one = year, all = year
+        one.setCount(1, on: id, from: [], favourites: [sizes[0]])
+        #expect(one.page(id)!.placed.map(\.id) == [sizes[0]], "it stays although it was the smallest")
+        #expect(Set(one.month(7)!.aside.map(\.id)) == Set(sizes[1...]))
+        all.setCount(4, on: id, from: [], favourites: Set(sizes))
+        #expect(all.page(id)!.placed.count == 4 && all.month(7)!.aside.count == 2, "among favourites only, the number still counts")
+    }
+
     @Test func theNearestJoinButNotTheTwins() {
         let twin = photo("twin", minute: 0.1), near = photo("near", minute: 55), far = photo("far", minute: 9000)
         var (year, id) = july(tray: [twin, far, near]), all = year

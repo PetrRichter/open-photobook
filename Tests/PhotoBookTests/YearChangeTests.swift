@@ -17,6 +17,8 @@ private final class SlowLibrary: PhotoLibrary, @unchecked Sendable {
     }
     func photos(from: Date, to: Date) async -> [Photo] { [] }
     func years() async -> [Int] { [] }
+    var loved: Set<String> = []
+    func favourites() async -> Set<String> { loved }
     func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
     func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
 }
@@ -70,6 +72,20 @@ private final class SlowLibrary: PhotoLibrary, @unchecked Sendable {
     await late.value
     await model.open(other)
     #expect(model.year.cover.title == "Newest")
+}
+
+/// They are not in the book, so they have to come from the library every time.
+@MainActor @Test func favouritesAreReadWhenAYearOpens() async {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = SlowLibrary()
+    library.loved = ["2025trip"]
+    let model = BookModel(library: library, store: BookStore(folder: folder), layouter: TreeLayouter())
+    await model.start()
+    #expect(model.favourites == ["2025trip"])
+    library.loved = ["2024trip"]
+    await model.open(model.year.year == 2025 ? 2024 : 2025)
+    #expect(model.favourites == ["2024trip"])
 }
 
 /// Photos side by side, all as high as each other, after a while.

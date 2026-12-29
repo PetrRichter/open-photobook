@@ -127,15 +127,16 @@ public func draft(year: Int, month: Int, chapter: String? = nil, sources: [Sourc
 }
 
 /// Near-identical shots of one album: returns all but the best of each cluster.
-public func nearIdentical(_ photos: [Photo], quality: [String: Double], distance: (Photo, Photo) -> Double?) -> Set<String> {
-    Set(twins(photos, quality: quality, distance: distance).keys)
+public func nearIdentical(_ photos: [Photo], quality: [String: Double], favourites: Set<String> = [], distance: (Photo, Photo) -> Double?) -> Set<String> {
+    Set(twins(photos, quality: quality, favourites: favourites, distance: distance).keys)
 }
 
 /// For every photo to leave out, the one that stays instead.
 /// Within 3 minutes "the same scene" is enough. Further apart only a copy of the same picture counts
 /// (an edited version saved later); then the original stays, because it has the right date.
+/// A favourite stays before all others, whatever its quality and date; of several favourites the best one.
 /// `distance` is nil when two photos could not be compared; those are never set aside.
-func twins(_ photos: [Photo], quality: [String: Double], distance: (Photo, Photo) -> Double?) -> [String: Photo] {
+func twins(_ photos: [Photo], quality: [String: Double], favourites: Set<String>, distance: (Photo, Photo) -> Double?) -> [String: Photo] {
     let burst: TimeInterval = 180
     var clusters: [[Photo]] = []
     for photo in photos.sorted(by: { $0.date < $1.date }) {
@@ -149,7 +150,9 @@ func twins(_ photos: [Photo], quality: [String: Double], distance: (Photo, Photo
     }
     var twins: [String: Photo] = [:]
     for cluster in clusters {
-        let best = cluster.filter { $0.date.timeIntervalSince(cluster[0].date) <= burst }
+        let early = cluster.filter { $0.date.timeIntervalSince(cluster[0].date) <= burst }, loved = cluster.filter { favourites.contains($0.id) }
+        let earlyLoved = early.filter { favourites.contains($0.id) }
+        let best = (!earlyLoved.isEmpty ? earlyLoved : !loved.isEmpty ? loved : early)
             .max { quality[$0.id, default: 0] < quality[$1.id, default: 0] }!
         for photo in cluster where photo.id != best.id { twins[photo.id] = best }
     }
@@ -157,15 +160,15 @@ func twins(_ photos: [Photo], quality: [String: Double], distance: (Photo, Photo
 }
 
 /// The same across all albums of a month: a copy in the camera roll goes, the trip keeps its photo.
-public func nearIdentical(in sources: [Source], quality: [String: Double], distance: (Photo, Photo) -> Double?) -> Set<String> {
-    Set(twins(in: sources, quality: quality, distance: distance).keys)
+public func nearIdentical(in sources: [Source], quality: [String: Double], favourites: Set<String> = [], distance: (Photo, Photo) -> Double?) -> Set<String> {
+    Set(twins(in: sources, quality: quality, favourites: favourites, distance: distance).keys)
 }
 
-func twins(in sources: [Source], quality: [String: Double], distance: (Photo, Photo) -> Double?) -> [String: Photo] {
+func twins(in sources: [Source], quality: [String: Double], favourites: Set<String>, distance: (Photo, Photo) -> Double?) -> [String: Photo] {
     let inTrips = Set(sources.filter { !$0.isCameraRoll }.flatMap(\.photos))
     let all = inTrips.union(sources.flatMap(\.photos))
     let ranked = Dictionary(uniqueKeysWithValues: all.map { ($0.id, quality[$0.id, default: 0] + (inTrips.contains($0) ? 10 : 0)) })
-    return twins(Array(all), quality: ranked, distance: distance)
+    return twins(Array(all), quality: ranked, favourites: favourites, distance: distance)
 }
 
 // Measured on 92 photos of July 2025. Minutes apart: same shot 0.06-0.27, different pictures from 0.30.
@@ -174,14 +177,17 @@ let sameSceneLimit = 0.28
 let samePictureLimit = 0.08
 
 /// The month's opening picture: the best landscape photo of a trip, or of the camera roll if no trip has one. Without any landscape
-/// photo the best upright one.
+/// photo the best upright one. Among photos of the right shape a favourite comes first.
 /// It is not repeated inside the trip, so only albums with at least 4 photos give one away.
-public func chooseOpener(_ sources: [Source], aside: Set<String>, quality: [String: Double]) -> String? {
-    func best(_ group: [Source], _ shapes: ClosedRange<Double>) -> String? {
+public func chooseOpener(_ sources: [Source], aside: Set<String>, quality: [String: Double], favourites: Set<String> = []) -> String? {
+    func best(_ group: [Source], _ shapes: ClosedRange<Double>, loved: Bool) -> String? {
         group.map { $0.photos.filter { !aside.contains($0.id) } }.filter { $0.count >= 4 }.joined()
-            .filter { shapes.contains($0.aspect) }
+            .filter { shapes.contains($0.aspect) && (!loved || favourites.contains($0.id)) }
             .max { quality[$0.id, default: 0] < quality[$1.id, default: 0] }?.id
     }
     let trips = sources.filter { !$0.isCameraRoll }, roll = sources.filter(\.isCameraRoll)
-    return best(trips, 1.2...2) ?? best(roll, 1.2...2) ?? best(trips, 0.5...1.2) ?? best(roll, 0.5...1.2)
+    func opener(_ shapes: ClosedRange<Double>) -> String? {
+        best(trips, shapes, loved: true) ?? best(roll, shapes, loved: true) ?? best(trips, shapes, loved: false) ?? best(roll, shapes, loved: false)
+    }
+    return opener(1.2...2) ?? opener(0.5...1.2)
 }

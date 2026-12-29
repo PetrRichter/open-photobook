@@ -196,12 +196,13 @@ public struct YearBook: Hashable, Sendable {
     /// Those that shared a page with so little time between them are most likely the same picture twice.
     private static let twinTime = 60.0
 
-    /// So many photos on this page, arranged anew. The smallest go to the tray; those that join come from `free`, the nearest in time first.
+    /// So many photos on this page, arranged anew. The smallest go to the tray, favourites last; those that join come from `free`, the nearest in time first.
     @discardableResult
-    public mutating func setCount(_ count: Int, on id: UUID, from free: [Photo]) -> Set<UUID> {
+    public mutating func setCount(_ count: Int, on id: UUID, from free: [Photo], favourites: Set<String> = []) -> Set<UUID> {
         guard let page = page(id), count > 0, count != page.placed.count else { return [] }
         if count < page.placed.count {
-            let small = page.placed.sorted { $0.slot.width * $0.slot.height < $1.slot.width * $1.slot.height }.prefix(page.placed.count - count).map(\.photo), ids = Set(small.map(\.id))
+            func worth(_ placed: Placed) -> (Int, Double) { (favourites.contains(placed.id) ? 1 : 0, placed.slot.width * placed.slot.height) }
+            let small = page.placed.sorted { worth($0) < worth($1) }.prefix(page.placed.count - count).map(\.photo), ids = Set(small.map(\.id))
             edit(monthOf: id) { $0.aside += small }
             change(id) { $0.placed.removeAll { ids.contains($0.id) } }
         } else {
@@ -243,12 +244,13 @@ public struct YearBook: Hashable, Sendable {
 
     /// A new version of a month, not in the book yet: arrange its pages, then `put` it there.
     /// A photo another month already has, on a page or loose, stays there and is left out of this one without an event.
-    public func fill(month number: Int, from sources: [Source], quality: [String: Double],
+    /// `favourites` are the ids of the photos marked as such in Apple Photos: they stay, and one of them opens the month.
+    public func fill(month number: Int, from sources: [Source], quality: [String: Double], favourites: Set<String> = [],
                      distance: (Photo, Photo) -> Double?) -> (book: MonthBook, events: [FillEvent]) {
         let taken = photos(outside: number)
         let sources = sources.map { Source(name: $0.name, photos: $0.photos.filter { !taken.contains($0.id) }) }
-        let twins = twins(in: sources, quality: quality, distance: distance), aside = Set(twins.keys)
-        var book = draft(year: year, month: number, chapter: own.map { _ in name(number) }, sources: sources, aside: aside, opener: chooseOpener(sources, aside: aside, quality: quality))
+        let twins = twins(in: sources, quality: quality, favourites: favourites, distance: distance), aside = Set(twins.keys)
+        var book = draft(year: year, month: number, chapter: own.map { _ in name(number) }, sources: sources, aside: aside, opener: chooseOpener(sources, aside: aside, quality: quality, favourites: favourites))
         if let first = month(number)?.pages.first { for i in book.pages.indices { book.pages[i].dress(like: first) } }
         book.fit(pageHeight)
         let offered = Dictionary(sources.flatMap(\.photos).map { ($0.id, $0) }) { first, _ in first }
