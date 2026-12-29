@@ -159,13 +159,14 @@ extension YearBook {
         return a?.photo.id == b?.photo.id && a?.focus == b?.focus && old.tall == tall && (side == .back || old.cover.design == cover.design)
     }
 
-    /// Those of them that are cropped now and whose subject is still not known. Ask when the pages have their layout.
+    /// Those of them that are cropped now and whose subject is still not known. Ask when the pages have their layout. One across both pages always counts:
+    /// its place on its own page says nothing of how it shows, and even an uncropped one may have a face in the fold.
     public func cropped(_ seats: Set<Seat>) -> Set<Seat> {
         if seats.isEmpty { return [] }
         let places = places, sheet = sheet
         return seats.filter { seat in
             switch seat {
-            case .page(let photo): places[photo.id].map { $0.placed.subject == nil && $0.placed.slot != .none && $0.placed.isCropped } ?? false
+            case .page(let photo): places[photo.id].map { $0.placed.subject == nil && ($0.placed.slot != .none && $0.placed.isCropped || $0.page.across != nil && isAcross($0.page.id)) } ?? false
             case .cover(let side, let photo): cover.placed(side, on: sheet).map { $0.id == photo.id && $0.subject == nil && $0.isCropped } ?? false
             }
         }

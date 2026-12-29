@@ -97,6 +97,16 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         }
     }
 
+    /// Book rounds the height of its pages up or down; photos to the edge go along, the others stay as they are.
+    @Test func noPaperShowsUnderAPhotoThatGoesToTheEdge() {
+        var page = Page(photos: [Photo(id: "a", width: 4000, height: 3000, date: .now), Photo(id: "b", width: 4000, height: 3000, date: .now)])
+        page.placed[0].slot = Slot(x: -3, y: 100, width: 276, height: 173); page.placed[1].slot = Slot(x: 10, y: 10, width: 80, height: 60)
+        for high in [299.6, 300, 300.4] {
+            let rect = CGRect(x: 40, y: 20, width: 300, height: high), spots = page.placed.map { placedPhoto($0, inside: page.trimmed, rect: rect).rect }
+            #expect(spots[0].maxY == rect.maxY && abs(spots[1].height - 60 * 300 / 270) < 1e-9, "\(high)")
+        }
+    }
+
     /// What a turning leaf carries on each side, and what the strip shows.
     @Test(arguments: shapes) func eachPageAloneShowsItsHalf(product: PrintProduct) async throws {
         let (plain, _) = try await demoYear(product), (year, spread, _) = across(plain), rect = CGRect(x: 0, y: 0, width: 300, height: 300 * year.tall)

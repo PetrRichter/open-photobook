@@ -193,10 +193,16 @@ private func everyPhoto(_ year: YearBook) -> [String] { year.months.flatMap { $0
     }
 
     @Test func aPhotoLaidAcrossIsLookedAt() {
-        let old = book()
+        // Whole on its own page, as an automatic layout has it.
+        var old = book(), single = old.pages[2]
+        single.template = nil; single.fitAtOnce(); old.put(single)
+        #expect(!old.pages[2].placed[0].isCropped)
         var year = old
         year.layAcross("d", of: old.pages[2].id)
         #expect(year.unseen(since: old) == [.page(photo("d"))])
+        #expect(year.cropped([.page(photo("d")), .page(photo("e"))]) == [.page(photo("d"))])
+        year.endAcross(old.pages[2].id)
+        #expect(year.cropped([.page(photo("d"))]).isEmpty)
     }
 
     // MARK: The print check

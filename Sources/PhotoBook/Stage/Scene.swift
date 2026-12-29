@@ -301,7 +301,8 @@ struct PhotoNames {
     static func cover(_ side: Cover.Side, _ id: String) -> PhotoID { PhotoID(photo: id, copy: side == .front ? -1 : -2) }
 }
 
-/// The part of a photo that lies inside an area of `inside` mm, drawn into `rect`.
+/// The part of a photo that lies inside an area of `inside` mm, drawn into `rect`. Book rounds the height of its pages to whole points, so a photo that goes
+/// to the lower edge of the paper ends where `rect` does: no hair of paper shows there.
 func placedPhoto(_ placed: Placed, inside: Slot, rect: CGRect) -> (rect: CGRect, crop: Crop) {
     let k = rect.width / inside.width, s = placed.slot
     let x0 = max(s.x, inside.x), y0 = max(s.y, inside.y)
@@ -310,7 +311,8 @@ func placedPhoto(_ placed: Placed, inside: Slot, rect: CGRect) -> (rect: CGRect,
     let crop = Crop(x: whole.width - w > 0.001 ? (x0 - whole.x) / (whole.width - w) : 0.5,
                     y: whole.height - h > 0.001 ? (y0 - whole.y) / (whole.height - h) : 0.5,
                     zoom: w > 0 && h > 0 ? whole.width / max(w, h * placed.photo.aspect) : 1)
-    return (CGRect(x: rect.minX + (x0 - inside.x) * k, y: rect.minY + (y0 - inside.y) * k, width: w * k, height: h * k), crop)
+    let top = rect.minY + (y0 - inside.y) * k, isToTheEdge = h > 0 && y0 + h > inside.y + inside.height - 0.001
+    return (CGRect(x: rect.minX + (x0 - inside.x) * k, y: top, width: w * k, height: isToTheEdge ? rect.maxY - top : h * k), crop)
 }
 
 extension Page {

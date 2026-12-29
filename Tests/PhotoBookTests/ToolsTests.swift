@@ -551,9 +551,9 @@ private final class NoLibrary: PhotoLibrary {
     @Test func theMenuKnowsWhatIsUnderTheHand() async {
         let desk = await Desk()
         let photo = desk.tools.menu(for: .photo(desk.spot("p1")))!
-        #expect(photo.items.map(\.title) == ["Replace…", "Choose Visible Part", "Add Caption", "Words on Photo", "Look Closer", "", "Take off the Page"])
+        #expect(photo.items.map(\.title) == ["Replace…", "Choose Visible Part", "Add Caption", "Words on Photo", "Lay across Both Pages", "Look Closer", "", "Take off the Page"])
         #expect(desk.stage.focused.photo == desk.spot("p1").id)
-        photo.performActionForItem(at: 6); desk.settle()
+        photo.performActionForItem(at: photo.items.firstIndex { $0.title == "Take off the Page" }!); desk.settle()
         #expect(desk.model.year.page(of: "p1") == nil && desk.model.canUndo)
         let page = desk.tools.menu(for: .page(desk.stage.page(desk.left)!))!
         #expect(page.items.first?.title == "Edit Title" && page.items.last?.title == "Remove Page")
