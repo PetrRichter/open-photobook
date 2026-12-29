@@ -83,6 +83,8 @@ import BookCore
         let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-languages-\(ProcessInfo.processInfo.processIdentifier)/Book")
         desk.folder = folder; desk.save(anyway: true); await run.until("it is saved", within: 60) { desk.panel == .saved }
         await run.wait(0.4); run.shot("\(size)-saved"); print("files:", model.saved.map(\.lastPathComponent)); desk.close()
+        desk.saveProof(); await run.until("the proof is saved", within: 60) { desk.panel == .proof }
+        await run.wait(0.4); run.shot("\(size)-proof"); print("proof:", model.proof?.lastPathComponent ?? ""); desk.close()
         try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
     }
     shelf.toggle(); await run.wait(1.2); run.shot("\(size)-shelf")
