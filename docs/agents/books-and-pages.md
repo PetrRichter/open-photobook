@@ -71,5 +71,5 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - A proof (`writeProof`) is drawn by the same code on the same sheets, only `Sheet.shown` is the trimmed part, so what is changed for print shows there too. It may be see-through
   and must work without a printer's sizes.
 - Print files must stay free of transparency: CoreGraphics chooses the PDF version itself, and PDF 1.3 (CEWE's guide) has nothing see-through. So no alpha below 1,
-  no `setShadow`, soft mask or blend mode where a print file is drawn. The shadow of a note is mixed with the paper there and lies under the photos (`Note.Drawn.shade`);
-  the screen keeps its faint shapes.
+  no `setShadow`, soft mask or blend mode where a print file is drawn. The shadow of a note is mixed there with what it lies on: with paper in full colours (`Note.Drawn.shade`),
+  with a photo in its pixels before they become JPEG. The screen keeps its faint shapes, and both look the same: an outline or a shadow that stops at a photo does not.

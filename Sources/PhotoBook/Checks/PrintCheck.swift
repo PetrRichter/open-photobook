@@ -146,7 +146,7 @@ import BookCore
     let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-print-\(ProcessInfo.processInfo.processIdentifier)/Photo Book 2025")
     desk.folder = folder
     run.realClick(save()); await run.wait(0.4)
-    run.expect("what must be fixed is shown before saving", desk.panel == .problems && model.exporting == nil); run.shot("14-before-saving")
+    run.expect("what must be fixed is shown before saving", desk.panel == .problems && model.exporting == nil); run.shot("14-before-saving"); await run.dark(true); run.shot("14-before-saving-dark"); await run.dark(false)
     // A proof can be made of a book that is not finished, with the quieter button under the first one.
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let first = underTheList(); run.realClick(CGPoint(x: first.x, y: first.y + 42))

@@ -402,7 +402,7 @@ struct PrintPanel: View {
             if let panel = desk.panel {
                 Group {
                     switch panel {
-                    case .problems: problems(desk, room: window.size.height - ui(292) - Self.printer)
+                    case .problems: problems(desk, room: window.size.height - ui(312) - Self.printer)
                     case .sizes: sizes(desk, room: window.size.height - max(58, ui(TopBar.height) + 18) - 20)
                     case .saved: saved(desk)
                     case .proof: proof(desk)
@@ -470,13 +470,15 @@ struct PrintPanel: View {
                 }
                 .padding(.horizontal, 8)
             }
-            Button { desk.save(anyway: true) } label: { Text(must.isEmpty ? "Save for Printing…" : "Save Anyway…").frame(maxWidth: .infinity) }
+            Button { desk.save(anyway: true) } label: { Text(must.isEmpty ? "Save for Printing…" : "Save for Printing Anyway…").frame(maxWidth: .infinity) }
                 .buttonStyle(PanelButton(isProminent: must.isEmpty)).disabled(!desk.canSave)
                 .padding(.horizontal, 14).padding(.top, 10)
             Button { desk.saveProof() } label: { Text("Save a Proof…").frame(maxWidth: .infinity) }
                 .buttonStyle(PanelButton(isProminent: false)).disabled(!model.canExport)
                 .help("One small PDF of the whole book, to look at on a screen and to send. It is not for printing.")
-                .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 14)
+                .padding(.horizontal, 14).padding(.top, 8)
+            Text("To look at on a screen, not for printing").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity).padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 12)
         }
     }
 

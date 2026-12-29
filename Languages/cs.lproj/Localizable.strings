@@ -348,7 +348,8 @@
 
 /* Checking and saving for printing */
 "Save for Printing" = "Uložit pro tisk";
-"Save Anyway…" = "Přesto uložit…";
+"Save for Printing Anyway…" = "Přesto uložit pro tisk…";
+"To look at on a screen, not for printing" = "K prohlížení na obrazovce, ne pro tisk";
 "Stop saving" = "Zrušit ukládání";
 "Stop Saving" = "Zrušit ukládání";
 "Creates a folder with two files: all pages, and the cover." = "Vytvoří složku se dvěma soubory: všechny stránky a obálka.";

@@ -348,7 +348,8 @@
 
 /* Checking and saving for printing */
 "Save for Printing" = "Für den Druck sichern";
-"Save Anyway…" = "Trotzdem sichern …";
+"Save for Printing Anyway…" = "Trotzdem für den Druck sichern …";
+"To look at on a screen, not for printing" = "Zum Ansehen am Bildschirm, nicht für den Druck";
 "Stop saving" = "Sichern abbrechen";
 "Stop Saving" = "Sichern abbrechen";
 "Creates a folder with two files: all pages, and the cover." = "Erstellt einen Ordner mit zwei Dateien: alle Seiten und der Einband.";
