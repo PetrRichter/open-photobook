@@ -314,14 +314,17 @@ func placedPhoto(_ placed: Placed, inside: Slot, rect: CGRect) -> (rect: CGRect,
 }
 
 extension Page {
-    /// All of the paper, in mm.
+    /// All of the page, in mm.
     var trimmed: Slot { Slot(x: 0, y: 0, width: PageSize.trim, height: tall) }
-    /// This page and its photos at `rect`, which has the page's shape. Photos that wait for their first layout are left out.
-    func spots(at rect: CGRect, side: PageSpot.Side, month: Int, spread: UUID, number: PageNumber?, names: inout PhotoNames) -> (page: PageSpot, photos: [PhotoSpot]) {
-        let k = rect.width / PageSize.trim, photos = placed.enumerated().compactMap { i, placed -> PhotoSpot? in
+    /// This page and its photos at `rect`, which has the page's shape. Photos that wait for their first layout are left out. Ask `Spread.shown` for the page.
+    /// A photo across both pages is one spot, the left page's, and reaches over the page beside it. `isHalf`: each page has its part of it, for a picture of one page.
+    func spots(at rect: CGRect, side: PageSpot.Side, month: Int, spread: UUID, number: PageNumber?, isHalf: Bool = false, names: inout PhotoNames) -> (page: PageSpot, photos: [PhotoSpot]) {
+        let k = rect.width / PageSize.trim, isWhole = isAcross && !isHalf, paper = isWhole ? ground : trimmed
+        let room = CGRect(x: rect.minX, y: rect.minY, width: paper.width * k, height: rect.height), mine = isWhole && paper.x < 0 ? [] : placed
+        let photos = mine.enumerated().compactMap { i, placed -> PhotoSpot? in
             let id = names.next(placed.id)
             guard placed.slot != .none else { return nil }
-            let (inner, crop) = placedPhoto(placed, inside: trimmed, rect: rect)
+            let (inner, crop) = placedPhoto(placed, inside: paper, rect: room)
             return PhotoSpot(id: id, photo: placed.photo, home: .page(self.id), place: Place(rect: inner), crop: crop, edge: edge(of: i) > 0 ? .init(width: edge(of: i) * k, paper: appearance.paper, order: i) : nil)
         }
         return (PageSpot(id: id, side: side, paper: appearance.paper, ink: appearance.ink, words: words(with: number), width: PageSize.trim, month: month, spread: spread, place: Place(rect: rect), number: number), photos)

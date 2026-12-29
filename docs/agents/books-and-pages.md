@@ -38,6 +38,10 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - Page numbers (`PageNumbers`) are a choice of the book (`Cover.pageNumbers`, like its printer) and no part of a page: whoever draws one calls `Page.words(with:)` with
   `year.pageNumbers?[place]`. They stand in the 10 mm that every page with a border keeps free, so `photoArea` and `needsLayout` know nothing of them and no photo moves. Where something
   covers that spot there is none. At printers with an empty first page our first is 2: name pages by `Spread.leftNumber` and `YearBook.firstNumber`, never by `number * 2 - 1`.
+- A photo across both pages (`Across.swift`): the book keeps only `Page.across`, the id of the photo on a left page, whose own place on that page stays worked out. Whether it lies
+  across says `laidAcross` alone: alone on a left page, an empty right page beside it. So no edit has to repair anything; a page that moved simply shows its photo again. `pages`,
+  `page(_:)` and `Spread.left` are what is edited, `shownPages`, `shownPage`, `Spread.shown` and `shown(with:)` what is drawn, printed and checked. Never put a shown page into the book: its title
+  and text are gone. Both shown pages hold the photo in a place 546 mm wide, so whatever draws one page draws its half by itself. The first crop goes beside the fold (`focus(besideFoldFor:)`).
 - Where a note lies on the page (`Page.notes`) is only what the hand wanted: `Page.drawn(_:)` keeps it where it is printed safely. Draw, measure and grip that one.
   A note in the hand or without a letter yet is `Tools.held`, not in the book.
 - Fonts for measuring and PDFs go through `Fonts`: asking macOS for them from many threads at once froze the app.
@@ -57,6 +61,8 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   page. `Page.height` is nil in a square book, so its files stay as they were. Change the shape only with `YearBook.choose` or `setSizes`.
 - `Cover.items(on:)` decides where everything on the cover goes; the screen and the PDF both draw that list.
 - `PrintCheck` measures with the code that draws. A new way for a page or the cover to go wrong in print gets its `Kind` there.
+- A photo across both pages is drawn once on a sheet of two pages; on single pages each has its half, clipped at the trim or going on into the bleed at the fold (`bleedsAtFold`).
+  Which books lie flat is not in the product data, so the print check says nothing about it.
 - `PreflightTests` reads the written PDFs back and checks sizes, bleed, dpi, colour and fonts; a new product in `PrintProduct.all` is checked by itself.
 - A proof (`writeProof`) is drawn by the same code on the same sheets, only `Sheet.shown` is the trimmed part, so what is changed for print shows there too. It may be see-through
   and must work without a printer's sizes.

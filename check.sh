@@ -16,7 +16,7 @@ fi
 [ -n "$KEEP" ] || rm -rf "$BOOKS"
 rm -rf "$SHOTS"; mkdir -p "$BOOKS" "$SHOTS"
 # The tools, the trips, the shapes and the guide have too much to show for one window, so they open several, one after the other.
-PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Replace Layouts Texts Numbers Canvas Flow Words Cover}
+PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Replace Layouts Across Texts Numbers Canvas Flow Words Cover}
 [ "$NAME" != Trips ] || PARTS=${PART:-Albums Dates Year Others}
 [ "$NAME" != Shapes ] || PARTS=${PART:-Landscape Portrait New Sizes}
 [ "$NAME" != Guide ] || PARTS=${PART:-Tour Others Familiar}

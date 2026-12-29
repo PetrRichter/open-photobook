@@ -35,7 +35,7 @@ private typealias Leaf = (sheet: Sheet, draw: (CGContext) async throws -> Void)
 /// The book's pages: double ones or single ones, as the printer takes them; in a proof always double ones.
 private func leaves(of pages: [Page], _ format: PrintFormat, numbers: PageNumbers?, isProof: Bool, image: @escaping (Photo, Int) async throws -> CGImage) -> [Leaf] {
     let product = format.product, hasSpreads = product.hasSpreads || isProof
-    let pages = hasSpreads ? pages : [Page(id: UUID(), like: pages.first)] + pages + [Page(id: UUID(), like: pages.last)]
+    let shown = shownPages(pages), pages = hasSpreads ? shown : [Page(id: UUID(), like: pages.first)] + shown + [Page(id: UUID(), like: pages.last)]
     let sides = hasSpreads ? 2 : 1, bleed = product.bleed / format.scale, tall = format.pageHeight ?? PageSize.trim, height = tall + 2 * bleed
     /// How much of the sheet belongs to one page.
     let part = hasSpreads || !product.bleedsAtFold ? bleed + PageSize.trim : PageSize.trim + 2 * bleed
@@ -47,22 +47,25 @@ private func leaves(of pages: [Page], _ format: PrintFormat, numbers: PageNumber
         return (sheet, { pdf in
             for side in 0..<sides {
                 let x = Double(side) * part, at = i * sides + side
+                // One across both pages is drawn once, with the left one. On single pages each has its half, which goes on into the bleed at the fold if there is one.
+                let isWhole = sides == 2 && at < pages.count && pages[at].isAcross, isDrawn = isWhole && side == 1
+                let area = isWhole && side == 0 ? Slot(x: 0, y: 0, width: sheet.width, height: height) : Slot(x: x, y: 0, width: part, height: height)
                 // A borderless photo ends at the fold, it does not run onto the page next to it.
                 pdf.saveGState()
                 defer { pdf.restoreGState() }
-                pdf.clip(to: sheet.rect(Slot(x: x, y: 0, width: part, height: height)))
+                pdf.clip(to: sheet.rect(area))
                 let look = pages[min(at, pages.count - 1)].appearance
-                sheet.fill(look.paper, Slot(x: x, y: 0, width: part, height: height), pdf)
+                if !isDrawn { sheet.fill(look.paper, area, pdf) }
                 guard at < pages.count else { continue }
                 let page = pages[at], left = side == 0 ? start : part
                 // Where single pages are written, an empty one comes first; the numbers count the book's own pages.
                 let words = page.words(with: numbers?[at - (hasSpreads ? 0 : product.emptyPages / 2)])
                 let notes: [Note.Drawn] = words.compactMap { if case .note(let note) = $0 { note.moved(x: left, y: bleed) } else { nil } }
-                if !isProof { Note.Drawn.shade(notes, on: look.paper, origin: sheet.shown, height: sheet.shown.height, pdf) }
+                if !isProof, !isDrawn { Note.Drawn.shade(notes, on: look.paper, origin: sheet.shown, height: sheet.shown.height, pdf) }
                 func moved(_ s: Slot) -> Slot { Slot(x: s.x + left, y: s.y + bleed, width: s.width, height: s.height) }
-                for (i, placed) in page.placed.enumerated() {
+                for (i, placed) in page.placed.enumerated() where !isDrawn {
                     if page.edge(of: i) > 0 { sheet.fill(look.paper, moved(placed.slot.grown(page.edge(of: i))), pdf) }
-                    try await sheet.draw(placed.photo, focus: placed.shown, in: moved(placed.slot.reaching(bleed, tall)), pdf)
+                    try await sheet.draw(placed.photo, focus: placed.shown, in: moved(placed.slot.reaching(bleed, of: page.ground)), pdf)
                 }
                 for word in words {
                     switch word {
@@ -97,11 +100,11 @@ private func leaf(of cover: Cover, pages: Int, proof side: Cover.Side? = nil, im
 
 private extension Slot {
     /// Borderless photos end `PageSize.bleed` beyond the page. Printed larger or smaller that is not the printer's bleed, so they end where that does.
-    func reaching(_ bleed: Double, _ tall: Double) -> Slot {
+    func reaching(_ bleed: Double, of paper: Slot) -> Slot {
         if bleed == PageSize.bleed { return self }
-        func end(_ edge: Double, _ page: Double) -> Double { edge < 0.001 - PageSize.bleed ? -bleed : edge > page + PageSize.bleed - 0.001 ? page + bleed : edge }
-        let left = end(x, PageSize.trim), top = end(y, tall)
-        return Slot(x: left, y: top, width: end(x + width, PageSize.trim) - left, height: end(y + height, tall) - top)
+        func end(_ edge: Double, _ from: Double, _ to: Double) -> Double { edge < from + 0.001 - PageSize.bleed ? from - bleed : edge > to + PageSize.bleed - 0.001 ? to + bleed : edge }
+        let left = end(x, paper.x, paper.x + paper.width), top = end(y, 0, paper.height)
+        return Slot(x: left, y: top, width: end(x + width, paper.x, paper.x + paper.width) - left, height: end(y + height, 0, paper.height) - top)
     }
 }
 
@@ -207,7 +210,7 @@ extension Page {
             guard let caption = placed.caption, let area = captionArea(i) else { continue }
             // Where it lies on another photo there is paper behind it.
             if template != nil, self.placed.indices.contains(where: { $0 != i && self.placed[$0].slot.touches(area) }) { words.append(.paper(area.grown(1.5))) }
-            words.append(.text(caption, font: appearance.text(captionStyle), size: captionPoints, area, turned: false))
+            words.append(.text(caption, font: captionLettering, size: captionPoints, area, turned: false))
         }
         let notes: [Cover.Item] = (self.notes ?? []).map { .note(drawn($0)) }
         if let number = number.flatMap({ item($0, among: words + notes) }) { words.append(number) }

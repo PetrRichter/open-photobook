@@ -159,6 +159,21 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.model.year.page(of: "secret17") != nil && desk.model.loose[7] == nil)
     }
 
+    @Test func aPhotoIsLaidAcrossBothPagesAndBack() async {
+        let desk = await Desk(), before = desk.model.year, pages = desk.pages, id = pages[1].placed[1].id
+        func name(_ key: VoiceOver.Key) -> String { desk.elements().first { $0.key == key }?.accessibilityLabel() ?? "" }
+        desk.act("Lay across Both Pages", on: desk.element(id))
+        #expect(desk.model.year.isAcross(pages[0].id) && desk.model.year.page(of: id)?.id == pages[0].id && desk.stage.view.voice.said == "Now across both pages")
+        #expect(desk.stage.focused.photo?.photo == id && desk.stage.focused.page == pages[0].id)
+        #expect(name(.page(pages[0].id)) == "Page 1, left, A photo lies across both pages" && name(.page(pages[1].id)) == "Page 2, right, A photo lies across both pages")
+        #expect(name(.photo(PhotoID(photo: id))).contains("Across both pages") && !desk.elements().contains { $0.key == .words(.title(pages[0].id)) }, "the title is not on the page")
+        #expect(!desk.names(desk.elements().first { $0.key == .page(pages[1].id) }!).contains("Add Title"))
+        desk.act("Put Back on One Page", on: desk.elements().first { $0.key == .page(pages[1].id) }!)
+        #expect(!desk.model.year.isAcross(pages[0].id) && desk.stage.view.voice.said == "On one page again" && desk.model.year.page(pages[0].id)?.placed.map(\.id) == [id])
+        desk.model.undo(); desk.model.undo()
+        #expect(desk.model.year == before)
+    }
+
     @Test func aPhotoMovesFromPageToPageAndSwaps() async {
         let desk = await Desk(), before = desk.model.year, pages = desk.pages, last = pages[1].inOrder.last!.id, next = pages[2].inOrder[0].id
         #expect(!desk.names(desk.element(pages[0].inOrder[0].id)).contains { $0 == "Move Photo to Page Before" || $0 == "Swap with Photo Before" })

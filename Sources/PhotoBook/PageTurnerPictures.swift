@@ -27,7 +27,7 @@ import Metal
     func want(_ year: YearBook, around place: Int) {
         guard year != self.year else { return }
         self.year = year
-        let numbers = year.pageNumbers, pages = year.pages.enumerated().map { Leaf(page: $0.element, number: numbers?[$0.offset]) }, ids = Set(pages.map(\.page.id))
+        let numbers = year.pageNumbers, pages = shownPages(year.pages).enumerated().map { Leaf(page: $0.element, number: numbers?[$0.offset]) }, ids = Set(pages.map(\.page.id))
         kept = kept.filter { ids.contains($0.key) }
         missing = pages.enumerated().filter { kept[$0.element.page.id]?.leaf != $0.element && !$0.element.page.needsLayout }
             .sorted { abs($0.offset / 2 + 1 - place) > abs($1.offset / 2 + 1 - place) }.map(\.element)

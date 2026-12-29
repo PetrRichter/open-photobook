@@ -108,10 +108,11 @@ struct ChoiceButton<Content: View>: View {
 struct SmallPage: View {
     let picture: (Photo) -> CGImage?, page: PageSpot, photos: [PhotoSpot]
 
+    /// Of a photo that lies across both pages it shows this page's half.
     init(_ tools: Tools, _ page: Page, _ side: Double) {
         picture = { tools.thumb($0) }
         var names = PhotoNames()
-        (self.page, photos) = page.spots(at: CGRect(x: 0, y: 0, width: side, height: side * page.tall / PageSize.trim), side: .left, month: 1, spread: page.id, number: nil, names: &names)
+        (self.page, photos) = page.spots(at: CGRect(x: 0, y: 0, width: side, height: side * page.tall / PageSize.trim), side: .left, month: 1, spread: page.id, number: nil, isHalf: true, names: &names)
     }
     init(_ tools: Tools, _ cover: Cover, _ side: Double) {
         var year = tools.model.year

@@ -66,6 +66,33 @@ extension Tools {
         stage.say(next == 0 ? String(localized: "Automatic") : String(localized: "Layout \(next)"))
     }
 
+    // Across both pages
+
+    /// A photo lies over the selected page and the one beside it.
+    var isAcross: Bool { page.map { model.year.isAcross($0.id) } ?? false }
+    /// The photo that would: the selected one, or the only one of the page.
+    var photoToLay: (photo: Photo, page: UUID)? {
+        if let photoOnPage { return photoOnPage }
+        guard let page, page.placed.count == 1 else { return nil }
+        return (page.placed[0].photo, page.id)
+    }
+    var canLayAcross: Bool { isAcross || photoToLay.map { !model.isFilling(.page($0.page), in: model.year) } ?? false }
+    /// The others of both pages go to the tray in the same step; back on one page they stay there.
+    func setAcross(_ isOn: Bool) {
+        guard isOn != isAcross, canLayAcross, let id = page?.id ?? photoToLay?.page else { return }
+        endTyping(); endCrop(keep: true)
+        let hadPhoto = stage.focused.photo != nil
+        if !isOn {
+            change { $0.endAcross(id) }
+            stage.say(String(localized: "On one page again"))
+        } else if let (photo, from) = photoToLay {
+            change { $0.layAcross(photo.id, of: from) }
+            guard let left = model.year.openPages(with: from)?.left.id, model.year.isAcross(left) else { return }
+            if hadPhoto { follow(photo, to: left) } else { stage.select(nil, page: left) }
+            stage.say(String(localized: "Now across both pages"))
+        }
+    }
+
     /// The open double page; far away in Canvas there is none.
     var openSpread: UUID? { stage.focused.isClose || stage.kind != .canvas ? stage.focused.spread : nil }
     private func spread(beside id: UUID, _ step: Int) -> UUID? {

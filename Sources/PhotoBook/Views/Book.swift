@@ -246,7 +246,7 @@ struct CoverButton: View {
         for spread in spreads where spread.month == month {
             for (page, rect, side) in [(spread.left, left, PageSpot.Side.left), (spread.right, right, .right)] {
                 guard let page else { continue }
-                let spots = page.spots(at: rect, side: side, month: month, spread: spread.id, number: numbers?[spread, isLeft: side == .left], names: &names)
+                let spots = spread.shown(page).spots(at: rect, side: side, month: month, spread: spread.id, number: numbers?[spread, isLeft: side == .left], names: &names)
                 add(spots.page, spots.photos)
             }
         }

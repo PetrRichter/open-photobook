@@ -56,7 +56,7 @@ extension Cover {
         let year = tools.model.year
         let all = switch field {
         case .caption(let page, let photo): year.page(page)?.placed.filter { $0.id == photo } ?? []
-        case .note(let id, _): notePhotos(field, year.page(id))
+        case .note(let id, _): notePhotos(field, year.shownPage(id))
         default: field.page.map { year.page($0)?.placed ?? [] } ?? year.pages.flatMap(\.placed)
         }
         let most = 16

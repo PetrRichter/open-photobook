@@ -136,6 +136,7 @@ struct TextTab: View {
                     setting(field)
                     fonts(field)
                 }
+            } else if tools.part != .notes, tools.isAcross { Missing("A photo lies across both pages. The title and the text wait until it is on one page again.")
             } else if tools.part == .notes { Missing("Words anywhere on the page, also on its photos.") } else { Missing("Put photos on this page, and words can stand under them.") }
         }
     }

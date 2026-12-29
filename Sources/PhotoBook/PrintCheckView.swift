@@ -106,13 +106,13 @@ import UniformTypeIdentifiers
 
     private func photo(of problem: PrintProblem) -> PhotoSpot? {
         let home: Home
-        switch problem.kind { case .softPhoto(_, let page), .cutFace(_, let page): home = .page(page); case .softCover(let side), .cutCoverFace(let side): home = .cover(side); default: return nil }
+        switch problem.kind { case .softPhoto(_, let page), .cutFace(_, let page), .onFold(_, let page, _): home = .page(page); case .softCover(let side), .cutCoverFace(let side): home = .cover(side); default: return nil }
         return stage.scene.photos.first { $0.home == home && $0.photo.id == problem.photo?.id }
     }
     private func anchor(_ problem: PrintProblem) -> Anchor? {
         if let photo = photo(of: problem) { return .photo(photo.id) }
         return switch problem.kind {
-        case .titleIsCut(let page), .textIsCut(let page), .captionIsCut(_, let page), .noteIsCut(_, let page), .emptyPage(let page), .softPhoto(_, let page), .cutFace(_, let page): .page(page)
+        case .titleIsCut(let page), .textIsCut(let page), .captionIsCut(_, let page), .noteIsCut(_, let page), .emptyPage(let page), .softPhoto(_, let page), .cutFace(_, let page), .onFold(_, let page, _): .page(page)
         default: problem.spread.map { .page($0) }
         }
     }
@@ -264,6 +264,7 @@ extension PrintProblem {
         case .coverTextIsCut: String(localized: "The cover text is too long")
         case .softPhoto, .softCover: String(localized: "This photo will look soft")
         case .cutFace, .cutCoverFace: String(localized: "A face is cut off")
+        case .onFold(_, _, let isFace): isFace ? String(localized: "A face lies in the fold") : String(localized: "The main thing lies in the fold")
         case .emptyPage: String(localized: "This page is empty")
         case .coverWithoutPhoto: String(localized: "The cover has no photo")
         }
@@ -293,6 +294,7 @@ extension PrintProblem {
         case .emptyPage: "doc"
         case .softPhoto, .softCover, .coverWithoutPhoto: "photo"
         case .cutFace, .cutCoverFace: "person.crop.rectangle"
+        case .onFold: "rectangle.split.2x1"
         }
     }
 }
@@ -306,6 +308,7 @@ extension PrintFix {
         case .removePage: String(localized: "Remove Page")
         case .useFirstPhoto: String(localized: "Use First Photo")
         case .showFace: String(localized: "Show Whole Face")
+        case .moveOffFold: String(localized: "Move off the Fold")
         }
     }
 }

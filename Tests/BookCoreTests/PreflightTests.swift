@@ -318,6 +318,8 @@ final class PrintedSheet {
     struct Picture {
         /// What shows of it.
         let box: CGRect
+        /// Where all of it was put, also what is clipped off.
+        let whole: CGRect
         /// Across and down, at the printed size.
         let dpi: [Double]
         let space: String
@@ -404,10 +406,10 @@ final class PrintedSheet {
     private func drawObject(_ scanner: CGPDFScannerRef) {
         guard let name = name(scanner), let object = resource("XObject", name, scanner), let stream = PDFRead.stream(object), let info = CGPDFStreamGetDictionary(stream),
               PDFRead.name(info, "Subtype") == "Image" else { return unread.append("an object that is no picture") }
-        let m = state.matrix, box = CGRect(x: 0, y: 0, width: 1, height: 1).applying(m).intersection(state.clip)
+        let m = state.matrix, whole = CGRect(x: 0, y: 0, width: 1, height: 1).applying(m), box = whole.intersection(state.clip)
         if box.isNull { return }
         let across = PDFRead.number(info, "Width") ?? 0, down = PDFRead.number(info, "Height") ?? 0
-        pictures.append(Picture(box: mm(box), dpi: [across * 72 / Double(hypot(m.a, m.b)), down * 72 / Double(hypot(m.c, m.d))],
+        pictures.append(Picture(box: mm(box), whole: mm(whole), dpi: [across * 72 / Double(hypot(m.a, m.b)), down * 72 / Double(hypot(m.c, m.d))],
                                 space: PDFRead.object(info, "ColorSpace").map(PDFRead.space) ?? "none",
                                 isClear: PDFRead.object(info, "SMask") != nil || PDFRead.object(info, "Mask") != nil))
     }

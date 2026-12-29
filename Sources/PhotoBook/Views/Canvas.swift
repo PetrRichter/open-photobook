@@ -150,7 +150,7 @@ final class CanvasPlacement: Placement {
                 for (page, side) in [(spread.left, PageSpot.Side.left), (spread.right, .right)] {
                     guard let page else { continue }
                     let half = CGRect(x: cell.minX + (side == .right ? cell.width / 2 : 0), y: cell.minY, width: cell.width / 2, height: cell.height)
-                    let spots = page.spots(at: half, side: side, month: block.month, spread: spread.id, number: numbers?[spread, isLeft: side == .left], names: &names)
+                    let spots = spread.shown(page).spots(at: half, side: side, month: block.month, spread: spread.id, number: numbers?[spread, isLeft: side == .left], names: &names)
                     add(spots.page, spots.photos)
                 }
             }

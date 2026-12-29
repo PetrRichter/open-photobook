@@ -66,7 +66,7 @@ struct Drag {
             scene.photos += new.photos.map { var photo = $0; photo.place.opacity = old.opacity; photo.place.depth = old.depth; return photo }
             return scene
         }
-        let changed = Dictionary(uniqueKeysWithValues: preview.pages.map { ($0.id, $0) })
+        let changed = base.shown(with: Dictionary(uniqueKeysWithValues: preview.pages.map { ($0.id, $0) }))
         // A photo keeps its name, wherever it goes.
         var names: [String: PhotoID] = [photo.id: id], old: [PhotoID: PhotoSpot] = [:]
         for spot in scene.photos {
@@ -77,7 +77,10 @@ struct Drag {
         for page in scene.pages {
             guard page.place.opacity > 0 || !leavesUnseen, let after = changed[page.id], let month = page.month else { continue }
             var unused = PhotoNames()
-            for spot in after.spots(at: page.place.rect, side: page.side, month: month, spread: page.spread, number: nil, names: &unused).photos {
+            // Flow's card shows one page alone, and of a photo across both only that half.
+            let mine = page.place.rect, beside = scene.pages.first { $0.spread == page.spread && $0.id != page.id }?.place.rect
+            let isAlone = after.isAcross && beside.map { abs(abs($0.minX - mine.minX) - mine.width) > 1 || abs($0.minY - mine.minY) > 1 } ?? true
+            for spot in after.spots(at: page.place.rect, side: page.side, month: month, spread: page.spread, number: nil, isHalf: isAlone, names: &unused).photos {
                 guard let id = names[spot.photo.id] else { continue }
                 var place = spot.place
                 place.opacity = page.place.opacity; place.depth = page.place.depth; place.isInWindow = page.place.isInWindow
