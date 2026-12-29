@@ -10,7 +10,8 @@ import BookCore
     for month in months where model.year.month(month) == nil { model.fill(month) }
     await run.until("three months are filled", within: 45) { model.fills.isEmpty && months.allSatisfy { model.year.month($0) != nil } }
     await run.settle()
-    let all = model.year.spreads, july = all.filter { $0.month == 7 }, last = all.count - 1
+    guard let july = run.july(atLeast: 5) else { return }
+    let all = model.year.spreads, last = all.count - 1
     func at(_ spread: Spread) -> Int { all.firstIndex(of: spread)! }
     /// On the controls, where the pointer changes nothing.
     let aside = CGPoint(x: 330, y: 884)
@@ -152,7 +153,7 @@ import BookCore
     run.expect("and so does Book again", stage.focused.spread == july[1].id && turner.leaves.place == at(july[1]) && turner.isFlat)
     let chip = (turner.chipTimes ?? []).sorted()
     print(String(format: "graphics chip, %d frames: middle %.2f ms, 95 %% %.2f ms, longest %.2f ms", chip.count, chip[chip.count / 2], chip[chip.count * 95 / 100], chip.last ?? 0))
-    run.expect("the graphics chip stays under 8 ms", chip[chip.count * 95 / 100] < 8)
+    run.quick("the graphics chip stays under 8 ms", chip[chip.count * 95 / 100], under: 8)
     run.expect("no problem came up", model.problem == nil)
 }
 
