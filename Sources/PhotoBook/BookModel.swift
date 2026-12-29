@@ -193,7 +193,7 @@ import SwiftUI
             try store.save(book)
             if product != .saal28 {
                 var cover = Cover(year: book.number, name: name)
-                cover.product = product.id
+                cover.choose(product)
                 do { try store.save(cover) } catch { _ = try? store.delete(book.number); throw error }  // or it would come back as a square one
             }
         } catch { problem = String(localized: "The book could not be made. (\(error.localizedDescription))"); return nil }

@@ -94,7 +94,7 @@ import SwiftUI
             note!.isHere = true
             if let photo = photo(of: problem) { stage.select(photo.id, page: photo.home.page ?? problem.spread) }
             place()
-            AccessibilityNotification.Announcement("\(problem.title), \(problem.detail(at: product))").post()
+            AccessibilityNotification.Announcement("\(problem.title), \(problem.detail(at: format))").post()
         }
     }
     private var places: [PrintProblem] { problems.filter { $0.spread != nil } }
@@ -120,7 +120,7 @@ import SwiftUI
         }
         hasPin = true
         let isSolved = !problems.contains { $0.id == note.problem.id }, others = places.contains { $0.id != note.problem.id }
-        let view = PrintNote(problem: note.problem, detail: note.problem.detail(at: product), fix: isSolved ? nil : note.fix, isSolved: isSolved, solve: { [unowned self] in solve() },
+        let view = PrintNote(problem: note.problem, detail: note.problem.detail(at: format), fix: isSolved ? nil : note.fix, isSolved: isSolved, solve: { [unowned self] in solve() },
                              next: others ? { [unowned self] in next() } : nil, close: { [unowned self] in _ = back() })
         stage.setPins([Pin(id: "print", anchor: anchor, side: .inside, staysInDrag: true) { _ in AnyView(view) }], for: "print")
     }
@@ -152,11 +152,12 @@ import SwiftUI
 
     // MARK: The printer
 
-    var product: PrintProduct { model.year.cover.format.product }
+    var format: PrintFormat { model.year.cover.format }
+    var product: PrintProduct { format.product }
     var canChoose: Bool { model.exporting == nil && !model.year.unreadable.contains(.cover) }
-    /// All pages follow the shape of the new one.
+    /// All pages follow the shape of the new one. A book with typed sizes gets the printer's own when its product is chosen again.
     func choose(_ product: PrintProduct) {
-        guard canChoose, product != self.product else { return }
+        guard canChoose, product != self.product || format.isTyped && product.page != nil else { return }
         model.endTyping()
         left[model.year.year, default: [:]][self.product.shape] = self.product
         model.edit { $0.choose(product) }
@@ -170,9 +171,11 @@ import SwiftUI
     }
     /// What a book was in another shape, so that going back gives the same size.
     @ObservationIgnored private var left: [Int: [PrintProduct.Shape: PrintProduct]] = [:]
-    /// Numbers that cannot be right are not kept, so that nothing is printed with old ones.
+    /// Numbers that cannot be right are not kept. The old ones stay for the shape of the pages, but nothing is printed with them.
     func setSizes(_ sizes: TemplateSizes?) {
-        let sizes = sizes.flatMap { product.takes($0) ? $0 : nil }
+        var old = format.sizes
+        old?.pages = 0
+        let sizes = sizes.flatMap { product.takes($0) ? $0 : nil } ?? old
         if canChoose, sizes != model.year.cover.template { model.edit(typing: "sizes") { $0.setSizes(sizes) } }
     }
     /// The printer's shop for the region this Mac is set to.
@@ -238,10 +241,11 @@ extension PrintProblem {
         case .coverWithoutPhoto: String(localized: "The cover has no photo")
         }
     }
-    func detail(at product: PrintProduct) -> String {
-        switch kind {
-        case .tooFewPages: String(localized: "\(product.printer) prints books from \(product.ownPages.lowerBound) pages")
-        case .tooManyPages: String(localized: "\(product.printer) prints books up to \(product.ownPages.upperBound) pages")
+    func detail(at format: PrintFormat) -> String {
+        let product = format.product
+        return switch kind {
+        case .tooFewPages: String(localized: "\(product.printer) prints books from \(format.ownPages.lowerBound) pages")
+        case .tooManyPages: String(localized: "\(product.printer) prints books up to \(format.ownPages.upperBound) pages")
         case .wrongStep: String(localized: "This app makes \(product.printer) books in steps of \(product.step) pages")
         case .sizesNeeded: product.shape == .square ? String(localized: "Fill in the five numbers above") : String(localized: "Fill in the six numbers above")
         case .smallText(let points, let least): String(localized: "\(points.formatted()) pt here, \(product.printer) advises \(least.formatted())")
@@ -286,7 +290,7 @@ struct PrintCheckButton: View {
     let model: BookModel, stage: Stage
 
     var body: some View {
-        let desk = stage.desk, pages = model.year.pages.count, least = desk.product.ownPages.lowerBound
+        let desk = stage.desk, pages = model.year.pages.count, least = desk.format.ownPages.lowerBound
         let must = desk.mustFix.filter { if case .tooFewPages = $0.kind { false } else { true } }.count, look = desk.worthALook.count
         if pages > 0 || !model.year.unreadable.isEmpty {
             Button { desk.toggle() } label: {
@@ -397,9 +401,9 @@ struct PrintPanel: View {
     static var printer: Double { ui(48) + ShapePicker.height + 8 }
 
     private func problems(_ desk: PrintDesk, room: Double) -> some View {
-        let must = desk.mustFix, look = desk.worthALook, pages = model.year.pages.count, product = desk.product, range = product.ownPages
+        let must = desk.mustFix, look = desk.worthALook, pages = model.year.pages.count, product = desk.product, range = desk.format.ownPages
         // The spine is another one for other pages, so their number has to be right first.
-        let asks = product.side == nil && !desk.problems.contains { switch $0.kind { case .tooFewPages, .tooManyPages, .wrongStep: true; default: false } }
+        let asks = desk.format.isTyped && !desk.problems.contains { switch $0.kind { case .tooFewPages, .tooManyPages, .wrongStep: true; default: false } }
         let least = range.lowerBound, most = range.upperBound, step = product.step
         let counts: LocalizedStringKey = step > 2 ? "For \(product.printer): \(least), \(least + step), \(least + 2 * step) … to \(most) pages" : "For \(product.printer): \(least) to \(most) pages"
         let height = Double(must.count + look.count) * Self.row + Double((must.isEmpty ? 0 : 1) + (look.isEmpty ? 0 : 1)) * Self.heading
@@ -465,7 +469,7 @@ struct PrintPanel: View {
         if !problems.isEmpty {
             Text(name).font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 10).frame(height: Self.heading, alignment: .center).accessibilityAddTraits(.isHeader)
             ForEach(problems) { problem in
-                PrintRow(problem: problem, detail: problem.detail(at: desk.product), library: model.library, isSelected: desk.selected == problem.id) { desk.show(problem) }.frame(height: Self.row).id(problem.id)
+                PrintRow(problem: problem, detail: problem.detail(at: desk.format), library: model.library, isSelected: desk.selected == problem.id) { desk.show(problem) }.frame(height: Self.row).id(problem.id)
             }
         }
     }
@@ -482,7 +486,7 @@ struct PrintPanel: View {
                 CloseButton { desk.close() }
             }
             Text("Choose at \(desk.product.printer)").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 16)
-            Text(desk.product.choice).font(.ui(size: 13, weight: .medium)).padding(.top, 3).textSelection(.enabled)
+            Text(desk.format.choice).font(.ui(size: 13, weight: .medium)).padding(.top, 3).textSelection(.enabled)
             Text(desk.product.note).font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
             Text("Upload both files there and look at them in \(desk.product.printer)’s preview before you order.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
             HStack(spacing: 8) {
@@ -496,9 +500,10 @@ struct PrintPanel: View {
     }
 }
 
-/// What the printer's own template shows and nobody publishes. It is kept as soon as all of it can be right.
+/// What the printer's own template shows, for a product whose sizes nobody publishes and for books from before the app knew them. It is kept as soon as all of
+/// it can be right.
 private struct SizesForm: View {
-    static func height(_ product: PrintProduct) -> Double { ui(product.shape == .square ? 252 : 283) }
+    static func height(_ product: PrintProduct) -> Double { ui((product.shape == .square ? 252 : 283) + (product.page == nil ? 0 : 38)) }
     private static let fields = [String(localized: "Page width"), String(localized: "Cover width"), String(localized: "Cover height"), String(localized: "Cover bleed"), String(localized: "Spine width"), String(localized: "Page height")]
     /// In the order of `fields`, as they are shown: a square page has no height of its own.
     private var shown: [Int] { desk.product.shape == .square ? [0, 1, 2, 3, 4] : [0, 5, 1, 2, 3, 4] }
@@ -548,10 +553,14 @@ private struct SizesForm: View {
                          : "Choose \(pages + desk.product.emptyPages) pages in \(printer)’s Template Generator. InDesign shows the sizes under Document Setup; measure the spine on the cover.")
                 .font(.ui(size: 11)).foregroundStyle(isWrong ? AnyShapeStyle(Sign.red) : AnyShapeStyle(.secondary)).fixedSize(horizontal: false, vertical: true)
                 .frame(height: ui(44), alignment: .topLeading)
+            if desk.product.page != nil {
+                Button { desk.choose(desk.product) } label: { Text("Use the Sizes the App Knows").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false, height: 28)).disabled(!desk.canReshape)
+                    .help("The app knows \(printer)’s sizes for standard paper by now. Your pages follow them, and nothing has to be typed.")
+            }
         }
         .frame(height: Self.height(desk.product) - 8)
         .onChange(of: texts) { if typed != sizes { desk.setSizes(typed) } }
-        .onChange(of: sizes) { if let sizes, sizes != typed { texts = Self.texts(sizes, pages) } }  // undone
+        .onChange(of: sizes) { if let sizes, sizes.pages != 0, sizes != typed { texts = Self.texts(sizes, pages) } }  // undone
     }
 }
 

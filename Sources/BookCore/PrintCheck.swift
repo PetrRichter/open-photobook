@@ -48,7 +48,7 @@ public enum PrintCheck {
         var found = year.unreadable.sorted { $0.order < $1.order }.map { part in
             PrintProblem(kind: .unreadable(part), month: part == .cover ? nil : part.order, place: part == .cover ? nil : year.name(part.order))
         }
-        let spreads = year.spreads, count = (spreads.count - 1) * 2, format = year.cover.format, product = format.product, range = product.ownPages
+        let spreads = year.spreads, count = (spreads.count - 1) * 2, format = year.cover.format, product = format.product, range = format.ownPages
         if count == 0 { return found }
         let over = (count - range.lowerBound) % product.step
         if count < range.lowerBound { found.append(PrintProblem(kind: .tooFewPages(missing: range.lowerBound - count))) }
@@ -97,7 +97,7 @@ public enum PrintCheck {
                 let sizes = [(!page.title.isEmpty, page.titlePoints, serifs(page.titleStyle)), (!page.text.isEmpty, page.textPoints, serifs(page.textStyle)), (page.placed.contains { $0.caption != nil }, page.captionPoints, serifs(page.captionStyle))]
                 for (isThere, size, hasSerifs) in sizes + (page.notes ?? []).map({ (true, $0.points, $0.hasSerifs(page.appearance)) }) where isThere && !hasSmallText {
                     let points = size * format.scale, least = hasSerifs ? product.smallestSerif : product.smallestSans
-                    if points < least { hasSmallText = true; add(.smallText(points: (points * 10).rounded() / 10, least: least)) }
+                    if let least, points < least { hasSmallText = true; add(.smallText(points: (points * 10).rounded() / 10, least: least)) }
                 }
                 if page.placed.isEmpty {
                     if page.title.isEmpty, page.text.isEmpty, page.notes == nil, !fillers.contains(page.id) { add(.emptyPage(page.id)) }

@@ -43,6 +43,9 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 
 - `Printers.swift` holds what the printers publish, as plain data; sources in `docs/research.md`. Never estimate a size or a spine: a product without
   published sizes has `side: nil`, and the app asks for `TemplateSizes`. Another paper or book needs its own table.
+- The app once had to ask for CEWE's sizes. Such a book keeps what was typed in, and an old Large one the height of its name (`Cover.knowsHeight` is nil), until a size is chosen
+  again: ask `cover.format`, never `product.side`, and choose only with `Cover.choose` or `YearBook.choose`.
+- `CoverTable` and `pageCounts` count as the printer does, `ownPages` and `TemplateSizes.pages` as the app does: two empty pages apart where a sheet is one page.
 - In the app every page is `PageSize.trim` wide and `CoverSheet` counts in the same mm, whatever is printed. Only `PrintPDF` makes files of the real
   size (`PrintFormat.scale`); compare points, dpi and real mm with it. A book without a `product` is Saal's 28x28.
 - Not every printer wants bleed on all four sides of a single page: CEWE and WhiteWall want none at the fold (`bleedsAtFold`). Then the finished page lies elsewhere on odd and even sheets,

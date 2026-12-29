@@ -55,7 +55,7 @@ public struct YearBook: Hashable, Sendable {
     private var plainCover: Cover {
         var plain = Cover(year: year, name: own?.name, months: months)
         // Where it is printed is no change to the cover.
-        plain.product = cover.product; plain.template = cover.template
+        plain.product = cover.product; plain.template = cover.template; plain.knowsHeight = cover.knowsHeight
         return plain
     }
     /// Nor is what the photo on it shows.
@@ -311,10 +311,9 @@ public struct YearBook: Hashable, Sendable {
     public var tall: Double { (pageHeight ?? PageSize.trim) / PageSize.trim }
 
     /// Makes the book for another product. In another shape all pages are laid out anew; photos, their order, texts, looks and chosen layouts stay.
-    /// Saal's 28 x 28 is not written down, so books that never had a choice keep their file as it is.
     @discardableResult
     public mutating func choose(_ product: PrintProduct) -> Set<UUID> {
-        cover.product = product == .saal28 ? nil : product.id
+        cover.choose(product)
         return fit()
     }
     /// The numbers from the printer's own template. A page of another height than its name says moves the photos a little.

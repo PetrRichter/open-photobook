@@ -74,9 +74,9 @@ import BookCore
     desk.toggle(); await run.wait(0.4); run.shot("\(size)-check-problems")
     for (i, problem) in desk.problems.prefix(5).enumerated() { desk.show(problem); await run.wait(1.2); await run.settle(); run.shot("\(size)-note-\(i)") }
     while model.year != before, model.canUndo { model.undo() }  // not further: the pages were made here too
-    // The sizes are asked for once the number of pages is right.
+    // An older book for CEWE asks for its sizes once the number of pages is right.
     model.edit { new in new.edit(month: 7) { book in while book.pages.count < 32 { book.addPage(after: nil) } }; return [] }
-    desk.choose(.ceweXL); await run.settle(); desk.toggle(); await run.wait(0.5); run.shot("\(size)-check-sizes"); desk.close()
+    beginAsBefore(model, .cewePortrait); await run.settle(); desk.toggle(); await run.wait(0.5); run.shot("\(size)-check-sizes"); desk.close()
     while model.year != before, model.canUndo { model.undo() }  // not further: the pages were made here too
     await run.settle()
     if size == "a" {

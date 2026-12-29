@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFormat(.saal28), progress: (Double) -> Void = { _ in },
                      image: @escaping (Photo, Int) async throws -> CGImage) async throws {
     let product = format.product
-    guard product.side != nil || format.sizes != nil else { throw LayoutError(String(localized: "\(product.printer)’s sizes are missing.")) }
+    guard format.knowsPage else { throw LayoutError(String(localized: "\(product.printer)’s sizes are missing.")) }
     let pages = product.hasSpreads ? pages : [Page(id: UUID(), like: pages.first)] + pages + [Page(id: UUID(), like: pages.last)]
     let sides = product.hasSpreads ? 2 : 1, bleed = product.bleed / format.scale, tall = format.pageHeight ?? PageSize.trim, height = tall + 2 * bleed
     /// How much of the sheet belongs to one page.

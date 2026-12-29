@@ -9,24 +9,29 @@ public struct CoverSheet: Hashable, Sendable {
     public let scale: Double
     /// As high as the book's pages.
     let tall: Double
+    /// The smallest words on a thin spine, in points as the app counts. Saal asks for at least 8 pt, or 10 pt in a serif font. For the others 8 pt is a rule of
+    /// our own (CEWE allows 6, the rest name no size): their thinnest books have spines of 6 mm.
+    let smallest: Double
 
     /// Other page counts get the nearest size the printer has. Until the sizes are known that a printer does not publish, it is Saal's 28 x 28,
     /// as high as this book needs it.
     public init(pages: Int, _ format: PrintFormat = PrintFormat(.saal28)) {
         tall = format.pageHeight ?? PageSize.trim
+        let points = format.product.smallestSerif.map { min(max($0, 8), 10) } ?? 8
         if let sizes = format.sizes {
             let k = format.scale
-            scale = k
+            scale = k; smallest = points / k
             width = (sizes.coverWidth + 2 * sizes.coverBleed) / k; height = (sizes.coverHeight + 2 * sizes.coverBleed) / k
             spine = sizes.spine / k; bleedX = sizes.coverBleed / k; bleedY = bleedX
             fold = 17  // ours, as wide as Saal's widest: it only keeps texts away from the bend, and no file is measured by it
         } else {
-            let known = format.product.covers == nil ? PrintFormat(.saal28) : format, table = known.product.covers!, k = known.scale
-            let row = table.rows.last { $0[0] <= pages + pages % 2 } ?? table.rows[0]
+            let isKnown = format.product.covers != nil && !format.isNamed
+            let known = isKnown ? format : PrintFormat(.saal28), table = known.product.covers!, k = known.scale, count = pages + pages % 2 + known.product.emptyPages
+            let row = table.rows.last { $0[0] <= count } ?? table.rows[0]
             func mm(_ units: Int) -> Double { Double(units) * table.mm / k }
-            scale = k
+            scale = k; smallest = points / k
             width = mm(row[1]); spine = mm(row[2]); fold = mm(row[3])
-            height = mm(table.height) + (format.product.covers == nil ? tall - PageSize.trim : 0); bleedX = mm(table.bleedX); bleedY = mm(table.bleedY)
+            height = mm(table.height) + (isKnown ? 0 : tall - PageSize.trim); bleedX = mm(table.bleedX); bleedY = mm(table.bleedY)
         }
     }
 
@@ -68,8 +73,11 @@ public struct Cover: Codable, Hashable, Sendable {
     public var back: Picture?
     /// The `PrintProduct` the book is made for; nil is Saal's 28 x 28, as in books saved before there was a choice.
     public var product: String?
-    /// For a product whose sizes are not published.
+    /// For a product whose sizes are not published, or were not known to the app when the book was made. `choose` takes it out.
     public var template: TemplateSizes?
+    /// True: the pages have the height CEWE's own templates give its two Large books. In a book from before that was known they are as high as the
+    /// product's name says, or as somebody typed, until a size is chosen again.
+    var knowsHeight: Bool?
 
     /// The first photo of the year's first page, until another one is chosen. A book of its own has a `name`.
     public init(year: Int, name: String? = nil, months: [MonthBook] = []) {
@@ -124,11 +132,15 @@ public struct Cover: Codable, Hashable, Sendable {
         var items = [Item.paper(Slot(x: 0, y: 0, width: sheet.width, height: sheet.height))], cut: Set<Side> = []
         let least = 10 / sheet.scale  // Saal asks for at least 8 pt, or 10 pt in a serif font.
         /// The largest size that fits.
-        func fit(_ string: String, _ font: Lettering, upTo largest: Double, width: Double, height: Double, _ side: Side) -> (size: Double, height: Double) {
+        func fit(_ string: String, _ font: Lettering, upTo largest: Double, least: Double, width: Double, height: Double) -> (size: Double, height: Double, isCut: Bool) {
             let size = stride(from: largest, to: least, by: -1).first { PageText.height(string, font: font, size: $0, width: width) <= height } ?? least
             let needed = PageText.height(string, font: font, size: size, width: width)
-            if needed > height { cut.insert(side) }
-            return (size, min(needed, height))
+            return (size, min(needed, height), needed > height)
+        }
+        func fit(_ string: String, _ font: Lettering, upTo largest: Double, width: Double, height: Double, _ side: Side) -> (size: Double, height: Double) {
+            let found = fit(string, font, upTo: largest, least: least, width: width, height: height)
+            if found.isCut { cut.insert(side) }
+            return (found.size, found.height)
         }
 
         // Front: the photo, then title and subtitle, centred in the height they have.
@@ -150,8 +162,12 @@ public struct Cover: Codable, Hashable, Sendable {
         // Spine: one line, clear of both edges.
         if !spine.isEmpty {
             let length = sheet.trimmed.height - 50
-            let line = fit(spine, look.title(spineStyle), upTo: spineStyle?.size ?? Self.spineSize, width: length, height: sheet.spine * 0.75, .spine)
-            items.append(.text(spine, font: look.title(spineStyle), size: line.size,
+            let font = look.title(spineStyle), largest = spineStyle?.size ?? Self.spineSize
+            var line = fit(spine, font, upTo: largest, least: least, width: length, height: sheet.spine * 0.75)
+            // The room around the letters belongs to a line, so on a thin spine it may take nearly all of it.
+            if line.isCut, sheet.smallest < least { line = fit(spine, font, upTo: min(largest, least), least: sheet.smallest, width: length, height: sheet.spine * 0.9) }
+            if line.isCut { cut.insert(.spine) }
+            items.append(.text(spine, font: font, size: line.size,
                                Slot(x: (sheet.width - line.height) / 2, y: sheet.bleedY + 25, width: line.height, height: length), turned: true))
         }
 

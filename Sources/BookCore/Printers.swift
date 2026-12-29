@@ -1,10 +1,11 @@
 import Foundation
 
-/// A book that a printer makes. Every number is the printer's own; docs/research.md says from which page and day.
+/// A book that a printer makes. Every number is the printer's own; docs/research.md and docs/printers-to-add.md say from which page and day.
 /// What a printer does not publish is never estimated: such a product has no `side` and no `covers`, and the app asks for `TemplateSizes`.
 public struct PrintProduct: Hashable, Identifiable, Sendable {
     /// Saved with the book, so it never changes.
     public let id: String
+    /// `name` is short, and the printer's own.
     public let printer, name: String
     /// What to choose at the printer, and what to know about it.
     public let choice, note: String
@@ -22,16 +23,35 @@ public struct PrintProduct: Hashable, Identifiable, Sendable {
     /// False: the edge of a single page that goes into the binding ends where the page ends, and only the other three have bleed.
     /// Page 1 of the file, a right page, then has its bleed on the right, page 2 on the left.
     let bleedsAtFold: Bool
-    /// In points.
-    let smallestSans, smallestSerif: Double
+    /// In points; nil when the printer names no size. We do not invent one.
+    let smallestSans, smallestSerif: Double?
     let covers: CoverTable?
     /// By region; "" is for all others.
     let shops: [String: Shop]
     /// How high a page is that is not square, and how high its name says; nil for a square one.
     var high: Double? = nil, nominalHigh: Double? = nil
+    /// The name with its size, where the short one has only one of them.
+    var fullName: String? = nil
+    var reach = Reach.europe
+    /// Regions whose own shop of this printer has other numbers for this book.
+    var notIn: Set<String> = []
+    var asked: Asked? = nil
+
+    /// Where a printer sells its books, as far as its own pages say. It only decides who is offered first.
+    public enum Reach: Hashable, Sendable { case europe, world, only(String) }
+    /// For a book the app once had no sizes for. Books from then keep the numbers somebody typed in, which may be those of another paper.
+    struct Asked: Hashable, Sendable { let pageCounts: ClosedRange<Int>, choice: String }
 
     public enum Shape: String, CaseIterable, Sendable { case square, landscape, portrait }
-    public var shape: Shape { nominalHigh.map { $0 < nominal ? .landscape : .portrait } ?? .square }
+    /// 30 x 29.4 cm is square to the eye.
+    public var shape: Shape {
+        guard let nominalHigh, !(0.95...1.05).contains(nominalHigh / nominal) else { return .square }
+        return nominalHigh < nominal ? .landscape : .portrait
+    }
+    /// What the printer calls it, with the size where that says more.
+    public var called: String { fullName ?? name }
+    /// A finished page in mm; nil when the printer does not say.
+    public var page: (width: Double, height: Double)? { side.map { ($0, high ?? $0) } }
     /// The same printer's first book of this shape.
     public func other(_ shape: Shape) -> PrintProduct? { shape == self.shape ? self : Self.all.first { $0.printer == printer && $0.shape == shape } }
 
@@ -45,14 +65,21 @@ public struct PrintProduct: Hashable, Identifiable, Sendable {
         /// Of one unit in the table.
         let mm: Double
         let height, bleedX, bleedY: Int
-        /// From this many pages on: width, spine and fold.
+        /// From this many pages on, as the printer counts: width, spine and fold.
         let rows: [[Int]]
+
+        init(mm: Double, height: Int, bleedX: Int, bleedY: Int, rows: [[Int]]) { self.mm = mm; self.height = height; self.bleedX = bleedX; self.bleedY = bleedY; self.rows = rows }
+        /// From the sizes of one side of the cover, without bleed and without the spine, and the spines: from this many pages on, so wide.
+        init(mm: Double = 0.1, half: Int, high: Int, bleedX: Int, bleedY: Int, fold: Int, spines: [[Int]]) {
+            self.init(mm: mm, height: high + 2 * bleedY, bleedX: bleedX, bleedY: bleedY, rows: spines.map { [$0[0], 2 * half + $0[1] + 2 * bleedX, $0[1], fold] })
+        }
     }
 
     /// In a book of single pages the first is on the right. An empty one before and one after ours keeps our double pages together.
     public var emptyPages: Int { hasSpreads ? 0 : 2 }
     /// As the app counts.
-    public var ownPages: ClosedRange<Int> { pageCounts.lowerBound - emptyPages...pageCounts.upperBound - emptyPages }
+    public var ownPages: ClosedRange<Int> { own(pageCounts) }
+    fileprivate func own(_ counts: ClosedRange<Int>) -> ClosedRange<Int> { counts.lowerBound - emptyPages...counts.upperBound - emptyPages }
     public func shop(in region: String?) -> Shop { shops[region ?? ""] ?? shops[""]! }
     /// Whether the numbers can be this product's: typed in mm, without bleed, each in its field.
     public func takes(_ sizes: TemplateSizes) -> Bool {
@@ -66,7 +93,7 @@ public struct PrintProduct: Hashable, Identifiable, Sendable {
 
 /// What the printer's own template shows for a book of this many pages, in mm, without bleed.
 public struct TemplateSizes: Codable, Hashable, Sendable {
-    /// As the app counts. With other pages the spine is another one.
+    /// As the app counts. With other pages the spine is another one. 0: what was typed since cannot be right, so nothing is printed with these.
     public var pages: Int
     public var side, coverWidth, coverHeight, spine, coverBleed: Double
     /// Of a page that is not square; `side` is its width.
@@ -80,30 +107,85 @@ public struct TemplateSizes: Codable, Hashable, Sendable {
 /// only the files are `scale` times as large. How high a page is follows the product's shape.
 public struct PrintFormat: Hashable, Sendable {
     public let product: PrintProduct
+    /// Typed in from the printer's template.
     public let sizes: TemplateSizes?
-    public init(_ product: PrintProduct, sizes: TemplateSizes? = nil) { self.product = product; self.sizes = sizes }
+    /// An older book whose pages have the height of the product's name, not the printer's own, and nobody has typed in better.
+    let isNamed: Bool
+    public init(_ product: PrintProduct, sizes: TemplateSizes? = nil, isNamed: Bool = false) { self.product = product; self.sizes = sizes; self.isNamed = isNamed }
 
-    public var scale: Double { (product.side ?? sizes?.side ?? product.nominal) / PageSize.trim }
+    /// nil until it is known how large a page is.
+    private var side: Double? { sizes?.side ?? (isNamed ? nil : product.side) }
+    public var knowsPage: Bool { side != nil }
+    public var scale: Double { (side ?? product.nominal) / PageSize.trim }
     /// In the app's mm; nil for a square page.
     public var pageHeight: Double? {
         guard let named = product.nominalHigh else { return nil }
-        if let wide = product.side, let high = product.high { return high / wide * PageSize.trim }
-        if let sizes, let high = sizes.height { return high / sizes.side * PageSize.trim }
+        if let sizes { if let high = sizes.height { return high / sizes.side * PageSize.trim } }
+        else if !isNamed, let wide = product.side, let high = product.high { return high / wide * PageSize.trim }
         return named / product.nominal * PageSize.trim
     }
-    /// The printer does not publish them, and nobody has typed them in for this many pages yet.
-    public func lacksSizes(pages: Int) -> Bool { product.side == nil && sizes?.pages != pages }
+    /// The sizes come, or have to come, out of the printer's template by hand. A book begun now never needs that where the printer publishes them.
+    public var isTyped: Bool { sizes != nil || isNamed || product.side == nil }
+    /// They are not there for this many pages yet.
+    public func lacksSizes(pages: Int) -> Bool { isTyped && sizes?.pages != pages }
+    /// As the app counts.
+    public var ownPages: ClosedRange<Int> { isTyped ? product.own(product.asked?.pageCounts ?? product.pageCounts) : product.ownPages }
+    /// What to choose at the printer.
+    public var choice: String { isTyped ? product.asked?.choice ?? product.choice : product.choice }
 }
 
 extension Cover {
     public var format: PrintFormat {
         let product = PrintProduct.all.first { $0.id == self.product } ?? .saal28
-        return PrintFormat(product, sizes: template.flatMap { product.side == nil && product.takes($0) ? $0 : nil })
+        guard product.side == nil || product.asked != nil && knowsHeight != true else { return PrintFormat(product) }
+        if let template, product.takes(template) { return PrintFormat(product, sizes: template) }
+        // A square page looks the same with the printer's own numbers. In the others all photos would move, so that waits until a size is chosen again.
+        return PrintFormat(product, isNamed: product.side != nil && product.nominalHigh != nil)
+    }
+    /// From now on with the printer's own numbers, where it publishes them. Saal's 28 x 28 is not written down, so books that never had a choice keep their file as it is.
+    public mutating func choose(_ product: PrintProduct) {
+        self.product = product == .saal28 ? nil : product.id
+        template = nil
+        knowsHeight = product.asked != nil && product.nominalHigh != nil ? true : nil
     }
 }
 
+// MARK: Which one to choose
+
 extension PrintProduct {
-    public static let all = [saal28, saal19, saal28x19, saal21x28, ceweXL, ceweSquare, ceweLandscape, cewePortrait]
+    /// Who prints, for a new book: a printer of this region alone, then those with a shop of their own for it, then the others of this part of the world.
+    /// Last who does not deliver there. Otherwise as in `all`.
+    public static func printers(in region: String?) -> [String] {
+        // "150" is Europe in the UN's list of regions.
+        let isEurope = region.map { Locale.Region($0).continent?.identifier == "150" } ?? true
+        func place(_ product: PrintProduct) -> Int {
+            if case .only(let home) = product.reach { return home == region ? 0 : 4 }
+            if let region, product.shops[region] != nil { return 1 }
+            return (product.reach == .europe) == isEurope ? 2 : 3
+        }
+        var first: [PrintProduct] = []
+        for product in all where !first.contains(where: { $0.printer == product.printer }) { first.append(product) }
+        return first.enumerated().sorted { (place($0.element), $0.offset) < (place($1.element), $1.offset) }.map(\.element.printer)
+    }
+    /// This printer's books of a shape, the smallest first.
+    public static func sizes(of printer: String, _ shape: Shape, in region: String?) -> [PrintProduct] {
+        all.filter { $0.printer == printer && $0.shape == shape && !$0.notIn.contains(region ?? "") }.sorted { $0.nominal * ($0.nominalHigh ?? $0.nominal) < $1.nominal * ($1.nominalHigh ?? $1.nominal) }
+    }
+    /// The only region this printer delivers to; nil when there are others.
+    public static func onlyRegion(of printer: String) -> String? {
+        if case .only(let region)? = all.first(where: { $0.printer == printer })?.reach { region } else { nil }
+    }
+}
+
+// MARK: The printers
+
+extension PrintProduct {
+    /// `other` takes a printer's first one of a shape.
+    public static let all = [saal28, saal19, saal28x19, saal21x28,
+                             ceweXL, ceweSquare, ceweLandscape, cewePortrait, ceweCompact, ceweXXLLandscape, ceweXXLPortrait]
+
+    /// For books of single pages.
+    private static let emptyPagesNote = String(localized: "The file has an empty page at the start and at the end, so your double pages stay together.")
 
     private static let saal = ["": Shop(upload: URL(string: "https://www.saal-digital.eu/photo-book/professional-zone/")!)]
     private static let saalNote = String(localized: "HighEnd print, padded and special covers differ.")
@@ -167,22 +249,42 @@ extension PrintProduct {
             [160, 4828, 360, 170]]),
         shops: saal, high: 270, nominalHigh: 280)
 
-    /// What CEWE says about all its hardcovers. The largest book depends on the paper; 202 pages is the most.
-    private static func cewe(_ id: String, _ name: String, _ product: String, _ nominal: Double, _ nominalHigh: Double? = nil) -> PrintProduct {
-        PrintProduct(
+    // CEWE: sizes and spines from its template generator of 6 Sep 2023, unpacked and read; docs/printers-to-add.md. All in tenths of a mm.
+
+    /// Digital printing on standard paper. Photo papers have wider spines.
+    private static let ceweSpines = [
+        [26, 70], [42, 83], [58, 96], [74, 109], [90, 122], [106, 135], [122, 148], [138, 161], [154, 174], [170, 187], [186, 200], [202, 213]]
+    /// The Swiss generator has others for this book, from 8.6 mm.
+    private static let ceweXXLSpines = [
+        [26, 90], [42, 103], [58, 116], [74, 129], [90, 142], [106, 155], [122, 168], [138, 181], [154, 194], [170, 207], [186, 220], [202, 223]]
+
+    /// `half` and `coverHigh` are one side of the cover in tenths of a mm. Steps of 8 are right in all countries (4 in Germany).
+    private static func cewe(_ id: String, _ name: String, _ product: String, _ nominal: Double, _ nominalHigh: Double? = nil, side: Double, high: Double? = nil,
+                             half: Int, coverHigh: Int, bleedX: Int = 100, spines: [[Int]] = ceweSpines, most: Int, swissMost: Int? = nil, isOld: Bool = false, notIn: Set<String> = []) -> PrintProduct {
+        let source = String(localized: "The sizes come from CEWE’s template generator of 2023."), swiss = swissMost.map { String(localized: "CEWE Switzerland may print at most \($0) pages.") }
+        let german = Shop(upload: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-konfigurator.html")!, template: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-bestellen.html")!)
+        return PrintProduct(
             id: id, printer: "CEWE", name: name,
-            choice: String(localized: "CEWE PHOTOBOOK \(product), hardcover, with the paper and the number of pages of your template"),
-            note: String(localized: "The file has an empty page at the start and at the end, so your double pages stay together."),
-            side: nil, nominal: nominal, bleed: 3, pageCounts: 26...202, step: 8, hasSpreads: false, bleedsAtFold: false, smallestSans: 6, smallestSerif: 6, covers: nil,
-            shops: ["": Shop(upload: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-konfigurator.html")!,
-                             template: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-bestellen.html")!),
+            choice: String(localized: "CEWE PHOTOBOOK \(product), hardcover, digital printing on standard paper"),
+            note: [emptyPagesNote, source, swiss].compactMap { $0 }.joined(separator: " "),
+            side: side, nominal: nominal, bleed: 3, pageCounts: 26...most, step: 8, hasSpreads: false, bleedsAtFold: false, smallestSans: 6, smallestSerif: 6,
+            covers: CoverTable(half: half, high: coverHigh, bleedX: bleedX, bleedY: 100, fold: 90, spines: spines),
+            shops: ["": german, "DE": german,
                     "CH": Shop(upload: URL(string: "https://www.cewe.ch/de/fotobuch/cewe-fotobuch-von-pdf-konfigurator.html")!,
                                template: URL(string: "https://www.cewe.ch/de/fotobuch/cewe-fotobuch-von-pdf-bestellen.html")!),
+                    "CZ": Shop(upload: URL(string: "https://www.cewe.cz/cewe-fotosvet-profi.html")!, template: URL(string: "https://www.cewe.cz/cewe-fotosvet-profi.html")!),
                     "GB": Shop(upload: URL(string: "https://www.cewe.co.uk/photo-books/photobook-from-pdf.html")!,
-                               template: URL(string: "https://www.cewe.co.uk/pdf2book.html")!)], nominalHigh: nominalHigh)
+                               template: URL(string: "https://www.cewe.co.uk/pdf2book.html")!)],
+            high: high, nominalHigh: nominalHigh, fullName: "\(product) · \(name)", notIn: notIn,
+            asked: isOld ? Asked(pageCounts: 26...202, choice: String(localized: "CEWE PHOTOBOOK \(product), hardcover, with the paper and the number of pages of your template")) : nil)
     }
-    public static let ceweXL = cewe("cewe-xl", "30 x 30 cm", String(localized: "XL Square"), 300)
-    public static let ceweSquare = cewe("cewe-square", "21 x 21 cm", String(localized: "CEWE Square", defaultValue: "Square"), 210)
-    public static let ceweLandscape = cewe("cewe-landscape", "28 x 21 cm", String(localized: "Large Landscape"), 280, 210)
-    public static let cewePortrait = cewe("cewe-portrait", "21 x 28 cm", String(localized: "Large Portrait"), 210, 280)
+    public static let ceweXL = cewe("cewe-xl", "30 x 30 cm", String(localized: "XL Square"), 300, side: 290, half: 2960, coverHigh: 2960, most: 202, swissMost: 178, isOld: true)
+    public static let ceweSquare = cewe("cewe-square", "21 x 21 cm", String(localized: "CEWE Square", defaultValue: "Square"), 210, side: 205, half: 2100, coverHigh: 2100, most: 202, swissMost: 154, isOld: true)
+    // With 202 pages the generator has two different spines for these two: 18.7 and 21.3 mm.
+    public static let ceweLandscape = cewe("cewe-landscape", "28 x 21 cm", String(localized: "Large Landscape"), 280, 210, side: 270, high: 205, half: 2750, coverHigh: 2100, most: 194, swissMost: 178, isOld: true)
+    public static let cewePortrait = cewe("cewe-portrait", "21 x 28 cm", String(localized: "Large Portrait"), 210, 280, side: 205, high: 270, half: 2100, coverHigh: 2750, most: 194, swissMost: 178, isOld: true)
+    // The most pages that all countries take: 74 at the small one (Switzerland, UK), 178 at the two large ones.
+    public static let ceweCompact = cewe("cewe-compact", "19 x 15 cm", String(localized: "Small Landscape"), 190, 150, side: 190, high: 148, half: 1950, coverHigh: 1530, bleedX: 150, most: 74)
+    public static let ceweXXLLandscape = cewe("cewe-xxl-landscape", "38 x 29 cm", String(localized: "XXL Landscape"), 380, 290, side: 382, high: 290, half: 3890, coverHigh: 2960, bleedX: 150, spines: ceweXXLSpines, most: 178, notIn: ["CH"])
+    public static let ceweXXLPortrait = cewe("cewe-xxl-portrait", "28 x 36 cm", String(localized: "XXL Portrait"), 280, 360, side: 270, high: 356, half: 2760, coverHigh: 3620, most: 178)
 }

@@ -3,7 +3,7 @@ import AppKit
 import BookCore
 
 /// Run with ./check.sh Shapes: a landscape and a portrait book, chosen under the page counter, in all four views, in the hand, in the side
-/// bar, and back to square; the shapes of a new book, and the numbers a printer does not publish.
+/// bar, and back to square; the shapes of a new book, and an older book for CEWE, whose sizes somebody has to type in.
 @MainActor func shapesCheck(_ run: CheckRun) async {
     let model = run.model, stage = run.stage
     let months = [7, 3]
@@ -41,10 +41,13 @@ import BookCore
     await run.until("it is filled", within: 45) { model.fills.isEmpty }; await run.settle(); run.shot("new-4-filled")
 }
 
-/// A book whose sizes nobody publishes: a page that is not square has a sixth number.
+/// As a book for CEWE was made before the app knew its sizes.
+@MainActor func beginAsBefore(_ model: BookModel, _ product: PrintProduct) { model.edit { $0.cover.product = product.id; return $0.setSizes(nil) } }
+
+/// An older book, which still asks for its sizes: a page that is not square has a sixth number.
 @MainActor private func sizes(_ run: CheckRun) async {
     let model = run.model, desk = run.stage.desk
-    desk.choose(.cewePortrait); await run.settle()
+    beginAsBefore(model, .cewePortrait); await run.settle()
     await run.until("the sizes are asked for") { desk.problems.contains { $0.kind == .sizesNeeded } }
     desk.toggle(); await run.wait(0.5); run.shot("sizes-1"); await run.dark(true); run.shot("sizes-1-dark"); await run.dark(false)
     func fields(_ view: NSView?) -> [NSTextField] { (view as? NSTextField).map { $0.isEditable ? [$0] : [] } ?? (view?.subviews.flatMap { fields($0) } ?? []) }
@@ -57,6 +60,9 @@ import BookCore
     run.shot("sizes-2-typed")
     run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.settle(); run.shot("sizes-3-small-window")
     run.expect("the button is in the window", run.control("Save for Printing…").map { $0.maxY < run.stage.size.height } == true)
+    run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.settle()
+    await run.press(control: "Use the Sizes the App Knows"); await run.settle()
+    run.expect("with CEWE's own sizes there is nothing to type", !desk.format.isTyped && desk.canSave && abs(model.year.tall - 270.0 / 205) < 1e-9); run.shot("sizes-4-known")
     run.window?.setContentSize(CGSize(width: 1440, height: 900)); desk.close(); await run.settle()
 }
 

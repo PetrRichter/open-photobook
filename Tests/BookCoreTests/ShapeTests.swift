@@ -12,11 +12,22 @@ private let squareCover = """
 {"design":"framed","look":"white","product":"cewe-xl","spine":"2025","subtitle":"","template":{"coverBleed":12,"coverHeight":298,"coverWidth":604,"pages":24,"side":292,"spine":14},"text":"","title":"2025","year":2025}
 """
 
+/// Saved while the app knew CEWE's Large Portrait only by its name, 21 x 28: pages as high as that, laid out, and no numbers typed in.
+private let oldMonth = """
+{"aside":[],"month":7,"pages":[{"arrangement":{"area":{"height":340,"width":250,"x":10,"y":10},"count":1},"border":"thin","height":360,"id":"CE9E8D4E-782A-45B5-8F74-5B711C3959A9","placed":[{"photo":{"date":773053740,"height":3000,"id":"a","width":4000},"slot":{"height":187.5,"width":250,"x":10,"y":86.25}}],"style":"normal","text":"","title":""}],"year":2025}
+"""
+private let oldCover = """
+{"design":"framed","look":"white","product":"cewe-portrait","spine":"2025","subtitle":"","text":"","title":"2025","year":2025}
+"""
+private let typedCover = """
+{"design":"framed","look":"white","product":"cewe-portrait","spine":"2025","subtitle":"","template":{"coverBleed":12,"coverHeight":292,"coverWidth":430,"height":284,"pages":32,"side":206,"spine":14},"text":"","title":"2025","year":2025}
+"""
+
 @Suite struct Shapes {
     static let others: [PrintProduct] = [.saal28x19, .saal21x28, .ceweLandscape, .cewePortrait]
     let mm = 25.4 / 72
 
-    /// Made up: CEWE does not publish its sizes.
+    /// Made up, as somebody may have typed it in before the app knew CEWE's sizes.
     static let landscape = TemplateSizes(pages: 26, side: 282, height: 206, coverWidth: 590, coverHeight: 212, spine: 14, coverBleed: 12)
 
     /// A plain page, one with a title and a text, one with a ready-made layout, borderless ones, an empty one, and a loose photo.
@@ -29,6 +40,13 @@ private let squareCover = """
         month.aside = [photo("loose")]
         var year = YearBook(cover: Cover(year: 2025, months: [month]), months: [month])
         try await laidOut(&year, year.choose(product))
+        return year
+    }
+    /// The same as it was chosen before the app knew CEWE's sizes.
+    func oldBook(_ product: PrintProduct) async throws -> YearBook {
+        var year = try await book()
+        year.cover.product = product.id
+        try await laidOut(&year, year.fit())
         return year
     }
     func laidOut(_ year: inout YearBook, _ waiting: Set<UUID>) async throws {
@@ -64,6 +82,44 @@ private let squareCover = """
         }
     }
 
+    // MARK: Books for CEWE from before the app knew its sizes
+
+    func sameJSON(_ a: Data, _ b: Data) throws -> Bool { try JSONSerialization.jsonObject(with: a) as? NSDictionary == JSONSerialization.jsonObject(with: b) as? NSDictionary }
+
+    @Test func anOldLargeBookKeepsItsPagesUntilASizeIsChosenAgain() throws {
+        let store = BookStore(folder: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: store.folder) }
+        try FileManager.default.createDirectory(at: store.folder, withIntermediateDirectories: true)
+        let files = ["2025-07.json": oldMonth, "2025 cover.json": oldCover]
+        for (name, text) in files { try Data(text.utf8).write(to: store.folder.appending(path: name)) }
+        var year = store.load(year: 2025)
+        #expect(year.pageHeight == 360 && year.pages.allSatisfy { $0.height == 360 && !$0.needsLayout })
+        #expect(year.cover.format.lacksSizes(pages: 24) && !year.cover.format.knowsPage, "its sizes are still asked for")
+        var parts: Set<YearPart> = [.cover, .month(7)]
+        try store.save(year, &parts)
+        for (name, text) in files { #expect(try sameJSON(Data(text.utf8), Data(contentsOf: store.folder.appending(path: name))), "\(name)") }
+        // An edit does not change the shape either.
+        year.edit(month: 9) { _ = $0.addPage(after: nil) }
+        year.edit(month: 7) { _ = $0.addPage(after: nil) }
+        #expect(year.pages.allSatisfy { $0.height == 360 && !$0.needsLayout })
+
+        #expect(year.choose(.cewePortrait) == [year.months[0].pages[0].id])
+        #expect(abs(year.pageHeight! - 270.0 / 205 * 270) < 1e-9 && year.pages.allSatisfy { $0.height == year.pageHeight } && !year.cover.format.isTyped)
+        parts = [.cover, .month(7), .month(9)]
+        try store.save(year, &parts)
+        #expect(store.load(year: 2025) == year, "and so it opens again")
+    }
+
+    @Test func aBookWithTypedSizesKeepsThem() throws {
+        let cover = try JSONDecoder().decode(Cover.self, from: Data(typedCover.utf8))
+        #expect(try sameJSON(Data(typedCover.utf8), JSONEncoder().encode(cover)))
+        #expect(cover.format.sizes?.height == 284 && !cover.format.lacksSizes(pages: 32) && cover.format.lacksSizes(pages: 40))
+        #expect(abs(cover.format.pageHeight! - 284.0 / 206 * 270) < 1e-9 && abs(cover.format.scale - 206.0 / 270) < 1e-9)
+        // What cannot be right any more keeps the shape, but prints nothing.
+        var wrong = cover; wrong.template?.pages = 0
+        #expect(wrong.format.pageHeight == cover.format.pageHeight && wrong.format.lacksSizes(pages: 32))
+    }
+
     @Test func anotherSquareProductChangesNoPage() async throws {
         let year = try await book()
         for product in [PrintProduct.saal19, .ceweXL, .ceweSquare] {
@@ -77,7 +133,8 @@ private let squareCover = """
     // MARK: The shape
 
     @Test func thePagesAreAsHighAsThePrinters() {
-        let heights = [PrintProduct.saal28x19: 188.0 / 280 * 270, .saal21x28: 270.0 / 210 * 270, .ceweLandscape: 202.5, .cewePortrait: 360]
+        let heights = [PrintProduct.saal28x19: 188.0 / 280 * 270, .saal21x28: 270.0 / 210 * 270, .ceweLandscape: 205, .cewePortrait: 270.0 / 205 * 270,
+                       .ceweCompact: 148.0 / 190 * 270, .ceweXXLLandscape: 290.0 / 382 * 270, .ceweXXLPortrait: 356]
         for product in PrintProduct.all {
             #expect(abs((PrintFormat(product).pageHeight ?? 270) - (heights[product] ?? 270)) < 1e-9 && (product.shape == .square) == (heights[product] == nil))
         }
@@ -179,7 +236,7 @@ private let squareCover = """
     }
 
     @Test func typedNumbersSetTheHeight() async throws {
-        var year = try await book(.ceweLandscape)
+        var year = try await oldBook(.ceweLandscape)
         #expect(year.pageHeight == 202.5)
         try await laidOut(&year, year.setSizes(Self.landscape))
         #expect(abs((year.pageHeight ?? 0) - 206.0 / 282 * 270) < 1e-9 && year.months[0].pages.allSatisfy { $0.height == year.pageHeight && !$0.needsLayout })
@@ -208,7 +265,7 @@ private let squareCover = """
     @Test func cewesPagesAreSingleAndAsHighAsTyped() async throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
         defer { try? FileManager.default.removeItem(at: url) }
-        var year = try await book(.ceweLandscape)
+        var year = try await oldBook(.ceweLandscape)
         await #expect(throws: LayoutError.self) { try await writePDF(year.pages, to: url, format: year.cover.format) { _, _ in solid(4, 3, red: 1) } }
         try await laidOut(&year, year.setSizes(Self.landscape))
         try await writePDF(year.pages, to: url, format: year.cover.format) { _, _ in solid(400, 300, red: 1) }
@@ -224,7 +281,7 @@ private let squareCover = """
     @Test(arguments: others) func coversKeepPhotosAndWordsApartAndOnTheBoards(product: PrintProduct) {
         for design in Cover.Design.allCases {
             var cover = Cover(year: 2025, name: "By the lake")
-            cover.product = product.id; cover.design = design; cover.front = .init(photo("front")); cover.back = .init(photo("back"))
+            cover.choose(product); cover.design = design; cover.front = .init(photo("front")); cover.back = .init(photo("back"))
             cover.subtitle = "Our summer"; cover.text = String(repeating: "A long day by the lake. ", count: 30)
             let sheet = CoverSheet(pages: 26, cover.format), front = sheet.trimmedFront, back = sheet.trimmedBack
             var photos: [Slot] = [], words: [Slot] = []

@@ -420,6 +420,8 @@
 "Spine width" = "Šířka hřbetu";
 "%@ in millimetres" = "%@ v milimetrech";
 "These do not fit a book of %@. All in mm, and without bleed?" = "To neodpovídá knize %@. Je vše v mm a bez spadávky?";
+"Use the Sizes the App Knows" = "Použít známé rozměry";
+"The app knows %@’s sizes for standard paper by now. Your pages follow them, and nothing has to be typed." = "Aplikace už zná rozměry %@ pro standardní papír. Stránky se podle nich upraví a nemusíte nic vyplňovat.";
 "Choose %lld pages in %@’s Template Generator. InDesign shows the sizes under Document Setup; measure the spine on the cover." = "V generátoru šablon %2$@ zvolte počet stran %1$lld. InDesign ukazuje rozměry v Nastavení dokumentu; hřbet změřte na obálce.";
 
 /* What the printers call their books */
@@ -428,6 +430,12 @@
 "XL Square" = "XL";
 "Large Landscape" = "Velká A4 panorama";
 "Large Portrait" = "Velká A4";
+"Small Landscape" = "Kompakt panorama";
+"XXL Landscape" = "XXL panorama";
+"XXL Portrait" = "XXL";
+"CEWE PHOTOBOOK %@, hardcover, digital printing on standard paper" = "CEWE FOTOKNIHA %@, pevná vazba, digitální tisk na standardním papíru";
+"The sizes come from CEWE’s template generator of 2023." = "Rozměry pocházejí z generátoru šablon CEWE z roku 2023.";
+"CEWE Switzerland may print at most %lld pages." = "CEWE Švýcarsko možná tiskne nejvýše %lld stran.";
 "hardcover %@, unpadded, photo cover, glossy, matte or silk photo paper" = "pevná vazba %@, bez vycpávky, fotoobálka, fotopapír lesklý, matný nebo hedvábný";
 "HighEnd print, padded and special covers differ." = "Tisk HighEnd, vycpané a speciální obálky mají jiné rozměry.";
 "The file has an empty page at the start and at the end, so your double pages stay together." = "Soubor má na začátku a na konci prázdnou stránku, aby vaše dvojstrany zůstaly pohromadě.";

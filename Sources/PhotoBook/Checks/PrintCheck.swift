@@ -43,7 +43,7 @@ import BookCore
     model.edit { new in new = year; return Set(year.pages.filter(\.needsLayout).map(\.id)) }
     await run.settle()
     await run.until("the problems are found") { has(.softPhoto(soft.id, page: softPage.id)) && has(.textIsCut(wordy)) && has(.emptyPage(empty)) }
-    print("problems:", desk.problems.map { "\($0.title) (\($0.detail(at: desk.product)))" })
+    print("problems:", desk.problems.map { "\($0.title) (\($0.detail(at: desk.format)))" })
     run.expect("what must be fixed comes first", desk.problems.first?.isMustFix == true && desk.problems.last?.isMustFix == false)
     let clock = ContinuousClock(), took = clock.measure { _ = PrintCheck.problems(in: model.year) }
     print("looking through \(model.year.pages.count) pages:", took)
@@ -132,7 +132,7 @@ import BookCore
     run.realClick(CGPoint(x: width - 255, y: 260)); run.realClick(CGPoint(x: width - 100, y: 260)); await run.wait(0.1)
     run.expect("the buttons would open the files and Saal's page", desk.opened == model.saved + [desk.shop.upload])
 
-    // Another printer: its page counts, the sizes it does not publish, typed in as anybody would, and its own files.
+    // Another printer: its page counts, the sizes the app knows from its template generator, and its own files.
     func pages(_ count: Int) { model.edit { new in new.edit(month: 7) { book in while book.pages.count < count { book.addPage(after: nil) }; book.pages = Array(book.pages.prefix(count)); for i in 4..<count { book.setText(book.pages[i].id, text: "A page for later") } }; return [] } }
     pages(26); await run.settle(); await run.until("Saal prints 26 pages") { desk.problems.isEmpty }
     desk.close(); desk.toggle(); await run.wait(0.4)
@@ -140,27 +140,12 @@ import BookCore
     await run.settle(); run.shot("16-saal-19")
     desk.choose(.ceweXL); await run.until("CEWE has no book of 26 pages") { has(.wrongStep(missing: 6)) }
     await run.wait(0.4); run.shot("17-cewe-pages")
-    pages(32); await run.until("the sizes are asked for") { has(.sizesNeeded) }
-    await run.settle(); await run.wait(0.3); run.shot("18-cewe-sizes"); await run.dark(true); run.shot("18-cewe-sizes-dark"); await run.dark(false)
-    run.expect("without them nothing can be saved", !desk.canSave)
-    // Made-up numbers of a likely size; CEWE does not publish the real ones. A click cannot put the cursor into a field of a window that is
-    // not in front, so the fields get it one after the other, from the top.
-    func fields(_ view: NSView?) -> [NSTextField] { (view as? NSTextField).map { $0.isEditable ? [$0] : [] } ?? (view?.subviews.flatMap { fields($0) } ?? []) }
-    let numbers = ["292", "604,5", "298", "12", "14.5"], places = fields(run.window?.contentView).sorted { $0.convert($0.bounds, to: nil).minY > $1.convert($1.bounds, to: nil).minY }
-    run.expect("there are five fields", places.count == numbers.count)
-    for (i, (field, text)) in zip(places, numbers).enumerated() {
-        run.window?.makeFirstResponder(field)
-        for letter in text { key(String(letter), 0) }
-        await run.wait(0.1)
-        if i == 3 { run.expect("half of them is not kept", model.year.cover.template == nil); run.shot("19-cewe-typing") }
-    }
-    await run.until("typed in, they are kept with the book", within: 3) { model.year.cover.template == TemplateSizes(pages: 32, side: 292, coverWidth: 604.5, coverHeight: 298, spine: 14.5, coverBleed: 12) }
-    await run.until("nothing is missing any more") { desk.problems.isEmpty && desk.canSave }
-    await run.settle(); run.shot("20-cewe-ready"); await run.dark(true); run.shot("20-cewe-ready-dark"); await run.dark(false)
+    pages(32); await run.until("nothing is missing") { desk.problems.isEmpty && desk.canSave }
+    await run.settle(); await run.wait(0.3); run.shot("20-cewe-ready"); await run.dark(true); run.shot("20-cewe-ready-dark"); await run.dark(false)
     desk.save(); await run.until("saving starts again", within: 3) { model.exporting != nil }
     await run.until("saving ends again", within: 30) { model.exporting == nil }
     let file = CGPDFDocument(folder.appending(path: "2025 pages.pdf") as CFURL)
-    run.expect("single pages, with an empty one at both ends", file?.numberOfPages == 34 && abs((file?.page(at: 2)?.getBoxRect(.mediaBox).width ?? 0) * 25.4 / 72 - 298) < 0.01)
+    run.expect("single pages without bleed at the fold, with an empty one at both ends", file?.numberOfPages == 34 && abs((file?.page(at: 2)?.getBoxRect(.mediaBox).width ?? 0) * 25.4 / 72 - 293) < 0.01)
     await run.wait(0.4); run.shot("21-cewe-saved"); await run.dark(true); run.shot("21-cewe-saved-dark"); await run.dark(false)
     desk.close(); stage.show(.book); await run.settle(); run.shot("22-cewe-in-book")
     try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())

@@ -72,8 +72,10 @@ import Testing
 
     // MARK: Pages
 
-    /// A sheet with bleed as Saal's table says it, worked out from its pixels: so a wrong number in `Printers.swift` is found too.
-    static let published = ["saal-28x28": (546.0, 276.0), "saal-19x19": (382.0, 194.0), "saal-28x19": (566.0, 194.0), "saal-21x28": (426.0, 276.0)]
+    /// A sheet with bleed as Saal's table says it, worked out from its pixels, and as in CEWE's InDesign files: so a wrong number in `Printers.swift` is found too.
+    static let published = ["saal-28x28": (546.0, 276.0), "saal-19x19": (382.0, 194.0), "saal-28x19": (566.0, 194.0), "saal-21x28": (426.0, 276.0),
+                            "cewe-xl": (293, 296), "cewe-square": (208, 211), "cewe-landscape": (273, 211), "cewe-portrait": (208, 276), "cewe-compact": (193, 154),
+                            "cewe-xxl-landscape": (385, 296), "cewe-xxl-portrait": (273, 362)]
 
     @Test(arguments: PrintProduct.all) func thePagesHaveThePrintersSizes(product: PrintProduct) async throws {
         defer { try? FileManager.default.removeItem(at: url) }
@@ -147,7 +149,7 @@ import Testing
 
         let pagesInBook = product.ownPages.lowerBound
         var cover = Cover(year: 2026)
-        cover.product = product.id; cover.template = Self.format(product, pages: pagesInBook).sizes
+        cover.choose(product); cover.template = Self.format(product, pages: pagesInBook).sizes
         cover.design = .framed; cover.front = .init(photo("front", w: 8000, h: 6000)); cover.back = .init(photo("back"))
         try await writeCover(cover, pages: pagesInBook, to: url) { library($0, $1) }
         let onCover = try PrintedFile(url).sheets[0].pictures
@@ -222,7 +224,7 @@ import Testing
         try expect13("pages")
         let count = product.ownPages.lowerBound
         var cover = Cover(year: 2026)
-        cover.product = product.id; cover.template = Self.format(product, pages: count).sizes; cover.front = .init(photo("front"))
+        cover.choose(product); cover.template = Self.format(product, pages: count).sizes; cover.front = .init(photo("front"))
         try await writeCover(cover, pages: count, to: url) { _, _ in Self.picture(400, 300) }
         try expect13("cover")
     }
@@ -250,7 +252,7 @@ import Testing
         for count in [range.lowerBound, range.lowerBound + 32, range.lowerBound + 72, range.upperBound] {
             let format = Self.format(product, pages: count), name = "\(product.id), \(count) pages"
             var cover = Cover(year: 2026)
-            cover.product = product.id; cover.template = format.sizes; cover.look = .warm
+            cover.choose(product); cover.template = format.sizes; cover.look = .warm
             cover.front = .init(photo("front")); cover.back = .init(photo("back")); cover.subtitle = "Anna & friends"; cover.text = "Twelve months"
             try await writeCover(cover, pages: count, to: url) { _, _ in Self.picture(400, 300) }
             let file = try PrintedFile(url), sheet = try #require(file.sheets.first)
@@ -261,7 +263,7 @@ import Testing
             if let sizes = format.sizes {
                 size = (sizes.coverWidth + 2 * sizes.coverBleed, sizes.coverHeight + 2 * sizes.coverBleed, sizes.spine, sizes.coverBleed, sizes.coverBleed)
             } else {
-                let table = try #require(product.covers), row = try #require(table.rows.last { $0[0] <= count })
+                let table = try #require(product.covers), row = try #require(table.rows.last { $0[0] <= count + product.emptyPages })
                 size = (Double(row[1]) * table.mm, Double(table.height) * table.mm, Double(row[2]) * table.mm, Double(table.bleedX) * table.mm, Double(table.bleedY) * table.mm)
             }
             #expect(near(sheet.width, size.width) && near(sheet.height, size.height), "\(name): \(sheet.width) x \(sheet.height)")

@@ -420,6 +420,8 @@
 "Spine width" = "Breite des Rückens";
 "%@ in millimetres" = "%@ in Millimetern";
 "These do not fit a book of %@. All in mm, and without bleed?" = "Das passt nicht zu einem Buch von %@. Alles in mm und ohne Beschnitt?";
+"Use the Sizes the App Knows" = "Bekannte Maße nehmen";
+"The app knows %@’s sizes for standard paper by now. Your pages follow them, and nothing has to be typed." = "Die App kennt die Maße von %@ für Standardpapier inzwischen. Deine Seiten richten sich danach, und du musst nichts eintragen.";
 "Choose %lld pages in %@’s Template Generator. InDesign shows the sizes under Document Setup; measure the spine on the cover." = "Wähle %lld Seiten im Vorlagengenerator von %@. InDesign zeigt die Maße unter „Dokument einrichten“; miss den Rücken auf dem Einband.";
 
 /* What the printers call their books */
@@ -428,6 +430,12 @@
 "XL Square" = "XL";
 "Large Landscape" = "Groß Panorama";
 "Large Portrait" = "Groß";
+"Small Landscape" = "Compact Panorama";
+"XXL Landscape" = "XXL Panorama";
+"XXL Portrait" = "XXL";
+"CEWE PHOTOBOOK %@, hardcover, digital printing on standard paper" = "CEWE FOTOBUCH %@, Hardcover, Digitaldruck auf Standardpapier";
+"The sizes come from CEWE’s template generator of 2023." = "Die Maße stammen aus dem Vorlagengenerator von CEWE von 2023.";
+"CEWE Switzerland may print at most %lld pages." = "CEWE Schweiz druckt vielleicht höchstens %lld Seiten.";
 "hardcover %@, unpadded, photo cover, glossy, matte or silk photo paper" = "Hardcover %@, unwattiert, Fotoeinband, Fotopapier glänzend, matt oder seidenmatt";
 "HighEnd print, padded and special covers differ." = "HighEnd-Druck, wattierte und besondere Einbände haben andere Maße.";
 "The file has an empty page at the start and at the end, so your double pages stay together." = "Die Datei hat am Anfang und am Ende eine leere Seite, damit deine Doppelseiten zusammenbleiben.";
