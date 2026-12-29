@@ -246,7 +246,8 @@ fragment float4 pageColour(PaperOut in [[stage_in]], bool isFront [[front_facing
         float edge = min((1 - in.on.x) * w.more.y, min(in.on.y, 1 - in.on.y) * w.more.w);
         c = mix(c, float3(0.95), 0.6 * (1 - smoothstep(0.0, 1.3, edge)) * smoothstep(0.1, 0.6, in.turn));
     }
-    if (in.turn < 0.02 && s.count.x > 0) c *= shade(in.over, s, w.more.y, w.more.w);
+    // The shadow ends softly where the paper bends up out of it, or a picture to the edges would show a line there.
+    if (in.turn < 0.9 && s.count.x > 0) c *= mix(shade(in.over, s, w.more.y, w.more.w), 1.0f, smoothstep(0.0f, 0.9f, in.turn));
     return float4(c * u.look.x, 1);
 }
 

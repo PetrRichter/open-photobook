@@ -7,7 +7,8 @@ public struct PageNumbers: Hashable, Sendable {
     let first: Int
     /// In points on the app's page, so that no number is printed smaller than the smallest text of a printer that names one.
     let sans, serif: Double
-    static let size = 8.0
+    /// As large as a caption.
+    static let size = PageText.captionSize
 
     init(_ format: PrintFormat) {
         first = 1 + format.product.emptyPages / 2
@@ -37,8 +38,8 @@ extension YearBook {
 }
 
 extension Page {
-    /// So far from the lower edge of the paper it stands, like notes and captions clear of the cut. The photos of a page with a border end 10 mm before
-    /// the edge, and the number is lower than what is left between.
+    /// So far from the lower edge of the paper it stands; from the outer edge as far as the photos and the title. The smallest books print this as 3 mm or more,
+    /// so a cut that is a little off does not show. The photos of a page with a border end 10 mm before the edge, and the number is lower than what is left between.
     static let numberFoot = 5.0
 
     /// The number at the foot of the page, on the outer side. nil on an empty page, and where a photo or one of these words lies.

@@ -9,11 +9,14 @@ struct SizeChooser: View {
     let choose: (PrintProduct) -> Void
     /// Without it there is no way to leave the printer open.
     var wait: ((PrintProduct.Shape) -> Void)?
+    /// In a panel that is only as high as it needs to be: how high the list may get. nil takes the room it is given.
+    let most: Double?
+    @State private var high = 420.0
     /// The printer whose sizes are shown; one at a time.
     @State private var open: String?
 
-    init(chosen: PrintProduct?, later: PrintProduct.Shape? = nil, isCalm: Bool, choose: @escaping (PrintProduct) -> Void, wait: ((PrintProduct.Shape) -> Void)? = nil) {
-        self.chosen = chosen; self.later = later; self.isCalm = isCalm; self.choose = choose; self.wait = wait
+    init(chosen: PrintProduct?, later: PrintProduct.Shape? = nil, isCalm: Bool, most: Double? = nil, choose: @escaping (PrintProduct) -> Void, wait: ((PrintProduct.Shape) -> Void)? = nil) {
+        self.chosen = chosen; self.later = later; self.isCalm = isCalm; self.most = most; self.choose = choose; self.wait = wait
         _open = State(initialValue: chosen?.printer ?? (wait == nil ? nil : Self.waiting))
     }
 
@@ -36,7 +39,9 @@ struct SizeChooser: View {
                     }
                 }
                 .padding(.vertical, 2)
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { high = $0 }
             }
+            .frame(height: most.map { CGFloat(min($0, high)) })
             .scrollBounceBehavior(.basedOnSize).scrollEdgeEffectStyle(.soft, for: .all)
             .onAppear { if let open { list.scrollTo(open) } }
             .onChange(of: open) { if let open { withAnimation(isCalm ? nil : .snappy(duration: 0.25)) { list.scrollTo(open) } } }
@@ -65,6 +70,8 @@ struct SizeChooser: View {
 
     private func sizes(_ printer: String, _ region: String?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
+            // A book sold as 30 x 30 has pages of 29 x 29.
+            Text("The real page size, and below it the printer’s name for it").font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8)
             ForEach(PrintProduct.Shape.allCases, id: \.self) { shape in
                 let all = PrintProduct.sizes(of: printer, shape, in: region)
                 if !all.isEmpty {
@@ -87,12 +94,15 @@ private struct SizeRow: View {
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 1.5).fill(.primary.opacity(isOn ? 0.14 : 0.05)).strokeBorder(.primary.opacity(isOn ? 0.85 : 0.4), lineWidth: 1.2)
                     .frame(width: ui(page.width * k), height: ui(page.height * k)).frame(width: ui(31), height: ui(28))
-                Text(product.centimetres).font(.ui(size: 13, weight: .semibold)).monospacedDigit().fixedSize()
+                // One under the other: beside each other two sizes in cm are easily mistaken, and long names have no room.
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(product.centimetres).font(.ui(size: 13, weight: .semibold)).monospacedDigit()
+                    Text(product.called.withTimes).font(.ui(size: 11)).foregroundStyle(.secondary)
+                }
                 Spacer(minLength: 4)
-                Text(product.called).font(.ui(size: 12)).foregroundStyle(.secondary).minimumScaleFactor(0.8).truncationMode(.middle)
                 Image(systemName: "checkmark").font(.ui(size: 12, weight: .bold)).foregroundStyle(.tint).opacity(isOn ? 1 : 0).frame(width: ui(16))
             }
-            .lineLimit(1).padding(.horizontal, 8).frame(height: ui(36)).contentShape(.rect)
+            .lineLimit(1).padding(.horizontal, 8).frame(height: ui(42)).contentShape(.rect)
             .background { RoundedRectangle(cornerRadius: 10).fill(.primary.opacity(isOn ? 0.09 : isHovered ? 0.05 : 0)) }
         }
         .buttonStyle(.plain).onHover { isHovered = $0 }
@@ -106,7 +116,7 @@ struct PrintWith: View {
     let product: PrintProduct?, action: () -> Void
 
     var body: some View {
-        let name = product.map { "\($0.printer) \($0.name)" } ?? String(localized: "Decide Later")
+        let name = product.map { "\($0.printer) \($0.name.withTimes)" } ?? String(localized: "Decide Later")
         Button(action: action) {
             HStack(spacing: 6) {
                 Text("Print With").foregroundStyle(.secondary).fixedSize()
@@ -119,6 +129,11 @@ struct PrintWith: View {
         }
         .buttonStyle(.plain).accessibilityLabel("Print With").accessibilityValue(name).help("Size and Printer")
     }
+}
+
+private extension String {
+    /// "30 × 30 cm", set like the sizes beside it.
+    var withTimes: String { replacing(" x ", with: " × ") }
 }
 
 extension PrintProduct {

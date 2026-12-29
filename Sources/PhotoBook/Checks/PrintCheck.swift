@@ -146,7 +146,7 @@ import BookCore
     let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-print-\(ProcessInfo.processInfo.processIdentifier)/Photo Book 2025")
     desk.folder = folder
     run.realClick(save()); await run.wait(0.4)
-    run.expect("what must be fixed is shown before saving", desk.panel == .problems && model.exporting == nil); run.shot("14-before-saving")
+    run.expect("what must be fixed is shown before saving", desk.panel == .problems && model.exporting == nil); run.shot("14-before-saving"); await run.dark(true); run.shot("14-before-saving-dark"); await run.dark(false)
     // A proof can be made of a book that is not finished, with the quieter button under the first one.
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let first = underTheList(); run.realClick(CGPoint(x: first.x, y: first.y + 42))
@@ -174,12 +174,12 @@ import BookCore
     desk.choose(.ceweXL); await run.until("CEWE has no book of 26 pages") { has(.wrongStep(missing: 6)) }
     await run.wait(0.4); run.shot("17-cewe-pages")
     pages(32); await run.until("nothing is missing") { desk.problems.isEmpty && desk.canSave }
-    await run.settle(); await run.wait(0.3); run.shot("20-cewe-ready"); await run.dark(true); run.shot("20-cewe-ready-dark"); await run.dark(false)
+    await run.settle(); await run.wait(0.3); await run.real("20-cewe-ready"); await run.dark(true); await run.real("20-cewe-ready-dark"); await run.dark(false)
     desk.save(); await run.until("saving starts again", within: 3) { model.exporting != nil }
     await run.until("saving ends again", within: 30) { model.exporting == nil }
     let file = CGPDFDocument(folder.appending(path: "2025 pages.pdf") as CFURL)
     run.expect("single pages without bleed at the fold, with an empty one at both ends", file?.numberOfPages == 34 && abs((file?.page(at: 2)?.getBoxRect(.mediaBox).width ?? 0) * 25.4 / 72 - 293) < 0.01)
-    await run.wait(0.4); run.shot("21-cewe-saved"); await run.dark(true); run.shot("21-cewe-saved-dark"); await run.dark(false)
+    await run.wait(0.4); await run.real("21-cewe-saved"); await run.dark(true); await run.real("21-cewe-saved-dark"); await run.dark(false)
     desk.close(); stage.show(.book); await run.settle(); run.shot("22-cewe-in-book")
     try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
     run.expect("the files are removed again", !FileManager.default.fileExists(atPath: folder.path))

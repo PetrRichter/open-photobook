@@ -274,7 +274,7 @@ extension PrintProblem {
         return switch kind {
         case .tooFewPages: String(localized: "\(product.printer) prints books from \(format.ownPages.lowerBound) pages")
         case .tooManyPages: String(localized: "\(product.printer) prints books up to \(format.ownPages.upperBound) pages")
-        case .wrongStep: String(localized: "This app makes \(product.printer) books in steps of \(product.step) pages")
+        case .wrongStep: String(localized: "\(product.printer) books go in steps of \(product.step) pages")
         case .sizesNeeded: product.shape == .square ? String(localized: "Fill in the five numbers above") : String(localized: "Fill in the six numbers above")
         case .smallText(let points, let least): String(localized: "\(points.formatted()) pt here, \(product.printer) advises \(least.formatted())")
         case .unreadable(.cover): String(localized: "Its file is damaged, a plain one would be printed")
@@ -402,7 +402,7 @@ struct PrintPanel: View {
             if let panel = desk.panel {
                 Group {
                     switch panel {
-                    case .problems: problems(desk, room: window.size.height - ui(292) - Self.printer)
+                    case .problems: problems(desk, room: window.size.height - ui(312) - Self.printer)
                     case .sizes: sizes(desk, room: window.size.height - max(58, ui(TopBar.height) + 18) - 20)
                     case .saved: saved(desk)
                     case .proof: proof(desk)
@@ -444,7 +444,7 @@ struct PrintPanel: View {
                 if desk.problems.isEmpty { Sign(kind: .fine, size: 28) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(desk.problems.isEmpty ? "Ready to Print" : "\(pages) Pages").font(.ui(size: 15, weight: .semibold))
-                    Text(desk.problems.isEmpty ? "\(pages) pages" : counts).font(.ui(size: 12)).foregroundStyle(.secondary)
+                    Text(desk.problems.isEmpty ? "\(pages) pages" : counts).font(.ui(size: 12)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .accessibilityElement(children: .combine)
                 Spacer()
@@ -470,13 +470,15 @@ struct PrintPanel: View {
                 }
                 .padding(.horizontal, 8)
             }
-            Button { desk.save(anyway: true) } label: { Text(must.isEmpty ? "Save for Printing…" : "Save Anyway…").frame(maxWidth: .infinity) }
+            Button { desk.save(anyway: true) } label: { Text(must.isEmpty ? "Save for Printing…" : "Save for Printing Anyway…").frame(maxWidth: .infinity) }
                 .buttonStyle(PanelButton(isProminent: must.isEmpty)).disabled(!desk.canSave)
                 .padding(.horizontal, 14).padding(.top, 10)
             Button { desk.saveProof() } label: { Text("Save a Proof…").frame(maxWidth: .infinity) }
                 .buttonStyle(PanelButton(isProminent: false)).disabled(!model.canExport)
                 .help("One small PDF of the whole book, to look at on a screen and to send. It is not for printing.")
-                .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 14)
+                .padding(.horizontal, 14).padding(.top, 8)
+            Text("To look at on a screen, not for printing").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity).padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 12)
         }
     }
 
@@ -496,10 +498,10 @@ struct PrintPanel: View {
             }
             .padding(.leading, isEmpty ? 18 : 10).padding(.trailing, 12)
             SizeChooser(chosen: isEmpty && saved == nil ? nil : product, later: isEmpty && PrintProduct.saal28.other(product.shape) == product ? product.shape : nil, isCalm: stage.reduceMotion,
-                        choose: { desk.pick($0) }, wait: wait)
+                        most: max(room - ui(58), 160), choose: { desk.pick($0) }, wait: wait)
                 .disabled(!desk.canReshape).padding(.horizontal, 10)
         }
-        .padding(.top, 12).padding(.bottom, 10).frame(height: min(ui(520), max(room, 200)))
+        .padding(.top, 12).padding(.bottom, 10)
     }
 
     @ViewBuilder private func section(_ name: LocalizedStringKey, _ problems: [PrintProblem], _ desk: PrintDesk) -> some View {
@@ -678,7 +680,7 @@ private struct PrintRow: View {
                 .frame(width: ui(36), height: ui(36)).clipShape(.rect(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(problem.title).font(.ui(size: 13, weight: .medium))
-                    Text(detail).font(.ui(size: 12)).foregroundStyle(.secondary)
+                    Text(detail).font(.ui(size: 12)).foregroundStyle(.secondary).minimumScaleFactor(0.85)
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)

@@ -30,6 +30,12 @@ import Testing
         return c.makeImage()!
     }
 
+    static let white: CGImage = {
+        let c = CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        c.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+        return c.makeImage()!
+    }()
+
     /// Words and a photo with a border, a borderless photo on the right, one on the left, and an empty page.
     func pages(_ format: PrintFormat) async throws -> [Page] {
         var words = Page(title: "By the lake", text: "A long day, and nobody was tired.", photos: [photo("a")])

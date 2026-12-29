@@ -56,7 +56,7 @@ struct ToolCommands: Commands {
                 movesOfSpread(tools)
                 Button("Remove Page") { tools.removePage() }.keyboardShortcut(.delete).disabled(page == nil || !tools.canRemovePage || tools.typing != nil || stage.focused.photo != nil)  // in a text, Command-Delete deletes a line
                 Divider()
-                Toggle("Page Numbers", isOn: Bindable(tools).hasPageNumbers).disabled(!tools.canHavePageNumbers)
+                Toggle("Page Numbers in the Whole Book", isOn: Bindable(tools).hasPageNumbers).disabled(!tools.canHavePageNumbers)
             }
         }
     }

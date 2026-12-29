@@ -182,6 +182,7 @@
 "Move Forward" = "Posunout dál";
 "Remove Page" = "Odstranit stránku";
 "Page Numbers" = "Čísla stránek";
+"Page Numbers in the Whole Book" = "Čísla stránek v celé knize";
 "At the foot of every page, on the outer side" = "Dole na každé stránce, u vnějšího okraje";
 "Applies to" = "Platí pro";
 "The Cover" = "Obálka";
@@ -347,7 +348,8 @@
 
 /* Checking and saving for printing */
 "Save for Printing" = "Uložit pro tisk";
-"Save Anyway…" = "Přesto uložit…";
+"Save for Printing Anyway…" = "Přesto uložit pro tisk…";
+"To look at on a screen, not for printing" = "K prohlížení na obrazovce, ne pro tisk";
 "Stop saving" = "Zrušit ukládání";
 "Stop Saving" = "Zrušit ukládání";
 "Creates a folder with two files: all pages, and the cover." = "Vytvoří složku se dvěma soubory: všechny stránky a obálka.";
@@ -366,6 +368,7 @@
 "Size and Printer" = "Velikost a tiskárna";
 "Decide Later" = "Rozhodnout později";
 "Only the shape for now. You can choose the printer at any time." = "Zatím jen formát. Tiskárnu si můžete vybrat kdykoli.";
+"The real page size, and below it the printer’s name for it" = "Skutečný rozměr stránky, pod ním název u tiskárny";
 "Switzerland only" = "Jen Švýcarsko";
 "%@ × %@ cm" = "%@ × %@ cm";
 "Shape of the Pages" = "Formát stránek";
@@ -390,7 +393,7 @@
 "The cover has no photo" = "Na obálce není fotka";
 "%@ prints books from %lld pages" = "%@ tiskne knihy od %lld stran";
 "%@ prints books up to %lld pages" = "%@ tiskne knihy do %lld stran";
-"This app makes %@ books in steps of %lld pages" = "Knihy pro %@ přibývají po %lld stranách";
+"%@ books go in steps of %lld pages" = "Knihy pro %@ přibývají po %lld stranách";
 "Fill in the five numbers above" = "Vyplňte pět čísel nahoře";
 "Fill in the six numbers above" = "Vyplňte šest čísel nahoře";
 "%@ pt here, %@ advises %@" = "Tady %@ b., %@ doporučuje %@";

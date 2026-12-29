@@ -14,7 +14,8 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - Near-identical limits in `Draft.swift` were measured on real photos; the July 2025 car case is a test.
 - Favourites are no field of `Photo`: books would keep an old answer, and the same photo from the library and from a book would no longer be equal. `BookModel.favourites` holds
   the ids, fresh from Apple Photos; `fill`, `setCount` and `laidOut` get them. A page that is laid out without them loses the larger place, so go through `BookModel.laidOut`.
-  A greater importance alone does not make a photo larger, the cost is one sum for the whole page: `TreeLayouter` compares with the page without favourites and takes none where one lost.
+  The page comes first: a favourite gets a larger place only on a page that stays at least nine tenths as full as without the mark and, with all photos counted the same, costs
+  at most a fifth more; otherwise it just does not get smaller. Both numbers in `TreeLayouter` were chosen by looking at pages, so look again before changing one.
 - Only the App Store version sells (`Shop`, `Extras`; `-DSTORE`). Elsewhere `stage.shop` has no cashier and nothing is locked. Ask `shop.extras` only before
   something new is made; a book that is there must always open, change and print. `./check.sh Shop` has a stand-in for the App Store.
 
@@ -71,5 +72,5 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - A proof (`writeProof`) is drawn by the same code on the same sheets, only `Sheet.shown` is the trimmed part, so what is changed for print shows there too. It may be see-through
   and must work without a printer's sizes.
 - Print files must stay free of transparency: CoreGraphics chooses the PDF version itself, and PDF 1.3 (CEWE's guide) has nothing see-through. So no alpha below 1,
-  no `setShadow`, soft mask or blend mode where a print file is drawn. The shadow of a note is mixed with the paper there and lies under the photos (`Note.Drawn.shade`);
-  the screen keeps its faint shapes.
+  no `setShadow`, soft mask or blend mode where a print file is drawn. The shadow of a note is mixed there with what it lies on: with paper in full colours (`Note.Drawn.shade`),
+  with a photo in its pixels before they become JPEG. The screen keeps its faint shapes, and both look the same: an outline or a shadow that stops at a photo does not.
