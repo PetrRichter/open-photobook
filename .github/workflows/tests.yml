@@ -1,0 +1,23 @@
+# Runs all tests on a Mac at GitHub for every push, and for pull requests from forks.
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    # A push to a branch here is tested once, as the push; a pull request only when it comes from a fork.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: What this Mac has
+        run: sw_vers && xcode-select -p && swift --version
+      - name: Tests, and German and Czech for every text
+        run: ./test.sh
