@@ -145,7 +145,7 @@ struct TextTab: View {
         let isOn = part == (tools.field?.part ?? tools.part)
         return Button { tools.choose(part) } label: {
             Text(part.name).font(.ui(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary).lineLimit(1).fixedSize()
-                .frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Capsule().fill(.primary.opacity(0.1)) } }.contentShape(.capsule)
+                .padding(.horizontal, ui(3)).frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Capsule().fill(.primary.opacity(0.1)) } }.contentShape(.capsule)
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }

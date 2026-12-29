@@ -96,7 +96,7 @@
 "Close %@" = "Fermer %@";
 
 /* The intro and the hint */
-"Your photos,\nas a book." = "Vos photos,\nen livre.";
+"Your photos,\nas a book." = "Vos photos,\ndans un livre.";
 "No access to\nyour photos." = "Pas d’accès à\nvos photos.";
 "No photos\nyet." = "Pas encore\nde photos.";
 "Choose your photos" = "Choisissez vos photos";
@@ -137,7 +137,7 @@
 "Click “Make pages” beside %@, and its photos are arranged for you." = "À côté de « %@ », cliquez sur « Créer les pages » : les photos sont disposées pour vous.";
 "Canvas shows everything at once. Click a month to go closer." = "Canvas montre tout à la fois. Cliquez sur un mois pour vous approcher.";
 "Canvas shows everything at once. Click a chapter to go closer." = "Canvas montre tout à la fois. Cliquez sur un chapitre pour vous approcher.";
-"Click two pages to open them. “Back”, at the top left, leads out again." = "Cliquez sur deux pages pour les ouvrir. « Retour », en haut à gauche, vous ramène en arrière.";
+"Click two pages to open them. “Back”, at the top left, leads out again." = "Cliquez sur deux pages pour les ouvrir. « Retour », en haut à gauche, les referme.";
 "“Undo”, at the top right, takes it back." = "« Annuler », en haut à droite, revient en arrière.";
 "Drag the photo in its frame. Press Return when it looks right." = "Faites glisser la photo dans son cadre. Appuyez sur Retour quand elle vous convient.";
 "Click the photo you would rather have." = "Cliquez sur la photo que vous préférez.";
@@ -187,7 +187,7 @@
 "Applies to" = "S’applique à";
 "The Cover" = "La couverture";
 "This Page" = "Cette page";
-"All of %@" = "%@ en entier";
+"All of %@" = "Tout %@";
 "Put photos on this page, and their layouts are here." = "Placez des photos sur cette page : leurs dispositions apparaîtront ici.";
 "Click a page." = "Cliquez sur une page.";
 "Border" = "Marge";
@@ -232,7 +232,7 @@
 "This Year" = "Cette année";
 "By Date" = "Par date";
 "All Photos" = "Toutes les photos";
-"All of “%@”" = "« %@ » en entier";
+"All of “%@”" = "Tout « %@ »";
 "Photos from" = "Photos de";
 "Photos from %@" = "Photos de : %@";
 "Choose an album, a month or a year" = "Choisir un album, un mois ou une année";
@@ -335,7 +335,7 @@
 "Too long: %@. The end is not printed." = "Trop long : %@. La fin n’est pas imprimée.";
 "Suggest" = "Suggérer";
 "Suggest Words" = "Suggérer un texte";
-"More" = "Plus";
+"More" = "Autres";
 "Thinking…" = "Réflexion…";
 "Other suggestions" = "Autres suggestions";
 "Close Suggestions" = "Fermer les suggestions";
@@ -348,7 +348,7 @@
 
 /* Checking and saving for printing */
 "Save for Printing" = "Enregistrer pour l’impression";
-"Save for Printing Anyway…" = "Enregistrer quand même pour l’impression…";
+"Save for Printing Anyway…" = "Préparer quand même l’impression…";
 "To look at on a screen, not for printing" = "À regarder à l’écran, pas pour l’impression";
 "Stop saving" = "Arrêter l’enregistrement";
 "Stop Saving" = "Arrêter l’enregistrement";
@@ -366,7 +366,7 @@
 "For %@: %lld, %lld, %lld … to %lld pages" = "Pour %@ : %lld, %lld, %lld … jusqu’à %lld pages";
 "Print With" = "Imprimer chez";
 "Size and Printer" = "Taille et imprimeur";
-"Decide Later" = "Décider plus tard";
+"Decide Later" = "À décider";
 "Only the shape for now. You can choose the printer at any time." = "Seulement le format pour l’instant. Vous pouvez choisir l’imprimeur à tout moment.";
 "The real page size, and below it the printer’s name for it" = "La taille réelle des pages, et dessous le nom donné par l’imprimeur";
 "Switzerland only" = "Suisse uniquement";
@@ -412,7 +412,7 @@
 "Choose at %@" = "À choisir chez %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Envoyez-y les deux fichiers et regardez-les dans l’aperçu de %@ avant de commander.";
 "Show Files" = "Voir les fichiers";
-"Open %@’s Page" = "Ouvrir la page de %@";
+"Open %@’s Page" = "Ouvrir %@";
 "The page to upload both files to" = "La page où envoyer les deux fichiers";
 "From %@’s Template" = "D’après le modèle de %@";
 "Get It" = "Obtenir";
@@ -421,13 +421,13 @@
 "Page height" = "Hauteur de la page";
 "Cover width" = "Largeur de couverture";
 "Cover height" = "Hauteur de couverture";
-"Cover bleed" = "Fond perdu de couverture";
+"Cover bleed" = "Fond perdu couverture";
 "Spine width" = "Largeur du dos";
 "%@ in millimetres" = "%@ en millimètres";
 "These do not fit a book of %@. All in mm, and without bleed?" = "Cela ne correspond pas à un livre de %@. Tout est en mm, et sans fond perdu ?";
 "Use the Sizes the App Knows" = "Utiliser les dimensions connues";
 "The app knows %@’s sizes for standard paper by now. Your pages follow them, and nothing has to be typed." = "L’app connaît désormais les dimensions de %@ pour le papier standard. Vos pages les suivent, et vous n’avez rien à saisir.";
-"Choose %lld pages in %@’s Template Generator. InDesign shows the sizes under Document Setup; measure the spine on the cover." = "Choisissez %lld pages dans le générateur de modèles de %@. InDesign affiche les dimensions sous « Format de document » ; mesurez le dos sur la couverture.";
+"Choose %lld pages in %@’s Template Generator. InDesign shows the sizes under Document Setup; measure the spine on the cover." = "Choisissez %lld pages dans le générateur de %@. Dimensions dans InDesign : « Format de document » ; mesurez le dos sur la couverture.";
 "Save a Proof…" = "Enregistrer une épreuve…";
 "Save a proof" = "Enregistrer une épreuve";
 "One small PDF of the whole book, to look at on a screen and to send. It is not for printing." = "Un petit PDF de tout le livre, à regarder à l’écran et à envoyer. Il n’est pas fait pour l’impression.";
@@ -528,7 +528,7 @@
 "Years in Apple Photos" = "Années dans l’app Photos";
 "Open one, and its book can be made." = "Ouvrez-en une pour créer son livre.";
 "Books that another copy of this app has saved" = "Livres enregistrés par une autre copie de cette app";
-"A trip, albums, any days" = "Voyage, albums, quelques jours";
+"A trip, albums, any days" = "Voyage, albums, dates";
 "More about “%@”" = "Plus sur « %@ »";
 "Rename…" = "Renommer…";
 "Delete…" = "Supprimer…";

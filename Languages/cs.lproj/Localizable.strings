@@ -408,11 +408,11 @@
 "Show Whole Face" = "Ukázat celý obličej";
 "Solved" = "Vyřešeno";
 "Next Problem" = "Další problém";
-"Two Files Are Ready" = "Dva soubory jsou připravené";
+"Two Files Are Ready" = "Soubory jsou připravené";
 "Choose at %@" = "Vyberte u %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Nahrajte tam oba soubory a před objednáním si je prohlédněte v náhledu %@.";
 "Show Files" = "Ukázat soubory";
-"Open %@’s Page" = "Otevřít web %@";
+"Open %@’s Page" = "Otevřít %@";
 "The page to upload both files to" = "Stránka, kam oba soubory nahrajete";
 "From %@’s Template" = "Ze šablony %@";
 "Get It" = "Získat";
@@ -525,7 +525,7 @@
 "Only %lld more are left here. Add others from Photos." = "Tolik fotek tu ještě zbývá: %lld. Další najdete v části „Fotky“.";
 "Your Books" = "Vaše knihy";
 "Your books, and new ones" = "Vaše knihy i nové";
-"Years in Apple Photos" = "Roky v Apple Fotkách";
+"Years in Apple Photos" = "Roky v aplikaci Fotky";
 "Open one, and its book can be made." = "Otevřete některý a může vzniknout jeho kniha.";
 "Books that another copy of this app has saved" = "Knihy, které uložila jiná kopie této aplikace";
 "A trip, albums, any days" = "Výlet, alba, pár dní";

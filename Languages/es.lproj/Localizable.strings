@@ -187,7 +187,7 @@
 "Applies to" = "Se aplica a";
 "The Cover" = "La cubierta";
 "This Page" = "Esta página";
-"All of %@" = "%@ por completo";
+"All of %@" = "Todo %@";
 "Put photos on this page, and their layouts are here." = "Pon fotos en esta página y aquí verás sus diseños.";
 "Click a page." = "Haz clic en una página.";
 "Border" = "Margen";
@@ -232,7 +232,7 @@
 "This Year" = "Este año";
 "By Date" = "Por fecha";
 "All Photos" = "Todas las fotos";
-"All of “%@”" = "“%@” por completo";
+"All of “%@”" = "Todo “%@”";
 "Photos from" = "Fotos de";
 "Photos from %@" = "Fotos de: %@";
 "Choose an album, a month or a year" = "Elegir un álbum, un mes o un año";
@@ -335,7 +335,7 @@
 "Too long: %@. The end is not printed." = "Demasiado largo: %@. El final no se imprime.";
 "Suggest" = "Sugerir";
 "Suggest Words" = "Sugerir texto";
-"More" = "Más";
+"More" = "Otras";
 "Thinking…" = "Pensando…";
 "Other suggestions" = "Otras sugerencias";
 "Close Suggestions" = "Cerrar sugerencias";
@@ -412,7 +412,7 @@
 "Choose at %@" = "Qué elegir en %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Sube allí los dos archivos y míralos en la vista previa de %@ antes de hacer el pedido.";
 "Show Files" = "Mostrar archivos";
-"Open %@’s Page" = "Abrir la página de %@";
+"Open %@’s Page" = "Abrir %@";
 "The page to upload both files to" = "La página donde subir los dos archivos";
 "From %@’s Template" = "De la plantilla de %@";
 "Get It" = "Obtener";
@@ -528,7 +528,7 @@
 "Years in Apple Photos" = "Años en la app Fotos";
 "Open one, and its book can be made." = "Abre uno para crear su libro.";
 "Books that another copy of this app has saved" = "Libros que ha guardado otra copia de esta app";
-"A trip, albums, any days" = "Un viaje, álbumes, unos días";
+"A trip, albums, any days" = "Viaje, álbumes, fechas";
 "More about “%@”" = "Más sobre “%@”";
 "Rename…" = "Renombrar…";
 "Delete…" = "Eliminar…";

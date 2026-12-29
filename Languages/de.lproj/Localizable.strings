@@ -187,7 +187,7 @@
 "Applies to" = "Gilt für";
 "The Cover" = "Der Einband";
 "This Page" = "Diese Seite";
-"All of %@" = "Alles aus %@";
+"All of %@" = "Alles: %@";
 "Put photos on this page, and their layouts are here." = "Leg Fotos auf diese Seite, dann stehen hier ihre Layouts.";
 "Click a page." = "Klicke auf eine Seite.";
 "Border" = "Rand";
@@ -366,7 +366,7 @@
 "For %@: %lld, %lld, %lld … to %lld pages" = "Für %@: %lld, %lld, %lld … bis %lld Seiten";
 "Print With" = "Drucken bei";
 "Size and Printer" = "Größe und Druckerei";
-"Decide Later" = "Später entscheiden";
+"Decide Later" = "Noch offen";
 "Only the shape for now. You can choose the printer at any time." = "Vorerst nur das Format. Die Druckerei kannst du jederzeit wählen.";
 "The real page size, and below it the printer’s name for it" = "Echte Seitengröße, darunter der Name bei der Druckerei";
 "Switzerland only" = "Nur Schweiz";
@@ -412,7 +412,7 @@
 "Choose at %@" = "Wähle bei %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Lade dort beide Dateien hoch, und sieh sie dir in der Vorschau von %@ an, bevor du bestellst.";
 "Show Files" = "Dateien zeigen";
-"Open %@’s Page" = "Seite von %@ öffnen";
+"Open %@’s Page" = "%@ öffnen";
 "The page to upload both files to" = "Die Seite, auf der du beide Dateien hochlädst";
 "From %@’s Template" = "Aus der Vorlage von %@";
 "Get It" = "Holen";
@@ -432,7 +432,7 @@
 "Save a proof" = "Korrekturabzug sichern";
 "One small PDF of the whole book, to look at on a screen and to send. It is not for printing." = "Ein kleines PDF des ganzen Buchs, zum Ansehen am Bildschirm und zum Verschicken. Es ist nicht für den Druck.";
 "%@ proof" = "%@ Korrekturabzug";
-"The Proof Is Ready" = "Der Korrekturabzug ist bereit";
+"The Proof Is Ready" = "Korrekturabzug bereit";
 "Send it to your family and let them leaf through it before you order. It is only for the screen, not for printing." = "Schick ihn deiner Familie, und lass sie darin blättern, bevor du bestellst. Er ist nur für den Bildschirm, nicht für den Druck.";
 "Show File" = "Datei zeigen";
 
@@ -528,7 +528,7 @@
 "Years in Apple Photos" = "Jahre in Apple Fotos";
 "Open one, and its book can be made." = "Öffne eines, und sein Buch kann entstehen.";
 "Books that another copy of this app has saved" = "Bücher, die eine andere Kopie dieser App gesichert hat";
-"A trip, albums, any days" = "Reise, Alben, einige Tage";
+"A trip, albums, any days" = "Reise, Alben, Zeitraum";
 "More about “%@”" = "Mehr zu „%@“";
 "Rename…" = "Umbenennen …";
 "Delete…" = "Löschen …";
