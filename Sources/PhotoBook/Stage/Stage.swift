@@ -103,9 +103,9 @@ import SwiftUI
         return knownSpreads!.spreads
     }
     @ObservationIgnored private var knownSpreads: (year: YearBook, spreads: [Spread])?
-    var reduceMotion: Bool { isCalm || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    /// Set by a check to try what people see who asked macOS for less motion.
-    @ObservationIgnored var isCalm = false
+    var reduceMotion: Bool { isCalm ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    /// Set by a check or a test to try what people see who asked macOS for less motion, or who did not; nil asks macOS.
+    @ObservationIgnored var isCalm: Bool?
     func wake() { view.wake() }
     /// A view changed something of its own: what it moves springs there, or, with `again`, goes straight there and is asked again in the next frame.
     func changed() { sceneIsOld = true; wake() }
@@ -253,7 +253,12 @@ import SwiftUI
         stop()
         if kind == .live, let id = switch goal { case .all: spreads.first?.id; case .month(let month): spreads.first(where: { $0.month == month })?.id; case .spread(let id), .around(let id): id } { open(id) }
         if case .spread(let id) = goal { focused.spread = id }
-        if reduceMotion { fade(); camera = to; return }
+        if reduceMotion {
+            fade(); camera = to
+            // It is there already, and whoever asks before the next frame must hear so: the side bar would make its room around the place that was left.
+            if hasStarted { look() }
+            return
+        }
         flight = (Flight(from: camera, to: to, size: size), 0, kind != .canvas)
         flightGoal = goal
         idle = 1

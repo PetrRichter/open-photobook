@@ -18,7 +18,8 @@ private final class NoLibrary: PhotoLibrary {
 /// The tools over a July of two pages, close to its spread, without a window.
 @MainActor private final class Desk {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), model: BookModel, stage: Stage, tools: Tools
-    init() async {
+    /// `isCalm`: with less motion, whatever this Mac is set to; GitHub's Macs ask for less, most others do not.
+    init(isCalm: Bool = false) async {
         model = BookModel(library: NoLibrary(), store: BookStore(folder: folder), layouter: TreeLayouter())
         await model.start()
         let photos: [Photo] = (0..<7).map { i in
@@ -31,6 +32,7 @@ private final class NoLibrary: PhotoLibrary {
         book.pages = [a, b]
         model.edit { $0.put(book); $0.cover.front = Cover.Picture(photos[0]); return [] }
         stage = Stage(model: model)
+        stage.isCalm = isCalm
         stage.view.setFrameSize(CGSize(width: 1440, height: 900))
         tools = Tools(model: model, stage: stage)
         tools.start()
@@ -239,8 +241,8 @@ private final class NoLibrary: PhotoLibrary {
 }
 
 @MainActor @Suite struct FromTheTopAndTheKeyboard {
-    @Test func looksOpenOnThePageUnderTheEye() async {
-        let desk = await Desk()
+    @Test(arguments: [false, true]) func looksOpenOnThePageUnderTheEye(isCalm: Bool) async {
+        let desk = await Desk(isCalm: isCalm)
         desk.stage.select(nil, page: desk.right)
         desk.tools.showLooks()
         #expect(desk.tools.open == .colours && desk.tools.scope == .page && desk.stage.focused.page == desk.right)
@@ -249,6 +251,16 @@ private final class NoLibrary: PhotoLibrary {
         desk.stage.fly(to: .all); desk.settle()
         desk.tools.showLooks(); desk.settle()
         #expect(desk.tools.scope == .book && desk.stage.focused.isClose && desk.tools.page != nil)
+    }
+
+    @Test func withLessMotionTheStageKnowsAtOnceWhereItIs() async {
+        let desk = await Desk(isCalm: true), stage = desk.stage, july = desk.model.year.spreads.first { $0.month == 7 }!.id
+        stage.fly(to: .all)
+        #expect(stage.isHome && !stage.focused.isClose && !stage.isFlying)
+        stage.fly(to: .spread(july))
+        #expect(!stage.isHome && stage.focused.isClose && stage.focused.spread == july)
+        stage.refresh(); desk.settle()
+        #expect(!stage.isHome && stage.focused.isClose && stage.focused.spread == july, "a change of the book right after it does not lead back")
     }
 
     @Test func aPageMovesWithinItsMonth() async {

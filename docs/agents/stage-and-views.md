@@ -13,6 +13,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 - A placement with a state of its own calls `stage.changed()` (things spring there) or `stage.again()` (straight, next frame too).
 - What a view plays by itself (`Placement.play`, `staged`: a month filling itself, a carried spread) is laid over the finished scene.
   The book is changed first and never waits for it.
+- `Stage.reduceMotion` follows this Mac's setting unless `isCalm` says otherwise. GitHub's Macs ask for less motion: a test or check that
+  needs one or the other sets `isCalm`. Without motion there is no flight, so nothing may wait for one to learn where the camera goes.
 - To dim much at once use `StageScene.veil`, not a thousand opacities.
 - Everything on the stage moves by `StageView.step(dt)`, never by its own clock or a Core Animation animation, so that it can
   be stepped evenly for videos. Only the cross-fade for reduced motion is an exception.
