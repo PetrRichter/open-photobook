@@ -444,6 +444,26 @@
 "The App Store did not answer. (%@)" = "Der App Store hat nicht geantwortet. (%@)";
 "The extras cannot be bought right now." = "Die Extras lassen sich gerade nicht kaufen.";
 
+/* Versions of a book */
+"Versions…" = "Fassungen …";
+"Versions" = "Fassungen";
+"Keep a Version" = "Fassung behalten";
+"Keep This Version" = "Diese Fassung behalten";
+"Go Back to This Version" = "Zu dieser Fassung zurückkehren";
+"A version is your whole book as it is now. The app also keeps one by itself before large changes." = "Eine Fassung ist dein ganzes Buch, wie es jetzt ist. Vor großen Änderungen behält die App auch von selbst eine.";
+"No versions yet" = "Noch keine Fassungen";
+"Kept automatically" = "Automatisch behalten";
+"Before going back" = "Vor dem Zurückkehren";
+"More about this version" = "Mehr zu dieser Fassung";
+"Rename Version" = "Fassung umbenennen";
+"Delete This Version?" = "Diese Fassung löschen?";
+"The version goes to the Trash. Your book stays as it is." = "Die Fassung kommt in den Papierkorb. Dein Buch bleibt, wie es ist.";
+"This version cannot be read." = "Diese Fassung ist nicht lesbar.";
+"The version could not be kept. (%@)" = "Die Fassung konnte nicht behalten werden. (%@)";
+"The book could not go back to this version. It is as before. (%@)" = "Das Buch konnte nicht zu dieser Fassung zurückkehren. Es ist wie vorher. (%@)";
+"The version could not be renamed. (%@)" = "Die Fassung konnte nicht umbenannt werden. (%@)";
+"The version could not be moved to the Trash. (%@)" = "Die Fassung konnte nicht in den Papierkorb gelegt werden. (%@)";
+
 /* When something goes wrong */
 "This cannot be read in the app’s folder and was left as it is: %@" = "Im Ordner der App nicht lesbar, wurde so gelassen: %@";
 "This part of the saved book cannot be read and was left as it is: %@" = "Dieser Teil des gesicherten Buchs ist nicht lesbar und wurde so gelassen: %@";

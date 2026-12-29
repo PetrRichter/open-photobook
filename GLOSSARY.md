@@ -4,6 +4,7 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 
 - **Book:** a year, or a book of one's own: a trip, some albums, a span of days. *(Buch · kniha (photo book: Fotobuch · fotokniha))*
 - **Your Books (bookshelf):** the panel on the left with all books by their covers, where a new one begins. *(Deine Bücher · Vaše knihy)*
+- **Version:** the whole book as it was at one moment, to go back to. Kept by hand, or by the app before large changes. *(Fassung · verze)*
 - **Chapter:** a part of a book. In a year it is a month. *(Kapitel · kapitola)*
 - **Double page (spread):** the left and the right page that lie open together. *(Doppelseite · dvojstrana)*
 - **Tray:** where a chapter's photos wait that are on no page. *(Ablage · odkladiště)*

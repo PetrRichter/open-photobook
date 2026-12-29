@@ -71,6 +71,8 @@ struct BookCommands: Commands {
             if stage.shop.isSelling { Button("All Extras…") { stage.shop.offer() }.disabled(model.years == nil || stage.intro.scene != nil) }
         }
         CommandGroup(replacing: .saveItem) {
+            Button("Keep a Version") { stage.shelf.keepVersion() }.disabled(!model.canKeepVersion || stage.intro.scene != nil)
+            Divider()
             Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(model.year.pages.isEmpty && model.year.unreadable.isEmpty)
             Button("Save for Printing…") { stage.desk.save() }.keyboardShortcut("p").disabled(!model.canExport)
         }

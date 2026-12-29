@@ -8,6 +8,9 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   deleted or replaced book must leave `opened`, or the next save writes its files again.
 - A trip or any other book is a `YearBook` with `own`: its number (10,000 and up) stands where a year has its year, its chapters 1...n where
   a year has months. Ask `year.numbers`, `name(_:)` and `title`; never write `1...12` or a month's name in a view.
+- A version (`Versions.swift`) is a copy of the files in `Versions` in the book's home, each folder a small `BookStore`. Whatever lists or copies a book's files asks
+  `files(of:)`, which does not see versions; deleting a book of its own takes them along. `BookModel.edit` keeps one when the height of the pages changes,
+  a fill when the chapter had pages. Going back replaces the files, not only the parts that differ, so that it also mends a file that cannot be read.
 - Near-identical limits in `Draft.swift` were measured on real photos; the July 2025 car case is a test.
 - Only the App Store version sells (`Shop`, `Extras`; `-DSTORE`). Elsewhere `stage.shop` has no cashier and nothing is locked. Ask `shop.extras` only before
   something new is made; a book that is there must always open, change and print. `./check.sh Shop` has a stand-in for the App Store.

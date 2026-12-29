@@ -20,26 +20,30 @@ extension BookStore {
     }
 
     /// Copies a book here. One that was here with this number goes to the Trash; when anything fails, everything here is as before.
-    public func bring(_ book: OtherBook) throws {
-        let files = FileManager.default, names = BookStore(folder: book.folder).files(of: book.number), old = self.files(of: book.number)
-        let home = home(book.number)
+    /// The versions kept here stay: a book with the same number is the same book.
+    public func bring(_ book: OtherBook) throws { try replace(book.number, named: book.name, from: BookStore(folder: book.folder), away: discard) }
+
+    /// Copies the files of a book from there, and gives a folder with those that were here to `away`. When anything fails, everything here is as before.
+    func replace(_ number: Int, named title: String, from there: BookStore, away: (URL) throws -> Void) throws {
+        let files = FileManager.default, names = there.files(of: number), old = self.files(of: number)
+        let home = home(number)
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         // The whole copy lies ready before anything here is touched.
-        let new = folder.appending(path: ".new \(UUID().uuidString)"), replaced = folder.appending(path: "\(book.name.replacing("/", with: "-")) replaced \(UUID().uuidString.prefix(4))")
+        let new = folder.appending(path: ".new \(UUID().uuidString)"), replaced = folder.appending(path: "\(title.replacing("/", with: "-")) replaced \(UUID().uuidString.prefix(4))")
         defer { try? files.removeItem(at: new) }
         try files.createDirectory(at: new, withIntermediateDirectories: false)
-        for name in names { try files.copyItem(at: BookStore(folder: book.folder).home(book.number).appending(path: name), to: new.appending(path: name)) }
+        for name in names { try files.copyItem(at: there.home(number).appending(path: name), to: new.appending(path: name)) }
         try files.createDirectory(at: home, withIntermediateDirectories: true)
         if !old.isEmpty { try files.createDirectory(at: replaced, withIntermediateDirectories: false) }
         do {
             for name in old { try files.moveItem(at: home.appending(path: name), to: replaced.appending(path: name)) }
             for name in names { try files.moveItem(at: new.appending(path: name), to: home.appending(path: name)) }
-            if !old.isEmpty { try discard(replaced) }
+            if !old.isEmpty { try away(replaced) }
         } catch {
             for name in names where !old.contains(name) || files.fileExists(atPath: replaced.appending(path: name).path) { try? files.removeItem(at: home.appending(path: name)) }
             for name in old { try? files.moveItem(at: replaced.appending(path: name), to: home.appending(path: name)) }
             // Only when it is empty: never a file that could not go back.
-            if self.files(of: book.number) == old { try? files.removeItem(at: replaced) }
+            if self.files(of: number) == old { try? files.removeItem(at: replaced) }
             throw error
         }
     }
@@ -59,7 +63,7 @@ extension BookStore {
         ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).compactMap { $0.wholeMatch(of: #/(\d{4}) cover\.json/#).flatMap { Int($0.1) } }
     }
     /// The names of all files of a year or a book, and of nothing else that lies there.
-    private func files(of number: Int) -> [String] {
+    func files(of number: Int) -> [String] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: home(number).path)) ?? []
         return names.filter { name in
             if name == "book.json" { return OwnBook.numbers.contains(number) }

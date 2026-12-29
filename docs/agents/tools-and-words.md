@@ -22,7 +22,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   Checks find controls by English names, so they run in English unless `PB_LANG` says otherwise.
 - Heights and widths of the app's own controls go through `ui(_:)`, like fonts through `Font.ui`, or the words outgrow them with "Larger Text and Buttons".
   `PB_LARGE=1` starts any check that way. A button that is only a symbol gets its name under it: `NamedIcon`, `ToolButton(word:)`; a cross that closes, plain arrows and text alignment need none.
-- The bookshelf (`Shell/Bookshelf.swift`, state in `Shell/Shelf.swift`) is where books are opened, made, renamed and thrown away. It looks at closed books through
+- The bookshelf (`Shell/Bookshelf.swift`, state in `Shell/Shelf.swift`) is where books are opened, made, renamed and thrown away, and their versions kept. It looks at closed books through
   `BookModel.glance`, which loads them without opening them.
 - What grows under the pointer in a list needs air around the list (`PageGrid.air`): a scroll view cuts off what reaches over its edge.
 - "Photos on this page" is `Choice.count`: the smallest photos go to the tray, the nearest in time join (`YearBook.setCount`).
