@@ -79,6 +79,8 @@ struct PageSpot: Equatable, Identifiable {
     var place: Place
     /// Lies in a book that a turner draws, which throws the shadow for it.
     var isBound = false
+    /// The number among its words; nil in a book without them.
+    var number: PageNumber?
     var notes: [Note.Drawn] { words.compactMap { if case .note(let note) = $0 { note } else { nil } } }
 }
 
@@ -315,14 +317,14 @@ extension Page {
     /// All of the paper, in mm.
     var trimmed: Slot { Slot(x: 0, y: 0, width: PageSize.trim, height: tall) }
     /// This page and its photos at `rect`, which has the page's shape. Photos that wait for their first layout are left out.
-    func spots(at rect: CGRect, side: PageSpot.Side, month: Int, spread: UUID, names: inout PhotoNames) -> (page: PageSpot, photos: [PhotoSpot]) {
+    func spots(at rect: CGRect, side: PageSpot.Side, month: Int, spread: UUID, number: PageNumber?, names: inout PhotoNames) -> (page: PageSpot, photos: [PhotoSpot]) {
         let k = rect.width / PageSize.trim, photos = placed.enumerated().compactMap { i, placed -> PhotoSpot? in
             let id = names.next(placed.id)
             guard placed.slot != .none else { return nil }
             let (inner, crop) = placedPhoto(placed, inside: trimmed, rect: rect)
             return PhotoSpot(id: id, photo: placed.photo, home: .page(self.id), place: Place(rect: inner), crop: crop, edge: edge(of: i) > 0 ? .init(width: edge(of: i) * k, paper: appearance.paper, order: i) : nil)
         }
-        return (PageSpot(id: id, side: side, paper: appearance.paper, ink: appearance.ink, words: words, width: PageSize.trim, month: month, spread: spread, place: Place(rect: rect)), photos)
+        return (PageSpot(id: id, side: side, paper: appearance.paper, ink: appearance.ink, words: words(with: number), width: PageSize.trim, month: month, spread: spread, place: Place(rect: rect), number: number), photos)
     }
 }
 

@@ -70,6 +70,8 @@ public struct Cover: Codable, Hashable, Sendable {
     public var product: String?
     /// For a product whose sizes are not published.
     public var template: TemplateSizes?
+    /// The pages have numbers; nil is no, as in books saved before there were any. Change it with `YearBook.setPageNumbers`.
+    public internal(set) var pageNumbers: Bool?
 
     /// The first photo of the year's first page, until another one is chosen. A book of its own has a `name`.
     public init(year: Int, name: String? = nil, months: [MonthBook] = []) {

@@ -540,6 +540,12 @@ enum Choice: Hashable { case layout(LayoutTemplate?), count(Int), border(Page.Bo
         change { $0.movePage(id, to: other); return [] }
         follow(to: id)
     }
+    /// One switch for the whole book.
+    var hasPageNumbers: Bool {
+        get { model.year.pageNumbers != nil }
+        set { if newValue != hasPageNumbers { endTyping(); change { $0.setPageNumbers(newValue); return [] } } }
+    }
+    var canHavePageNumbers: Bool { !model.year.pages.isEmpty && !model.year.unreadable.contains(.cover) }
     func removePage() {
         guard let id = stage.focused.page, canRemovePage else { return }
         endTyping(); endCrop(keep: false)
@@ -768,7 +774,7 @@ extension StageScene {
             let old = pages[i]
             guard let page = changed[old.id], let month = old.month else { continue }
             var unused = PhotoNames()
-            let new = page.spots(at: old.place.rect, side: old.side, month: month, spread: old.spread, names: &unused)
+            let new = page.spots(at: old.place.rect, side: old.side, month: month, spread: old.spread, number: old.number, names: &unused)
             pages[i] = new.page
             pages[i].place = old.place
             placed[old.id] = Dictionary(new.photos.map { ($0.photo.id, $0) }) { a, _ in a }

@@ -589,3 +589,19 @@ extension HowManyOnThePage {
         }
     }
 }
+
+@MainActor @Suite struct PageNumbersOnTheStage {
+    @Test func oneSwitchShowsThemOnBothPagesAndUndoTakesThemAway() async {
+        let desk = await Desk(), tools = desk.tools, before = desk.model.year
+        func words(_ id: UUID) -> [String] { desk.stage.page(id)?.words.compactMap { if case .text(let string, _, _, _, _) = $0 { string } else { nil } } ?? [] }
+        #expect(words(desk.left) == ["Lake"] && words(desk.right).isEmpty && tools.canHavePageNumbers && !tools.hasPageNumbers)
+        tools.hasPageNumbers = true; desk.settle()
+        #expect(words(desk.left) == ["Lake", "1"] && words(desk.right) == ["2"])
+        #expect(desk.model.year.months == before.months, "no photo has moved")
+        tools.hover(.look(.night), true); desk.settle()
+        #expect(words(desk.left) == ["Lake", "1"], "also on a page that is only tried on")
+        tools.hover(.look(.night), false)
+        desk.model.undo(); desk.stage.refresh(); desk.settle()
+        #expect(desk.model.year == before && !tools.hasPageNumbers && words(desk.left) == ["Lake"])
+    }
+}

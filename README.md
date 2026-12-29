@@ -10,6 +10,7 @@
 - **From Apple Photos or a folder.** A folder's sub-folders are its albums. All books take their photos from one of the two at a time; change it under File, Photos From.
 - **Any photo, any layout.** Click a photo and take another one from all your albums, try dozens of layouts with your own photos in them, choose font, size and
   colour of every text, and write under your photos.
+- **Page numbers** if you want them: one switch for the whole book, and they match the pages of the printed one.
 - **Notes anywhere:** plain words, a paper note or a speech bubble, on the page or right on a photo.
 - **Words when you ask for them.** "Suggest" offers titles and captions from the place, the date and what is in your photos, "Add Place" writes the town.
   Both work on your Mac alone: the app brings its own list of towns, and Apple's model in macOS finds the words, if it is switched on. Nothing is written without your click.

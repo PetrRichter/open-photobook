@@ -84,7 +84,7 @@ public enum PrintCheck {
         let fillers = Set(year.months.compactMap { $0.pages.count.isMultiple(of: 2) ? $0.pages.last?.id : $0.blankEnd?.id })
         var hasSmallText = false
         for spread in spreads.dropFirst() {
-            for (page, number) in [(spread.left, spread.number * 2 - 1), (spread.right, spread.number * 2)] {
+            for (page, number) in [(spread.left, spread.leftNumber), (spread.right, spread.rightNumber)] {
                 guard let page else { continue }
                 func add(_ kind: PrintProblem.Kind, _ photo: Photo? = nil) {
                     found.append(PrintProblem(kind: kind, month: spread.month, page: number, place: spread.month.map(year.name), spread: spread.id, photo: photo))
