@@ -21,6 +21,7 @@ lines and saves pictures. Apple Photos and the person's real books are never ope
    | side bar, crop, layouts, text | `Tools` (`PART=Replace`, `Layouts`, `Texts`, `Canvas`, `Flow`, `Words`, `Cover` for one of them) |
    | notes, suggestions, guide, intro | `Notes`, `Suggest`, `Guide`, `Intro` |
    | page shapes, printing | `Shapes`, `Print` |
+   | the automatic layout | `Gallery`, before and after; look at its sheets and `diff` its `gallery.txt` |
    | trips and albums | `Trips` |
    | any visible word | `PB_LANG=de ./check.sh Languages`, then `cs` |
 

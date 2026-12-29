@@ -33,7 +33,7 @@ jobs:
       matrix:
         include:
           - group: views
-            checks: Stage Hands Canvas Flow Live Book
+            checks: Stage Hands Canvas Flow Live Book Gallery
           - group: tools
             checks: Tools Notes Suggest Print
           - group: books

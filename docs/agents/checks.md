@@ -1,12 +1,16 @@
 # Seeing the app work without touching it
 
-- `./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages>` checks the real window without a person: a folder of real photos in
+- `./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery>` checks the real window without a person: a folder of real photos in
   `PB_DEMO` (else `../demo-12`), books in `.build/check-books/<Name>`, pictures and frame times in `.build/shots/<Name>`.
   It opens a window for at most 90 s. `KEEP=1` keeps the books of the last run, which skips the filling.
   Tools, Trips, Shapes and Guide open several windows in turn; `PART=Replace|Layouts|Texts|Numbers|Canvas|Flow|Words|Cover`, `PART=Albums|Dates|Year|Others`,
   `PART=Landscape|Portrait|New` or `PART=Tour|Others|Familiar` picks one.
   `PB_LANG=de|cs ./check.sh Languages` (`PART=Views|Panels|Guide|Shop`, up to 240 s each) shows every place with words, normal and in the smallest window; look at the pictures.
   Intro plays someone's first time; run it with few photos, a full year and an empty folder as `PB_DEMO`. Every other check starts with the intro seen.
+  Gallery is for whoever touches `TreeLayouter`: 840 automatic pages (1 to 12 photos, three shapes of paper, mixes of photo shapes, with words, with a favourite) as
+  tinted rectangles on sheets, `gallery-square-07.png` with 7 photos each, from 13 on with the shapes of the photos in `PB_DEMO`, and every place in `gallery.txt`. Run it before,
+  copy `.build/shots/Gallery` away, run it after and `diff` the two `gallery.txt`: the numbers of the lines are the numbers on the sheets. The pages come from
+  `BookCore/LayoutGallery.swift`, which the tests use too and the app is built without. A favourite among photos of other shapes is sometimes the smallest all the same; the run counts them.
   Add a check in `Checks/<Name>Check.swift`; `CheckRun` has the hands (click, drag, keys, scroll), `frames` and `shot`.
 - `./show.command` (or a double-click) plays the best moments for someone watching, then leaves the window to them; `Checks/Showcase.swift`
   holds the moments, `PB_PICTURES=1` saves pictures to `.build/show`. Something new worth seeing gets its moment there.
