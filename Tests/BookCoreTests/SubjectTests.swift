@@ -107,6 +107,45 @@ private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.001 }
         #expect(year.unseen(since: old) == [.page(photo("a"))], "for the print check")
     }
 
+    @Test func onlyCroppedPhotosAreLookedAt() async throws {
+        // As a fill does it: automatic pages, and the cover.
+        var month = MonthBook(year: 2025, month: 7)
+        for ids in [["a", "b", "c"], ["d"]] { month.pages.append(try await PrintChecks.arranged(Page(photos: ids.map { photo($0) }))) }
+        let old = YearBook(cover: Cover(year: 2025))
+        var year = old
+        year.put(month)
+        #expect(year.unseen(since: old) == [.cover(.front, photo("a"))])
+        #expect(year.cropped(year.unseen(since: old)) == [.cover(.front, photo("a"))])
+        // A ready-made layout crops some of them, once it is there.
+        let filled = year, id = month.pages[0].id
+        year.edit(monthOf: id) { $0.setLayout(id, template: LayoutTemplate.all(for: 3)[0].id, border: .thin) }
+        for i in year.months[0].pages[0].placed.indices { year.months[0].pages[0].placed[i].slot = .none }
+        let seats = year.unseen(since: filled)
+        #expect(seats == Set(["a", "b", "c"].map { .page(photo($0)) }) && year.cropped(seats).isEmpty, "nobody knows yet")
+        year.edit(monthOf: id) { $0.pages[0].fitAtOnce() }
+        #expect(year.cropped(seats) == Set(try #require(year.page(id)).placed.filter(\.isCropped).map { .page($0.photo) }) && !year.cropped(seats).isEmpty)
+        year.see([.page(photo("a")): faces(0.1, 0.1, 0.1, 0.1)])
+        #expect(!year.cropped(seats).contains(.page(photo("a"))) && year.cropped([.page(photo("d")), .page(photo("nowhere"))]).isEmpty)
+    }
+
+    @Test func undoingSomethingElseKeepsWhatWasFoundMeanwhile() {
+        let before = book(), id = before.months[0].pages[0].id, known = faces(0.1, 0.1, 0.1, 0.1)
+        // Found between a change of words and its undo.
+        var now = before
+        now.edit(monthOf: id) { $0.setText(id, text: "By the lake") }
+        now.see([.page(photo("a")): known, .cover(.front, photo("a")): known])
+        var undone = before
+        undone.keepSubjects(of: now)
+        #expect(undone.subject(of: "a") == known && undone.cover.front?.subject == known && undone.months[0].pages[0].text.isEmpty)
+        // Cropped anew by the very step that is undone: the old crop comes back.
+        now = before
+        now.put(before.months[0].pages[0].arranged(LayoutTemplate.all(for: 2)[1])); now.cover.design = .framed
+        now.see([.page(photo("a")): known, .cover(.front, photo("a")): known])
+        undone = before
+        undone.keepSubjects(of: now)
+        #expect(undone == before)
+    }
+
     @Test func theSubjectStaysWithThePhoto() throws {
         let known = ["loose": faces(0.1, 0.2, 0.1, 0.1)], first = book()
         var year = edited(first, known) { $0.drop(photo("loose"), on: .replace("c")) }

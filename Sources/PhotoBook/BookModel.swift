@@ -114,6 +114,7 @@ import SwiftUI
         guard fills.isEmpty, exporting == nil, !isOpen(number), own == nil || books.contains(where: { $0.number == number }), let next = opened[number] ?? read.map({ ($0, YearHistory(), []) }) else { return }
         if years != nil { opened[year.year] = (year, history, unsaved) }
         opened[number] = nil
+        stopLooking()
         offered = photos
         year = next.year; history = next.history; unsaved = next.unsaved
         sortLoose()
@@ -253,6 +254,7 @@ import SwiftUI
     /// Their files were replaced: an old copy would write itself over them.
     private func forget(_ numbers: [Int]) {
         for number in numbers { opened[number] = nil }
+        if numbers.contains(year.year) { stopLooking() }
         deleted.removeAll { numbers.contains($0.book.year.year) }
     }
 
@@ -319,11 +321,15 @@ import SwiftUI
 
     var canUndo: Bool { history.canUndo && fills.isEmpty }
     var canRedo: Bool { history.canRedo && fills.isEmpty }
-    func undo() { if takesBack() { return }; if canUndo { step { $0.undo(&$1) }; says(String(localized: "Undone")) } }
-    func redo() { if canRedo { step { $0.redo(&$1) }; says(String(localized: "Redone")) } }
-    private func step(_ step: (inout YearHistory, inout YearBook) -> Set<YearPart>) {
+    func undo() { if takesBack() { return }; if canUndo { step(isBack: true) { $0.undo(&$1) }; says(String(localized: "Undone")) } }
+    func redo() { if canRedo { step(isBack: false) { $0.redo(&$1) }; says(String(localized: "Redone")) } }
+    private func step(isBack: Bool, _ step: (inout YearHistory, inout YearBook) -> Set<YearPart>) {
         var new = year
         let parts = step(&history, &new)
+        new.keepSubjects(of: year)
+        // Going back shows the crops of before, so what the undone step wanted to know is no longer wanted. The same step once more wants it again.
+        let seats = new.unseen(since: year)
+        if isBack { wanted.subtract(seats) } else { new.see(known(seats)); look(at: seats) }
         unsaved.formUnion(parts)
         year = new
         save()
@@ -351,7 +357,7 @@ import SwiftUI
 
     @ObservationIgnored private var toArrange: Set<UUID> = []
     @ObservationIgnored private var arranging = 0
-    var isArranging: Bool { arranging > 0 || !toArrange.isEmpty || isLooking }
+    var isArranging: Bool { arranging > 0 || !toArrange.isEmpty }
 
     /// Works out new positions in the background, four pages at a time. An answer that is out of date by then is dropped.
     private func arrange(_ pages: Set<UUID>) {
@@ -376,10 +382,12 @@ import SwiftUI
 
     /// Of the photos looked at since the app started; nil when nothing in one stands out. Those on a page or the cover are also kept in the book.
     @ObservationIgnored private var subjects: [String: PhotoSubject?] = [:]
-    @ObservationIgnored private var toLookAt: Set<YearBook.Seat> = []
-    /// The year they are in: the same photos in another book are none of this.
-    @ObservationIgnored private var lookingIn = 0
-    @ObservationIgnored private var isLooking = false
+    /// Photos of the open book that are cropped, or may be once their page is arranged, and wait to be looked at.
+    @ObservationIgnored private var wanted: Set<YearBook.Seat> = []
+    /// Nobody waits for this but the files for printing: until then a photo is cropped around its middle.
+    @ObservationIgnored private(set) var isLooking = false
+    /// Enough to find a face in.
+    nonisolated static let lookPixels = 400
 
     func subject(of photoID: String) -> PhotoSubject? { if let known = subjects[photoID] { known } else { year.subject(of: photoID) } }
     private func known(_ seats: Set<YearBook.Seat>) -> [YearBook.Seat: PhotoSubject] {
@@ -388,37 +396,47 @@ import SwiftUI
         return found
     }
 
-    /// Looks at photos put on a page that no fill has looked at, in the background. Like a new layout, what is found is no undo step.
+    /// Finds out what matters in photos that are cropped, by the way: after the pages are there, two photos at a time. What is found changes the book
+    /// once for a dozen of them, and like a new layout it is no undo step. When nothing is found, nothing happens.
     private func look(at seats: Set<YearBook.Seat>) {
-        if lookingIn != year.year { toLookAt = []; lookingIn = year.year }
-        toLookAt.formUnion(seats.filter { !subjects.keys.contains($0.photo.id) && year.subject(of: $0.photo.id) == nil })
-        if isLooking || toLookAt.isEmpty { return }
+        wanted.formUnion(seats.filter { !subjects.keys.contains($0.photo.id) && subject(of: $0.photo.id) == nil })
+        if isLooking || wanted.isEmpty { return }
         isLooking = true
         let library = library
-        Task {
-            while !toLookAt.isEmpty {
-                let some = Set(toLookAt.prefix(8)), number = lookingIn
-                toLookAt.subtract(some)
+        Task(priority: .utility) {
+            while !wanted.isEmpty {
+                repeat { try? await Task.sleep(for: .milliseconds(300)) } while isArranging || !fills.isEmpty
+                wanted = year.cropped(wanted)
+                let some = Set(wanted.prefix(12))
                 await withTaskGroup(of: (String, PhotoSubject?)?.self) { group in
-                    for photo in Set(some.map(\.photo)) {
-                        // 640: a little more than for a fill, for small faces.
-                        group.addTask {
-                            guard let image = await Self.image(for: photo, from: library, pixels: 640) else { return nil }
+                    var rest = Set(some.map(\.photo)).makeIterator()
+                    func next() {
+                        guard let photo = rest.next() else { return }
+                        group.addTask(priority: .utility) {
+                            guard let image = await Self.image(for: photo, from: library, pixels: Self.lookPixels) else { return nil }
                             return (photo.id, await PhotoSubject.of(image))
                         }
                     }
-                    for await found in group { if let (id, subject) = found { subjects.updateValue(subject, forKey: id) } }
+                    for _ in 0..<2 { next() }
+                    for await found in group {
+                        if let (id, subject) = found { subjects.updateValue(subject, forKey: id) }
+                        next()
+                    }
                 }
-                if year.year != lookingIn { toLookAt = [] }
-                if year.year != number { continue }
-                let found = known(some)
-                if found.isEmpty { continue }
-                let parts = year.see(found)
-                if !parts.isEmpty { unsaved.formUnion(parts); save() }
+                // Another book, or an undo, may have taken them back meanwhile.
+                let found = known(wanted.intersection(some))
+                wanted.subtract(some)
+                var new = year
+                let parts = new.see(found)
+                if parts.isEmpty { continue }
+                year = new
+                unsaved.formUnion(parts); save()
             }
             isLooking = false
         }
     }
+    /// The photos belong to a book that is no longer there.
+    func stopLooking() { wanted = [] }
 
     // MARK: Filling
 
@@ -461,7 +479,6 @@ import SwiftUI
         let sources = await photos(of: month, in: year.year)
         await readFavourites()
         let analysed = try await analyse(Set(sources.flatMap(\.photos)).sorted { ($0.date, $0.id) < ($1.date, $1.id) }) { done in self.fills[month]?.progress = done * Fill.looking }
-        for (id, analysis) in analysed { subjects.updateValue(analysis.subject, forKey: id) }
         fills[month]?.text = String(localized: "Making…")
         let now = year, quality = analysed.mapValues(\.quality), favourites = favourites
         var (book, events) = await Task.detached {
@@ -563,7 +580,7 @@ import SwiftUI
         exporting = 0
         exportWork = Task {
             do {
-                while isLooking { try await Task.sleep(for: .milliseconds(50)) }  // or the files would be cropped in another way than the pages soon after
+                while isLooking { try await Task.sleep(for: .milliseconds(50)) }  // only at photos this book crops; or its files would be cropped in another way than its pages soon after
                 try await arrangeAll()  // an error here names the real reason
                 try await files(year) { [library] photo, pixels in try await library.image(photo.id, pixels: pixels) }
             } catch { if !Task.isCancelled { problem = error.localizedDescription } }
