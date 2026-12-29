@@ -24,13 +24,21 @@ jobs:
 
   checks:
     # The app plays itself in a real window, with painted pictures in place of photos. The pictures it takes are kept for 14 days.
+    # Each group builds the app once and runs its checks one after the other.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        check: [Stage, Print]
+        include:
+          - group: views
+            checks: Stage Hands Canvas Flow Live Book
+          - group: tools
+            checks: Tools Notes Suggest Print
+          - group: books
+            checks: Trips Shapes Intro Shop Guide
+    name: checks (${{ matrix.group }})
     steps:
       - uses: actions/checkout@v4
       - name: Paint a year of pictures
@@ -39,18 +47,25 @@ jobs:
           "$RUNNER_TEMP/demo-photos" "$RUNNER_TEMP/demo"
       - name: Build the app that checks itself
         run: ./make-app.sh check
-      - name: ./check.sh ${{ matrix.check }}
+      - name: ./check.sh ${{ matrix.checks }}
         run: |
           # GitHub's Macs are set to reduce motion; the checks want to see things fly.
           defaults write com.apple.universalaccess reduceMotion -bool false || true
-          system_profiler SPDisplaysDataType | grep -E "Resolution|Metal|Chipset" || true
-          PB_DEMO="$RUNNER_TEMP/demo" BUILT=1 ./check.sh ${{ matrix.check }} 2>&1 | tee "$RUNNER_TEMP/check.log"
+          BAD=""
+          for CHECK in ${{ matrix.checks }}; do
+            echo "::group::$CHECK"
+            PB_DEMO="$RUNNER_TEMP/demo" BUILT=1 ./check.sh $CHECK 2>&1 | tee "$RUNNER_TEMP/$CHECK.log" || BAD="$BAD $CHECK"
+            echo "::endgroup::"
+            # What a check found wrong, without the frame times: this Mac is a virtual one and draws slowly.
+            { echo "### $CHECK"; grep -E ": false$|stopped after|error|Fatal|crash" "$RUNNER_TEMP/$CHECK.log" | grep -v "stays under" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          [ -z "$BAD" ] || { echo "Ended badly:$BAD"; exit 1; }
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shots-${{ matrix.check }}
+          name: shots-${{ matrix.group }}
           path: |
             .build/shots
-            ${{ runner.temp }}/check.log
+            ${{ runner.temp }}/*.log
           retention-days: 14
