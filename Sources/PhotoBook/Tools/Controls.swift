@@ -196,7 +196,7 @@ struct PhotoControl: View {
                 Button { if tools.open != .photos { tools.show(.photos) } } label: {
                     NamedIcon("Replace", "arrow.triangle.2.circlepath").frame(height: ui(40)).contentShape(.rect)
                 }
-                .buttonStyle(.plain).accessibilityLabel("Replace").help("Choose another photo from Apple Photos")
+                .buttonStyle(.plain).accessibilityLabel("Replace").help(tools.model.photoFolder == nil ? "Choose another photo from Apple Photos" : "Choose another photo from your folder")
                 ToolButton("Choose Visible Part", "crop", word: "Crop", isOn: isCropping) { isCropping ? tools.endCrop(keep: true) : tools.startCrop() }
                 if isCropping {
                     Slider(value: Binding(get: { seat?.focus?.zoom ?? 1 }, set: { tools.zoomCrop(to: $0) }), in: Placed.zooms) { Text("Zoom") } minimumValueLabel: {

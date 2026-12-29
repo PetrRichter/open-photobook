@@ -7,6 +7,7 @@
 - **Any book:** a trip, a few albums, a span of days, or a whole year with its months as chapters; square, landscape or portrait.
 - **It makes the first version.** Near-identical shots are found and the best one stays, the rest are grouped by trip and date and laid out on pages.
   Your favourites in Apple Photos always stay and get the larger places. Whatever is left out waits beside the book, nothing is lost.
+- **From Apple Photos or a folder.** A folder's sub-folders are its albums. All books take their photos from one of the two at a time; change it under File, Photos From.
 - **Any photo, any layout.** Click a photo and take another one from all your albums, try dozens of layouts with your own photos in them, choose font, size and
   colour of every text, and write under your photos.
 - **Notes anywhere:** plain words, a paper note or a speech bubble, on the page or right on a photo.
@@ -21,11 +22,12 @@
 - **Checked before printing:** photos too small for their place, faces that are cut off, text that does not fit, empty pages, wrong page counts.
 - **PDF files for printers** such as Saal Digital and CEWE. You upload and order there yourself.
 
-It reads your Apple Photos library and never changes it. The app makes no network connections; a photo that is only in iCloud is loaded by macOS.
+It reads Apple Photos or a folder of photos, and changes neither. The app makes no network connections; a photo that is only in iCloud is loaded by macOS.
 
 ## What you need
 
 macOS 26 or newer and Apple's command line tools (`xcode-select --install`). Xcode itself is not needed. Only tried on Apple silicon.
+Your photos are in Apple Photos, or in a folder (JPEG, HEIC, PNG, TIFF, RAW and whatever else macOS can read), with sub-folders if you like.
 
 ## Build it
 
@@ -33,7 +35,7 @@ macOS 26 or newer and Apple's command line tools (`xcode-select --install`). Xco
 ./make-app.sh
 ```
 
-This makes `Open Photobook.app` in the same folder. Open it and allow access to Photos.
+This makes `Open Photobook.app` in the same folder. Open it and allow access to Photos, or choose a folder instead.
 
 ## Printing
 

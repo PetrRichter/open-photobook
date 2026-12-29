@@ -21,6 +21,7 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Title / Text:** the heading and the longer words of a page. A page has at most one of each. *(Titel, Text · nadpis, text)*
 - **Caption:** words under a photo. They go where the photo goes. *(Bildtext · popisek)*
 - **Note:** words laid anywhere on a page, also over a photo: plain, a paper note or a speech bubble. Not a caption: it belongs to the page. *(Notiz (Notizzettel, Sprechblase) · poznámka (papírek, bublina))*
+- **Your folder:** a folder of photos that all books take their photos from, in place of Apple Photos. Its sub-folders are the albums. *(Dein Ordner · vaše složka)*
 - **Place:** the name of the nearest town to where a photo was taken, found on the Mac itself. *(Ort · místo)*
 - **Suggest:** the app proposes a title or a caption when asked. It never writes by itself. *(Vorschlagen · Navrhnout)*
 - **Guide:** the tour through the running app that explains it. The **intro** is what comes before the first book. *(Rundgang, Einführung · průvodce, úvod)*

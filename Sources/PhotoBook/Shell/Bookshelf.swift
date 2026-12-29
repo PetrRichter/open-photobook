@@ -53,7 +53,7 @@ private struct AllBooks: View {
                     let waiting = years.filter { !shelf.started.contains($0) }
                     if !waiting.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Years in Apple Photos").font(.ui(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
+                            Text(model.photoFolder == nil ? "Years in Apple Photos" : "Years in your folder").font(.ui(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
                             Text("Open one, and its book can be made.").font(.ui(size: 12)).foregroundStyle(.secondary)
                         }
                         .padding(.top, 8)
@@ -351,7 +351,7 @@ private struct NewBook: View {
     }
 
     @ViewBuilder private func albums(_ shelf: BookShelf) -> some View {
-        if model.folders.isEmpty { Text("There are no albums in Apple Photos.").font(.ui(size: 13)).foregroundStyle(.secondary).padding(4) } else {
+        if model.folders.isEmpty { Text(model.photoFolder == nil ? "There are no albums in Apple Photos." : "There are no photos in your folder.").font(.ui(size: 13)).foregroundStyle(.secondary).padding(4) } else {
             ScrollView {
                 LazyVStack(spacing: 0) { ForEach(shelf.rows, id: \.album.id) { AlbumRow(album: $0.album, depth: $0.depth, shelf: shelf) } }
             }

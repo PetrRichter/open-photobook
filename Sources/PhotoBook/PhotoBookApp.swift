@@ -3,14 +3,9 @@ import SwiftUI
 
 @main
 struct PhotoBookApp: App {
-    @State private var model: BookModel
-    @State private var stage: Stage
+    @State private var bench: Workbench
 
-    init() {
-        let model = Self.makeModel()
-        _model = State(initialValue: model)
-        _stage = State(initialValue: Stage(model: model, cashier: Self.makeCashier()))
-    }
+    init() { _bench = State(initialValue: Workbench()) }
 
     /// Only the App Store version sells anything; the shop's own check has a stand-in.
     static func makeCashier() -> Cashier? {
@@ -40,32 +35,76 @@ struct PhotoBookApp: App {
         return BookModel(library: FolderLibrary(URL(filePath: demo)), store: store, layouter: TreeLayouter())
         #else
         let folder = URL.applicationSupportDirectory.appending(path: "PhotoBook")
-        return BookModel(library: ApplePhotos(), store: BookStore(folder: folder), layouter: TreeLayouter())
+        return BookModel(library: PhotoSource(memory: folder.appending(path: "Folders")), store: BookStore(folder: folder), layouter: TreeLayouter())
         #endif
     }
 
     var body: some SwiftUI.Scene {
         Window("Open Photobook", id: "main") {
-            Shell(model: model, stage: stage).frame(minWidth: 820, minHeight: 560)
+            Shell(model: bench.model, stage: bench.stage).id(ObjectIdentifier(bench.stage)).frame(minWidth: 820, minHeight: 560)
             #if CHECKS
                 .overlay(alignment: .top) { CaptionView() }
-                .task { await CheckRun.start(model, stage) }
+                .task { await CheckRun.start(bench.model, bench.stage) }
             #endif
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1440, height: 900)
-        .commands { BookCommands(model: model, stage: stage) }
+        .commands { BookCommands(bench: bench) }
+    }
+}
+
+/// The open book and the stage it is on. Both start anew when the photos come from another place: everything they know of photos is of the old one.
+@MainActor @Observable final class Workbench {
+    private(set) var model: BookModel
+    private(set) var stage: Stage
+    private var isChanging = false
+
+    init() {
+        let model = PhotoBookApp.makeModel()
+        self.model = model
+        stage = Stage(model: model, cashier: PhotoBookApp.makeCashier())
+    }
+
+    var canChange: Bool { model.canChange && !isChanging && !stage.intro.isAsking }
+    func takeFolder() { if let folder = PhotoSource.askForFolder(model.photoFolder) { take(.folder(folder)) } }
+    func takeApplePhotos() { if model.photoFolder != nil, model.years == nil || model.isEmpty || PhotoSource.confirmApplePhotos() { take(.applePhotos) } }
+
+    private func take(_ place: PhotoSource.Place) {
+        guard canChange, !stage.intro.take(place) else { return }
+        isChanging = true
+        Task {
+            defer { isChanging = false }
+            (stage.tools as? Tools)?.endCrop(keep: true)
+            // Whatever the old book still writes would lie over what is done in the new one.
+            while model.isArranging { try? await Task.sleep(for: .milliseconds(50)) }
+            guard model.canChange, model.saveAll() else { return }
+            PhotoSource.remember(place, in: .standard)
+            let new = PhotoBookApp.makeModel()
+            model = new
+            stage = Stage(model: new, cashier: PhotoBookApp.makeCashier())
+        }
     }
 }
 
 struct BookCommands: Commands {
-    let model: BookModel, stage: Stage
+    let bench: Workbench
+    private var model: BookModel { bench.model }
+    private var stage: Stage { bench.stage }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Book…") { stage.shelf.open() }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil)
             Button("Your Books") { stage.shelf.toggle() }.keyboardShortcut("o").disabled(!model.canChange || model.years == nil || stage.intro.scene != nil)
             Button("Bring In Books…") { stage.shelf.bringIn() }.disabled(!model.canChange || model.years == nil || stage.intro.scene != nil)
+            Divider()
+            Menu("Photos From") {
+                Toggle("Apple Photos", isOn: Binding(get: { model.photoFolder == nil }, set: { _ in bench.takeApplePhotos() }))
+                Toggle(isOn: Binding(get: { model.photoFolder != nil }, set: { _ in bench.takeFolder() })) {
+                    Text("A Folder…")
+                    if let folder = model.photoFolder { Text(verbatim: folder.lastPathComponent) }
+                }
+            }
+            .disabled(!bench.canChange)
         }
         CommandGroup(after: .appInfo) {
             if stage.shop.isSelling { Button("All Extras…") { stage.shop.offer() }.disabled(model.years == nil || stage.intro.scene != nil) }
