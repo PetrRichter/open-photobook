@@ -68,7 +68,7 @@ import Testing
 
     @Test func noPhotoMovesForIt() async throws {
         let automatic = try await Page(title: "Lake", text: "A long day.", photos: [photo("x"), photo("y")]).laidOut(by: TreeLayouter())
-        var year = book([page(), automatic])
+        var year = book(.saal28, [page(), automatic])
         let before = year.months
         year.setPageNumbers(true)
         #expect(year.months == before && !year.pages.contains(where: \.needsLayout))
