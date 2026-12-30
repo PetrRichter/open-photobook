@@ -223,7 +223,7 @@ struct TextTab: View {
                             Spacer(minLength: 0)
                             if tools.isLocked(field) { SmallLock().padding(.trailing, 4) }
                         }
-                        .padding(4).background { RoundedRectangle(cornerRadius: 10).fill(.primary.opacity(field == tools.field ? 0.12 : 0.05)) }  // the one "Suggest" is for
+                        .padding(4).background { Ground(RoundedRectangle(cornerRadius: 10), field == tools.field ? 0.12 : 0.05) }  // the one "Suggest" is for
                         .overlay { if isTyped { RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 1.5) } }.contentShape(.rect)
                     }
                     .buttonStyle(.plain).accessibilityLabel(asExtra(caption.isEmpty ? field.add : field.name, tools.isLocked(field))).accessibilityValue(caption.isEmpty ? placed.photo.date.formatted(date: .long, time: .shortened) : caption)

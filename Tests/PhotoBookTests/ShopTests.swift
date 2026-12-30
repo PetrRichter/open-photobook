@@ -77,8 +77,8 @@ private final class NoLibrary: PhotoLibrary {
     @Test func whatIsLockedSaysSoEverywhereUntilItIsBought() async {
         let desk = await Desk(), tools = desk.tools, shelf = desk.stage.shelf
         func spoken() -> [String] {
-            func all(_ parent: Spoken) -> [Spoken] { [parent] + (parent.accessibilityChildren() ?? []).compactMap { $0 as? Spoken }.flatMap(all) }
-            let elements = (desk.stage.view.accessibilityChildren() ?? []).compactMap { $0 as? Spoken }.flatMap(all)
+            func all(_ parent: Spoken) -> [Spoken] { [parent] + (parent.accessibilityChildren() ?? []).compactMap { $0 as? Spoken }.flatMap { all($0) } }
+            let elements: [Spoken] = (desk.stage.view.accessibilityChildren() ?? []).compactMap { $0 as? Spoken }.flatMap { all($0) }
             return elements.first { $0.key == .page(desk.page) }?.accessibilityCustomActions()?.map(\.name) ?? []
         }
         #expect(tools.hasLockedWords && !shelf.isNewLocked)

@@ -261,11 +261,11 @@ struct PhotoControl: View {
 
     /// Nothing in it changes its width while the slider is held, or the slider would move away under the pointer.
     @ViewBuilder private var crop: some View {
-        let focus = tools.seat(of: photo)?.focus, isSoft = self.isSoft
+        let focus = tools.seat(of: photo)?.focus, isSoft = self.isSoft, track: Double = isTight ? ui(84) : 120
         HStack(spacing: 6) {
             if !isTight { Image(systemName: "photo").font(.ui(size: 9)).foregroundStyle(.secondary).accessibilityHidden(true) }
-            Slider(value: Binding(get: { focus?.zoom ?? 1 }, set: { tools.zoomCrop(to: $0) }), in: Placed.zooms) { Text("Zoom") }
-                .labelsHidden().controlSize(.small).frame(width: isTight ? ui(84) : 120).accessibilityLabel("Zoom")
+            Slider(value: Binding(get: { focus?.zoom ?? 1 }, set: { tools.zoomCrop(to: $0) }), in: Placed.zooms)
+                .labelsHidden().controlSize(.small).frame(width: track).accessibilityLabel("Zoom")
             // Zoomed in too far, the end of the slider says so.
             ZStack(alignment: .leading) {
                 Image(systemName: "photo").font(.ui(size: 14)).foregroundStyle(.secondary).opacity(isSoft ? 0 : 1).accessibilityHidden(true)

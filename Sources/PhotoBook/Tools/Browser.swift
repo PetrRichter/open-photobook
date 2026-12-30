@@ -118,7 +118,7 @@ struct PhotosTab: View {
                         Image(systemName: "chevron.down").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary).rotationEffect(.degrees(browser.isChoosing ? 180 : 0))
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 12).frame(height: ui(32)).background { Capsule().fill(.primary.opacity(0.07)) }.contentShape(.capsule)
+                    .padding(.horizontal, 12).frame(height: ui(32)).background { Ground(Capsule(), 0.07) }.contentShape(.capsule)
                 }
                 .buttonStyle(.plain).accessibilityLabel("Photos from").accessibilityValue(browser.name(browser.place)).help("Choose an album, a month or a year")
                 Toggle(isOn: Binding(get: { browser.onlyNew }, set: { browser.onlyNew = $0 })) { Text("Not in Book").font(.ui(size: 12, weight: .medium)).lineLimit(1).fixedSize().padding(.horizontal, ui(11)).frame(height: ui(32)).background { Ground(Capsule(), browser.onlyNew ? 0.14 : 0.07) }.contentShape(.capsule) }

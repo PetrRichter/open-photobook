@@ -284,7 +284,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     // The same with the bar's own buttons, and the visible part handed back to the app.
     func focus() -> Focus? { model.year.page(page.id)?.placed.first { $0.id == photo.id }?.focus }
     stage.select(spot().id, page: page.id); await run.wait(0.4)
-    await run.press(control: "Choose Visible Part"); await run.wait(0.4)
+    await run.press(control: "Choose Visible Part"); await run.wait(0.8)
     run.expect("\(name): the bar has Cancel and Done, and nothing that takes the photo away", run.control("Cancel") != nil && run.control("Done") != nil && run.control("Take off the Page") == nil && run.control("Replace") == nil)
     tools.zoomCrop(to: 1.7); await run.wait(0.4); run.shot("\(name)-4a-crop-bar")
     await run.press(control: "Cancel"); await run.settle()
