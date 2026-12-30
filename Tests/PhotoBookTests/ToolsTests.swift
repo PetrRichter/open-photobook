@@ -782,6 +782,12 @@ extension HowManyOnThePage {
         #expect(tools.scope == .page)
         tools.scope = .book; tools.show(.layouts)
         #expect(tools.scope == .book, "chosen by hand it stays")
+
+        tools.scope = .page; tools.show(nil); desk.stage.fly(to: .all); desk.settle()
+        tools.showLooks(); desk.settle()
+        #expect(tools.scope == .book)
+        tools.type(.title(desk.left))
+        #expect(tools.open == .text && tools.scope == .page, "a click on a title leaves the looks as well")
     }
     @Test func theSideBarSaysWhatIsPrinted() async {
         let desk = await Desk(), tools = desk.tools

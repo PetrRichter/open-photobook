@@ -1,3 +1,4 @@
+import AppKit
 import BookCore
 import CoreGraphics
 import Foundation
@@ -65,6 +66,20 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         #expect(desk.store.load(year: 2025).cover.title == "Their year", "an old copy never wins")
         await model.open(trip)
         #expect(model.year.cover.subtitle == "Theirs" && model.loose[1]?.count == 3)
+    }
+
+    @Test func theSpineGoesAlongWithATitleTypedOnTheCover() async {
+        let desk = await Desk(), model = desk.model
+        _ = await desk.makeTrip()
+        let stage = Stage(model: model), tools = Tools(model: model, stage: stage)
+        stage.view.setFrameSize(CGSize(width: 1440, height: 900))
+        tools.start(); stage.refresh()
+        tools.type(.coverTitle); tools.typed("Our Trip"); tools.endTyping()
+        #expect(model.year.cover.title == "Our Trip" && model.year.cover.spine == "Our Trip")
+        model.undo()
+        #expect(model.year.cover.title == "Trip" && model.year.cover.spine == "Trip", "one step takes both back")
+        tools.keep(.words(.coverTitle, "Alps"))
+        #expect(model.year.cover.title == "Alps" && model.year.cover.spine == "Alps", "also when it was suggested")
     }
 
     @Test func aYearWithoutMonthFoldersComesFromTheLibrary() async {

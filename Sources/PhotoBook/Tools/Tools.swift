@@ -17,7 +17,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     @ObservationIgnored private(set) var hands: Hands!
 
     /// The open part of the side bar; nil while it is only a row of symbols.
-    var open: Tab?
+    var open: Tab? { didSet { if choseBook, open != .colours { scope = .page } } }  // a click on a text opens its part without `show`
     /// Photos from everywhere in Apple Photos, for the side bar.
     @ObservationIgnored private(set) lazy var browser = Browser(self)
     /// Proposes words when asked.
@@ -132,7 +132,6 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         let new = tab == open ? nil : tab
         guard new != open else { return }
         stopTrying(); endCrop(keep: true)
-        if choseBook, new != .colours { scope = .page }
         if new != .text { endTyping() } else if typing == nil, stage.focused.photo != nil, side == nil, page != nil { part = .captions }
         open = new
         if new != nil { selectSomething() }
