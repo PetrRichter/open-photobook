@@ -352,6 +352,7 @@
 "To look at on a screen, not for printing" = "K prohlížení na obrazovce, ne pro tisk";
 "Stop saving" = "Zrušit ukládání";
 "Stop Saving" = "Zrušit ukládání";
+"Stop saving. Large photos may first have to come from iCloud." = "Zrušit ukládání. Velké fotky se možná musí nejdřív stáhnout z iCloudu.";
 "Creates a folder with two files: all pages, and the cover." = "Vytvoří složku se dvěma soubory: všechny stránky a obálka.";
 "%@ for printing" = "%@ pro tisk";
 "%@ pages.pdf" = "%@ stránky.pdf";
@@ -380,6 +381,9 @@
 "Pages higher than wide" = "Stránky vyšší než širší";
 "Sizes are missing" = "Chybí rozměry";
 "The text gets small" = "Text bude malý";
+"Words are hard to see" = "Text je špatně vidět";
+"Title and text are left out" = "Nadpis a text se nevytisknou";
+"Maybe too many pages" = "Možná příliš mnoho stran";
 "The cover cannot be read" = "Obálku nelze přečíst";
 "%@ cannot be read" = "%@: nelze přečíst";
 "The title is too long" = "Nadpis je příliš dlouhý";
@@ -388,27 +392,35 @@
 "The text is cut off" = "Text je uříznutý";
 "The cover text is too long" = "Text na obálce je příliš dlouhý";
 "This photo will look soft" = "Tato fotka bude neostrá";
+"This photo is missing" = "Tato fotka chybí";
 "A face is cut off" = "Obličej je oříznutý";
+"A face is under the title" = "Obličej je pod nadpisem";
 "This page is empty" = "Tato stránka je prázdná";
 "The cover has no photo" = "Na obálce není fotka";
 "%@ prints books from %lld pages" = "%@ tiskne knihy od %lld stran";
 "%@ prints books up to %lld pages" = "%@ tiskne knihy do %lld stran";
+"%@ may print at most %lld pages here" = "%@ zde možná tiskne jen %lld stran";
 "%@ books go in steps of %lld pages" = "Knihy pro %@ přibývají po %lld stranách";
 "Fill in the five numbers above" = "Vyplňte pět čísel nahoře";
 "Fill in the six numbers above" = "Vyplňte šest čísel nahoře";
 "%@ pt here, %@ advises %@" = "Tady %@ b., %@ doporučuje %@";
 "Its file is damaged, a plain one would be printed" = "Soubor je poškozený, vytiskla by se prázdná";
 "Its file is damaged, it would be missing" = "Soubor je poškozený, v knize by chyběl";
+"Do they come from another place?" = "Nejsou z jiného místa?";
 "Front of the cover" = "Přední strana obálky";
 "Back of the cover" = "Zadní strana obálky";
 "%@, page %lld" = "%@, strana %lld";
 "Make Smaller" = "Zmenšit";
+"Make Larger" = "Zvětšit";
+"Frame the Photo" = "Zarámovat fotku";
 "Shorten" = "Zkrátit";
 "Use First Photo" = "Použít první fotku";
 "Show Whole Face" = "Ukázat celý obličej";
 "Solved" = "Vyřešeno";
 "Next Problem" = "Další problém";
 "Two Files Are Ready" = "Soubory jsou připravené";
+"You have changed the book since, and these changes are not in it." = "Knihu jste mezitím změnili a tyto změny v souborech nejsou.";
+"Save Again…" = "Uložit znovu…";
 "Choose at %@" = "Vyberte u %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Nahrajte tam oba soubory a před objednáním si je prohlédněte v náhledu %@.";
 "Show Files" = "Ukázat soubory";
@@ -447,7 +459,6 @@
 "XXL Portrait" = "XXL";
 "CEWE PHOTOBOOK %@, hardcover, digital printing on standard paper" = "CEWE FOTOKNIHA %@, pevná vazba, digitální tisk na standardním papíru";
 "The sizes come from CEWE’s template generator of 2023." = "Rozměry pocházejí z generátoru šablon CEWE z roku 2023.";
-"CEWE Switzerland may print at most %lld pages." = "CEWE Švýcarsko možná tiskne nejvýše %lld stran.";
 "hardcover %@, unpadded, photo cover, glossy, matte or silk photo paper" = "pevná vazba %@, bez vycpávky, fotoobálka, fotopapír lesklý, matný nebo hedvábný";
 "HighEnd print, padded and special covers differ." = "Tisk HighEnd, vycpané a speciální obálky mají jiné rozměry.";
 "The file has an empty page at the start and at the end, so your double pages stay together." = "Soubor má na začátku a na konci prázdnou stránku, aby vaše dvojstrany zůstaly pohromadě.";
@@ -507,6 +518,8 @@
 "The pages for %@ could not be made. (%@)" = "Stránky se nepodařilo vytvořit: %@. (%@)";
 "Untitled" = "Bez názvu";
 "A photo is no longer in Apple Photos." = "Jedna fotka už není v aplikaci Fotky.";
+"A photo is no longer there: %@. Replace it or take it off, then save again." = "Jedna fotka už není k dispozici: %@. Nahraďte ji nebo odeberte a pak uložte znovu.";
+"If it is still in iCloud, connect to the internet, then save again." = "Pokud je ještě na iCloudu, připojte se k internetu a uložte znovu.";
 "A photo from %@ could not be loaded: %@" = "Fotku (%@) se nepodařilo načíst: %@";
 "A photo without a date could not be loaded: %@" = "Fotku bez data se nepodařilo načíst: %@";
 "it was cancelled" = "zrušeno";
@@ -516,6 +529,8 @@
 "%@’s sizes are missing." = "Chybí rozměry pro %@.";
 "%@’s sizes for this many pages are missing." = "Chybí rozměry pro %@ a tento počet stran.";
 "Could not create the PDF." = "PDF se nepodařilo vytvořit.";
+"The file could not be written completely. Is the disk full?" = "Soubor se nepodařilo zapsat celý. Není plný disk?";
+"Nothing was saved. Files from before are unchanged." = "Nic se neuložilo. Dřívější soubory zůstaly beze změny.";
 "A photo could not be prepared for printing." = "Fotku se nepodařilo připravit pro tisk.";
 
 /* All books, how many photos, and what the views are for */
@@ -607,7 +622,7 @@
 "A photo lies across both pages" = "Přes obě stránky leží fotka";
 "A photo lies across both pages." = "Přes obě stránky leží fotka.";
 "A photo lies across both pages. The title and the text wait until it is on one page again." = "Přes obě stránky leží fotka. Nadpis a text počkají, až bude zase na jedné stránce.";
-"The photo fills the left and the right page. The others go to the tray." = "Fotka vyplní levou i pravou stránku. Ostatní se přesunou do odkladiště.";
+"The photo fills the left and the right page. The others go to the tray. Title and text wait until it is on one page again." = "Fotka vyplní levou i pravou stránku. Ostatní se přesunou do odkladiště. Nadpis a text počkají, až bude zase na jedné stránce.";
 "Select the photo for it first." = "Nejdřív pro to vyberte fotku.";
 "A face lies in the fold" = "Obličej leží v ohybu";
 "The main thing lies in the fold" = "To hlavní leží v ohybu";

@@ -160,6 +160,9 @@ final class FolderPhotos: PhotoLibrary, @unchecked Sendable {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
+    /// The whole folder may be away for a while, with its disk.
+    func missing(_ ids: Set<String>) async -> Set<String> { await authorize() ? ids.filter { file($0) == nil } : [] }
+
     func image(_ id: String, pixels: Int) async throws -> CGImage {
         try Task.checkCancellation()
         guard let url = file(id) else { throw LibraryError(errorDescription: String(localized: "A photo is not in your folder: \(id)")) }

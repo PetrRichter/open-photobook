@@ -88,6 +88,18 @@ extension Page {
     }
     /// Without photos there is nothing to stand on.
     private var place: TitlePlace { titlePlace == .over && placed.isEmpty ? .above : titlePlace ?? .above }
+    /// What it lies on is a photo, not the paper.
+    var titleIsOnPhotos: Bool { place == .over }
+    /// The frame around the photos, as far as it is on the paper; before they have their places the room they will have. An automatic layout keeps them whole, so it
+    /// rarely fills that room, and a title on the photos has to keep to the photos: beside them its white letters cannot be seen.
+    private var photoFrame: Slot {
+        let slots = placed.map(\.slot), room = photoArea, all = slots.isEmpty || slots.contains(.none) ? [room] : slots
+        let left = max(all.map(\.x).min() ?? 0, 0), top = max(all.map(\.y).min() ?? 0, 0)
+        let right = min(all.map { $0.x + $0.width }.max() ?? 0, PageSize.trim), bottom = min(all.map { $0.y + $0.height }.max() ?? 0, tall)
+        return Slot(x: left, y: top, width: right - left, height: bottom - top)
+    }
+    /// It is higher than the photos it stands on, so that its first lines would be on bare paper.
+    var titleLeavesPhotos: Bool { place == .over && !title.isEmpty && titleArea.y < photoFrame.y - 0.001 }
 
     /// Borderless photos run past the cut edge into the bleed.
     private var side: Double { switch border { case .none: -PageSize.bleed; case .thin: PageSize.margin; case .wide: PageSize.wideMargin } }
@@ -100,8 +112,8 @@ extension Page {
         case .above: return at(PageSize.margin)
         case .below: return at(text.isEmpty ? tall - PageSize.margin - h : textArea.y - 2 - h)
         case .over:
-            let photos = photoArea, x = max(photos.x, 0) + 10, width = min(photos.x + photos.width, PageSize.trim) - 10 - x, h = titleHeight(width)
-            return Slot(x: x, y: max(min(photos.y + photos.height, tall) - 9 - h, 0), width: width, height: h)
+            let photos = photoFrame, width = max(photos.width - 20, 20), h = titleHeight(width)
+            return Slot(x: photos.x + (photos.width - width) / 2, y: max(photos.y + photos.height - 9 - h, 0), width: width, height: h)
         }
     }
 

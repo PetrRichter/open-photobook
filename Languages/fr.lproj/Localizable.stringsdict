@@ -49,6 +49,18 @@
       <key>other</key><string>Il manque %lld pages</string>
     </dict>
   </dict>
+  <key>%lld photos are missing</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Il manque %lld photo</string>
+      <key>many</key><string>Il manque %lld de photos</string>
+      <key>other</key><string>Il manque %lld photos</string>
+    </dict>
+  </dict>
   <key>%lld pages too many</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

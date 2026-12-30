@@ -58,6 +58,12 @@ import SwiftUI
     private(set) var saved: [URL] = []
     /// The last proof.
     private(set) var proof: URL?
+    /// The book as it is in these files; nil when none were made yet.
+    private(set) var written: YearBook?
+    /// The book has other pages or another cover by now than the files that were made last.
+    var isWrittenOld: Bool { written.map { $0.year == year.year && !year.printsLike($0) } ?? false }
+    /// Before a photo that could not be loaded is tried again; the third time it is waited for twice as long.
+    @ObservationIgnored var patience = Duration.seconds(3)
     var problem: String?
 
     init(library: PhotoLibrary, store: BookStore, layouter: PageLayouter) {
@@ -466,6 +472,8 @@ import SwiftUI
         guard filling == nil, let month = waiting.first else { return }
         waiting.removeFirst()
         filling = (month, Task {
+            let awake = Self.stayAwake("Making pages")
+            defer { ProcessInfo.processInfo.endActivity(awake) }
             do { try await makePages(month) }
             catch { if !Task.isCancelled { problem = String(localized: "The pages for \(year.name(month)) could not be made. (\(error.localizedDescription))") } }
             if !Task.isCancelled { fills[month] = nil }
@@ -555,16 +563,29 @@ import SwiftUI
     /// Also with a month that cannot be read: the print check says so before.
     var canExport: Bool { !year.pages.isEmpty && exporting == nil && fills.isEmpty }
 
-    /// Two files, as the printer takes them: all pages, and the cover.
+    /// While somebody waits for something long and has perhaps gone away, the Mac does not go to sleep, and macOS does not slow the app down.
+    private static func stayAwake(_ reason: String) -> NSObjectProtocol { ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: reason) }
+
+    /// Two files, as the printer takes them: all pages, and the cover. They come to their place together, or old pages would lie beside a new cover.
     func export(to folder: URL) {
         guard canExport else { return }
         saved = []
         write { [self] book, load in
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let pages = folder.appending(path: String(localized: "\(book.fileName) pages.pdf")), cover = folder.appending(path: String(localized: "\(book.fileName) cover.pdf"))
-            try await writePDF(book.pages, to: pages, format: book.cover.format, numbers: book.pageNumbers, progress: { if !Task.isCancelled { self.exporting = $0 * 0.98 } }, image: load)
-            try await writeCover(book.cover, pages: book.pages.count, to: cover, image: load)
-            saved = [pages, cover]
+            let manager = FileManager.default, isNew = !manager.fileExists(atPath: folder.path), drafts = manager.temporaryDirectory.appending(path: UUID().uuidString)
+            // First of all: where nothing can be saved, nobody should wait for all pages to hear it.
+            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer {
+                try? manager.removeItem(at: drafts)
+                if isNew, saved.isEmpty, (try? manager.contentsOfDirectory(atPath: folder.path))?.isEmpty == true { try? manager.removeItem(at: folder) }
+            }
+            try manager.createDirectory(at: drafts, withIntermediateDirectories: true)
+            let names = [String(localized: "\(book.fileName) pages.pdf"), String(localized: "\(book.fileName) cover.pdf")]
+            let files = names.map { (file: drafts.appending(path: $0), goal: folder.appending(path: $0)) }
+            try await writePDF(book.pages, to: files[0].file, format: book.cover.format, numbers: book.pageNumbers, progress: { if !Task.isCancelled { self.exporting = $0 * 0.98 } }, image: load)
+            try await writeCover(book.cover, pages: book.pages.count, to: files[1].file, image: load)
+            try Task.checkCancellation()
+            try putInPlace(files)
+            saved = files.map(\.goal)
         }
     }
     /// One small file of the whole book, for a screen. It needs no printer's sizes.
@@ -579,13 +600,49 @@ import SwiftUI
     private func write(_ files: @escaping @MainActor (YearBook, @escaping @Sendable (Photo, Int) async throws -> CGImage) async throws -> Void) {
         exporting = 0
         exportWork = Task {
+            let awake = Self.stayAwake("Saving for print")
+            defer { ProcessInfo.processInfo.endActivity(awake) }
             do {
                 while isLooking { try await Task.sleep(for: .milliseconds(50)) }  // only at photos this book crops; or its files would be cropped in another way than its pages soon after
                 try await arrangeAll()  // an error here names the real reason
-                try await files(year) { [library] photo, pixels in try await library.image(photo.id, pixels: pixels) }
-            } catch { if !Task.isCancelled { problem = error.localizedDescription } }
+                let book = year, isFolder = photoFolder != nil
+                written = book
+                try await files(book) { [library, patience] photo, pixels in try await Self.load(photo, pixels, of: book, from: library, isFolder: isFolder, patience) }
+            } catch {
+                if !Task.isCancelled { problem = [error.localizedDescription, String(localized: "Nothing was saved. Files from before are unchanged.")].joined(separator: "\n\n") }
+            }
             exporting = nil
+            // Whoever has gone to another app meanwhile sees the Dock icon jump once.
+            if !Task.isCancelled, let app = NSApp, !app.isActive { app.requestUserAttention(.informationalRequest) }
         }
+    }
+    /// The best picture there is. iCloud may fail once and answer the next time; what does not come at all is told with its place in the book.
+    private nonisolated static func load(_ photo: Photo, _ pixels: Int, of book: YearBook, from library: PhotoLibrary, isFolder: Bool, _ patience: Duration) async throws -> CGImage {
+        var tries = 0
+        while true {
+            do { return try await library.image(photo.id, pixels: pixels) } catch {
+                try Task.checkCancellation()
+                tries += 1
+                let place = place(of: photo.id, in: book)
+                if await library.missing([photo.id]).contains(photo.id) {
+                    throw LibraryError(errorDescription: String(localized: "A photo is no longer there: \(place). Replace it or take it off, then save again."))
+                }
+                if tries == 3 {
+                    let reason = "\(error.localizedDescription) (\(place))"
+                    throw LibraryError(errorDescription: isFolder ? reason : [reason, String(localized: "If it is still in iCloud, connect to the internet, then save again.")].joined(separator: "\n\n"))
+                }
+                try await Task.sleep(for: patience * tries)
+            }
+        }
+    }
+    /// Where a photo is printed, in the words of the print check.
+    private nonisolated static func place(of photoID: String, in book: YearBook) -> String {
+        for spread in book.spreads {
+            for (page, number) in [(spread.left, spread.leftNumber), (spread.right, spread.rightNumber)] where page?.placed.contains(where: { $0.id == photoID }) == true {
+                return String(localized: "\(spread.month.map(book.name) ?? ""), page \(number)")
+            }
+        }
+        return book.cover.front?.photo.id == photoID ? String(localized: "Front of the cover") : String(localized: "Back of the cover")
     }
     /// Until no page waits, also for changes made meanwhile. A page that does not get better by it is not asked for twice.
     func arrangeAll() async throws {

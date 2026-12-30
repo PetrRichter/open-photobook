@@ -76,8 +76,8 @@ public struct Placed: Codable, Hashable, Identifiable, Sendable {
 
     /// How many of the photo's pixels are printed on an inch.
     public var dpi: Double { Double(photo.width) / (slot.covered(byAspect: photo.aspect, focus: focus).width / 25.4) }
-    /// Likely to look soft in print. 150 is our rule of thumb, not Saal's.
-    public var isSoft: Bool { dpi < 150 }
+    /// Likely to look soft in print, on the app's own page. `PrintFormat.sharpness` says how it is in another book.
+    public var isSoft: Bool { dpi < PrintProduct.softDpi }
 }
 
 public struct Page: Codable, Hashable, Identifiable, Sendable {

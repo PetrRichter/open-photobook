@@ -104,4 +104,5 @@ import Observation
     func image(_ id: String, pixels: Int) async throws -> CGImage { try await now.image(id, pixels: pixels) }
     func quick(_ id: String, pixels: Int) async -> CGImage? { await now.quick(id, pixels: pixels) }
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { await now.coordinates(id) }
+    func missing(_ ids: Set<String>) async -> Set<String> { await now.missing(ids) }
 }

@@ -120,6 +120,15 @@ public struct Cover: Codable, Hashable, Sendable {
         return picture.map { Placed(photo: $0.photo, slot: side == .front ? frontPhoto(sheet) : backPhoto(sheet), focus: $0.focus, subject: $0.subject) }
     }
 
+    /// Where title and subtitle stand: on "Full Photo" a strip of paper over the photo, else the paper under it.
+    private func titleBand(_ sheet: CoverSheet) -> Slot {
+        let bottom = sheet.trimmedFront.y + sheet.trimmedFront.height, less = 1 - sheet.low  // a low cover has less room around the words
+        return design == .full ? Slot(x: sheet.front.x, y: bottom - 80 + 48 * less, width: sheet.front.width, height: 50 - 18 * less)
+                               : Slot(x: sheet.front.x, y: bottom - 69 + 36 * less, width: sheet.front.width, height: 54 - 18 * less)
+    }
+    /// The strip that covers a part of the front photo; nil when there is none.
+    func strip(on sheet: CoverSheet) -> Slot? { design == .full && front != nil && !(title + subtitle).isEmpty ? titleBand(sheet) : nil }
+
     private func frontPhoto(_ sheet: CoverSheet) -> Slot {
         if design == .full { return sheet.front }
         let board = sheet.trimmedFront, k = sheet.low
@@ -148,10 +157,8 @@ public struct Cover: Codable, Hashable, Sendable {
         // Front: the photo, then title and subtitle, centred in the height they have.
         if let photo = placed(.front, on: sheet) { items.append(.photo(photo)) }
         let board = sheet.trimmedFront, bottom = board.y + board.height
-        let less = 1 - sheet.low  // a low cover has less room around the words
-        let band = design == .full ? Slot(x: sheet.front.x, y: bottom - 80 + 48 * less, width: sheet.front.width, height: 50 - 18 * less)
-                                   : Slot(x: sheet.front.x, y: bottom - 69 + 36 * less, width: sheet.front.width, height: 54 - 18 * less)
-        if design == .full, front != nil, !(title + subtitle).isEmpty { items.append(.paper(band)) }
+        let band = titleBand(sheet)
+        if let strip = strip(on: sheet) { items.append(.paper(strip)) }
         let x = board.x + sheet.fold + 25, width = board.width - sheet.fold - 50
         let big = fit(title, look.title(titleStyle), upTo: titleStyle?.size ?? Self.titleSize, width: width, height: 28, .front)
         let small = fit(subtitle, look.text(subtitleStyle), upTo: subtitleStyle?.size ?? Self.subtitleSize, width: width, height: 14, .front)
@@ -176,9 +183,16 @@ public struct Cover: Codable, Hashable, Sendable {
         // Back: the text ends well above the corner where Saal may print its barcode.
         if let photo = placed(.back, on: sheet) { items.append(.photo(photo)) }
         if !text.isEmpty {
-            let photo = backPhoto(sheet), y = photo.y + photo.height + 8, width = 120.0
-            let block = fit(text, look.text(textStyle), upTo: textStyle?.size ?? Self.textSize, width: width, height: bottom - 25 - y, .back)
-            items.append(.text(text, font: look.text(textStyle), size: block.size, Slot(x: photo.x - (width - photo.width) / 2, y: y, width: width, height: block.height), turned: false))
+            let photo = backPhoto(sheet), width = 120.0, font = look.text(textStyle), largest = textStyle?.size ?? Self.textSize
+            var y = photo.y + photo.height + 8
+            var block = fit(text, font, upTo: largest, least: least, width: width, height: bottom - 25 - y)
+            // Where no photo is, a text that would be cut begins higher, only as far as it needs and never above the photo's place. One that fits stays where it always was.
+            if block.isCut, back == nil {
+                y = max(photo.y, bottom - 25 - PageText.height(text, font: font, size: least, width: width) - 0.01)
+                block = fit(text, font, upTo: largest, least: least, width: width, height: bottom - 25 - y)
+            }
+            if block.isCut { cut.insert(.back) }
+            items.append(.text(text, font: font, size: block.size, Slot(x: photo.x - (width - photo.width) / 2, y: y, width: width, height: block.height), turned: false))
         }
         return (items, cut)
     }

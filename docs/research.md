@@ -195,8 +195,8 @@ The numbers themselves, ready to be typed in, are in [`printers-to-add.md`](prin
 **In the app** (`Sources/BookCore/Printers.swift`, added 29 Dec 2026; the numbers and their sources: `printers-to-add.md`)
 
 - CEWE: all seven sizes, for Digitaldruck Standard. The most pages: 202 for XL and Square, 194 for the two Large (its table contradicts itself at 202). The new ones end where all countries still
-  print: 74 for 19 x 15, 178 for the two XXL (the most named on https://www.cewe.co.uk/photo-books.html and in the Swiss generator, read 29 Dec 2026). CEWE Switzerland may stop at 154 (Square) or 178
-  (XL, Large), which the note after saving says. XXL Landscape is not offered in Switzerland: the generator there has other spines for it.
+  print: 74 for 19 x 15, 178 for the two XXL (the most named on https://www.cewe.co.uk/photo-books.html and in the Swiss generator, read 29 Dec 2026). CEWE Switzerland, Belgium and Italy may stop at 154
+  (Square) or 178 (XL, Large): `PrintProduct.mostIn`, which the print check says as "worth a look", two pages less as the app counts. XXL Landscape is not offered in Switzerland: the generator there has other spines for it.
 - Bookfactory: eight hardcovers with glued binding, Profibulk 1.1 with 170 g. The ninth, A5 hoch (148 x 210), is left out for the reason that keeps Saal's 15x15 out: texts of 11 pt would come
   out as 6.0 pt and captions of 9 pt as 4.9. Bookfactory names no smallest text, so this is a rule of our own: captions stay at 6 pt or more in every size the app offers.
   The Flatbook is not in the app: its page 1 lies inside the front cover. The three other sizes (Pocket, Taschenbuch, Notebook) are not sold as this hardcover.

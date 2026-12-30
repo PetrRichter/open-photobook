@@ -2,6 +2,7 @@ import AppKit
 import BookCore
 import CoreGraphics
 import Foundation
+import IOSurface
 @testable import PhotoBook
 import Testing
 
@@ -14,6 +15,9 @@ private final class NoLibrary: PhotoLibrary {
     func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
     func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
 }
+
+/// The print check goes on in the background when its test has ended, and needs its stage until then.
+@MainActor private var kept: [Stage] = []
 
 /// The tools over a July of two pages, close to its spread, without a window.
 @MainActor private final class Desk {
@@ -46,6 +50,22 @@ private final class NoLibrary: PhotoLibrary {
     func settle() { for _ in 0..<600 { stage.view.step(1 / 60) } }
     func spot(_ photo: String) -> PhotoSpot { stage.scene.photos.first { $0.photo.id == photo && !{ if case .cover = $0 { true } else { false } }($0.home) }! }
     deinit { try? FileManager.default.removeItem(at: folder) }
+}
+
+@Suite struct ClearPictures {
+    /// Its left half is red, the right one clear, as around a logo.
+    @Test func whatIsClearInAPictureIsWhiteOnTheScreenToo() throws {
+        let context = try #require(CGContext(data: nil, width: 40, height: 30, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 20, height: 30))
+        let logo = try #require(context.makeImage()), surface = try #require(Pictures.Picture(logo, atMost: 40)).surface
+        #expect(logo.hasClearParts)
+        surface.lock(options: [], seed: nil)
+        defer { surface.unlock(options: [], seed: nil) }
+        let bytes = surface.baseAddress.assumingMemoryBound(to: UInt8.self)  // blue, green, red
+        let left = 5 * 4, right = 35 * 4
+        #expect(bytes[left + 2] > 200 && bytes[left] < 100)
+        for i in 0..<3 { #expect(bytes[right + i] > 250) }
+    }
 }
 
 @Suite struct PlacingControls {
@@ -308,6 +328,22 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.stage.page(Tools.backID) != nil && desk.stage.page(Tools.spineID) != nil)
         desk.stage.fly(to: .spread(desk.model.year.spreads.last!.id)); desk.settle(); desk.tools.follow(); desk.settle()
         #expect(!desk.tools.isCoverOpen && desk.stage.page(Tools.backID) == nil)
+    }
+
+    @Test func aProblemOnTheBackOrTheSpineOpensTheCover() async throws {
+        let desk = await Desk(isCalm: true), print = desk.stage.desk, model = desk.model
+        kept.append(desk.stage)
+        let long = String(repeating: "Far too much to say. ", count: 200)
+        model.edit { $0.cover.text = long; $0.cover.spine = long; return [] }
+        for (side, page) in [(Cover.Side.back, Tools.backID), (.spine, Tools.spineID)] {
+            for _ in 0..<500 where !print.problems.contains(where: { $0.kind == .coverTextIsCut(side) }) { try await Task.sleep(for: .milliseconds(10)) }
+            let problem = try #require(print.problems.first { $0.kind == .coverTextIsCut(side) })
+            desk.stage.fly(to: .spread(desk.model.year.spreads.last!.id)); desk.settle(); desk.tools.follow(); desk.settle()
+            #expect(!desk.tools.isCoverOpen)
+            print.show(problem)
+            for _ in 0..<500 where desk.stage.focused.page != page { desk.stage.view.step(1 / 60); try await Task.sleep(for: .milliseconds(10)) }
+            #expect(desk.tools.isCoverOpen && desk.stage.focused.page == page, "\(side)")
+        }
     }
 }
 

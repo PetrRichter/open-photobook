@@ -217,15 +217,30 @@ private func everyPhoto(_ year: YearBook) -> [String] { year.months.flatMap { $0
         #expect(year.isAcross(page.id))
         return (year, page.id)
     }
-    func kinds(_ year: YearBook) -> [PrintProblem.Kind] { PrintCheck.problems(in: year).map(\.kind) }
+    /// Without the title that waits: all these pages have one.
+    func problems(_ year: YearBook) -> [PrintProblem] { PrintCheck.problems(in: year).filter { if case .wordsWait = $0.kind { false } else { true } } }
+    func kinds(_ year: YearBook) -> [PrintProblem.Kind] { problems(year).map(\.kind) }
     /// The first problem solved.
-    func fixed(_ year: YearBook) -> (fix: PrintFix, year: YearBook, pages: Set<UUID>)? { PrintCheck.problems(in: year).first.flatMap(year.fixing) }
+    func fixed(_ year: YearBook) -> (fix: PrintFix, year: YearBook, pages: Set<UUID>)? { problems(year).first.flatMap(year.fixing) }
+
+    @Test func wordsThatAreNotPrintedAreSaidOnce() async throws {
+        var (year, page) = try await printed(nil, nil)
+        let right = try #require(year.openPages(with: page)?.right.id)
+        year.change(right) { $0.text = "Nobody would read this." }
+        let found = PrintCheck.problems(in: year)
+        #expect(found.map(\.kind) == [.wordsWait(page)] && found.first?.isMustFix == false && found.first?.page == 5)
+        #expect(found.first.flatMap(year.fixing) == nil, "only the person knows which is wanted")
+        year.change(page) { $0.title = "" }
+        #expect(PrintCheck.problems(in: year).first?.page == 6, "the page the words belong to")
+        year.change(right) { $0.text = "" }
+        #expect(PrintCheck.problems(in: year).isEmpty)
+    }
 
     @Test func faceOnTheFoldIsFoundAndMoved() async throws {
         #expect(kinds(try await printed(nil, nil).year).isEmpty, "the title waits, and the right page is not an empty one")
         #expect(kinds(try await printed(subject(0.48, 0.04), nil).year).isEmpty, "the first crop has found room")
         for isFace in [true, false] {
-            let (year, page) = try await printed(subject(0.48, 0.04, hasFaces: isFace), .middle), problem = try #require(PrintCheck.problems(in: year).first)
+            let (year, page) = try await printed(subject(0.48, 0.04, hasFaces: isFace), .middle), problem = try #require(problems(year).first)
             #expect(kinds(year) == [.onFold("one", page: page, isFace: isFace)] && !problem.isMustFix && problem.photo?.id == "one" && problem.page == 5)
             let done = try #require(year.fixing(problem))
             #expect(done.fix == .moveOffFold && done.pages.isEmpty && kinds(done.year).isEmpty && done.year.page(page)?.placed[0].focus?.zoom == 1)
@@ -248,7 +263,7 @@ private func everyPhoto(_ year: YearBook) -> [String] { year.months.flatMap { $0
 
     @Test func itIsSoftAtTheSizeOfBothPages() async throws {
         // 3000 pixels are sharp on one page, not on two.
-        let (year, page) = try await printed(nil, nil, w: 3000, h: 2000), problem = try #require(PrintCheck.problems(in: year).first)
+        let (year, page) = try await printed(nil, nil, w: 3000, h: 2000), problem = try #require(problems(year).first)
         #expect(kinds(year) == [.softPhoto("one", page: page)])
         let shown = try #require(year.shownPage(page)), done = try #require(year.fixing(problem))
         #expect(near(shown.placed[0].dpi, 3000 / (546 / 25.4)))

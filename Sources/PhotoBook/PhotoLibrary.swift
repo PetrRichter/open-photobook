@@ -36,10 +36,14 @@ protocol PhotoLibrary: AnyObject, Sendable {
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)?
     /// The ids of all photos marked as a favourite.
     func favourites() async -> Set<String>
+    /// Which of these photos are no longer there: deleted, or from another place. Looked up now, never remembered. Empty when nobody can tell, because the app may
+    /// not see all photos or a disk is away: "gone" is only said of what is gone.
+    func missing(_ ids: Set<String>) async -> Set<String>
 }
 extension PhotoLibrary {
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
     func favourites() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
 }
 
 final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
@@ -112,6 +116,16 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
         var ids: Set<String> = []
         PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in ids.insert(asset.localIdentifier) }
         return ids
+    }
+
+    func missing(_ ids: Set<String>) async -> Set<String> {
+        // Someone who lets the app see only some photos hides the others from it.
+        guard !ids.isEmpty, PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else { return [] }
+        var there: Set<String> = []
+        PHAsset.fetchAssets(withLocalIdentifiers: Array(ids), options: nil).enumerateObjects { asset, _, _ in there.insert(asset.localIdentifier) }
+        let gone = ids.subtracting(there)
+        lock.withLock { for id in gone { known[id] = nil } }
+        return gone
     }
 
     private func list(_ assets: PHFetchResult<PHAsset>, where isWanted: @escaping (PHAsset) -> Bool) -> [Photo] {
@@ -188,6 +202,9 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
     /// What the person answers.
     var isAllowed = true
     func authorize() async -> Bool { isAllowed }
+    /// Photos the person has deleted, for a check: the files themselves stay.
+    var deleted: Set<String> = []
+    func missing(_ ids: Set<String>) async -> Set<String> { ids.intersection(deleted) }
 
     private func list(_ url: URL) -> [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: url.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)) ?? [])
@@ -251,6 +268,7 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
     private let small = NSCache<NSString, CGImage>()
 
     func image(_ id: String, pixels: Int) async throws -> CGImage {
+        if deleted.contains(id) { throw LibraryError(errorDescription: "No longer there: \(id)") }
         let id = String(id.prefix { $0 != "#" })
         let key = "\(id.split(separator: "/").suffix(2).joined(separator: "/")) \(pixels)" as NSString
         if let known = small.object(forKey: key) { return known }

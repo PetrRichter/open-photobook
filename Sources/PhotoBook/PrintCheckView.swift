@@ -21,6 +21,9 @@ import UniformTypeIdentifiers
     @ObservationIgnored private var going: Task<Void, Never>?
     @ObservationIgnored private var checking: Task<Void, Never>?
     @ObservationIgnored private var isOld = false
+    /// The photos of the book that are no longer there, and those that were asked for. The library is asked again when somebody opens the list, saves, or comes back
+    /// to the app: perhaps from Apple Photos, where a photo was deleted.
+    @ObservationIgnored private var gone: Set<String> = [], asked: Set<String> = []
     @ObservationIgnored private unowned let stage: Stage
     private var model: BookModel { stage.model }
 
@@ -30,12 +33,16 @@ import UniformTypeIdentifiers
         watch { [unowned stage] in _ = (stage.focused, stage.kind) } then: { [unowned self] in place() }
         watch { [unowned self] in _ = model.saved } then: { [unowned self] in if !model.saved.isEmpty { close(); open(.saved) } }
         watch { [unowned self] in _ = model.proof } then: { [unowned self] in if model.proof != nil { close(); open(.proof) } }
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkPhotos() }
+        }
         check()
     }
     private func watch(_ read: @escaping () -> Void, then changed: @escaping () -> Void) {
         withObservationTracking(read) { Task { @MainActor [weak self] in self?.watch(read, then: changed); if self != nil { changed() } } }
     }
 
+    private func checkPhotos() { asked = []; check() }
     /// Looks through the book in the background, once more if it has changed by then.
     private func check() {
         isOld = true
@@ -43,9 +50,10 @@ import UniformTypeIdentifiers
         checking = Task {
             while isOld {
                 isOld = false
-                let year = model.year, offered = model.offered
-                let found = await Task.detached(priority: .utility) {
-                    PrintCheck.problems(in: year, known: Dictionary(offered.values.joined().map { ($0.id, $0) }) { a, _ in a })
+                let year = model.year, offered = model.offered, ids = year.photoIDs, region = Locale.current.region?.identifier
+                if !ids.isSubset(of: asked) { asked = ids; gone = await model.library.missing(ids) }
+                let found = await Task.detached(priority: .utility) { [gone] in
+                    PrintCheck.problems(in: year, known: Dictionary(offered.values.joined().map { ($0.id, $0) }) { a, _ in a }, gone: gone, region: region)
                 }.value
                 if found != problems { problems = found }
                 if let id = note?.problem.id {
@@ -63,7 +71,7 @@ import UniformTypeIdentifiers
     /// All printers and sizes. For a book without pages it is reached from the bar at the top.
     func toggleSizes() { if panel == .sizes { close() } else { open(.sizes) } }
     func showProblems() { open(.problems) }
-    private func open(_ new: Panel) { going?.cancel(); note = nil; place(); selected = nil; withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.22)) { panel = new } }
+    private func open(_ new: Panel) { going?.cancel(); note = nil; place(); selected = nil; if new == .problems { checkPhotos() }; withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.22)) { panel = new } }
     func close() { withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.18)) { panel = nil } }
     /// Escape: closes the list, or takes the note away. False when there was neither.
     func back() -> Bool {
@@ -90,29 +98,54 @@ import UniformTypeIdentifiers
         if fix != nil { panel = nil; note = Note(problem: problem, at: places.firstIndex { $0.id == problem.id } ?? 0, fix: fix) }
         (stage.placement as? FlowPlacement)?.openPages(stage)
         stage.fly(to: problem.spread.map { .spread($0) } ?? problem.month.map { .month($0) } ?? .all)
-        guard fix != nil else { return }
+        let side = side(of: problem)
+        guard fix != nil || side != nil else { return }
         going = Task {
             // The camera flies in some views, in others pages turn or photos spring to their places.
             let end = ContinuousClock.now + .seconds(1.6)
             repeat { try? await Task.sleep(for: .milliseconds(30)) } while !Task.isCancelled && ContinuousClock.now < end && (stage.isFlying || stage.kind != .canvas && !stage.view.isResting)
-            if Task.isCancelled || note == nil { return }
+            if Task.isCancelled { return }
+            // Spine and back lie beside the front only while the cover is open.
+            if let side, let tools = stage.tools as? Tools, stage.focused.isClose, stage.focused.spread == problem.spread {
+                if !tools.isCoverOpen {
+                    tools.openCover(true)
+                    let end = ContinuousClock.now + .seconds(1.2)
+                    repeat { try? await Task.sleep(for: .milliseconds(30)) } while !Task.isCancelled && ContinuousClock.now < end && (stage.page(tools.id(of: side)) == nil || !stage.view.isResting)
+                    if Task.isCancelled { return }
+                }
+                tools.select(side)
+            }
+            if note == nil { return }
             note!.isHere = true
-            if let photo = photo(of: problem) { stage.select(photo.id, page: photo.home.page ?? problem.spread) }
+            if let photo = photo(of: problem) { stage.select(photo.id, page: side == .back ? Tools.backID : photo.home.page ?? problem.spread) }
             place()
             AccessibilityNotification.Announcement("\(problem.title), \(problem.detail(at: format))").post()
         }
     }
     private var places: [PrintProblem] { problems.filter { $0.spread != nil } }
 
+    /// The spine or the back, when it is about them.
+    private func side(of problem: PrintProblem) -> Cover.Side? {
+        switch problem.kind {
+        case .coverTextIsCut(let side), .faintCoverText(let side), .softCover(let side), .cutCoverFace(let side), .missingCover(let side): side == .front ? nil : side
+        default: nil
+        }
+    }
     private func photo(of problem: PrintProblem) -> PhotoSpot? {
         let home: Home
-        switch problem.kind { case .softPhoto(_, let page), .cutFace(_, let page), .onFold(_, let page, _): home = .page(page); case .softCover(let side), .cutCoverFace(let side): home = .cover(side); default: return nil }
+        switch problem.kind {
+        case .softPhoto(_, let page), .cutFace(_, let page), .onFold(_, let page, _), .missingPhoto(_, let page): home = .page(page)
+        case .softCover(let side), .cutCoverFace(let side), .missingCover(let side): home = .cover(side)
+        case .faceUnderTitle: home = .cover(.front)
+        default: return nil
+        }
         return stage.scene.photos.first { $0.home == home && $0.photo.id == problem.photo?.id }
     }
     private func anchor(_ problem: PrintProblem) -> Anchor? {
         if let photo = photo(of: problem) { return .photo(photo.id) }
+        if let side = side(of: problem) { return .page(side == .back ? Tools.backID : Tools.spineID) }
         return switch problem.kind {
-        case .titleIsCut(let page), .textIsCut(let page), .captionIsCut(_, let page), .noteIsCut(_, let page), .emptyPage(let page), .softPhoto(_, let page), .cutFace(_, let page), .onFold(_, let page, _): .page(page)
+        case .titleIsCut(let page), .textIsCut(let page), .captionIsCut(_, let page), .noteIsCut(_, let page), .emptyPage(let page), .softPhoto(_, let page), .cutFace(_, let page), .onFold(_, let page, _), .missingPhoto(_, let page): .page(page)
         default: problem.spread.map { .page($0) }
         }
     }
@@ -193,16 +226,19 @@ import UniformTypeIdentifiers
 
     // MARK: Saving
 
+    /// Without a photo that is gone neither the files nor a proof can be made.
+    private var lacksPhotos: Bool { problems.contains { switch $0.kind { case .missingPhoto, .missingCover, .missingPhotos: true; default: false } } }
     /// Whether files can be made: without the sizes there is no telling how large.
-    var canSave: Bool { model.canExport && !model.year.cover.format.lacksSizes(pages: model.year.pages.count) }
+    var canSave: Bool { model.canExport && !lacksPhotos && !model.year.cover.format.lacksSizes(pages: model.year.pages.count) }
 
     /// Asks where to and makes the two files. What must be fixed is shown first; from there it is saved anyway.
     func save(anyway: Bool = false) {
         guard model.canExport else { return }
         Task {
+            checkPhotos()
             await checking?.value
             if !canSave || !anyway && !mustFix.isEmpty { return open(.problems) }
-            guard let folder = askForFolder() else { return }
+            guard let folder = askForFolder(), model.canExport else { return }
             close()
             model.export(to: folder)
         }
@@ -210,9 +246,15 @@ import UniformTypeIdentifiers
 
     /// One small file to look at and to send. Whatever the printer still needs, the book can already be shown around.
     func saveProof() {
-        guard model.canExport, let url = askForProof() else { return }
-        close()
-        model.exportProof(to: url)
+        guard model.canExport else { return }
+        Task {
+            checkPhotos()
+            await checking?.value
+            if lacksPhotos { return open(.problems) }
+            guard model.canExport, let url = askForProof() else { return }
+            close()
+            model.exportProof(to: url)
+        }
     }
     private var proofName: String { String(localized: "\(model.year.fileName) proof") }
 
@@ -254,6 +296,12 @@ extension PrintProblem {
         case .tooManyPages(let extra): String(localized: "\(extra) pages too many")
         case .wrongStep(let missing): String(localized: "\(missing) more pages needed")
         case .sizesNeeded: String(localized: "Sizes are missing")
+        case .manyPagesHere: String(localized: "Maybe too many pages")
+        case .missingPhoto, .missingCover: String(localized: "This photo is missing")
+        case .missingPhotos(let count): String(localized: "\(count) photos are missing")
+        case .faintText, .faintCoverText: String(localized: "Words are hard to see")
+        case .wordsWait: String(localized: "Title and text are left out")
+        case .faceUnderTitle: String(localized: "A face is under the title")
         case .smallText: String(localized: "The text gets small")
         case .unreadable(.cover): String(localized: "The cover cannot be read")
         case .unreadable: String(localized: "\(place ?? "") cannot be read")
@@ -276,24 +324,32 @@ extension PrintProblem {
         case .tooManyPages: String(localized: "\(product.printer) prints books up to \(format.ownPages.upperBound) pages")
         case .wrongStep: String(localized: "\(product.printer) books go in steps of \(product.step) pages")
         case .sizesNeeded: product.shape == .square ? String(localized: "Fill in the five numbers above") : String(localized: "Fill in the six numbers above")
-        case .smallText(let points, let least): String(localized: "\(points.formatted()) pt here, \(product.printer) advises \(least.formatted())")
+        case .manyPagesHere(let most): String(localized: "\(product.printer) may print at most \(most) pages here")
+        case .missingPhotos: String(localized: "Do they come from another place?")
+        case .smallText(let points, let least): withPages(String(localized: "\(points.formatted()) pt here, \(product.printer) advises \(least.formatted())"))
+        case .faintText: withPages(String(localized: "\(place ?? ""), page \(page ?? 0)"))
         case .unreadable(.cover): String(localized: "Its file is damaged, a plain one would be printed")
         case .unreadable: String(localized: "Its file is damaged, it would be missing")
-        case .coverTextIsCut(let side), .softCover(let side), .cutCoverFace(let side): side == .front ? String(localized: "Front of the cover") : side == .spine ? String(localized: "Spine") : String(localized: "Back of the cover")
-        case .coverWithoutPhoto: String(localized: "Front of the cover")
+        case .coverTextIsCut(let side), .faintCoverText(let side), .softCover(let side), .cutCoverFace(let side), .missingCover(let side): side == .front ? String(localized: "Front of the cover") : side == .spine ? String(localized: "Spine") : String(localized: "Back of the cover")
+        case .coverWithoutPhoto, .faceUnderTitle: String(localized: "Front of the cover")
         default: String(localized: "\(place ?? ""), page \(page ?? 0)")
         }
     }
+    /// When it is on several pages, on how many.
+    private func withPages(_ detail: String) -> String { if let pages, pages > 1 { "\(detail) · \(String(localized: "\(pages) pages"))" } else { detail } }
     fileprivate var icon: String {
         switch kind {
-        case .tooFewPages, .tooManyPages, .wrongStep: "book.pages"
+        case .tooFewPages, .tooManyPages, .wrongStep, .manyPagesHere: "book.pages"
         case .sizesNeeded: "ruler"
         case .unreadable: "exclamationmark.triangle"
         case .titleIsCut, .textIsCut, .captionIsCut, .noteIsCut, .coverTextIsCut: "text.badge.xmark"
+        case .missingPhoto, .missingCover, .missingPhotos: "questionmark.square.dashed"
+        case .faintText, .faintCoverText: "textformat"
+        case .wordsWait: "text.badge.minus"
         case .smallText: "textformat.size.smaller"
         case .emptyPage: "doc"
         case .softPhoto, .softCover, .coverWithoutPhoto: "photo"
-        case .cutFace, .cutCoverFace: "person.crop.rectangle"
+        case .cutFace, .cutCoverFace, .faceUnderTitle: "person.crop.rectangle"
         case .onFold: "rectangle.split.2x1"
         }
     }
@@ -309,6 +365,9 @@ extension PrintFix {
         case .useFirstPhoto: String(localized: "Use First Photo")
         case .showFace: String(localized: "Show Whole Face")
         case .moveOffFold: String(localized: "Move off the Fold")
+        case .framePhoto: String(localized: "Frame the Photo")
+        case .makeLarger: String(localized: "Make Larger")
+        case .automaticColour: String(localized: "Automatic Colour")
         }
     }
 }
@@ -382,7 +441,8 @@ struct PrintButton: View {
                 HStack(spacing: 8) { Ring(part: part).frame(width: 15, height: 15); Text("Cancel") }
                     .font(.ui(size: 13, weight: .medium)).padding(.horizontal, ui(14)).frame(height: ui(TopBar.height)).contentShape(.capsule)
             }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).accessibilityLabel("Stop saving").help("Stop Saving")
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+                .accessibilityLabel("Stop saving").help(model.photoFolder == nil ? "Stop saving. Large photos may first have to come from iCloud." : "Stop Saving")
         } else {
             GlassButton("Save for Printing", "square.and.arrow.up", word: "Save") { stage.desk.save() }.disabled(!model.canExport)
         }
@@ -514,15 +574,18 @@ struct PrintPanel: View {
     }
 
     private func saved(_ desk: PrintDesk) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // What the files are made for, also when another size was chosen since.
+        let format = (model.written ?? model.year).cover.format, product = format.product
+        return VStack(alignment: .leading, spacing: 0) {
             ready("Two Files Are Ready", model.saved.first?.deletingLastPathComponent(), desk)
-            Text("Choose at \(desk.product.printer)").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 16)
-            Text(desk.format.choice).font(.ui(size: 13, weight: .medium)).padding(.top, 3).textSelection(.enabled)
-            Text(desk.product.note).font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
-            Text("Upload both files there and look at them in \(desk.product.printer)’s preview before you order.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
+            if model.isWrittenOld { changed { desk.save() } }
+            Text("Choose at \(product.printer)").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 16)
+            Text(format.choice).font(.ui(size: 13, weight: .medium)).padding(.top, 3).textSelection(.enabled)
+            Text(product.note).font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
+            Text("Upload both files there and look at them in \(product.printer)’s preview before you order.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
             HStack(spacing: 8) {
                 Button { desk.show(model.saved) } label: { Text("Show Files").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false))
-                Button { desk.open(desk.shop.upload) } label: { Text("Open \(desk.product.printer)’s Page").fixedSize().frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true)).help("The page to upload both files to")
+                Button { desk.open(product.shop(in: Locale.current.region?.identifier).upload) } label: { Text("Open \(product.printer)’s Page").fixedSize().frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true)).help("The page to upload both files to")
             }
             .lineLimit(1).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
         }
@@ -532,11 +595,23 @@ struct PrintPanel: View {
     private func proof(_ desk: PrintDesk) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ready("The Proof Is Ready", model.proof, desk)
+            if model.isWrittenOld { changed { desk.saveProof() } }
             Text("Send it to your family and let them leaf through it before you order. It is only for the screen, not for printing.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 12)
             Button { desk.show([model.proof].compactMap { $0 }) } label: { Text("Show File").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true)).padding(.top, 16)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 18).padding([.trailing, .vertical], 14)
+    }
+    /// The files are not the book any more: that has to be seen before they are uploaded.
+    private func changed(_ save: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Sign(kind: .worthALook)
+                Text("You have changed the book since, and these changes are not in it.").font(.ui(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+            }
+            Button(action: save) { Text("Save Again…").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false, height: 28))
+        }
+        .padding(.top, 14)
     }
     /// What was saved, and the name it has there.
     private func ready(_ title: LocalizedStringKey, _ place: URL?, _ desk: PrintDesk) -> some View {

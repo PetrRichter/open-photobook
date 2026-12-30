@@ -113,9 +113,19 @@ extension Pictures.Picture {
     init?(_ image: CGImage, atMost pixels: Int) {
         let scale = min(1, Double(pixels) / Double(max(image.width, image.height)))
         let w = max(1, Int((Double(image.width) * scale).rounded())), h = max(1, Int((Double(image.height) * scale).rounded()))
-        guard let surface = drawnSurface(w, h, opaque: true, { $0.interpolationQuality = .high; $0.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)) }) else { return nil }
+        let whole = CGRect(x: 0, y: 0, width: w, height: h)
+        guard let surface = drawnSurface(w, h, opaque: true, { context in
+            // As in the print file: what is clear in a picture becomes white, or it would be black here.
+            if image.hasClearParts { context.setFillColor(.white); context.fill(whole) }
+            context.interpolationQuality = .high; context.draw(image, in: whole)
+        }) else { return nil }
         self.init(surface: surface, pixels: max(w, h))
     }
+}
+
+extension CGImage {
+    /// Something behind it may show: a logo, a cut-out, many a PNG.
+    var hasClearParts: Bool { switch alphaInfo { case .none, .noneSkipFirst, .noneSkipLast: false; default: true } }
 }
 
 private let screenColours = CGColorSpace(name: CGColorSpace.displayP3)!

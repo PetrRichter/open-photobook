@@ -352,6 +352,7 @@
 "To look at on a screen, not for printing" = "Para ver en pantalla, no para imprimir";
 "Stop saving" = "Dejar de guardar";
 "Stop Saving" = "Dejar de guardar";
+"Stop saving. Large photos may first have to come from iCloud." = "Dejar de guardar. Puede que las fotos grandes tengan que llegar antes de iCloud.";
 "Creates a folder with two files: all pages, and the cover." = "Crea una carpeta con dos archivos: todas las páginas y la cubierta.";
 "%@ for printing" = "%@ para imprimir";
 "%@ pages.pdf" = "%@ páginas.pdf";
@@ -380,6 +381,9 @@
 "Pages higher than wide" = "Páginas más altas que anchas";
 "Sizes are missing" = "Faltan medidas";
 "The text gets small" = "El texto queda pequeño";
+"Words are hard to see" = "El texto apenas se ve";
+"Title and text are left out" = "Título y texto se quedan fuera";
+"Maybe too many pages" = "Quizá demasiadas páginas";
 "The cover cannot be read" = "La cubierta es ilegible";
 "%@ cannot be read" = "Ilegible: %@";
 "The title is too long" = "Título demasiado largo";
@@ -388,27 +392,35 @@
 "The text is cut off" = "El texto está cortado";
 "The cover text is too long" = "Texto de cubierta muy largo";
 "This photo will look soft" = "Esta foto se verá borrosa";
+"This photo is missing" = "Falta esta foto";
 "A face is cut off" = "Una cara está cortada";
+"A face is under the title" = "Una cara está bajo el título";
 "This page is empty" = "Esta página está vacía";
 "The cover has no photo" = "La cubierta no tiene foto";
 "%@ prints books from %lld pages" = "%@: a partir de %lld páginas";
 "%@ prints books up to %lld pages" = "%@: %lld páginas como máximo";
+"%@ may print at most %lld pages here" = "%@: aquí quizá solo %lld páginas";
 "%@ books go in steps of %lld pages" = "Los libros para %@ van en pasos de %lld páginas";
 "Fill in the five numbers above" = "Rellena los cinco números de arriba";
 "Fill in the six numbers above" = "Rellena los seis números de arriba";
 "%@ pt here, %@ advises %@" = "Aquí %@ pt, %@ aconseja %@";
 "Its file is damaged, a plain one would be printed" = "Archivo dañado, se imprimiría una lisa";
 "Its file is damaged, it would be missing" = "Archivo dañado, esta parte faltaría";
+"Do they come from another place?" = "¿Vienen de otro sitio?";
 "Front of the cover" = "Portada";
 "Back of the cover" = "Contraportada";
 "%@, page %lld" = "%@, página %lld";
 "Make Smaller" = "Reducir";
+"Make Larger" = "Agrandar";
+"Frame the Photo" = "Enmarcar la foto";
 "Shorten" = "Acortar";
 "Use First Photo" = "Usar la primera foto";
 "Show Whole Face" = "Mostrar toda la cara";
 "Solved" = "Resuelto";
 "Next Problem" = "Problema siguiente";
 "Two Files Are Ready" = "Dos archivos están listos";
+"You have changed the book since, and these changes are not in it." = "Has cambiado el libro desde entonces, y esos cambios no están.";
+"Save Again…" = "Guardar de nuevo…";
 "Choose at %@" = "Qué elegir en %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Sube allí los dos archivos y míralos en la vista previa de %@ antes de hacer el pedido.";
 "Show Files" = "Mostrar archivos";
@@ -447,7 +459,6 @@
 "XXL Portrait" = "XXL vertical";
 "CEWE PHOTOBOOK %@, hardcover, digital printing on standard paper" = "ÁLBUM DE FOTOS CEWE %@, tapa dura, impresión digital en papel estándar";
 "The sizes come from CEWE’s template generator of 2023." = "Las medidas vienen del generador de plantillas de CEWE de 2023.";
-"CEWE Switzerland may print at most %lld pages." = "Puede que CEWE Suiza imprima como máximo %lld páginas.";
 "hardcover %@, unpadded, photo cover, glossy, matte or silk photo paper" = "tapa dura %@, sin acolchar, cubierta con foto, papel fotográfico brillante, mate o satinado";
 "HighEnd print, padded and special covers differ." = "La impresión HighEnd y las cubiertas acolchadas o especiales tienen otras medidas.";
 "The file has an empty page at the start and at the end, so your double pages stay together." = "El archivo tiene una página vacía al principio y al final, para que tus dobles páginas queden juntas.";
@@ -507,6 +518,8 @@
 "The pages for %@ could not be made. (%@)" = "No se han podido crear las páginas: %@. (%@)";
 "Untitled" = "Sin título";
 "A photo is no longer in Apple Photos." = "Una foto ya no está en la app Fotos.";
+"A photo is no longer there: %@. Replace it or take it off, then save again." = "Una foto ya no está: %@. Reemplázala o quítala y vuelve a guardar.";
+"If it is still in iCloud, connect to the internet, then save again." = "Si sigue en iCloud, conéctate a internet y vuelve a guardar.";
 "A photo from %@ could not be loaded: %@" = "No se ha podido cargar una foto del %@: %@";
 "A photo without a date could not be loaded: %@" = "No se ha podido cargar una foto sin fecha: %@";
 "it was cancelled" = "operación cancelada";
@@ -516,6 +529,8 @@
 "%@’s sizes are missing." = "Faltan las medidas de %@.";
 "%@’s sizes for this many pages are missing." = "Faltan las medidas de %@ para este número de páginas.";
 "Could not create the PDF." = "No se ha podido crear el PDF.";
+"The file could not be written completely. Is the disk full?" = "No se ha podido escribir el archivo completo. ¿Está lleno el disco?";
+"Nothing was saved. Files from before are unchanged." = "No se ha guardado nada. Los archivos anteriores siguen igual.";
 "A photo could not be prepared for printing." = "No se ha podido preparar una foto para imprimir.";
 
 /* All books, how many photos, and what the views are for */
@@ -607,7 +622,7 @@
 "A photo lies across both pages" = "Una foto ocupa ambas páginas";
 "A photo lies across both pages." = "Una foto ocupa ambas páginas.";
 "A photo lies across both pages. The title and the text wait until it is on one page again." = "Una foto ocupa ambas páginas. El título y el texto esperan a que vuelva a una sola página.";
-"The photo fills the left and the right page. The others go to the tray." = "La foto llena la página izquierda y la derecha. Las demás van a la bandeja.";
+"The photo fills the left and the right page. The others go to the tray. Title and text wait until it is on one page again." = "La foto llena la página izquierda y la derecha. Las demás van a la bandeja. El título y el texto esperan a que vuelva a una sola página.";
 "Select the photo for it first." = "Selecciona primero la foto.";
 "A face lies in the fold" = "Una cara está en el pliegue";
 "The main thing lies in the fold" = "Lo principal está en el pliegue";
