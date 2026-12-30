@@ -381,11 +381,11 @@ import BookCore
 
     // MARK: Telling that something changed
 
-    private var told: (year: YearBook, kind: ViewKind, spread: UUID?)?
+    private var told: (year: YearBook, kind: ViewKind, spread: UUID?)?  // no spread behind the closed back
     /// VoiceOver looks at the stage again when the book, the view or the open pages are others, but only if it ever did.
     func sceneChanged() {
         guard made > 0, let view, view.window != nil, let stage, tools?.typing == nil else { return }
-        let now = (stage.year, stage.kind, stage.focused.spread)
+        let now = (stage.year, stage.kind, stage.focused.isAtBack ? nil : stage.focused.spread)
         if let told, told.kind == now.1, told.spread == now.2, told.year == now.0 { return }
         told = now
         NSAccessibility.post(element: view, notification: .layoutChanged)

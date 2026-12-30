@@ -128,7 +128,12 @@ final class StripView: NSView {
             lastPointer = stage.reduceMotion || amount == 0 || abs(pointer - lastPointer) < 0.3 ? pointer : lastPointer + (pointer - lastPointer) * (1 - exp(-11 * dt))
             isOld = true
         }
-        if open != self.open { self.open = open; isOld = true; setAccessibilityValue(all.indices.contains(open) && open > 0 ? String(localized: "Pages \(all[open].leftNumber) and \(all[open].rightNumber)") : open > 0 ? String(localized: "Back of the cover") : String(localized: "Cover")) }
+        if open != self.open {
+            self.open = open; isOld = true
+            if open == 0 { setAccessibilityValue(String(localized: "Cover")) }
+            else if all.indices.contains(open) { setAccessibilityValue(String(localized: "Pages \(all[open].leftNumber) and \(all[open].rightNumber)")) }
+            else { setAccessibilityValue(String(localized: "Back of the cover")) }
+        }
         let isMoving = amount != to || pointer.map { $0 != lastPointer || amount == 0 } ?? false
         if !isOld { return isMoving }
         isOld = false

@@ -217,10 +217,12 @@ struct StripTests {
             #expect(layout.width <= room + 0.001 && layout.unit > 2, "\(count): \(layout.width)")
             for x in [0, layout.width / 2, layout.width] {
                 let spots = layout.spots(pointer: x, amount: 1), i = layout.index(at: x, in: spots)!
-                #expect(spots[0].x >= 0 && abs(spots.last!.x + layout.widths.last! * spots.last!.scale - layout.width) < 0.5)
+                let end = spots[count].x + layout.widths[count] * spots[count].scale
+                #expect(spots[0].x >= 0 && abs(end - layout.width) < 0.5)
                 #expect(i == 0 || i == count || layout.widths[i] * spots[i].scale > 20, "under the pointer a page is large enough to see")
             }
-            #expect(layout.index(at: 0, in: layout.spots(pointer: 0, amount: 1)) == 0 && layout.index(at: layout.width, in: layout.spots(pointer: layout.width, amount: 1)) == count)
+            let first = layout.index(at: 0, in: layout.spots(pointer: 0, amount: 1)), final = layout.index(at: layout.width, in: layout.spots(pointer: layout.width, amount: 1))
+            #expect(first == 0 && final == count, "both ends can be clicked")
         }
     }
 }
@@ -262,14 +264,19 @@ struct StripTests {
     @Test func theBoardsStandClearOfTheSideBar() {
         for size in [CGSize(width: 820, height: 560), CGSize(width: 1440, height: 900)] {
             let shape = BookPlacement.shape(size, YearBook(cover: Cover(year: 2025)), pages: 60)
-            #expect(shape.middle.x + shape.side <= size.width - Rail.room - 20)
+            let right = Double(shape.middle.x) + shape.side, most = Double(size.width) - Rail.room - 20
+            #expect(right <= most)
         }
     }
 
     @Test func underTheClosedBackNothingShows() async throws {
         let year = try await year(), all = year.spreads, view = BookPlacement(), size = CGSize(width: 1440, height: 900)
         var focus = Focused(spread: all.last!.id, isClose: true)
-        func seen() -> Int { let scene = view.scene(year, loose: [:], camera: Camera(), size: size, focus: focus); return scene.pages.count(where: { $0.place.opacity > 0.05 }) + scene.photos.count(where: { $0.place.opacity > 0.05 }) }
+        func seen() -> Int {
+            let scene = view.scene(year, loose: [:], camera: Camera(), size: size, focus: focus)
+            let pages = scene.pages.count(where: { $0.place.opacity > 0.05 }), photos = scene.photos.count(where: { $0.place.opacity > 0.05 })
+            return pages + photos
+        }
         let open = seen()
         focus.isAtBack = true
         #expect(open > 2 && seen() == 0)
@@ -282,8 +289,10 @@ struct StripTests {
         for product in shapes {
             var year = YearBook(cover: Cover(year: 2025)); year.choose(product)
             let page = year.coverSpots(at: BookPlacement.shape(CGSize(width: 1440, height: 900), year, pages: 0).cover, isFitted: true).page
-            let area = try #require(PagePainter.texts(of: page)).area, high = page.place.rect.height / page.place.rect.width * page.width
-            #expect(area.x >= 0 && area.y >= 0 && area.x + area.width <= page.width + 1e-9 && area.y + area.height <= high + 0.001, "\(product.id)")
+            let words = try #require(PagePainter.texts(of: page)), area = words.area
+            let high = Double(page.place.rect.height / page.place.rect.width) * page.width, right = area.x + area.width, bottom = area.y + area.height
+            #expect(area.x >= 0 && area.y >= 0, "\(product.id)")
+            #expect(right <= page.width + 1e-9 && bottom <= high + 0.001, "\(product.id)")
         }
     }
 

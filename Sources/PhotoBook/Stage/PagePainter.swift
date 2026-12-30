@@ -57,8 +57,9 @@ import IOSurface
         if page.side == .front, page.place.rect.width > 0 {
             // The white of a cover's title goes to the very edge: its picture ends there too, on a whole point like the paper. A little further, and the photo
             // under it would show in the last pixel.
-            let high = (page.place.rect.height / page.place.rect.width * page.width * 1000).rounded() / 1000, x = max(area.x, 0), y = max(area.y, 0)
-            area = Slot(x: x, y: y, width: min(area.x + area.width, page.width) - x, height: min(area.y + area.height, high) - y)
+            let shape = Double(page.place.rect.height / page.place.rect.width), high: Double = (shape * page.width * 1000).rounded() / 1000
+            let x: Double = max(area.x, 0), y: Double = max(area.y, 0), right: Double = min(area.x + area.width, page.width), bottom: Double = min(area.y + area.height, high)
+            area = Slot(x: x, y: y, width: right - x, height: bottom - y)
             if area.width <= 0 || area.height <= 0 { return nil }
         }
         return (.words(texts, paper: page.paper, ink: page.ink, area: area), area)

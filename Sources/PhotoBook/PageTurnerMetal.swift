@@ -489,9 +489,10 @@ import simd
 
             // On the ground below.
             e.setRenderPipelineState(kit.shadow)
+            let strength = g * Float(clamp(ground, 0, 1))
             let outer = base.x, inner = open < 1 ? min(cos(Float(angle)) * coverSize.x, -board) : -other.x
             for (soft, dark, down, z) in [(S * 0.15, Float(isDark ? 0.6 : 0.3), S * 0.075, -thick * 2.4), (S * 0.03, isDark ? 0.45 : 0.3, S * 0.012, -thick - board * 2)] {
-                var s = TurnerKit.Shadow(box: SIMD4(mirror > 0 ? inner : -outer, -base.y + down, mirror > 0 ? outer : -inner, base.y + down), info: SIMD4(soft, dark * g * Float(clamp(ground, 0, 1)), z, 0))
+                var s = TurnerKit.Shadow(box: SIMD4(mirror > 0 ? inner : -outer, -base.y + down, mirror > 0 ? outer : -inner, base.y + down), info: SIMD4(soft, dark * strength, z, 0))
                 e.setVertexBytes(&s, length: MemoryLayout<TurnerKit.Shadow>.stride, index: 2); e.setFragmentBytes(&s, length: MemoryLayout<TurnerKit.Shadow>.stride, index: 2)
                 e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
             }
