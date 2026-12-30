@@ -59,6 +59,8 @@ import SwiftUI
     /// The last proof.
     private(set) var proof: URL?
     var problem: String?
+    /// More news than one at once: the first is not lost under the second.
+    func tell(_ news: String) { problem = problem.map { "\($0)\n\n\(news)" } ?? news }
 
     init(library: PhotoLibrary, store: BookStore, layouter: PageLayouter) {
         self.library = library; self.store = store; self.layouter = layouter
@@ -69,7 +71,7 @@ import SwiftUI
 
     /// The folder all photos come from; nil when they come from Apple Photos.
     var photoFolder: URL? { (library as? PhotoSource)?.folder }
-    var hasSavedBooks: Bool { let own = store.ownBooks(); return !store.saved().isEmpty || !own.books.isEmpty || !own.unreadable.isEmpty }
+    var hasSavedBooks: Bool { let own = store.ownBooks(); return store.isLocked || !store.saved().isEmpty || !store.covers().isEmpty || !own.books.isEmpty || !own.unreadable.isEmpty }
     /// Nothing to show: no photos, and no book.
     var isEmpty: Bool { years == [] && books.isEmpty && year.pages.isEmpty }
     @ObservationIgnored private(set) var isStarting = false
@@ -89,12 +91,14 @@ import SwiftUI
                 if let month = monthNumber(child.name) { albums[year, default: [:]][month, default: []] += child.albums }
             }
         }
-        let known = Set(albums.keys).union(store.saved().map(\.year)).union(await library.years()).sorted(by: >), own = store.ownBooks()
+        let saved = Set(store.saved().map(\.year) + store.covers()), own = store.ownBooks()
+        let known = saved.union(albums.keys).union(await library.years()).sorted(by: >)
         books = own.books
         let all = known + books.map(\.number)
         if let first = all.first { years = nil; await open(all.first { $0 == UserDefaults.standard.integer(forKey: "year") } ?? first) }
         years = known
-        if !own.unreadable.isEmpty { problem = String(localized: "This cannot be read in the app’s folder and was left as it is: \(own.unreadable.formatted())") }
+        if store.isLocked { tell(String(localized: "Your books cannot be opened. They were not changed. Check who may read this folder: \(store.folder.path)")) }
+        if !own.unreadable.isEmpty { tell(String(localized: "This cannot be read in the app’s folder and was left as it is: \(own.unreadable.formatted())")) }
     }
 
     func open(_ number: Int) async {
@@ -117,13 +121,25 @@ import SwiftUI
         stopLooking()
         offered = photos
         year = next.year; history = next.history; unsaved = next.unsaved
+        previous = [:]; isRestyling = false
         sortLoose()
         UserDefaults.standard.set(number, forKey: "year")
-        if !year.unreadable.isEmpty {
-            let names = year.unreadable.map { part in switch part { case .cover: String(localized: "Cover"); case .month(let month): year.name(month); case .name: String(localized: "Name") } }.sorted()
-            problem = String(localized: "This part of the saved book cannot be read and was left as it is: \(names.formatted())")
-        }
+        if !year.unreadable.isEmpty { tell(damage(year.unreadable)) }
         arrange(Set(year.pages.filter(\.needsLayout).map(\.id)))
+    }
+
+    /// What is damaged, that the rest is not, and the way to mend it.
+    private func damage(_ parts: Set<YearPart>) -> String {
+        let names = parts.map { part in switch part { case .cover: String(localized: "Cover"); case .month(let month): year.name(month); case .name: String(localized: "Name") } }.sorted()
+        let what = String(localized: "This part of the saved book cannot be read and was left as it is: \(names.formatted())")
+        return versions.isEmpty ? what : what + "\n" + String(localized: "The rest of the book is fine. You can go back to an earlier version of it: open “Your Books” and choose “Versions…” there.")
+    }
+
+    /// True, with the reason, when the cover cannot be changed because its file cannot be read.
+    func refusesCover() -> Bool {
+        guard year.unreadable.contains(.cover) else { return false }
+        problem = damage([.cover])
+        return true
     }
 
     func readFavourites() async {
@@ -232,15 +248,20 @@ import SwiftUI
     }
 
     /// Years and books that another copy of the app has saved in a folder.
-    func books(in folder: URL) -> [OtherBook] { save(); return store.books(in: folder) }
-    /// Copies them here; what they replace goes to the Trash. Returns the number of one to open.
+    func books(in folder: URL) -> (books: [OtherBook], unreadable: [String]) { save(); return store.look(in: folder) }
+    /// Copies them here; what they replace is kept as a version and goes to the Trash. Returns the number of one to open.
     func bring(_ found: [OtherBook]) -> Int? {
         guard canChange else { return nil }
-        var here: [Int] = []
+        var here: [Int] = [], failed: [String] = [], withoutVersions: [String] = [], reason = ""
         for book in found {
-            do { try store.bring(book); here.append(book.number) }
-            catch { problem = String(localized: "“\(book.name)” could not be brought in. What you have here is as before. (\(error.localizedDescription))") }
+            let name = String(localized: "“\(book.name)”")
+            do {
+                if try !store.bring(book) { withoutVersions.append(name) }
+                here.append(book.number)
+            } catch { failed.append(name); reason = error.localizedDescription }
         }
+        if !failed.isEmpty { tell(String(localized: "Could not be brought in: \(failed.formatted()). What you have here is as before. (\(reason))")) }
+        if !withoutVersions.isEmpty { tell(String(localized: "Brought in, but not with all versions: \(withoutVersions.formatted()). They are still in the folder they come from.")) }
         // What was known of a replaced book, in memory or to bring back, is out of date.
         forget(here)
         books = store.ownBooks().books
@@ -254,6 +275,7 @@ import SwiftUI
     /// Their files were replaced: an old copy would write itself over them.
     private func forget(_ numbers: [Int]) {
         for number in numbers { opened[number] = nil }
+        previous = [:]; isRestyling = false
         if numbers.contains(year.year) { stopLooking() }
         deleted.removeAll { numbers.contains($0.book.year.year) }
     }
@@ -296,19 +318,29 @@ import SwiftUI
     /// The only way to change the book. Returns, from `change`, the pages that need a new layout. Typing in one `field` is one undo step.
     func edit(typing field: String? = nil, _ change: (inout YearBook) -> Set<UUID>) {
         var new = year
-        let pages = change(&new), seats = new.unseen(since: year)
+        let pages = change(&new)
+        // A cover that cannot be read is not replaced on the disk, so a change to the plain one shown in its place would be lost.
+        let isRefused = new.unreadable.contains(.cover) && new.cover != year.cover
+        if isRefused { new.cover = year.cover }
+        let seats = new.unseen(since: year)
         new.see(known(seats))
         let parts = new.changes(since: year)
-        if parts.isEmpty { return }
+        if parts.isEmpty { if isRefused { _ = refusesCover() }; return }
         // A month that is being filled is about to be replaced.
         if parts.contains(where: { if case .month(let month) = $0 { isFilling(month) } else { false } }) { return NSSound.beep() }
-        if new.pageHeight != year.pageHeight, !year.pages.isEmpty { keepByItself() }  // another shape
+        let isRestyled = new.changedPages(since: year) > Self.many
+        if new.pageHeight != year.pageHeight && !year.pages.isEmpty || isRestyled && !isRestyling { keepByItself() }
+        isRestyling = isRestyled
         unsaved.formUnion(history.record(year, new, typing: field))
         year = new
         save()
         arrange(pages)
         look(at: seats)
     }
+    /// A change to more pages than this at once is a large one: a look or a font for the whole book.
+    private static let many = 10
+    /// The last change was such a one too: somebody tries one look after the other, or moves a slider, and the book from before is kept already.
+    @ObservationIgnored private var isRestyling = false
     /// The next letter is a new step. Pages that need another layout for their new words wait for this moment.
     func endTyping() { history.endTyping(); arrange(Set(year.pages.filter(\.needsLayout).map(\.id))) }
     /// The page with its layout worked out, not in the book: for trying things on.
@@ -325,6 +357,7 @@ import SwiftUI
     func redo() { if canRedo { step(isBack: false) { $0.redo(&$1) }; says(String(localized: "Redone")) } }
     private func step(isBack: Bool, _ step: (inout YearHistory, inout YearBook) -> Set<YearPart>) {
         var new = year
+        isRestyling = false
         let parts = step(&history, &new)
         new.keepSubjects(of: year)
         // Going back shows the crops of before, so what the undone step wanted to know is no longer wanted. The same step once more wants it again.
@@ -336,22 +369,37 @@ import SwiftUI
         arrange(Set(year.months.filter { parts.contains(.month($0.month)) }.flatMap(\.pages).filter(\.needsLayout).map(\.id)))
     }
 
-    private func save() {
-        do { try store.save(year, &unsaved) }
-        catch { problem = String(localized: "Your last change is not saved yet. Keep the app open, fix the cause, then change anything to save again. (\(error.localizedDescription))") }
-        // What another year could not save tries again too; it had its message when it failed.
-        for (number, other) in opened where !other.unsaved.isEmpty { try? store.save(other.year, &opened[number]!.unsaved) }
+    /// Something of this book or another one is not on the disk, because saving failed.
+    var isUnsaved: Bool { !unsaved.isEmpty || opened.contains { !$0.value.unsaved.isEmpty } }
+    /// The message comes once, not after every letter. From then on "Not Saved" stands in the bar until saving works again.
+    @ObservationIgnored private var hasTold = false
+
+    private func save(isAsked: Bool = false) {
+        var failure: Error?
+        do { try store.save(year, &unsaved) } catch { failure = error }
+        // What another year could not save tries again too.
+        for (number, other) in opened where !other.unsaved.isEmpty {
+            do { try store.save(other.year, &opened[number]!.unsaved) } catch { failure = failure ?? error }
+        }
+        guard let failure else { hasTold = false; return }
+        if hasTold && !isAsked { return }
+        hasTold = true
+        problem = String(localized: "Your last change could not be saved. Keep the app open, and make room if the disk is full. Then click “Not Saved” at the top to try again. (\(failure.localizedDescription))")
     }
 
     /// Tries once more to save what is not saved yet, also of other books. False, with a message, when that fails.
-    func saveAll() -> Bool {
-        save()
-        for (number, other) in opened where !other.unsaved.isEmpty {
-            do { try store.save(other.year, &opened[number]!.unsaved) }
-            catch { problem = String(localized: "Your last change is not saved yet. Keep the app open, fix the cause, then change anything to save again. (\(error.localizedDescription))") }
-        }
-        return unsaved.isEmpty && !opened.contains { !$0.value.unsaved.isEmpty }
+    func saveAll() -> Bool { save(isAsked: true); return !isUnsaved }
+    /// The same without a word when it fails again.
+    func saveAgain() { if isUnsaved { hasTold = true; save() } }
+
+    /// What would be lost if the app ended now, after one more try to save.
+    enum Loss { case changes, files, pages }
+    func lossAtQuitting() -> Loss? {
+        saveAgain()
+        return isUnsaved ? .changes : work
     }
+    /// What takes a while and ends with the app.
+    var work: Loss? { exporting != nil ? .files : fills.isEmpty ? nil : .pages }
 
     // MARK: Arranging
 
@@ -499,9 +547,11 @@ import SwiftUI
             }
         }
         try Task.checkCancellation()
-        if let old = year.month(month) {
-            if !old.pages.isEmpty { keepByItself() }
+        // Only a tray is nothing to bring back, and must not take the place of real pages.
+        if let old = year.month(month), !old.pages.isEmpty {
+            keepByItself()
             try store.savePrevious(old)
+            previous[month] = true
         }
         fills[month] = nil
         lastFill = (month, events)
@@ -543,11 +593,27 @@ import SwiftUI
         }
     }
 
-    func hasPrevious(_ month: Int) -> Bool { (try? store.previous(year: year.year, month: month)) != nil }
-    /// The month as it was before its pages were last made; the current pages stay one undo step away.
+    /// Which months have pages to bring back, as far as someone asked: a menu asks after every letter.
+    @ObservationIgnored private var previous: [Int: Bool] = [:]
+    func hasPrevious(_ month: Int) -> Bool {
+        if let known = previous[month] { return known }
+        // One that cannot be read says so when it is chosen. Books from before may hold one without pages.
+        let has = store.hasPrevious(year: year.year, month: month) && (try? store.previous(year: year.year, month: month))?.pages.isEmpty != true
+        previous[month] = has
+        return has
+    }
+    /// The month as it was before its pages were last made. The current pages take the place of those in the file, so the same command brings them back,
+    /// also after a restart.
     func bringBackPrevious(_ month: Int) {
-        do { if let old = try store.previous(year: year.year, month: month) { edit { $0.put(old) } } }
-        catch { problem = error.localizedDescription }
+        guard !isFilling(month), !year.unreadable.contains(.month(month)) else { return NSSound.beep() }
+        do {
+            guard let old = try store.previous(year: year.year, month: month), !old.pages.isEmpty else { return }
+            if let now = year.month(month), !now.pages.isEmpty {
+                keepByItself()
+                try store.savePrevious(now)
+            }
+            edit { $0.put(old) }
+        } catch { problem = String(localized: "The pages from before could not be brought back. Your pages are as they were. (\(error.localizedDescription))") }
     }
 
     // MARK: Saving for printing
@@ -561,6 +627,9 @@ import SwiftUI
         saved = []
         write { [self] book, load in
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            // Here, and not at the end: the book may be changed while its files are made.
+            let version = unsaved.isEmpty ? (try? store.keepPrinted(book)) : nil
+            defer { if saved.isEmpty, let version { store.takeBack(version, of: book.year) } }
             let pages = folder.appending(path: String(localized: "\(book.fileName) pages.pdf")), cover = folder.appending(path: String(localized: "\(book.fileName) cover.pdf"))
             try await writePDF(book.pages, to: pages, format: book.cover.format, numbers: book.pageNumbers, progress: { if !Task.isCancelled { self.exporting = $0 * 0.98 } }, image: load)
             try await writeCover(book.cover, pages: book.pages.count, to: cover, image: load)

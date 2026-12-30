@@ -9,8 +9,15 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - A trip or any other book is a `YearBook` with `own`: its number (10,000 and up) stands where a year has its year, its chapters 1...n where
   a year has months. Ask `year.numbers`, `name(_:)` and `title`; never write `1...12` or a month's name in a view.
 - A version (`Versions.swift`) is a copy of the files in `Versions` in the book's home, each folder a small `BookStore`. Whatever lists or copies a book's files asks
-  `files(of:)`, which does not see versions; deleting a book of its own takes them along. `BookModel.edit` keeps one when the height of the pages changes,
-  a fill when the chapter had pages. Going back replaces the files, not only the parts that differ, so that it also mends a file that cannot be read.
+  `files(of:)`, which does not see versions; deleting a book of its own takes them along. `keepByItself` keeps one unless the newest
+  version holds the same (`hasSame` compares what the files say, not their bytes: the order of the names in JSON changes from save to save). A fill asks for it when the chapter
+  had pages, "Bring Back the Pages from Before" too, `BookModel.edit` when the height of the pages or more than ten of them change at once; one look tried after the other counts once.
+  Saving for printing keeps one with a name, and bringing in a book keeps the one it replaces. Going back replaces the files, not only the parts that differ, so that it also mends a file that cannot be read.
+- A later version of the app that puts something into a file that 1.0 would drop has to write `"format": 2` into that file and raise `BookStore.format`: every reader goes through
+  `BookStore.read`, which leaves files with a higher number alone. As long as nothing needs it no number is written.
+- A cover that cannot be read is shown as a plain one, and `BookModel.edit` takes back every change to it: it could never be saved, and what is unsaved blocks going back to a version.
+- `BookModel.lossAtQuitting` decides whether the app may end; `Leaving` in `PhotoBookApp.swift` only asks. Closing the window ends the app too, and by then the window is gone, so its
+  button is off while something would be lost. The check build ends without a question.
 - Near-identical limits in `Draft.swift` were measured on real photos; the July 2025 car case is a test.
 - Favourites are no field of `Photo`: books would keep an old answer, and the same photo from the library and from a book would no longer be equal. `BookModel.favourites` holds
   the ids, fresh from Apple Photos; `fill`, `setCount` and `laidOut` get them. A page that is laid out without them loses the larger place, so go through `BookModel.laidOut`.

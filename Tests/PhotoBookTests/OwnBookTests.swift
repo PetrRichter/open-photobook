@@ -54,7 +54,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         try other.store.save(Cover(year: 2019, months: []))
         model.edit { $0.cover.title = "Mine"; return [] }
 
-        let found = model.books(in: other.folder)
+        let found = model.books(in: other.folder).books
         #expect(found.map(\.name) == ["2025", "2019", "Trip"] && found.map(\.state) == [.differs, .new, .new])
         #expect(model.bring(found.filter { $0.state == .new }) == 2019)
         #expect(model.year.cover.title == "Mine" && model.canUndo && model.years == [2025, 2023, 2019] && model.books.map(\.number) == [trip])
@@ -277,11 +277,11 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         #expect(version.pages == old.pages.count && version.name == nil && !version.isAutomatic)
 
         try await filled()
-        #expect(model.versions.filter(\.isAutomatic).count == 1, "kept before the pages are made anew")
+        #expect(model.versions == [version], "the one kept by hand is the same, so no other is needed")
         model.edit { $0.rename(to: "Alps"); return [] }
         model.edit { $0.choose(.saal28x19) }
         while model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(model.versions.filter(\.isAutomatic).count == 1, "one a day")
+        #expect(model.versions.filter(\.isAutomatic).count == 1, "kept before another shape")
         let bold = model.year
 
         model.goBack(to: version)
@@ -329,6 +329,148 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         let version = try #require(model.versions.first)
         model.goBack(to: version)
         #expect(model.year == old && !model.canUndo, "undo could not write the broken file again")
+    }
+
+    /// Waits until this chapter has its pages.
+    private func fill(_ month: Int, _ model: BookModel) async throws {
+        model.fill(month)
+        while model.isFilling(month) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+    }
+    private func nameFirstPage(_ name: String, _ model: BookModel) {
+        model.edit { year in
+            guard var page = year.month(1)?.pages.first else { return [] }
+            page.title = name; year.put(page)
+            return []
+        }
+    }
+
+    @Test func handworkIsKeptEachTimePagesAreMadeAgain() async throws {
+        let desk = await Desk(), model = desk.model, trip = await desk.makeTrip()
+        try await fill(1, model)
+        for name in ["Morning", "Evening"] { nameFirstPage(name, model); try await fill(1, model) }
+        let kept = model.versions
+        try #require(kept.count == 2)
+        #expect(kept.allSatisfy(\.isAutomatic))
+        model.goBack(to: kept[0])
+        #expect(model.year.month(1)?.pages.first?.title == "Evening")
+        #expect(try desk.store.previous(year: trip, month: 1) != nil)
+    }
+
+    @Test func thePagesFromBeforeAndThoseOfNowChangePlaces() async throws {
+        let desk = await Desk(), first = desk.model, trip = await desk.makeTrip()
+        #expect(!first.hasPrevious(1))
+        try await fill(1, first); try await fill(1, first)
+        #expect(first.hasPrevious(1))
+        nameFirstPage("By hand", first)
+        first.bringBackPrevious(1)
+        #expect(first.year.month(1)?.pages.first?.title != "By hand")
+        // Undo is gone after a restart.
+        let model = BookModel(library: desk.library, store: desk.store, layouter: Grid())
+        await model.start(); await model.open(trip)
+        model.bringBackPrevious(1)
+        #expect(model.year.month(1)?.pages.first?.title == "By hand")
+    }
+
+    @Test func aTrayDoesNotTakeThePlaceOfPages() async throws {
+        let desk = await Desk(), model = desk.model, trip = await desk.makeTrip()
+        try await fill(1, model); try await fill(1, model)
+        model.edit { year in
+            year.edit(month: 1) { book in book.aside += book.pages.flatMap(\.placed).map(\.photo); book.pages = [] }
+            return []
+        }
+        #expect(model.year.month(1)?.pages.isEmpty == true)
+        try await fill(1, model)
+        #expect(try desk.store.previous(year: trip, month: 1)?.pages.isEmpty == false && model.hasPrevious(1))
+        // One saved before this rule.
+        try desk.store.savePrevious(MonthBook(year: trip, month: 2))
+        #expect(!model.hasPrevious(2))
+    }
+
+    @Test func aLookForTheWholeBookKeepsAVersionOnce() async throws {
+        let desk = await Desk(), model = desk.model
+        var july = MonthBook(year: 2025, month: 7)
+        july.pages = (0..<12).map { Page(photos: [TripLibrary.photo("p\($0)", 2025, 7, 1)]) }
+        let book = july
+        model.edit { $0.put(book) }
+        while model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.versions.isEmpty)
+        model.edit { $0.setLook(.night, on: .month(7)) }
+        #expect(model.versions.count == 1)
+        model.edit { $0.setLook(.white, on: .month(7)) }
+        #expect(model.versions.count == 1, "trying one after the other")
+        model.edit { $0.cover.title = "Mine"; return [] }
+        model.edit { $0.setLook(.night, on: .month(7)) }
+        #expect(model.versions.count == 2)
+        #expect(desk.store.versions(of: 2025) == model.versions)
+    }
+
+    @Test func aCoverThatCannotBeReadStaysAsItIs() async throws {
+        let desk = await Desk(), first = desk.model
+        try await fill(7, first)
+        first.keepVersion()
+        let old = first.year
+        let broken = Data("{broken".utf8), file = desk.folder.appending(path: "2025 cover.json")
+        try broken.write(to: file)
+        let model = BookModel(library: desk.library, store: desk.store, layouter: Grid())
+        await model.start(); await model.open(2025)
+        #expect(model.year.unreadable == [.cover] && model.problem?.contains("Versions") == true, "it says what helps")
+        model.problem = nil
+        let title = model.year.cover.title
+        model.edit { $0.cover.title = "Typed"; return [] }
+        #expect(model.year.cover.title == title && !model.isUnsaved && !model.canUndo && model.problem != nil)
+        #expect(try Data(contentsOf: file) == broken)
+        let version = try #require(model.versions.first)
+        model.goBack(to: version)
+        #expect(model.year == old)
+    }
+
+    @Test func whatIsNotSavedIsSaidOnceAndHoldsQuitting() async throws {
+        let desk = await Desk(), model = desk.model, file = desk.folder.appending(path: "2025 cover.json")
+        #expect(model.lossAtQuitting() == nil)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        model.edit { $0.cover.title = "A"; return [] }
+        #expect(model.problem != nil && model.isUnsaved)
+        model.problem = nil
+        model.edit { $0.cover.title = "AB"; return [] }
+        #expect(model.problem == nil, "not after every letter")
+        #expect(model.lossAtQuitting() == .changes && model.problem == nil)
+        #expect(!model.saveAll() && model.problem != nil, "who asks gets an answer")
+        try FileManager.default.removeItem(at: file)
+        #expect(model.lossAtQuitting() == nil && !model.isUnsaved, "it is tried once more")
+        #expect(try desk.store.cover(year: 2025)?.title == "AB")
+
+        desk.library.holdsNext = true
+        model.fill(7)
+        #expect(model.lossAtQuitting() == .pages)
+        while !desk.library.isHeld { try await Task.sleep(for: .milliseconds(5)) }
+        desk.library.isHeld = false
+        while model.isFilling(7) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.lossAtQuitting() == nil)
+    }
+
+    @Test func whatIsPrintedIsKeptWhenItWorked() async throws {
+        let desk = await Desk(), model = desk.model, files = desk.folder.appending(path: "files")
+        var may = MonthBook(year: 2025, month: 5)
+        may.pages = [Page(title: "Only words")]
+        let words = may
+        model.edit { $0.put(words) }
+        func export() async throws { model.export(to: files); while model.exporting != nil { try await Task.sleep(for: .milliseconds(5)) } }
+        try await export(); try await export()
+        #expect(model.saved.count == 2 && model.versions.count == 1 && model.versions.first?.isAutomatic == false)
+        try await fill(7, model)
+        model.problem = nil
+        try await export()
+        #expect(model.problem != nil && model.saved.isEmpty, "the photos cannot be loaded")
+        #expect(model.versions.filter { !$0.isAutomatic }.count == 1)
+    }
+
+    @Test func aYearWithOnlyACoverStaysOnTheShelf() async throws {
+        let desk = await Desk()
+        try desk.store.save(Cover(year: 2019, months: []))
+        let model = BookModel(library: desk.library, store: desk.store, layouter: Grid())
+        await model.start()
+        #expect(model.years == [2025, 2023, 2019])
+        #expect(desk.store.covers() == [2019])
     }
 
     @Test func aVersionKeptFromTheMenuIsShown() async throws {

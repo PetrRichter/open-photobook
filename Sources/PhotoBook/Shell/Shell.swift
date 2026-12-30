@@ -37,7 +37,10 @@ struct Shell: View {
         .onChange(of: intro.scene, initial: true) { if intro.scene != nil { stage.view.strew() } }
         .task { await intro.start() }
         .task { await stage.shop.look() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await intro.lookAgain() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.saveAgain()  // somebody may have made room on the disk meanwhile
+            Task { await intro.lookAgain() }
+        }
         .shelfQuestions(model, stage.shelf)
         .alert("Open Photobook", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {} message: { Text(model.problem ?? "") }
     }
@@ -66,6 +69,7 @@ struct TopBar: View {
             Spacer()
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
+                    if model.isUnsaved { GlassButton("Not Saved", "exclamationmark.triangle") { _ = model.saveAll() } }
                     if model.canUndo || model.canRedo {
                         // The names are the first to go: a bar wider than the window would push everything in it aside.
                         ViewThatFits(in: .horizontal) { steps(named: true); steps(named: false) }

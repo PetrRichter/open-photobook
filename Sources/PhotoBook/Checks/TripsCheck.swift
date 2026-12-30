@@ -136,6 +136,18 @@ import BookCore
         run.expect("undo knows nothing of the old one", !model.canUndo)
         shelf.bringIn(); run.expect("a second time there is nothing to do", model.problem?.contains("already") == true); model.problem = nil; await run.wait(0.5)
         stage.changeYear(own.number); await opened("Lake Days"); run.expect("the book has its photos", !model.loose.isEmpty); run.shot("16-lake-days")
+        run.expect("what was replaced is a version", BookStore(folder: books).versions(of: 2025).contains { $0.name != nil })
+
+        // The disk does not take a change: a folder lies where the cover's file belongs.
+        let file = books.appending(path: "Book \(own.number)/\(own.number) cover.json")
+        try? FileManager.default.removeItem(at: file)
+        try? FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        model.edit { $0.cover.subtitle = "Not on the disk"; return [] }
+        run.expect("it says so", model.problem != nil && model.isUnsaved); model.problem = nil; await run.wait(0.6)
+        run.shot("18-not-saved"); await run.dark(true); run.shot("18-not-saved-dark"); await run.dark(false)
+        run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.wait(0.6); run.shot("18-not-saved-small"); run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.wait(0.4)
+        try? FileManager.default.removeItem(at: file)
+        run.expect("and saves once it works again", model.saveAll() && !model.isUnsaved)
     }
     if part == "Year" {
         // A year without folders.
