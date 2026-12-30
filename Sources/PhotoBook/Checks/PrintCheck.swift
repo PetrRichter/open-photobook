@@ -117,6 +117,45 @@ import BookCore
     while !model.year.isLike(beforeAcross), model.canUndo { model.undo() }
     await run.settle()
 
+    // On the back of the cover, which opens for it; a face under the title of the front; and a photo that was deleted since.
+    let beforeCover = model.year, tools = stage.tools as? Tools, front = beforeCover.cover.front?.photo.id
+    let onPages: [Photo] = beforeCover.month(7)!.pages.flatMap { $0.placed.map(\.photo) }
+    let wide: Photo? = onPages.filter { $0.id != front && $0.aspect > 1.2 && $0.aspect < 1.6 }.max { $0.width < $1.width }
+    model.edit { new in
+        new.cover.text = String(repeating: "Twelve months, eight trips and one very wet tent. ", count: 150)
+        if let wide {
+            new.cover.design = .full
+            new.cover.setPhoto(wide, on: .front); new.cover.see(PhotoSubject(x: 0.4, y: 0.74, width: 0.2, height: 0.12, hasFaces: true), on: .front)
+        }
+        return []
+    }
+    await run.until("the text on the back is found") { has(.coverTextIsCut(.back)) }
+    stage.show(.canvas); await run.settle()
+    if let problem = desk.problems.first(where: { $0.kind == .coverTextIsCut(.back) }) { desk.show(problem) }
+    await run.until("the note is on the back") { isNoteThere() && stage.focused.page == Tools.backID }
+    await run.settle()
+    run.expect("the cover is open for it", tools?.isCoverOpen == true); run.shot("11d-back-of-the-cover")
+    run.press("\r"); await run.settle()
+    run.expect("the text on the back fits", !has(.coverTextIsCut(.back)) && model.year.cover.text.hasSuffix("…")); run.shot("11e-back-solved")
+    run.press("\u{1b}", code: 53); tools?.openCover(false); await run.settle()
+    if has(.faceUnderTitle) {
+        await go(.faceUnderTitle, .canvas, "11f-face-under-the-title")
+        run.press("\r"); await run.settle()
+        run.expect("the face is clear of the title", !has(.faceUnderTitle)); run.shot("11g-face-clear")
+        run.press("\u{1b}", code: 53); await run.settle()
+    }
+    if let library = model.library as? FolderLibrary, let lost = model.year.page(softPage.id)?.placed.first?.id {
+        library.deleted = [lost]
+        desk.toggle(); await run.until("the photo that was deleted is found") { has(.missingPhoto(lost, page: softPage.id)) }
+        await run.wait(0.4); run.shot("11h-missing-in-the-list"); await run.dark(true); run.shot("11h-missing-in-the-list-dark"); await run.dark(false)
+        run.expect("without it nothing can be saved", !desk.canSave)
+        await go(.missingPhoto(lost, page: softPage.id), .canvas, "11i-missing-photo")
+        library.deleted = []
+        desk.toggle(); await run.until("it is back") { !has(.missingPhoto(lost, page: softPage.id)) }; desk.close()
+    }
+    while !model.year.isLike(beforeCover), model.canUndo { model.undo() }
+    await run.settle()
+
     // A small window, the keyboard, less motion.
     model.undo(); stage.show(.canvas); stage.isCalm = true; stage.fly(to: .all); await run.settle()
     run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.settle()
@@ -164,6 +203,10 @@ import BookCore
     run.shot("15-saved"); await run.dark(true); run.shot("15-saved-dark"); await run.dark(false)
     run.realClick(CGPoint(x: width - 255, y: 260)); run.realClick(CGPoint(x: width - 100, y: 260)); await run.wait(0.1)
     run.expect("the buttons would open the files and Saal's page", desk.opened == model.saved + [desk.shop.upload])
+    model.edit { $0.cover.title = "Another title"; return [] }; await run.settle()
+    run.expect("the files are older than the book now", model.isWrittenOld && desk.panel == .saved)
+    run.shot("15b-changed-since"); await run.dark(true); run.shot("15b-changed-since-dark"); await run.dark(false)
+    model.undo(); await run.settle(); run.expect("and with the change undone they are not", !model.isWrittenOld)
 
     // Another printer: its page counts, the sizes the app knows from its template generator, and its own files.
     func pages(_ count: Int) { model.edit { new in new.edit(month: 7) { book in while book.pages.count < count { book.addPage(after: nil) }; book.pages = Array(book.pages.prefix(count)); for i in 4..<count { book.setText(book.pages[i].id, text: "A page for later") } }; return [] } }

@@ -16,6 +16,7 @@ date. What cannot be found published stays empty, and the app asks the person fo
    - several books of one printer: like `whiteWall`, a function for what they share, and a `CoverTable` made from one side of the cover and the list of spines;
    - not published: with `side: nil` and `covers: nil`; the app then asks for `TemplateSizes`. No product is like that at the moment.
    - `bleedsAtFold` is false when single pages have no bleed at the binding edge. `smallestSans` and `smallestSerif` are nil when the printer names no size.
+   - `leastDpi` is the number of pixels per inch under which the printer itself warns, and `mostIn` how many pages a region's own shop may stop at when that is not certain.
    - `reach` and `shops` decide where the printer stands in the list for a new book (`PrintProduct.printers(in:)`).
    - `id` is saved in books: choose it once. `step`, `pageCounts` and `hasSpreads` are as the printer counts.
 3. **Test** in `Tests/BookCoreTests/PrinterTests.swift` (`ShapeTests.swift` for landscape and portrait, `Preflight.published` in `PreflightTests.swift` for the sheet with bleed): the size of the page and cover files for at least two page counts, copied from the printer's own
