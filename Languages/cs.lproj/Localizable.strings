@@ -40,6 +40,8 @@
 "Waiting…" = "Čekání…";
 "Looking…" = "Prohlížení…";
 "Making…" = "Vytváření…";
+"Make Pages for Them" = "Vytvořit z nich stránky";
+"Leave Them in the Tray" = "Nechat v odkladišti";
 "See everything at once" = "Všechno najednou";
 "One row after the other, to tell the story" = "Řada za řadou, jak šel příběh";
 "All photos beside the open book, to choose from" = "Všechny fotky vedle otevřené knihy, na vybírání";
@@ -61,6 +63,10 @@
 "Privacy" = "Soukromí";
 "Make Pages for %@" = "Vytvořit stránky: %@";
 "Make Pages for %@ Again" = "Vytvořit stránky znovu: %@";
+"Make the Pages Again?" = "Vytvořit stránky znovu?";
+"New pages take the place of those of “%@”: their titles, captions, notes and layouts go. Photos in the tray stay there. “Bring Back the Pages from Before” in the same menu returns everything." = "Nové stránky nahradí ty z kapitoly „%@“: jejich nadpisy, popisky, poznámky a rozvržení zmizí. Fotky v odkladišti tam zůstanou. „Vrátit předchozí stránky“ ve stejné nabídce vrátí všechno zpět.";
+"Make Pages Again" = "Vytvořit znovu";
+"Make Pages for New Photos" = "Vytvořit stránky z nových fotek";
 "Bring Back the Pages from Before" = "Vrátit předchozí stránky";
 "Make Pages for All Empty Months" = "Vytvořit stránky pro všechny prázdné měsíce";
 "Make Pages for All Empty Chapters" = "Vytvořit stránky pro všechny prázdné kapitoly";
@@ -281,6 +287,7 @@
 "Map of the book" = "Mapa knihy";
 "Photo, %@, page %lld" = "Fotka, %@, strana %lld";
 "Photo, %@, add to the open page" = "Fotka, %@, přidat na otevřenou stránku";
+"Photo, add to the open page" = "Fotka, přidat na otevřenou stránku";
 
 /* Texts */
 "Title" = "Nadpis";
@@ -555,6 +562,8 @@
 "The pages from before could not be brought back. Your pages are as they were. (%@)" = "Předchozí stránky se nepodařilo vrátit. Vaše stránky zůstaly, jak byly. (%@)";
 "A page could not be arranged. Undo, or choose a ready-made layout for it. (%@)" = "Stránku se nepodařilo uspořádat. Odvolejte změnu, nebo pro ni vyberte hotové rozvržení. (%@)";
 "The pages for %@ could not be made. (%@)" = "Stránky se nepodařilo vytvořit: %@. (%@)";
+"Its photos were not found. The book stays as it is." = "Fotky pro ně nebyly nalezeny. Kniha zůstává, jak je.";
+"All its photos are in other chapters already." = "Všechny její fotky už jsou v jiných kapitolách.";
 "Untitled" = "Bez názvu";
 "A photo is no longer in Apple Photos." = "Jedna fotka už není v aplikaci Fotky.";
 "A photo is no longer there: %@. Replace it or take it off, then save again." = "Jedna fotka už není k dispozici: %@. Nahraďte ji nebo odeberte a pak uložte znovu.";

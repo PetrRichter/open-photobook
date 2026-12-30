@@ -85,6 +85,8 @@ import SwiftUI
             return all.filter { seen.insert($0.id).inserted }.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
         }.value
         if Task.isCancelled { return }
+        await model.learnClocks(of: sorted)
+        if Task.isCancelled { return }
         photos = sorted; listed = place
         isLoading = false
     }
@@ -97,11 +99,6 @@ extension YearBook {
         return Dictionary(pages.enumerated().flatMap { i, page in page.placed.map { ($0.id, i + first) } }) { a, _ in a }
     }
 }
-extension Photo {
-    /// When it was taken, in words. `distantPast` stands for a photo without a date.
-    var day: String? { date == .distantPast ? nil : date.formatted(date: .long, time: .shortened) }
-}
-
 /// The side bar's photos: where they come from on top, below it the photos, three in a row.
 struct PhotosTab: View {
     let tools: Tools
@@ -205,8 +202,9 @@ private struct BrowserPhoto: View {
             .help(name)
     }
     private var name: String {
-        if let page { return photo.day.map { String(localized: "Photo, \($0), page \(page)") } ?? String(localized: "Photo, on page \(page)") }
-        return photo.day.map { String(localized: "Photo, \($0), not in the book") } ?? String(localized: "Photo, not in the book")
+        let day = tools.model.day(of: photo)
+        if let page { return day.map { String(localized: "Photo, \($0), page \(page)") } ?? String(localized: "Photo, on page \(page)") }
+        return day.map { String(localized: "Photo, \($0), not in the book") } ?? String(localized: "Photo, not in the book")
     }
 }
 

@@ -249,6 +249,7 @@ final class CanvasPlacement: Placement {
             end = Self.reach(of: block, wall, camera, size) - (PagePainter.nameWidth(Self.button, height: ui(12)) + ui(18) + 30) / camera.zoom
         } else {
             let pages = String(localized: "\(block.pages) pages")
+            if wall.year.hasLate(block.loose, in: block.month) { end = Self.reach(of: block, wall, camera, size) - (ui(60) + 30) / camera.zoom }  // the short form of `NewPhotos` has to fit
             choice = block.loose.isEmpty ? [pages] : [pages + "  ·  " + String(localized: "\(block.loose.count) in Tray"), pages]
         }
         return choice.first { block.rect.minX + Self.width(block.name, $0, title) <= end } ?? ""

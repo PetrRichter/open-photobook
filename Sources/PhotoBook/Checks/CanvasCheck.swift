@@ -49,6 +49,7 @@ private struct InRows: PageLayouter {
         stage.fly(to: .month(7)); await run.settle()
         model.fill(7)
         await run.until("July is looked at") { model.fills[7]?.progress ?? 0 > 0.4 }; await run.wait(0.2); run.shot("04-july-looking")
+        run.expect("what was done in March can be undone meanwhile", model.canUndo)
         await run.dark(true); run.shot("04-july-looking-dark"); await run.dark(false)
         await run.until("July begins to show", within: 30) { !canvas.fills.isEmpty }
         for (i, time) in [0.45, 0.8, 1.2, 1.7, 2.3].enumerated() { await run.until("the show goes on") { canvas.fills.first?.time ?? 9 > time }; run.shot("05-july-\(i + 1)") }

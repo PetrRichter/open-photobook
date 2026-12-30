@@ -531,7 +531,7 @@ final class LivePlacement: Placement {
             let work = Task.detached(priority: .userInitiated) {
                 var photos: [Photo] = []
                 for album in albums { if Task.isCancelled { break }; photos += await library.photos(in: album) }
-                return Listing.byDate(photos)
+                return Listing.byDate(photos, clocks: Task.isCancelled ? .home : await library.clocks(photos))
             }
             let list = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
             guard let self, let stage, !Task.isCancelled else { return }
@@ -730,8 +730,9 @@ final class LivePlacement: Placement {
         return frame.rows(from: lastTop, to: lastTop + stage.size.height).compactMap { i in
             let photo = listing.photos[i], r = frame.rect(i).offsetBy(dx: 0, dy: -lastTop), page = book?.pages[photo.id]
             guard window.contains(r.middle) else { return nil }
-            let date = photo.date.formatted(date: .long, time: .shortened)
-            return (photo.id, page.map { String(localized: "Photo, \(date), page \($0.number)") } ?? String(localized: "Photo, \(date), add to the open page"), r, { [weak self, weak stage] in
+            let name = if let date = stage.model.day(of: photo) { page.map { String(localized: "Photo, \(date), page \($0.number)") } ?? String(localized: "Photo, \(date), add to the open page") }
+                else { page.map { String(localized: "Photo, on page \($0.number)") } ?? String(localized: "Photo, add to the open page") }
+            return (photo.id, name, r, { [weak self, weak stage] in
                 guard let self, let stage, let spot = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home.isLoose }) else { return }
                 clickInGrid(spot, stage)
             })
