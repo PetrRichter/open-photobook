@@ -11,6 +11,8 @@ import SwiftUI
     func key(_ event: NSEvent) -> Bool
     /// One step back was theirs.
     func back() -> Bool
+    /// The page they work on, where it has to be told from the one beside it.
+    var markedPage: UUID? { get }
 }
 
 /// The one place where the year is shown. It holds the camera and what the user looks at, asks the current `Placement` where things

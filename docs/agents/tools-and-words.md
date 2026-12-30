@@ -10,6 +10,11 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   itself draws typed text, `Hands` only adds the cursor: do not lay a text field over it, it would never stand exactly the same.
 - The side bar (`Tools/Rail.swift`) takes its room with `Stage.makeRoom`: `stage.size` is the window without it, `stage.window` all of it. A placement
   that fills the window needs `window`, everything about the book `size`. Bar and book move with the same spring (`Rail.spring`, `StageView.springs[4]`).
+- Nobody chooses the whole book unseen: `showLooks` from far away sets `scope`, and the next part of the side bar sets it back unless the person chose it. In Layouts the scope belongs to the border alone.
+- `Tools.markedPage` is the page the open side bar works on; `StageView.outline` draws a line around it on the stage only, so it is in no picture of a page. Commands that need a page and may have none go
+  through `pageAtHand` and `atHand`.
+- `StageScene.lay` shows a tried page as it would be kept: photos that leave are unseen, those that join come from the tray, and `PhotoSpot.edge` goes with them.
+- `Tools.thumb` loads six at a time, the newest wish first, and forgets what was scrolled past: whatever is in sight asks again when the next picture arrives.
 - A photo from the side bar that is nowhere on the stage is dragged as `Drag.new`; it joins the book only with the drop.
 - **Suggest** (`Tools/Suggest.swift`): facts first (`PageFacts.plain`), then Apple's model on this Mac (`written`), whose answers pass `fault`: every word must come from the facts,
   from `Thing` (what Vision sees) or from the short list of words that claim nothing. Loosen it only by adding words there. Tests never ask the real model. All languages but English and German always come from facts:
@@ -22,7 +27,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 - Words: English in the code is the key, `Languages/{de,cs,fr,it,es}.lproj` hold German (du), Czech (vy), French (vous), Italian (tu) and Spanish (tú), with the words of `GLOSSARY.md`; what counts something goes into the
   `.stringsdict` of all of them. French has a hard space (U+00A0) before `: ; ! ?` and inside « ». Whole sentences only, nothing glued; a month or chapter name stands after a colon or in quotes, so that no case ending is wrong.
   A helper that shows words takes `LocalizedStringKey` or `LocalizedStringResource`; a plain `String` stays English and no test notices. Never compare a shown word in code.
-  The narrowest place is the side bar's row of symbols ("Layouts", "Design", …): a word has 54 points at 10 pt, about eleven letters, and what is wider is cut off.
+  The narrowest place is the side bar's row of symbols ("Layouts", "Design", "Spine", …): a word has 54 points at 10 pt, about eleven letters, and what is wider is cut off.
   Checks find controls by English names, so they run in English unless `PB_LANG` says otherwise.
 - Heights and widths of the app's own controls go through `ui(_:)`, like fonts through `Font.ui`, or the words outgrow them with "Larger Text and Buttons".
   `PB_LARGE=1` starts any check that way. A button that is only a symbol gets its name under it: `NamedIcon`, `ToolButton(word:)`; a cross that closes, plain arrows and text alignment need none.

@@ -4,8 +4,8 @@ import SwiftUI
 /// The side bar at the right edge: four symbols, out of which photos, layouts, texts and colours unfold. The symbols stay where they are.
 struct Rail: View {
     static let edge = 12.0
-    /// As wide as the longest word under a symbol with its ground: "Disposition" in French, "Rozvržení", "Schließen".
-    static var width: Double { ui(68) }
+    /// As wide as the longest word under a symbol with its ground, "Disposition" in French, and a little air at both sides.
+    static var width: Double { ui(76) }
     static var content: Double { ui(264) }
     /// What the folded bar needs beside the book.
     static var room: Double { width + edge }
@@ -40,7 +40,7 @@ struct Rail: View {
             HStack {
                 Text(tools.name(of: tab)).font(.ui(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if tab == .colours || (tab == .layouts || tab == .text && tools.part != .notes) && tools.side == nil { ScopeMenu(tools: tools) }
+                if tab == .colours || tab == .text && tools.part != .notes && tools.side == nil { ScopeMenu(tools: tools) }
             }
             .padding(.leading, 4).frame(height: ui(24))
             switch tab {
@@ -66,27 +66,26 @@ extension Tools.Tab {
     var icon: String { switch self { case .photos: "photo.on.rectangle.angled"; case .layouts: "rectangle.3.group"; case .text: "textformat"; case .colours: "paintpalette" } }
 }
 extension Tools {
-    func name(of tab: Tab) -> LocalizedStringResource { switch tab { case .photos: "Photos"; case .layouts: side == nil ? "Layouts" : "Design"; case .text: "Text"; case .colours: "Colours" } }
+    func name(of tab: Tab) -> LocalizedStringResource { switch tab { case .photos: "Photos"; case .layouts: isAtCover ? "Design" : "Layouts"; case .text: "Text"; case .colours: "Looks" } }
 }
 
 /// What can be done with the page itself, or the cover.
 private struct PageMenu: View {
     let tools: Tools
     var body: some View {
-        if tools.side != nil || tools.month == nil && tools.stage.page(tools.stage.focused.page) != nil {
-            let word: LocalizedStringResource = tools.isCoverOpen ? "Close" : "Open"  // as an argument the compiler would not list "Open" for `Languages`
-            ToolButton(tools.isCoverOpen ? "Close the Cover" : "Spine and Back", "rectangle.split.3x1", word: word, isOn: tools.isCoverOpen) { tools.openCover(!tools.isCoverOpen) }
+        if tools.isAtCover {
+            ToolButton("Spine and Back", "rectangle.split.3x1", word: "Spine", isOn: tools.isCoverOpen) { tools.openCover(!tools.isCoverOpen) }
         } else {
             Menu {
-                Button("Add Note", systemImage: "note.text") { tools.addNote() }
-                Button("Add Empty Page", systemImage: "plus") { tools.addPage() }
-                Button("Move Back", systemImage: "arrow.left") { tools.movePage(-1) }.disabled(!tools.canMovePage(-1))
-                Button("Move Forward", systemImage: "arrow.right") { tools.movePage(1) }.disabled(!tools.canMovePage(1))
-                Button("Remove Page", systemImage: "trash") { tools.removePage() }.disabled(!tools.canRemovePage)
+                Button("Add Note", systemImage: "note.text") { tools.atHand { tools.addNote() } }
+                Button("Add Empty Page", systemImage: "plus") { tools.atHand { tools.addPage() } }
+                Button("Move Back", systemImage: "arrow.left") { tools.atHand { tools.movePage(-1) } }.disabled(!tools.canMovePage(-1))
+                Button("Move Forward", systemImage: "arrow.right") { tools.atHand { tools.movePage(1) } }.disabled(!tools.canMovePage(1))
+                Button("Remove Page", systemImage: "trash") { tools.atHand { tools.removePage() } }.disabled(!tools.canRemove(tools.pageAtHand))
                 Divider()
                 Toggle("Page Numbers in the Whole Book", isOn: Bindable(tools).hasPageNumbers).disabled(!tools.canHavePageNumbers)
             } label: { NamedIcon("Page", "ellipsis").frame(height: ui(40)).contentShape(.rect) }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(tools.page == nil).help("Page").accessibilityLabel("Page")
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(tools.pageAtHand == nil).help("Page").accessibilityLabel("Page")
         }
     }
 }
@@ -123,7 +122,7 @@ private struct PageGrid<Content: View>: View {
     static var air: Double { 5 }
     @ViewBuilder let content: Content
     var body: some View {
-        ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.side + 10), spacing: 4), count: 2), spacing: 6) { content }.padding(Self.air) }
+        ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.side + 10), spacing: 4, alignment: .top), count: 2), spacing: 6) { content }.padding(Self.air) }
             .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity)
     }
 }
@@ -137,24 +136,41 @@ struct LayoutsTab: View {
             PageGrid { ForEach(Cover.Design.allCases, id: \.self) { design in
                 ChoiceButton(tools: tools, choice: .design(design), name: design.name, corner: 4) { if let cover = tools.outcome(.design(design)).cover { SmallPage(tools, cover, 104) } }
             } }
+        case .back? where tools.model.year.cover.back == nil: Missing("Click a photo under Photos to put it on the back.")
         case .some: Missing("The design is chosen on the front.")
         case nil:
             if let page = tools.page {
                 // The right page of a photo across both is empty, and a border has nothing to go around.
                 if !tools.isAcross || !page.placed.isEmpty { HowMany(tools: tools, now: page.placed.count) }
-                if !tools.isAcross { HStack(spacing: 4) { ForEach(Page.Border.allCases, id: \.self) { border($0) } }.padding(3).background { Capsule().fill(.primary.opacity(0.05)) } }
+                if !tools.isAcross { borders(page) }
                 if tools.isAcross || !page.placed.isEmpty { AcrossSwitch(tools: tools) }
                 if tools.isAcross, page.placed.isEmpty { Missing("A photo lies across both pages.") } else if page.placed.isEmpty { Missing("Put photos on this page, and their layouts are here.") } else {
                     PageGrid {
-                        choice(.layout(nil), String(localized: "Automatic"), page).overlay(alignment: .topLeading) { Image(systemName: "sparkles").font(.ui(size: 10, weight: .bold)).foregroundStyle(.white).padding(4).background(.tint, in: .circle).padding(8).allowsHitTesting(false) }
-                        ForEach(Array(LayoutTemplate.all(for: page.placed.count).enumerated()), id: \.element.id) { i, template in choice(.layout(template), String(localized: "Layout \(i + 1)"), page) }
+                        VStack(spacing: 2) {
+                            choice(.layout(nil), String(localized: "Automatic"), page, help: String(localized: "The app arranges the photos, in the order they were taken.")).overlay(alignment: .topLeading) { Image(systemName: "sparkles").font(.ui(size: 10, weight: .bold)).foregroundStyle(.white).padding(4).background(.tint, in: .circle).padding(8).allowsHitTesting(false) }
+                            Text("Automatic").font(.ui(size: 11, weight: .medium)).foregroundStyle(.secondary).accessibilityHidden(true)
+                        }
+                        ForEach(Array(LayoutTemplate.all(for: page.placed.count).enumerated()), id: \.element.id) { i, template in choice(.layout(template), String(localized: "Layout \(i + 1)"), page).accessibilityValue(template.words) }
                     }
                 }
             } else { Missing("Click a page.") }
         }
     }
-    private func choice(_ choice: Choice, _ name: String, _ page: Page) -> some View {
-        ChoiceButton(tools: tools, choice: choice, name: name, corner: 4) { SmallPage(tools, tools.outcome(choice).pages.first { $0.id == page.id } ?? page, 104) }
+    private func choice(_ choice: Choice, _ name: String, _ page: Page, help: String? = nil) -> some View {
+        ChoiceButton(tools: tools, choice: choice, name: name, corner: 4, help: help) { SmallPage(tools, tools.outcome(choice).pages.first { $0.id == page.id } ?? page, 104) }
+    }
+    /// The border, and what it is chosen for: that is asked for nothing else here.
+    private func borders(_ page: Page) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Border").font(.ui(size: 12, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 4)
+                Spacer(minLength: 0)
+                ScopeMenu(tools: tools)
+            }
+            HStack(spacing: 4) { ForEach(Page.Border.allCases, id: \.self) { border($0) } }.padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
+            if page.leavesPaperFree { Text("Automatic keeps the photos whole. A layout below fills the page to its edges.").font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     private func border(_ border: Page.Border) -> some View {
         let choice = Choice.border(border), isOn = tools.isChosen(choice)
@@ -163,6 +179,18 @@ struct LayoutsTab: View {
                 .frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Capsule().fill(.primary.opacity(0.1)) } }.contentShape(.capsule)
         }
         .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.help(border.name).accessibilityLabel(border.name).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+extension Page {
+    /// Without a border, an automatic page still shows more than a hair of paper beside its photos, because it crops none of them.
+    var leavesPaperFree: Bool {
+        guard border == .none, template == nil, !placed.isEmpty, !needsLayout else { return false }
+        let area = photoArea, slots = placed.map(\.slot), hair = 1.0
+        let left = slots.map(\.x).min()! - max(area.x, 0), right = min(area.x + area.width, PageSize.trim) - slots.map { $0.x + $0.width }.max()!
+        let top = slots.map(\.y).min()! - max(area.y, 0), bottom = min(area.y + area.height, tall) - slots.map { $0.y + $0.height }.max()!
+        let hasCaptions = placed.contains { $0.caption != nil }  // they need paper under the photos
+        return left > hair || right > hair || top > hair || bottom > hair && !hasCaptions
     }
 }
 
@@ -199,7 +227,7 @@ private struct HowMany: View {
             Text("Photos on this page").font(.ui(size: 12, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 4)
             HStack(spacing: 0) { ForEach(1...last, id: \.self) { number($0, isThere: $0 <= most) } }
                 .padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
-            if most < last { Text(most == now ? "No other photos are left here. Add some from Photos." : "Only \(most - now) more are left here. Add others from Photos.").font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
+            if most < last { Text(most == now ? "No other photos are left here. Add some from Photos." : "Photos still left here: \(most - now). Add others from Photos.").font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain).accessibilityLabel("Photos on this page")

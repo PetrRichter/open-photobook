@@ -375,7 +375,7 @@ import BookCore
             let isAcross = facts?.spread(of: page)?.isAcross == true
             all.append(deed(acrossName(isAcross)) { $0.setAcross(!isAcross) })
             return all + [deed(String(localized: "Next Layout")) { $0.nextLayout(1) }, deed(String(localized: "Previous Layout")) { $0.nextLayout(-1) }, crop,
-                          deed(tools.string(caption).isEmpty ? caption.add : caption.edit) { $0.type(caption) }, deed(String(localized: "Words on Photo")) { $0.addWordsOnPhoto() }, replace, toCover]
+                          deed(tools.string(caption).isEmpty ? caption.add : caption.edit) { $0.type(caption) }, deed(String(localized: "Add Note on Photo")) { $0.addWordsOnPhoto() }, replace, toCover]
         }
     }
 

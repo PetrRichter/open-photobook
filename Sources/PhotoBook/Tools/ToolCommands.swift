@@ -14,7 +14,7 @@ struct ToolCommands: Commands {
                 }
                 Button("Edit Caption of Photo") { if let field = tools.caption { tools.type(field) } }.keyboardShortcut("k", modifiers: [.command, .shift]).disabled(!isAny || tools.caption == nil)
                 Button("Add Note") { tools.addNote() }.keyboardShortcut("n", modifiers: [.command, .option]).disabled(page == nil)
-                Button("Words on Photo") { tools.addWordsOnPhoto() }.keyboardShortcut("t", modifiers: [.command, .option]).disabled(page == nil || stage.focused.photo == nil)
+                Button("Add Note on Photo") { tools.addWordsOnPhoto() }.keyboardShortcut("t", modifiers: [.command, .option]).disabled(page == nil || stage.focused.photo == nil)
                 Button("Duplicate Note") { tools.duplicateNote() }.keyboardShortcut("d").disabled(tools.note == nil)
                 Button("Suggest Words") { if tools.open != .text { tools.show(.text) }; if let field = tools.field { tools.suggester.suggest(field) } }.disabled(!isAny || tools.field == .spine)
                 Button("Font, Size and Colour") { if tools.open != .text { tools.show(.text) } }.disabled(!isAny)
@@ -37,7 +37,8 @@ struct ToolCommands: Commands {
                 }
                 Divider()
                 Button("Choose Visible Part of Photo") { tools.startCrop() }.keyboardShortcut("k").disabled(!isAny || stage.focused.photo == nil)
-                Button("Take Photo off the Page") { tools.removePhoto() }.disabled(!isAny || stage.focused.photo == nil)
+                Button("Replace Photo…") { if tools.open != .photos { tools.show(.photos) } }.disabled(!isAny || stage.focused.photo == nil)
+                Button(isCover ? "Take Photo off the Cover" : "Take Photo off the Page") { tools.removePhoto() }.disabled(!isAny || stage.focused.photo == nil)
                 Menu("Put Photo on Page") {
                     let first = model.year.firstNumber
                     ForEach(Array(model.year.pages.enumerated()).filter { model.year.month(stage.month ?? 0)?.pages.contains($0.element) ?? false }, id: \.element.id) { i, other in

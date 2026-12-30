@@ -290,7 +290,7 @@ extension StageView {
     private func text(of spot: LabelSpot) -> PagePainter.Text { .label(spot.text, detail: spot.detail, weight: spot.weight.rawValue, dark: isDark || spot.isOnPhoto) }
     func width(of spot: LabelSpot) -> Double { PagePainter.width(of: text(of: spot)) * spot.place.rect.height }
 
-    /// The selected photo, and where a dragged one will land.
+    /// The selected photo or page, and where a dragged photo will land.
     private func outline(_ camera: Camera, _ dt: Double) -> Bool {
         guard let stage else { return false }
         let px = 1 / camera.zoom
@@ -300,6 +300,13 @@ extension StageView {
             selection.position = CGPoint(x: body.shown[0], y: body.shown[1])
             selection.setAffineTransform(CGAffineTransform(rotationAngle: body.shown[4]))
             selection.borderColor = accent; selection.borderWidth = 3 * px; selection.cornerRadius = max(body.shown[6], 0) + 3 * px
+        } else if stage.drag == nil, let page = stage.tools?.markedPage, let body = pages.first(where: { $0.spot.id == page }), body.isVisible {
+            // Only a thin line around the paper, so that the page can be judged as it is.
+            let rect = body.rect.insetBy(dx: -1.5 * px, dy: -1.5 * px)
+            selection.isHidden = false
+            selection.setAffineTransform(.identity)
+            selection.bounds = CGRect(origin: .zero, size: rect.size); selection.position = rect.middle
+            selection.borderColor = accent.copy(alpha: 0.6); selection.borderWidth = 1.5 * px; selection.cornerRadius = 0
         } else { selection.isHidden = true }
         if let drag = stage.drag, drag.preview != nil, let spot = stage.scene.photos.first(where: { drag.goal == .cover(.front) ? $0.home == .cover(.front) : $0.id == drag.id }), !spot.home.isLoose || drag.goal == .cover(.front), !drag.isLeavingItsPage {
             landing.isHidden = false; landing.opacity = 1; outlineShown = 0

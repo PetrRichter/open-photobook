@@ -88,6 +88,8 @@ struct ToolButton: View {
 /// One thing to choose: shows itself on the real page while the pointer is on it, stays with a click.
 struct ChoiceButton<Content: View>: View {
     let tools: Tools, choice: Choice, name: String, corner: Double
+    /// Where the name does not say enough.
+    var help: String?
     @ViewBuilder let content: Content
     var body: some View {
         let isChosen = tools.isChosen(choice), isTried = tools.tried == choice
@@ -100,7 +102,7 @@ struct ChoiceButton<Content: View>: View {
                 .scaleEffect(isTried ? 1.07 : 1).contentShape(.rect)
         }
         .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.animation(.snappy(duration: 0.18), value: isTried)
-        .help(name).accessibilityLabel(tools.isLocked(choice) ? String(localized: "\(name), an extra") : name).accessibilityAddTraits(isChosen ? .isSelected : [])
+        .help(help ?? name).accessibilityLabel(tools.isLocked(choice) ? String(localized: "\(name), an extra") : name).accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 
@@ -211,7 +213,7 @@ struct PhotoControl: View {
                         .accessibilityElement(children: .combine).accessibilityLabel("Soft in print").help("This photo has too few pixels to be sharp at this size")
                 }
                 if let field = tools.caption, !isCropping { ToolButton(tools.string(field).isEmpty ? "Add Caption" : "Edit Caption", "text.below.photo", word: "Caption") { tools.type(field) } }
-                if tools.side == nil, !isCropping { ToolButton("Words on Photo", "character.textbox", word: "Words") { tools.addWordsOnPhoto() } }
+                if tools.side == nil, !isCropping { ToolButton("Add Note on Photo", "character.textbox", word: "Note") { tools.addWordsOnPhoto() } }
                 ToolButton(tools.side == nil ? "Take off the Page" : "Take off the Cover", "minus.circle", word: "Take Off") { tools.removePhoto() }
             }
             .padding(.horizontal, ui(8)).frame(height: ui(48)).glassEffect(.regular.interactive(), in: .capsule)

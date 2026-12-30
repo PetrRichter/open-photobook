@@ -26,7 +26,9 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     @ObservationIgnored private var lastPage: UUID?
     /// The text the side bar sets while none is typed.
     var part = Field.Part.title
-    var scope = Scope.page { didSet { stopTrying() } }
+    var scope = Scope.page { didSet { isScopeFromAfar = false; stopTrying() } }
+    /// The looks were opened from far away, which chose the whole book; nobody else did.
+    @ObservationIgnored private var isScopeFromAfar = false
     var tried: Choice?
     @ObservationIgnored var trial: (result: Outcome, of: YearBook)?
     var cropping: Cropping?
@@ -107,12 +109,20 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         case let id: id == coverID ? .front : nil
         }
     }
+    /// Also before anything is selected there, so that the side bar's words do not change under the pointer.
+    var isAtCover: Bool {
+        _ = stage.sceneNumber
+        if side != nil { return true }
+        guard stage.focused.page == nil, let spread = stage.focused.spread else { return false }
+        return spread == coverID  // the cover is one page, and its spread has the same id
+    }
     var coverID: UUID? { stage.scene.pages.first { $0.month == nil }?.id }
     func id(of side: Cover.Side) -> UUID? { side == .back ? Self.backID : side == .spine ? Self.spineID : coverID }
     var month: Int? { stage.page(stage.focused.page)?.month }
     var sheet: CoverSheet { model.year.sheet }
     /// Not the empty page that fills up a month: that one is worked out.
-    var canRemovePage: Bool { page.map { page in model.year.months.contains { $0.pages.contains { $0.id == page.id } } } ?? false }
+    var canRemovePage: Bool { canRemove(stage.focused.page) }
+    func canRemove(_ id: UUID?) -> Bool { id.map { id in model.year.months.contains { $0.pages.contains { $0.id == id } } } ?? false }
 
     // MARK: The side bar
 
@@ -124,6 +134,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         let new = tab == open ? nil : tab
         guard new != open else { return }
         stopTrying(); endCrop(keep: true)
+        if isScopeFromAfar, new != .colours { scope = .page }
         if new != .text { endTyping() } else if typing == nil, stage.focused.photo != nil, side == nil, page != nil { part = .captions }
         open = new
         if new != nil { selectSomething() }
@@ -131,11 +142,29 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     }
     /// While the side bar is open there is always a page it works on.
     private func selectSomething() {
-        guard open != nil, stage.focused.isClose, stage.focused.page == nil, stage.focused.photo == nil, stage.drag == nil else { return }
-        let pages = stage.scene.pages.filter { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 }
+        guard open != nil, stage.focused.page == nil, stage.focused.photo == nil, stage.drag == nil, let page = pageAtHand else { return }
+        stage.select(nil, page: page)
+    }
+    private var openPages: [PageSpot] { stage.scene.pages.filter { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 } }
+    /// The selected page, or as long as there is none the one of the open pages that is meant.
+    var pageAtHand: UUID? {
+        _ = stage.sceneNumber
+        if let page = stage.focused.page { return page }
+        guard stage.focused.isClose else { return nil }
         // An empty page beside a full one is rarely meant.
-        let page = pages.first { $0.id == lastPage } ?? pages.first { !(model.year.page($0.id)?.placed.isEmpty ?? true) } ?? pages.first
-        if let page { stage.select(nil, page: page.id) }
+        let pages = openPages, last = pages.first { $0.id == lastPage }, full = pages.first { !(model.year.page($0.id)?.placed.isEmpty ?? true) }
+        return (last ?? full ?? pages.first)?.id
+    }
+    /// Does something with that page, which is selected then.
+    func atHand(_ act: () -> Void) {
+        if stage.focused.page == nil, let page = pageAtHand { stage.select(nil, page: page) }
+        act()
+    }
+    /// The page the open side bar works on gets a thin line, if another page lies beside it and nothing on it is selected.
+    var markedPage: UUID? {
+        guard open != nil, let page = stage.focused.page, stage.focused.isClose, stage.focused.photo == nil, note == nil, typing == nil, closer == nil else { return nil }
+        let pages = openPages
+        return pages.count > 1 && pages.contains { $0.id == page } ? page : nil
     }
     /// Escape and the Back button fold the side bar before anything else.
     func back() -> Bool {
@@ -153,6 +182,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         guard let spread = spreads.first(where: { $0.id == stage.focused.spread }) ?? spreads.first(where: { $0.month != nil }) else { return }
         if (stage.placement as? FlowPlacement)?.openPages(stage) == true || isFar { stage.fly(to: .spread(spread.id)) }
         scope = isFar || stage.kind == .flow && stage.isHome ? .book : .page  // the top of Flow is the cover, with the whole year under it
+        isScopeFromAfar = scope == .book
         let isOnIt = chosen != nil && (chosen == spread.left?.id || chosen == spread.right?.id || side != nil)
         stage.select(nil, page: isOnIt ? chosen : spread.month == nil ? coverID : spread.left?.id ?? spread.right?.id)
         show(.colours)
@@ -181,12 +211,41 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     // MARK: Small pictures
 
     private var thumbs: [String: CGImage] = [:]
-    @ObservationIgnored private var wanted: Set<String> = []
-    /// A small picture for the controls; the grey page shows until it is there.
+    /// Not asked for yet, the newest last; and those on their way.
+    @ObservationIgnored private var waiting: [Photo] = []
+    @ObservationIgnored private var loading: Set<String> = []
+    /// When each small picture was last shown. All that are in sight are shown anew whenever one arrives.
+    @ObservationIgnored private var lastShown: [String: Int] = [:]
+    @ObservationIgnored private var shows = 0
+    /// A small picture for the controls; the grey page shows until it is there. What was only scrolled past is not loaded any more.
     func thumb(_ photo: Photo) -> CGImage? {
-        if let known = thumbs[photo.id] { return known }
-        if thumbs.count > 900 { Task { thumbs = [:]; wanted = [] } }  // whatever is in sight asks again
-        if wanted.insert(photo.id).inserted { Task { if let image = await model.library.quick(photo.id, pixels: 200) { thumbs[photo.id] = image } else { wanted.remove(photo.id) } } }
+        if let known = thumbs[photo.id] { shows += 1; lastShown[photo.id] = shows; return known }
+        if !loading.contains(photo.id) {
+            waiting.removeAll { $0.id == photo.id }
+            waiting.append(photo)
+            if waiting.count > 60 { waiting.removeFirst() }
+            loadThumbs()
+        }
         return nil
+    }
+    private func loadThumbs() {
+        while loading.count < 6, let photo = waiting.popLast() {
+            loading.insert(photo.id)
+            Task {
+                let image = await model.library.quick(photo.id, pixels: 200)
+                loading.remove(photo.id)
+                if let image { keep(image, of: photo.id) }
+                loadThumbs()
+            }
+        }
+    }
+    private func keep(_ image: CGImage, of id: String) {
+        var all = thumbs
+        if all.count >= 900 {  // the half that was not in sight for the longest time
+            for old in all.keys.sorted(by: { lastShown[$0, default: 0] < lastShown[$1, default: 0] }).prefix(all.count / 2) { all[old] = nil; lastShown[old] = nil }
+        }
+        all[id] = image
+        shows += 1; lastShown[id] = shows
+        thumbs = all
     }
 }

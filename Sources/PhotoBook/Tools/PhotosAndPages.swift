@@ -12,7 +12,7 @@ extension Tools {
         endTyping(); endCrop(keep: true)
         if let side { if side != .spine { keep(.photo(photo)) }; return }
         guard let page else { return putOnPage(photo) }
-        let isUsed = model.year.page(of: photo.id) != nil
+        let was = model.year.page(of: photo.id)?.id, isUsed = was != nil
         if !isUsed, !model.loose.values.contains(where: { $0.contains { $0.id == photo.id } }), !model.offered.values.contains(where: { $0.contains { $0.id == photo.id } }) { brought.insert(photo.id) }
         if let old = selectedPhoto, old.home == .page(page.id) {
             if old.photo.id == photo.id { return }
@@ -21,7 +21,8 @@ extension Tools {
                 if !isUsed, self.brought.contains(old.photo.id), let month = self.month { year.edit(month: month) { $0.aside.removeAll { $0.id == old.photo.id } } }
                 return pages
             }
-        } else if !page.placed.contains(where: { $0.id == photo.id }) { change { $0.drop(photo, on: .add(page.id)) } }
+            if let was, was != page.id, let number = number(of: was) { stage.say(String(localized: "Swapped with a photo on page \(number)")) }
+        } else if !page.placed.contains(where: { $0.id == photo.id }) { change { $0.drop(photo, on: .add(page.id)) }; sayMoved(to: page.id) }
         if let new = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home == .page(page.id) }) { stage.select(new.id, page: page.id) }
     }
     /// Takes a photo out of the side bar onto the stage, where it is dragged like any other.
@@ -123,7 +124,7 @@ extension Tools {
     }
     /// The page this many places on in its month, for `movePage`.
     private func neighbour(_ step: Int) -> UUID? {
-        guard let id = stage.focused.page, let pages = model.year.months.first(where: { $0.pages.contains { $0.id == id } })?.pages,
+        guard let id = pageAtHand, let pages = model.year.months.first(where: { $0.pages.contains { $0.id == id } })?.pages,
               let at = pages.firstIndex(where: { $0.id == id }), pages.indices.contains(at + step) else { return nil }
         return pages[at + step].id
     }
