@@ -10,34 +10,45 @@ extension ViewKind {
 struct LooseTray: View {
     let tools: Tools
     @State private var held: String?
+    /// How wide the button is, and how wide with its words.
+    @State private var width = 0.0, whole = 0.0
+    private static let edge = 18.0, gap = 10.0
 
     var body: some View {
         let stage = tools.stage, photos = stage.month.flatMap { tools.model.loose[$0] } ?? []
         if !photos.isEmpty {
-            HStack(spacing: 10) {
-                if tools.isTrayOpen { row(photos, stage).transition(stage.reduceMotion ? .opacity : .scale(scale: 0.15, anchor: .trailing).combined(with: .opacity)) }
+            // From the bar in the middle to the edge of the window, with some air. The words go before anything overlaps.
+            let space = (stage.size.width - stage.barWidth) / 2 - Self.edge - 12, isShort = whole > space || tools.isTrayOpen && space - whole - Self.gap < 90
+            HStack(spacing: Self.gap) {
+                if tools.isTrayOpen { row(photos, stage, room: max(space - width - Self.gap, 50)).transition(stage.reduceMotion ? .opacity : .scale(scale: 0.15, anchor: .trailing).combined(with: .opacity)) }
                 Button { withAnimation(Rail.spring) { tools.isTrayOpen.toggle() } } label: {
-                    HStack(spacing: 9) {
-                        ZStack {
-                            ForEach(Array(photos.prefix(3).enumerated().reversed()), id: \.element.id) { i, photo in
-                                SmallPhoto(tools: tools, photo: photo, width: 24, height: 24).clipShape(.rect(cornerRadius: 4)).overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.white, lineWidth: 1.5) }
-                                    .rotationEffect(.degrees([0, 9, -9][i]))
-                            }
-                        }
-                        Text("\(photos.count) in Tray").font(.ui(size: 13, weight: .semibold)).monospacedDigit()
-                    }
-                    .padding(.leading, 12).padding(.trailing, 15).frame(height: ui(46)).contentShape(.capsule)
+                    pile(photos, isShort: isShort).contentShape(.capsule)
                 }
                 .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+                .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { width = $0 }
+                .background { pile(photos, isShort: false).fixedSize().onGeometryChange(for: Double.self) { Double($0.size.width) } action: { whole = $0 }.hidden() }
                 .accessibilityLabel("Loose photos, \(photos.count)").accessibilityAddTraits(tools.isTrayOpen ? .isSelected : []).help("Loose Photos")
             }
-            .padding(.trailing, 18).padding(.bottom, 20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .padding(.trailing, Self.edge).padding(.bottom, 20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
     }
 
-    private func row(_ photos: [Photo], _ stage: Stage) -> some View {
+    private func pile(_ photos: [Photo], isShort: Bool) -> some View {
+        HStack(spacing: 9) {
+            ZStack {
+                ForEach(Array(photos.prefix(3).enumerated().reversed()), id: \.element.id) { i, photo in
+                    SmallPhoto(tools: tools, photo: photo, width: 24, height: 24).clipShape(.rect(cornerRadius: 4)).overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.white, lineWidth: 1.5) }
+                        .rotationEffect(.degrees([0, 9, -9][i]))
+                }
+            }
+            Group { if isShort { Text(verbatim: "\(photos.count)") } else { Text("\(photos.count) in Tray") } }.font(.ui(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1)
+        }
+        .padding(.leading, 12).padding(.trailing, 15).frame(height: ui(46))
+    }
+
+    private func row(_ photos: [Photo], _ stage: Stage, room: Double) -> some View {
         // On one line with the bar in the middle, so that it never lies on the page.
-        let height = 36.0, width = photos.map { height * $0.aspect + 6 }.reduce(12, +), room = max(stage.size.width / 2 - 310, 100)
+        let height = 36.0, width = photos.map { height * $0.aspect + 6 }.reduce(12, +)
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 6) {
                 ForEach(photos) { photo in

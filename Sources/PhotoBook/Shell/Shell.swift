@@ -146,6 +146,7 @@ struct BottomBar: View {
                     stage.placement(for: stage.kind).controls(stage: stage)
                         .transition(.scale(scale: 0.9).combined(with: .opacity))
                 }
+                .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { stage.barWidth = $0 }
             }
         }
         // Over the bar, always at the same place, so that the words change under a pointer that goes along it.
