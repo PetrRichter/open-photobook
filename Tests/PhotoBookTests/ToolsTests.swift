@@ -665,6 +665,16 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.model.year.months == before.months)
         #expect(desk.stage.focused.spread == open && desk.stage.focused.isClose)
     }
+
+    @Test func anUndoOnTheWayToANewPageTurnsBack() async {
+        let desk = await Desk(), open = desk.stage.focused.spread
+        desk.stage.select(nil, page: desk.right)
+        desk.tools.addPage(); desk.stage.refresh()
+        for _ in 0..<5 { desk.stage.view.step(1 / 60) }
+        #expect(desk.stage.isFlying)
+        desk.model.undo(); desk.stage.refresh(); desk.settle()
+        #expect(desk.stage.focused.spread == open && desk.stage.focused.isClose)
+    }
 }
 
 extension HowManyOnThePage {

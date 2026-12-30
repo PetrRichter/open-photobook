@@ -164,18 +164,23 @@ import SwiftUI
         if wasHome, kind == .canvas, placement.camera(for: .all, year, loose: loose, size: size, from: camera) != flight?.path.to ?? camera { fly(to: .all) }
         sceneChanged()
         updateWhereabouts()
-        if !wasHome, case .page(let id)? = held?.anchor, page(id) == nil { leaveEmptyPlace(of: old.pages.first { $0.id == id }?.month) }
+        if flight != nil {
+            // An undo may take away the pages the camera is still on its way to.
+            if case .spread(let id) = flightGoal, !spreads.contains(where: { $0.id == id }) { leaveEmptyPlace(of: old.pages.first { $0.spread == id }?.month) }
+        } else if !wasHome, case .page(let id)? = held?.anchor, page(id) == nil { leaveEmptyPlace(of: old.pages.first { $0.id == id }?.month) }
     }
 
-    /// The pages in the middle of the window are gone, for example with an undo. Where nothing took their place the camera goes to what is left of their month.
+    /// The pages in the middle of the window, or where the camera is going, are gone, for example with an undo. Where nothing took their place the camera goes to
+    /// what is left of their month.
     private func leaveEmptyPlace(of month: Int?) {
-        guard kind == .canvas, flight == nil, drag == nil, let month else { return }
-        let middle = camera.visible(size).scaled(1 / 3), last = spreads.last { $0.month == month }
+        guard kind == .canvas, drag == nil, let month else { return }
+        let isClose = flight != nil || focused.isClose, there = flight?.path.to ?? camera
+        let middle = there.visible(size).scaled(1 / 3), last = spreads.last { $0.month == month }
         let hasPages = scene.pages.contains { $0.place.rect.intersects(middle) }, hasPhotos = scene.photos.contains { $0.home.isLoose && $0.place.rect.intersects(middle) }
         // Close up only pages will do: a few loose photos, large and blurred, are no place to be.
-        if hasPages || hasPhotos && (last == nil || !focused.isClose) { return }
+        if hasPages || hasPhotos && (last == nil || !isClose) { return }
         select(nil, page: nil)
-        fly(to: focused.isClose ? last.map { .spread($0.id) } ?? .month(month) : .month(month))
+        fly(to: isClose ? last.map { .spread($0.id) } ?? .month(month) : .month(month))
     }
 
     /// The page or loose photo nearest to the middle of the window.
