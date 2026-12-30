@@ -10,9 +10,9 @@ struct ToolCommands: Commands {
             if let tools = stage.tools as? Tools {
                 let page = stage.focused.isClose ? tools.page : nil, isCover = stage.focused.isClose && tools.side != nil, isAny = page != nil || isCover
                 words(tools, on: isAny ? stage.focused.page : nil)
-                Button("Edit Caption of Photo") { if let field = tools.caption { tools.type(field) } }.keyboardShortcut("k", modifiers: [.command, .shift]).disabled(!isAny || tools.caption == nil)
-                Button("Add Note") { tools.addNote() }.keyboardShortcut("n", modifiers: [.command, .option]).disabled(page == nil)
-                Button("Add Note on Photo") { tools.addWordsOnPhoto() }.keyboardShortcut("t", modifiers: [.command, .option]).disabled(page == nil || stage.focused.photo == nil)
+                Button { if let field = tools.caption { tools.type(field) } } label: { ExtraName(Text("Edit Caption of Photo"), isLocked: tools.hasLockedWords) }.keyboardShortcut("k", modifiers: [.command, .shift]).disabled(!isAny || tools.caption == nil)
+                Button { tools.addNote() } label: { ExtraName(Text("Add Note"), isLocked: tools.hasLockedWords) }.keyboardShortcut("n", modifiers: [.command, .option]).disabled(page == nil)
+                Button { tools.addWordsOnPhoto() } label: { ExtraName(Text("Add Note on Photo"), isLocked: tools.hasLockedWords) }.keyboardShortcut("t", modifiers: [.command, .option]).disabled(page == nil || stage.focused.photo == nil)
                 Button("Duplicate Note") { tools.duplicateNote() }.keyboardShortcut("d").disabled(tools.note == nil)
                 Button("Move Note to Page Before") { tools.moveNote(toPage: -1) }.disabled(!tools.canMoveNote(toPage: -1))
                 Button("Move Note to Next Page") { tools.moveNote(toPage: 1) }.disabled(!tools.canMoveNote(toPage: 1))
@@ -81,7 +81,7 @@ struct ToolCommands: Commands {
     }
 
     private func choice(_ tools: Tools, _ choice: Choice, _ name: String) -> some View {
-        Toggle(name, isOn: Binding(get: { tools.isChosen(choice) }, set: { _ in tools.keep(choice) }))
+        Toggle(isOn: Binding(get: { tools.isChosen(choice) }, set: { _ in tools.keep(choice) })) { ExtraName(Text(name), isLocked: tools.isLocked(choice)) }
     }
     /// What is otherwise done by dragging.
     @ViewBuilder private func movesOfPhoto(_ tools: Tools) -> some View {

@@ -235,6 +235,59 @@ private final class NoLibrary: PhotoLibrary {
         #expect(tools.cropping == nil && desk.model.year == before, "Command-Z in a crop only ends it")
     }
 
+    @Test func aCropIsHandedBackToTheApp() async {
+        let desk = await Desk(), tools = desk.tools, before = desk.model.year
+        desk.stage.select(desk.spot("p2").id, page: desk.left)
+        tools.zoomCrop(to: 3); tools.endCrop(keep: true); desk.settle()
+        let cropped = desk.model.year
+        tools.startCrop(); tools.resetCrop(); desk.settle()
+        #expect(tools.cropping != nil && tools.cropping?.placed.focus == nil && desk.model.year == cropped, "the book waits for the end of the crop")
+        tools.endCrop(keep: true)
+        #expect(desk.model.year == before, "as if it had never been cropped")
+        desk.model.undo()
+        #expect(desk.model.year == cropped)
+        tools.startCrop(); tools.resetCrop(); tools.endCrop(keep: false)
+        #expect(desk.model.year == cropped)
+    }
+
+    @Test func theBarOfAPhotoStandsBesideItsWordsToo() async {
+        let desk = await Desk(), tools = desk.tools, right = desk.right
+        desk.model.edit { year in
+            guard var page = year.page(right) else { return [] }
+            page.placed[0].caption = "At the hut"; page.fitAtOnce(); year.put(page)
+            year.cover.back = Cover.Picture(page.placed[0].photo); year.cover.text = "A year outside."
+            return []
+        }
+        desk.stage.refresh(); desk.settle()
+        let named = desk.spot("p4"), plain = desk.spot("p5")
+        let photo = tools.onScreen(named.place.rect), both = tools.withItsWords(named)
+        func isNear(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.01 }
+        #expect(both.maxY > photo.maxY + 3 && isNear(both.minY, photo.minY) && both.minX == photo.minX && both.width == photo.width)
+        #expect(isNear(tools.withItsWords(plain).maxY, tools.onScreen(plain.place.rect).maxY))
+        desk.stage.fly(to: .spread(desk.stage.page(tools.coverID)!.spread)); desk.settle()
+        tools.openCover(true); desk.settle()
+        let back = desk.stage.scene.photos.first { if case .cover(.back) = $0.home { true } else { false } }!
+        #expect(tools.withItsWords(back).maxY > tools.onScreen(back.place.rect).maxY + 3)
+    }
+
+    @Test func theWayToTheFontCoversNoOtherWords() async {
+        let desk = await Desk(), tools = desk.tools, stage = desk.stage
+        stage.show(.flow); desk.settle()
+        let page = stage.page(desk.left)!, whole = tools.onScreen(page.place.rect), title = tools.besideWords(.title(desk.left), on: page)
+        #expect(title.sides.first == .above && abs(title.thing.maxX - whole.maxX) < 0.01 && title.thing.width < whole.width / 2 && !title.avoiding.isEmpty, "at the right end, clear of the names")
+        stage.show(.canvas); desk.settle()
+        let cover = stage.page(tools.coverID)!
+        #expect(tools.besideWords(.subtitle, on: cover).sides.first == .below, "the title stands above it")
+        #expect(tools.besideWords(.coverTitle, on: cover).sides.first == .above)
+    }
+
+    @Test func aNoteOnThePageEndsBeforeTheSideBar() async {
+        let desk = await Desk(isCalm: true), stage = desk.stage, view = stage.view
+        #expect(desk.tools.hasRail && view.freeWidth(stage) == 1440 - Rail.width - Rail.trailing(.canvas) - 8)
+        desk.tools.show(.text); desk.settle()
+        #expect(stage.inset > 0 && view.freeWidth(stage) == stage.size.width - 12)
+    }
+
     @Test func aPhotoIsLaidAcrossBothPagesTriedAndUndone() async {
         let desk = await Desk(), tools = desk.tools, before = desk.model.year, left = desk.left, right = desk.right
         #expect(!tools.canLayAcross, "a page of four photos does not say which")

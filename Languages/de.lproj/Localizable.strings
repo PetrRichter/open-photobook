@@ -224,6 +224,8 @@
 "Choose Visible Part" = "Ausschnitt wählen";
 "Choose Visible Part of Photo" = "Ausschnitt des Fotos wählen";
 "Zoom" = "Zoomen";
+"Reset" = "Zurücksetzen";
+"Back to the automatic part" = "Zurück zum automatischen Ausschnitt";
 "Choose another photo from Apple Photos" = "Ein anderes Foto aus Apple Fotos wählen";
 "Replace…" = "Ersetzen …";
 "Replace Photo…" = "Foto ersetzen …";
@@ -235,7 +237,7 @@
 "Take off the Cover" = "Vom Einband nehmen";
 "Take Photo off the Page" = "Foto von der Seite nehmen";
 "Take Photo off the Cover" = "Foto vom Einband nehmen";
-"Soft" = "Unscharf";
+"Not Sharp" = "Unscharf";
 "Soft in print" = "Im Druck unscharf";
 "This photo has too few pixels to be sharp at this size" = "Dieses Foto hat zu wenige Pixel, um in dieser Größe scharf zu sein";
 "Add Note on Photo" = "Notiz auf dem Foto hinzufügen";

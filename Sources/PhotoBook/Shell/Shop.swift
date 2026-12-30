@@ -15,6 +15,21 @@ enum Purchase { case bought, cancelled, waiting }
     func watch(_ changed: @escaping @MainActor () async -> Void)
 }
 
+/// How VoiceOver names something that belongs to the extras while it is locked, as the lock says it to others.
+func asExtra(_ name: String, _ isLocked: Bool) -> String { isLocked ? String(localized: "\(name), an extra") : name }
+
+/// Beside whatever leads to the offer. VoiceOver hears it from `asExtra`.
+struct SmallLock: View {
+    var size = 9.0
+    var body: some View { Image(systemName: "lock.fill").font(.ui(size: size, weight: .bold)).foregroundStyle(.secondary).accessibilityHidden(true) }
+}
+/// The name of a command in a menu, with a lock while it belongs to the extras.
+struct ExtraName: View {
+    let name: Text, isLocked: Bool
+    init(_ name: Text, isLocked: Bool) { self.name = name; self.isLocked = isLocked }
+    var body: some View { if isLocked { Label { name } icon: { Image(systemName: "lock.fill") }.labelStyle(.titleAndIcon) } else { name } }
+}
+
 /// The extras of the App Store version. Without a cashier, as in the self-built app, nothing is ever locked or offered.
 @MainActor @Observable final class Shop {
     private let cashier: Cashier?

@@ -69,7 +69,9 @@ extension Tools {
     }
 
     /// Captions belong to the extras; those that are there can always be changed.
-    func isLocked(_ field: Field) -> Bool { [.captions, .notes].contains(field.part) && !stage.shop.extras.allowsCaptions(in: model.year) }
+    func isLocked(_ field: Field) -> Bool { [.captions, .notes].contains(field.part) && hasLockedWords }
+    /// The same for a new caption or note.
+    var hasLockedWords: Bool { !stage.shop.extras.allowsCaptions(in: model.year) }
 
     func type(_ field: Field, at point: CGPoint? = nil) {
         if isLocked(field) { return stage.shop.offer { if self.stage.focused.page == field.page { self.type(field) } } }

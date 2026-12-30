@@ -757,12 +757,12 @@ struct FlowControl: View {
             ForEach(steps, id: \.2) { name, icon, goal in
                 let isOn = abs(place - goal) < 0.5
                 Button { flow.morph(to: goal, stage: stage) } label: {
-                    NamedIcon(name, icon).foregroundStyle(isOn ? .primary : .secondary).frame(width: Self.width, height: ui(36)).contentShape(.capsule)
+                    NamedIcon(name, icon, isOn: isOn).foregroundStyle(isOn ? .primary : .secondary).frame(width: Self.width, height: ui(36)).contentShape(.capsule)
                 }
                 .buttonStyle(.plain).accessibilityLabel(Text(name)).accessibilityAddTraits(isOn ? .isSelected : []).help(Text(name))
             }
         }
-        .background(alignment: .leading) { Capsule().fill(.primary.opacity(0.09)).frame(width: Self.width, height: ui(36)).offset(x: (place + 1) * Self.width) }
+        .background(alignment: .leading) { Ground(Capsule(), 0.09).frame(width: Self.width, height: ui(36)).offset(x: (place + 1) * Self.width) }
         .highPriorityGesture(DragGesture(minimumDistance: 3).onChanged { drag in
             if start == nil { start = place; stage.select(nil, page: nil) }
             flow.setMorph(clamp((start ?? 0) + drag.translation.width / Self.width, -1, 1), stage: stage)

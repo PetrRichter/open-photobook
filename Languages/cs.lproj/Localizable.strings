@@ -224,6 +224,8 @@
 "Choose Visible Part" = "Vybrat viditelnou část";
 "Choose Visible Part of Photo" = "Vybrat viditelnou část fotky";
 "Zoom" = "Zoom";
+"Reset" = "Obnovit";
+"Back to the automatic part" = "Zpět na automatický výřez";
 "Choose another photo from Apple Photos" = "Vybrat jinou fotku z aplikace Fotky";
 "Replace…" = "Nahradit…";
 "Replace Photo…" = "Nahradit fotku…";
@@ -235,7 +237,7 @@
 "Take off the Cover" = "Odebrat z obálky";
 "Take Photo off the Page" = "Odebrat fotku ze stránky";
 "Take Photo off the Cover" = "Odebrat fotku z obálky";
-"Soft" = "Neostrá";
+"Not Sharp" = "Neostrá";
 "Soft in print" = "V tisku neostrá";
 "This photo has too few pixels to be sharp at this size" = "Fotka má příliš málo pixelů, aby byla v této velikosti ostrá";
 "Add Note on Photo" = "Přidat poznámku na fotku";

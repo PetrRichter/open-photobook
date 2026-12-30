@@ -691,7 +691,7 @@ private struct SizesForm: View {
                     Text(name)
                     Spacer()
                     TextField("", text: $texts[i]).textFieldStyle(.plain).multilineTextAlignment(.trailing).monospacedDigit().accessibilityLabel("\(name) in millimetres")
-                        .padding(.horizontal, 8).frame(width: ui(74), height: ui(26)).background { RoundedRectangle(cornerRadius: 8).fill(.primary.opacity(0.07)) }
+                        .padding(.horizontal, 8).frame(width: ui(74), height: ui(26)).background { Ground(RoundedRectangle(cornerRadius: 8), 0.07) }
                     Text("mm").foregroundStyle(.secondary)
                 }
                 .font(.ui(size: 13))
@@ -730,7 +730,7 @@ struct ShapePicker: View {
                 Text(shape.name).font(.ui(size: 11, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
-            .background { if isOn { RoundedRectangle(cornerRadius: 12).fill(.primary.opacity(0.09)) } }
+            .background { if isOn { Ground(RoundedRectangle(cornerRadius: 12), 0.09) } }
         }
         .buttonStyle(.plain).help(shape.hint).accessibilityLabel(shape.name).accessibilityAddTraits(isOn ? .isSelected : [])
     }

@@ -164,7 +164,7 @@ struct BookCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Book…") { stage.shelf.open() }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil || isCovered)
+            Button { stage.shelf.open() } label: { ExtraName(Text("New Book…"), isLocked: stage.shelf.isNewLocked) }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil || isCovered)
             Button("Your Books") { stage.shelf.toggle() }.keyboardShortcut("o").disabled(!model.canChange || model.years == nil || isCovered)
             Button("Bring In Books…") { stage.shelf.bringIn() }.disabled(!model.canChange || model.years == nil || isCovered)
             Divider()

@@ -346,11 +346,11 @@ struct NoteList: View {
                 HStack(spacing: 6) {
                     Image(systemName: "plus")
                     Text("Add Note")
-                    if !tools.stage.shop.extras.allowsCaptions(in: tools.model.year) { Image(systemName: "lock.fill").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary) }
+                    if tools.hasLockedWords { SmallLock() }
                 }
                 .font(.ui(size: 13, weight: .semibold)).frame(maxWidth: .infinity).frame(height: ui(34)).background { Capsule().fill(.primary.opacity(0.08)) }.contentShape(.capsule)
             }
-            .buttonStyle(.plain).help("Words anywhere on the page, also on photos").accessibilityLabel("Add Note")
+            .buttonStyle(.plain).help("Words anywhere on the page, also on photos").accessibilityLabel(asExtra(String(localized: "Add Note"), tools.hasLockedWords))
             let all = tools.notes(of: page.id)
             if !all.isEmpty {
                 ScrollView {

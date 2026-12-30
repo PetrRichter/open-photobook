@@ -1,3 +1,4 @@
+import AppKit
 import BookCore
 import CoreGraphics
 import Foundation
@@ -64,11 +65,27 @@ private final class NoLibrary: PhotoLibrary {
     @Test func theSecondBookAsksAndGoesOnAfterThePurchase() async {
         let desk = await Desk(), shelf = desk.stage.shelf
         shelf.open(); #expect(shelf.isOpen && !desk.shop.isOpen); shelf.close()
-        desk.makeTrip("One"); shelf.open()
+        desk.makeTrip("One")
+        #expect(shelf.isNewLocked)
+        shelf.open()
         #expect(!shelf.isOpen && desk.shop.isOpen)
         await desk.shop.look(); #expect(desk.shop.price == "€9.99")
         await desk.shop.buy()
-        #expect(shelf.isOpen && !desk.shop.isOpen && !desk.shop.isSelling, "what was wanted goes on by itself")
+        #expect(shelf.isOpen && !desk.shop.isOpen && !desk.shop.isSelling && !shelf.isNewLocked, "what was wanted goes on by itself")
+    }
+
+    @Test func whatIsLockedSaysSoEverywhereUntilItIsBought() async {
+        let desk = await Desk(), tools = desk.tools, shelf = desk.stage.shelf
+        func spoken() -> [String] {
+            func all(_ parent: Spoken) -> [Spoken] { [parent] + (parent.accessibilityChildren() ?? []).compactMap { $0 as? Spoken }.flatMap(all) }
+            let elements = (desk.stage.view.accessibilityChildren() ?? []).compactMap { $0 as? Spoken }.flatMap(all)
+            return elements.first { $0.key == .page(desk.page) }?.accessibilityCustomActions()?.map(\.name) ?? []
+        }
+        #expect(tools.hasLockedWords && !shelf.isNewLocked)
+        #expect(spoken().contains("Add Note, an extra"))
+        await desk.shop.buy()
+        #expect(!tools.hasLockedWords && spoken().contains("Add Note"))
+        #expect(asExtra("Warm", true) == "Warm, an extra" && asExtra("Warm", false) == "Warm")
     }
 
     @Test func aNoteIsOfferedGoesOnAfterThePurchaseAndIsNeverLocked() async {

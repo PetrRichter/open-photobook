@@ -224,6 +224,8 @@
 "Choose Visible Part" = "Choisir la partie visible";
 "Choose Visible Part of Photo" = "Choisir la partie visible de la photo";
 "Zoom" = "Zoom";
+"Reset" = "Rétablir";
+"Back to the automatic part" = "Revenir au cadrage automatique";
 "Choose another photo from Apple Photos" = "Choisir une autre photo de l’app Photos";
 "Replace…" = "Remplacer…";
 "Replace Photo…" = "Remplacer la photo…";
@@ -235,7 +237,7 @@
 "Take off the Cover" = "Retirer de la couverture";
 "Take Photo off the Page" = "Retirer la photo de la page";
 "Take Photo off the Cover" = "Retirer la photo de la couverture";
-"Soft" = "Floue";
+"Not Sharp" = "Floue";
 "Soft in print" = "Floue à l’impression";
 "This photo has too few pixels to be sharp at this size" = "Cette photo n’a pas assez de pixels pour être nette à cette taille";
 "Add Note on Photo" = "Ajouter une note sur la photo";

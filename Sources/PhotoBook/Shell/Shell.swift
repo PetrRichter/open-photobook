@@ -19,7 +19,7 @@ struct Shell: View {
                         BottomBar(stage: stage).padding(.trailing, stage.inset)
                     }
                     .opacity(stage.isQuiet && stage.desk.panel == nil && !stage.shelf.isOpen ? 0 : 1).animation(.easeInOut(duration: stage.isQuiet ? 0.6 : 0.18), value: stage.isQuiet)
-                    .animation(Rail.spring, value: stage.inset)
+                    .animation(stage.barSpring, value: stage.inset)
                     .ignoresSafeArea()
                     PrintPanel(model: model, stage: stage).ignoresSafeArea()
                     // Out of the window with the intro: closed just before it, the form for a new book was once left standing there.
@@ -109,8 +109,8 @@ struct TopBar: View {
             .layoutPriority(1)
         }
         .padding(.leading, 90).padding(.trailing, 18).padding(.top, 10)
-        .animation(.smooth(duration: 0.3), value: model.canUndo)
-        .animation(.smooth(duration: 0.3), value: model.canRedo)
+        .animation(stage.reduceMotion ? nil : .smooth(duration: 0.3), value: model.canUndo)
+        .animation(stage.reduceMotion ? nil : .smooth(duration: 0.3), value: model.canRedo)
     }
 
     private func steps(named: Bool) -> some View {
@@ -169,7 +169,7 @@ struct BottomBar: View {
                 HStack(spacing: 10) {
                     ViewSwitch(stage: stage)
                     stage.placement(for: stage.kind).controls(stage: stage)
-                        .transition(.scale(scale: 0.9).combined(with: .opacity))
+                        .transition(stage.reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
                 }
                 .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { stage.barWidth = $0 }
             }
@@ -179,7 +179,7 @@ struct BottomBar: View {
             if let view = stage.pointedView, !stage.guide.isOn { ViewWords(kind: view).padding(.bottom, ui(46) + 10).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
         }
         .padding(.bottom, 20)
-        .animation(.smooth(duration: 0.35), value: stage.kind)
+        .animation(stage.reduceMotion ? nil : .smooth(duration: 0.35), value: stage.kind)
         .animation(.easeOut(duration: 0.12), value: stage.pointedView == nil)
     }
 }
@@ -216,7 +216,7 @@ struct ViewSwitch: View {
                     HStack(spacing: ui(6)) { if !isTight { Image(systemName: kind.icon) }; Text(kind.name) }.fixedSize()
                         .font(.ui(size: 13, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary)
                         .padding(.horizontal, ui(isTight ? 11 : 15)).frame(height: ui(36)).contentShape(.capsule)
-                        .background { if isOn { Capsule().fill(.primary.opacity(0.09)).matchedGeometryEffect(id: "on", in: space) } }
+                        .background { if isOn { Ground(Capsule(), 0.09).matchedGeometryEffect(id: "on", in: space) } }
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(kind.words)
                 .onHover { if $0 { stage.pointedView = kind } else if stage.pointedView == kind { stage.pointedView = nil } }.guideMark(.view(kind), stage)

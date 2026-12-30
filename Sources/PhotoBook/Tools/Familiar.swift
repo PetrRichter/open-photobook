@@ -65,9 +65,9 @@ extension Tools {
             stage.select(photo.id, page: side.flatMap { id(of: $0) } ?? photo.home.page)
             add(String(localized: "Replace…"), "arrow.triangle.2.circlepath") { if self.open != .photos { self.show(.photos) } }
             add(String(localized: "Choose Visible Part"), "crop") { self.startCrop() }
-            if let field = caption { add(string(field).isEmpty ? String(localized: "Add Caption") : String(localized: "Edit Caption"), "text.below.photo") { self.type(field) } }
+            if let field = caption { add(string(field).isEmpty ? String(localized: "Add Caption") : String(localized: "Edit Caption"), isLocked(field) ? "lock.fill" : "text.below.photo") { self.type(field) } }
             if !isOnCover {
-                add(String(localized: "Add Note on Photo"), "character.textbox") { self.addWordsOnPhoto() }
+                add(String(localized: "Add Note on Photo"), hasLockedWords ? "lock.fill" : "character.textbox") { self.addWordsOnPhoto() }
                 let isAcross = isAcross
                 add(isAcross ? String(localized: "Put Back on One Page") : String(localized: "Lay across Both Pages"), "rectangle.split.2x1", isOn: canLayAcross) { self.setAcross(!isAcross) }
             }
@@ -79,7 +79,7 @@ extension Tools {
             for field in fields(of: page.id) where ![.captions, .notes].contains(field.part) {
                 add(string(field).isEmpty ? field.add : field.edit, "textformat") { self.type(field) }
             }
-            if self.page != nil { add(String(localized: "Add Note"), "note.text.badge.plus") { self.addNote() } }
+            if self.page != nil { add(String(localized: "Add Note"), hasLockedWords ? "lock.fill" : "note.text.badge.plus") { self.addNote() } }
             if side == .back, model.year.cover.back == nil { add(String(localized: "Add Photo"), "photo.badge.plus") { if self.open != .photos { self.show(.photos) } } }
             line()
             add(String(localized: "Layouts"), "rectangle.3.group") { if self.open != .layouts { self.show(.layouts) } }

@@ -11,6 +11,8 @@ struct Rail: View {
     static var room: Double { width + edge }
     /// The spring of the stage while it makes room (`StageView.springs[4]`), so that bar and book move as one.
     static let spring = Animation.spring(response: 2 * .pi / 12, dampingFraction: 0.9)
+    /// What the folded bar leaves of a window this wide, with some air.
+    static func free(of width: Double, _ kind: ViewKind) -> Double { width - Self.width - trailing(kind) - 8 }
     /// Flow has its map of the year at the edge.
     static func trailing(_ kind: ViewKind) -> Double { kind == .flow ? edge + RailMapView.width + 8 : edge }
     static func openRoom(in stage: Stage) -> Double { width + content + trailing(stage.kind) + 6 }
@@ -62,6 +64,11 @@ struct Rail: View {
     }
 }
 
+extension Stage {
+    /// `Rail.spring`, or none for whoever asked for less motion: the book is at its place at once then, and so is the bar.
+    var barSpring: Animation? { reduceMotion ? nil : Rail.spring }
+}
+
 extension Tools.Tab {
     var icon: String { switch self { case .photos: "photo.on.rectangle.angled"; case .layouts: "rectangle.3.group"; case .text: "textformat"; case .colours: "paintpalette" } }
 }
@@ -77,7 +84,7 @@ private struct PageMenu: View {
             ToolButton("Spine and Back", "rectangle.split.3x1", word: "Spine", isOn: tools.isCoverOpen) { tools.openCover(!tools.isCoverOpen) }
         } else {
             Menu {
-                Button("Add Note", systemImage: "note.text") { tools.atHand { tools.addNote() } }
+                Button("Add Note", systemImage: tools.hasLockedWords ? "lock.fill" : "note.text") { tools.atHand { tools.addNote() } }
                 Button("Add Empty Page", systemImage: "plus") { tools.atHand { tools.addPage() } }
                 Button("Move Back", systemImage: "arrow.left") { tools.atHand { tools.movePage(-1) } }.disabled(!tools.canMovePage(-1))
                 Button("Move Forward", systemImage: "arrow.right") { tools.atHand { tools.movePage(1) } }.disabled(!tools.canMovePage(1))
@@ -176,7 +183,7 @@ struct LayoutsTab: View {
         let choice = Choice.border(border), isOn = tools.isChosen(choice)
         return Button { tools.keep(choice) } label: {
             Text(border.word).font(.ui(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary)
-                .frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Capsule().fill(.primary.opacity(0.1)) } }.contentShape(.capsule)
+                .frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Ground(Capsule(), 0.1) } }.contentShape(.capsule)
         }
         .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.help(border.name).accessibilityLabel(border.name).accessibilityAddTraits(isOn ? .isSelected : [])
     }
