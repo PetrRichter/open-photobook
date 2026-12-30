@@ -43,6 +43,9 @@ Writing a check that holds on any Mac and with any photos: take positions from t
 Let every step start at a place of its own (`from` in `BookCheck`), or one that goes wrong makes all after it wrong as well.
 What only shows for a while is held until it was looked at, as `SuggestCheck` holds the model's answer; a picture alone can take a second at GitHub.
 Compare a remembered book with `model.year.isLike(before)`, never with `==`: what a photo shows is found out in the background and written into the book.
+A photo held within 64 points of the window's edge keeps the window moving along (`Drag.push`), and the page goes on under a hand that holds still: a drop 3 points inside a
+page there fell on the page beside it, now and then. Let go only where `Drag.push` is nil, after `until` the camera stands and `stage.hit` finds the page under the hand, and
+print what was there, as `CanvasCheck` does for the photo that goes into another month.
 
 ## What the pictures do not show
 

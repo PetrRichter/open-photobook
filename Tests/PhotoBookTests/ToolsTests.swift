@@ -618,6 +618,28 @@ private final class NoLibrary: PhotoLibrary {
         let size = CGSize(width: 900, height: 700)
         #expect(Drag.push(at: CGPoint(x: 1000, y: 690), size, .canvas) == nil && Drag.push(at: CGPoint(x: 890, y: 350), size, .canvas) != nil)
     }
+
+    @Test func aPhotoHeldStillAtTheEdgeGoesToWhatLiesUnderItWhenItIsLetGo() async {
+        let desk = await Desk(), stage = desk.stage
+        stage.fly(to: .month(7)); desk.settle()
+        func place(_ page: UUID) -> CGRect { stage.camera.toScreen(stage.page(page)!.place.rect, stage.size) }
+        desk.tools.pickUp(Photo(id: "x", width: 4000, height: 3000, date: .now), at: CGPoint(x: 700, y: 450))
+        // Away from the edges the window stands, however late a frame is.
+        let inside = CGPoint(x: place(desk.right).maxX - 3, y: place(desk.right).minY + 3), rested = stage.camera
+        stage.moveDrag(to: inside); _ = stage.view.step(0.05)
+        #expect(Drag.push(at: inside, stage.size, .canvas) == nil && stage.camera == rested && stage.drag?.goal == .add(desk.right))
+        // The right page begins 30 points from the left edge, and the photo is held just inside it: there the window moves along.
+        stage.pan(by: CGSize(width: 30 - place(desk.right).minX, height: 0))
+        let hand = CGPoint(x: place(desk.right).minX + 3, y: place(desk.right).minY + 3), before = stage.camera
+        stage.moveDrag(to: hand)
+        #expect(Drag.push(at: hand, stage.size, .canvas) != nil && stage.drag?.goal == .add(desk.right))
+        // One late frame, and the photo is let go of in the same: the page went on under the hand, and the left one is there now.
+        _ = stage.view.step(0.05)
+        #expect(stage.camera.x < before.x && place(desk.right).minX > hand.x && place(desk.left).contains(hand))
+        #expect(stage.drag?.goal == .add(desk.left), "the goal is what lies under the hand now, not what did when it stopped")
+        stage.drop(); desk.settle()
+        #expect(desk.model.year.page(of: "x")?.id == desk.left)
+    }
 }
 
 @MainActor @Suite struct HowManyOnThePage {

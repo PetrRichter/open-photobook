@@ -135,11 +135,36 @@ private struct InRows: PageLayouter {
         return false
     }
     run.expect("only the camera moved", stage.camera.zoom == start.zoom && model.year.isLike(year))
-    if let there = stage.rect(of: .page(august.id)) {
-        let corner = CGPoint(x: there.minX + 3, y: there.minY + 3)
-        stage.view.pressMove(to: corner, time: CACurrentMediaTime()); await run.wait(0.3); run.release(at: corner); await run.settle()
-        run.expect("the photo is in the other month", model.year.page(of: a.id)?.id == august.id && model.year.month(7)!.page(of: a.id) == nil)
+    func name(_ page: UUID?) -> String {
+        guard let page, let month = model.year.months.first(where: { $0.pages.contains { $0.id == page } }) else { return "no page" }
+        return "page \((month.pages.firstIndex { $0.id == page } ?? 0) + 1) of month \(month.month)"
     }
+    /// What a photo let go of at this point of the window falls on, in the scene as it is now.
+    func under(_ p: CGPoint) -> (page: UUID?, name: String) {
+        switch stage.hit(p) {
+        case .page(let page): return (page.id, page.month == nil ? "the cover" : name(page.id))
+        case .photo(let photo):
+            if case .loose(let month) = photo.home { return (nil, "the tray of month \(month)") }
+            return (photo.home.page, photo.home.page.map { name($0) } ?? "the cover")
+        case .label(let label): return (nil, "the name \(label.text)")
+        case nil: return (nil, "nothing")
+        }
+    }
+    // The hand goes on to the page and lets go once the photo is over it and the window stands. Within 64 points of an edge the window still moves along,
+    // and the page goes on under a hand that holds still: so it takes the corner nearest to the middle of the window, and follows the page until it rests.
+    var hand = stage.view.pointer ?? room.middle, stood = stage.camera
+    await run.until("the photo is held over the page in August, and the window stands", within: 4) {
+        guard let there = stage.rect(of: .page(august.id)) else { return false }
+        let corner = CGPoint(x: there.midX < stage.size.width / 2 ? there.maxX - 3 : there.minX + 3, y: there.midY < stage.size.height / 2 ? there.maxY - 3 : there.minY + 3)
+        let stands = stage.camera == stood
+        stood = stage.camera
+        if hypot(corner.x - hand.x, corner.y - hand.y) > 0.5 { hand = corner; stage.view.pressMove(to: corner, time: CACurrentMediaTime()); return false }
+        return stands && Drag.push(at: hand, stage.size, .canvas) == nil && under(hand).page == august.id
+    }
+    print("let go at", hand, "over", under(hand).name, "with the goal", stage.drag?.goal.map { "\($0)" } ?? "none", "while the window", Drag.push(at: hand, stage.size, .canvas) == nil && stage.camera == stood ? "stands" : "moves along")
+    run.release(at: hand); await run.settle()
+    run.expect("the photo is in the other month", model.year.page(of: a.id)?.id == august.id && model.year.month(7)!.page(of: a.id) == nil)
+    print("   the photo is on", name(model.year.page(of: a.id)?.id))
     run.shot("12-into-another-month")
     model.undo(); await run.settle()
     run.expect("undo brings it home", model.year.isLike(year))
