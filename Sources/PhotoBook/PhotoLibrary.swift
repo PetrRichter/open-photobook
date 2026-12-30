@@ -41,6 +41,9 @@ protocol PhotoLibrary: AnyObject, Sendable {
     func find(_ photos: [Photo]) async -> [String: Photo]?
     /// The ids of photos that look different by now than when they were last listed or found. Each change is told once.
     func edited() async -> Set<String>
+    /// Which of these photos are no longer there: deleted, or from another place. Looked up now, never remembered. Empty when nobody can tell, because the app may
+    /// not see all photos or a disk is away: "gone" is only said of what is gone.
+    func missing(_ ids: Set<String>) async -> Set<String>
 }
 // No default answers here: `PhotoSource` stands before the real libraries, and what it forgot to pass on would be answered by the default without a word.
 
@@ -125,6 +128,16 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
         return ids
     }
 
+    func missing(_ ids: Set<String>) async -> Set<String> {
+        // Someone who lets the app see only some photos hides the others from it.
+        guard !ids.isEmpty, PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else { return [] }
+        var there: Set<String> = []
+        PHAsset.fetchAssets(withLocalIdentifiers: Array(ids), options: Self.fromEverywhere()).enumerateObjects { asset, _, _ in there.insert(asset.localIdentifier) }
+        let gone = ids.subtracting(there)
+        lock.withLock { for id in gone { known[id] = nil } }
+        return gone
+    }
+
     private func list(_ assets: PHFetchResult<PHAsset>, where isWanted: @escaping (PHAsset) -> Bool) -> [Photo] {
         // Going through a whole library takes seconds; pictures are asked for meanwhile, so the lock is only held at the end.
         var photos: [Photo] = [], found: [String: PHAsset] = [:]
@@ -143,10 +156,14 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
         return photos
     }
 
-    func find(_ photos: [Photo]) async -> [String: Photo]? {
+    /// An album may hold shared photos and those from a computer too.
+    private static func fromEverywhere() -> PHFetchOptions {
         let options = PHFetchOptions()
-        options.includeAssetSourceTypes = [.typeUserLibrary, .typeCloudShared, .typeiTunesSynced]  // an album may hold any of them
-        let now = list(PHAsset.fetchAssets(withLocalIdentifiers: photos.map(\.id), options: options)) { _ in true }
+        options.includeAssetSourceTypes = [.typeUserLibrary, .typeCloudShared, .typeiTunesSynced]
+        return options
+    }
+    func find(_ photos: [Photo]) async -> [String: Photo]? {
+        let now = list(PHAsset.fetchAssets(withLocalIdentifiers: photos.map(\.id), options: Self.fromEverywhere())) { _ in true }
         return Dictionary(now.map { ($0.id, $0) }) { a, _ in a }
     }
     func edited() async -> Set<String> { lock.withLock { defer { changed = [] }; return changed } }
@@ -213,6 +230,9 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
     /// What the person answers.
     var isAllowed = true
     func authorize() async -> Bool { isAllowed }
+    /// Photos the person has deleted, for a check: the files themselves stay.
+    var deleted: Set<String> = []
+    func missing(_ ids: Set<String>) async -> Set<String> { ids.intersection(deleted) }
 
     private func list(_ url: URL) -> [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: url.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)) ?? [])
@@ -272,7 +292,7 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
         let real: [String: Photo] = if let sized { sized } else { Dictionary(await self.photos(in: nil).map { ($0.id, $0) }) { a, _ in a } }
         sized = real
         var found: [String: Photo] = [:]
-        for photo in photos { if let now = real[String(photo.id.prefix { $0 != "#" })] { found[photo.id] = Photo(id: photo.id, width: now.width, height: now.height, date: photo.date) } }
+        for photo in photos where !deleted.contains(photo.id) { if let now = real[String(photo.id.prefix { $0 != "#" })] { found[photo.id] = Photo(id: photo.id, width: now.width, height: now.height, date: photo.date) } }
         return found
     }
     func edited() async -> Set<String> { [] }
@@ -288,6 +308,7 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
     private let small = NSCache<NSString, CGImage>()
 
     func image(_ id: String, pixels: Int) async throws -> CGImage {
+        if deleted.contains(id) { throw LibraryError(errorDescription: "No longer there: \(id)") }
         let id = String(id.prefix { $0 != "#" })
         let key = "\(id.split(separator: "/").suffix(2).joined(separator: "/")) \(pixels)" as NSString
         if let known = small.object(forKey: key) { return known }

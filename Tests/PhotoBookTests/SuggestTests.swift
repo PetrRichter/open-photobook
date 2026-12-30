@@ -18,6 +18,7 @@ private final class MountainLibrary: PhotoLibrary {
     func favourites() async -> Set<String> { [] }
     func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
     func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { id == "far" ? (40, -40) : id == "none" ? nil : (46.02, 7.7486) }
 }
 private final class Free: Cashier {

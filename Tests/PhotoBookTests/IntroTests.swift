@@ -18,6 +18,7 @@ private final class LateLibrary: PhotoLibrary, @unchecked Sendable {
     func favourites() async -> Set<String> { [] }
     func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
     func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
 }
 
 @MainActor struct IntroTests {

@@ -98,6 +98,7 @@ import Metal
                 case .photo(let placed):
                     guard let image = photos[placed.id] else { continue }
                     context.saveGState(); context.clip(to: box(placed.slot))
+                    if image.hasClearParts { context.setFillColor(.white); context.fill(box(placed.slot)) }
                     context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.shown)))
                     context.restoreGState()
                 case .text(let string, let font, let points, let slot, let turned): PageText.draw(string, font: font, size: points, ink: cover.look.ink, in: box(slot), turned: turned, context)

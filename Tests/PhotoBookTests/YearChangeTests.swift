@@ -24,6 +24,7 @@ private final class SlowLibrary: PhotoLibrary, @unchecked Sendable {
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
     func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
     func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
 }
 
 @MainActor @Test func aChangeMadeWhileAnotherYearOpensIsKept() async {

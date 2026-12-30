@@ -32,6 +32,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
     func favourites() async -> Set<String> { [] }
     func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
     func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
 }
 
 @MainActor private final class Desk {
@@ -470,6 +471,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
 
     @Test func whatIsPrintedIsKeptWhenItWorked() async throws {
         let desk = await Desk(), model = desk.model, files = desk.folder.appending(path: "files")
+        model.patience = .milliseconds(1)
         var may = MonthBook(year: 2025, month: 5)
         may.pages = [Page(title: "Only words")]
         let words = may

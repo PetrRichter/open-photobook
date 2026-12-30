@@ -210,7 +210,7 @@ private struct AcrossSwitch: View {
                 .padding(.horizontal, 11).padding(.vertical, 8).background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(0.06)) }.contentShape(.rect)
             }
             .toggleStyle(.button).buttonStyle(.plain).disabled(!isPossible).opacity(isPossible ? 1 : 0.5).onHover { if isPossible || !$0 { tools.hover(.across(!isOn), $0) } }
-            .help("The photo fills the left and the right page. The others go to the tray.").accessibilityLabel("Across Both Pages")
+            .help("The photo fills the left and the right page. The others go to the tray. Title and text wait until it is on one page again.").accessibilityLabel("Across Both Pages")
             if !isPossible { Text("Select the photo for it first.").font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

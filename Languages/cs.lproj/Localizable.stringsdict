@@ -79,6 +79,19 @@
       <key>other</key><string>Chybí %lld stran</string>
     </dict>
   </dict>
+  <key>%lld photos are missing</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Chybí %lld fotka</string>
+      <key>few</key><string>Chybí %lld fotky</string>
+      <key>many</key><string>Chybí %lld fotky</string>
+      <key>other</key><string>Chybí %lld fotek</string>
+    </dict>
+  </dict>
   <key>%lld pages too many</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

@@ -168,6 +168,7 @@ import IOSurface
             for (image, placed, edge) in photos {
                 if edge > 0 { context.fill(box(placed.slot.grown(edge))) }
                 context.saveGState(); context.clip(to: box(placed.slot))
+                if image.hasClearParts { context.setFillColor(.white); context.fill(box(placed.slot)) }
                 context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.shown)))
                 context.restoreGState()
             }

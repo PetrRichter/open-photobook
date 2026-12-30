@@ -188,6 +188,75 @@ import Testing
         expectSRGB(try PrintedFile(url).sheets[0], 2)
     }
 
+    /// A logo, a cut-out, many a PNG.
+    @Test func whatIsClearInAPictureIsPrintedWhite() async throws {
+        defer { try? FileManager.default.removeItem(at: url) }
+        let c = CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 200, height: 300))
+        let logo = c.makeImage()!
+        var page = Page(photos: [photo("logo")])
+        page.look = .night; page.placed[0].slot = Slot(x: 40, y: 40, width: 160, height: 120)
+        try await writePDF([page, Page()], to: url) { _, _ in logo }
+        let ink = try Ink(url, page: 1)
+        #expect(ink.isRed(60, 100) && ink.red(180, 100) > 0.97 && !ink.isRed(180, 100), "its right half is clear")
+        #expect(ink.red(20, 100) < 0.2, "the paper stays dark")
+        #expect(try PrintedFile(url).sheets[0].pictures.allSatisfy { !$0.isClear })
+    }
+
+    // MARK: The file as a whole
+
+    @Test func aFileThatEndsTooSoonIsNotTaken() async throws {
+        defer { try? FileManager.default.removeItem(at: url) }
+        try await writePDF(try await pages(PrintFormat(.saal28)), to: url) { _, _ in Self.picture(400, 300) }
+        #expect(isWhole(url, sheets: 2) && !isWhole(url, sheets: 3))
+        let data = try Data(contentsOf: url)
+        for part in [data.count - 40, data.count / 2, 9, 0] {
+            try data.prefix(part).write(to: url)
+            #expect(!isWhole(url, sheets: 2), "\(part) of \(data.count) bytes")
+        }
+        try FileManager.default.removeItem(at: url)
+        #expect(!isWhole(url, sheets: 2))
+    }
+
+    /// Files are made on the Mac's own disk; the old ones may lie on another one, which macOS cannot swap them with directly.
+    @Test func savingAgainOnAnotherDiskReplacesTheFile() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), image = folder.appending(path: "disk.dmg"), disk = folder.appending(path: "disk")
+        try FileManager.default.createDirectory(at: disk, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func hdiutil(_ words: [String]) throws -> Bool {
+            let work = Process()
+            work.executableURL = URL(filePath: "/usr/bin/hdiutil"); work.arguments = words
+            work.standardOutput = FileHandle.nullDevice; work.standardError = FileHandle.nullDevice
+            try work.run(); work.waitUntilExit()
+            return work.terminationStatus == 0
+        }
+        /// macOS now and then calls a new disk image busy.
+        func succeeds(_ words: [String]) async throws -> Bool {
+            for _ in 0..<5 {
+                if try hdiutil(words) { return true }
+                try await Task.sleep(for: .seconds(2))
+            }
+            return false
+        }
+        let isMade = try await succeeds(["create", "-ov", "-size", "20m", "-fs", "HFS+", "-volname", "Photobook test", image.path])
+        try #require(isMade)
+        let isMounted = try await succeeds(["attach", image.path, "-nobrowse", "-mountpoint", disk.path])
+        try #require(isMounted)
+        defer { _ = try? hdiutil(["detach", disk.path, "-force"]) }
+        let goal = disk.appending(path: "pages.pdf"), other = disk.appending(path: "cover.pdf")
+        for count in [1, 2] {
+            try await writePDF((0..<2 * count).map { _ in Page(title: "Lake") }, to: goal) { _, _ in Self.picture(4, 3) }
+            #expect(isWhole(goal, sheets: count), "saved \(count) times")
+        }
+        // Two that belong together: when one of them is not there, both old ones stay.
+        try Data("old".utf8).write(to: other)
+        let draft = folder.appending(path: "new.pdf")
+        try Data("new".utf8).write(to: draft)
+        #expect(throws: (any Error).self) { try putInPlace([(draft, goal), (folder.appending(path: "missing.pdf"), other)]) }
+        #expect(try isWhole(goal, sheets: 2) && Data(contentsOf: other) == Data("old".utf8))
+        #expect(try Set(FileManager.default.contentsOfDirectory(atPath: disk.path).filter { !$0.hasPrefix(".") }) == ["pages.pdf", "cover.pdf"], "nothing is left lying there")
+    }
+
     // MARK: Fonts
 
     /// Letters of the app's three languages.

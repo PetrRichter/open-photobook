@@ -36,6 +36,10 @@ public struct PrintProduct: Hashable, Identifiable, Sendable {
     /// Regions whose own shop of this printer has other numbers for this book.
     var notIn: Set<String> = []
     var asked: Asked? = nil
+    /// Regions whose own shop of this printer may print fewer pages, and how many at most, as the printer counts. It is not certain, so it is only worth a look.
+    var mostIn: [String: Int] = [:]
+    /// Fewer pixels on an inch than this and the printer warns, or advises against it; nil when it names no number.
+    var leastDpi: Double? = nil
 
     /// Where a printer sells its books, as far as its own pages say. It only decides who is offered first.
     public enum Reach: Hashable, Sendable { case europe, world, only(String) }
@@ -87,6 +91,8 @@ public struct PrintProduct: Hashable, Identifiable, Sendable {
         return (nominal * 0.9...nominal * 1.1).contains(s) && (nominalHigh.map { ($0 * 0.9...$0 * 1.1).contains(h) } ?? (sizes.height == nil)) && (3...100).contains(sizes.spine) && Self.coverBleeds.contains(sizes.coverBleed)
             && (s * 1.9...s * 2.2).contains(sizes.coverWidth - sizes.spine) && (h * 0.95...h * 1.1).contains(sizes.coverHeight)
     }
+    /// Under this a photo is likely to look soft. Our rule of thumb, where a printer names no number.
+    public static let softDpi = 150.0
     /// "10 bis 15 Millimeter", says CEWE's guide, depending on the product.
     static let coverBleeds = 10.0...15.0
 }
@@ -117,6 +123,8 @@ public struct PrintFormat: Hashable, Sendable {
     private var side: Double? { sizes?.side ?? (isNamed ? nil : product.side) }
     public var knowsPage: Bool { side != nil }
     public var scale: Double { (side ?? product.nominal) / PageSize.trim }
+    /// How many pixels a photo needs to be sharp, in parts of what it needs on the app's own page: more in a larger book, and at a printer that asks for more than our 150 dpi.
+    public var sharpness: Double { scale * max(product.leastDpi ?? 0, PrintProduct.softDpi) / PrintProduct.softDpi }
     /// In the app's mm; nil for a square page.
     public var pageHeight: Double? {
         guard let named = product.nominalHigh else { return nil }
@@ -130,6 +138,8 @@ public struct PrintFormat: Hashable, Sendable {
     public func lacksSizes(pages: Int) -> Bool { isTyped && sizes?.pages != pages }
     /// As the app counts.
     public var ownPages: ClosedRange<Int> { isTyped ? product.own(product.asked?.pageCounts ?? product.pageCounts) : product.ownPages }
+    /// Whether the printer makes a book of this many pages, as the app counts.
+    func takes(pages: Int) -> Bool { ownPages.contains(pages) && (pages - ownPages.lowerBound).isMultiple(of: product.step) }
     /// What to choose at the printer.
     public var choice: String { isTyped ? product.asked?.choice ?? product.choice : product.choice }
 }
@@ -265,12 +275,12 @@ extension PrintProduct {
     /// `half` and `coverHigh` are one side of the cover in tenths of a mm. Steps of 8 are right in all countries (4 in Germany).
     private static func cewe(_ id: String, _ name: String, _ product: String, _ nominal: Double, _ nominalHigh: Double? = nil, side: Double, high: Double? = nil,
                              half: Int, coverHigh: Int, bleedX: Int = 100, spines: [[Int]] = ceweSpines, most: Int, swissMost: Int? = nil, isOld: Bool = false, notIn: Set<String> = []) -> PrintProduct {
-        let source = String(localized: "The sizes come from CEWE’s template generator of 2023."), swiss = swissMost.flatMap { Locale.current.region?.identifier == "CH" ? $0 : nil }.map { String(localized: "CEWE Switzerland may print at most \($0) pages.") }
+        let source = String(localized: "The sizes come from CEWE’s template generator of 2023.")
         let german = Shop(upload: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-konfigurator.html")!, template: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-bestellen.html")!)
         return PrintProduct(
             id: id, printer: "CEWE", name: name,
             choice: String(localized: "CEWE PHOTOBOOK \(product), hardcover, digital printing on standard paper"),
-            note: [emptyPagesNote, source, swiss].compactMap { $0 }.joined(separator: " "),
+            note: [emptyPagesNote, source].joined(separator: " "),
             side: side, nominal: nominal, bleed: 3, pageCounts: 26...most, step: 8, hasSpreads: false, bleedsAtFold: false, smallestSans: 6, smallestSerif: 6,
             covers: CoverTable(half: half, high: coverHigh, bleedX: bleedX, bleedY: 100, fold: 90, spines: spines),
             shops: ["": german, "DE": german,
@@ -283,7 +293,9 @@ extension PrintProduct {
                     "GB": Shop(upload: URL(string: "https://www.cewe.co.uk/photo-books/photobook-from-pdf.html")!,
                                template: URL(string: "https://www.cewe.co.uk/pdf2book.html")!)],
             high: high, nominalHigh: nominalHigh, fullName: "\(product) · \(name)", notIn: notIn,
-            asked: isOld ? Asked(pageCounts: 26...202, choice: String(localized: "CEWE PHOTOBOOK \(product), hardcover, with the paper and the number of pages of your template")) : nil)
+            asked: isOld ? Asked(pageCounts: 26...202, choice: String(localized: "CEWE PHOTOBOOK \(product), hardcover, with the paper and the number of pages of your template")) : nil,
+            // The Belgian and the Italian generator have the same table as the Swiss one.
+            mostIn: swissMost.map { ["CH": $0, "BE": $0, "IT": $0] } ?? [:])
     }
     public static let ceweXL = cewe("cewe-xl", "30 x 30 cm", String(localized: "XL Square"), 300, side: 290, half: 2960, coverHigh: 2960, most: 202, swissMost: 178, isOld: true)
     public static let ceweSquare = cewe("cewe-square", "21 x 21 cm", String(localized: "CEWE Square", defaultValue: "Square"), 210, side: 205, half: 2100, coverHigh: 2100, most: 202, swissMost: 154, isOld: true)
@@ -334,7 +346,7 @@ extension PrintProduct {
             // Every cover is 4 mm wider than the page, and 5 mm higher.
             covers: CoverTable(half: Int(width * 10) + 40, high: Int(height * 10) + 50, bleedX: 170, bleedY: 170, fold: 100, spines: spines),
             shops: ["": Shop(upload: URL(string: "https://pdf-to-book.bookfactory.ch/de-CH/konfigurator/start")!, template: URL(string: "https://pdf-to-book.bookfactory.ch/de/gelungener-projektstart")!)],
-            high: isSquare ? nil : height, nominalHigh: isSquare ? nil : height, reach: .only("CH"))
+            high: isSquare ? nil : height, nominalHigh: isSquare ? nil : height, reach: .only("CH"), leastDpi: 220)
     }
     public static let bookfactoryCarre = bookfactory("carre", "Carré", 205, 205, spines: bookfactoryA)
     public static let bookfactoryMaxi = bookfactory("maxi", "Maxi", 300, 294, spines: bookfactoryB)
@@ -365,7 +377,7 @@ extension PrintProduct {
                     "FR": Shop(upload: URL(string: "https://www.whitewall.com/fr/beau-livre/telechargement-pdf")!), "fr-CH": Shop(upload: URL(string: "https://www.whitewall.com/ch-fr/beau-livre/telechargement-pdf")!),
                     "BE": Shop(upload: URL(string: "https://www.whitewall.com/be/koffietafelboek/pdf-upload")!), "fr-BE": Shop(upload: URL(string: "https://www.whitewall.com/be-fr/beau-livre/telechargement-pdf")!),
                     "IT": Shop(upload: URL(string: "https://www.whitewall.com/it/libro-di-foto/pdf-upload")!), "ES": Shop(upload: URL(string: "https://www.whitewall.com/es/libro-fotografico/pdf-upload")!)],
-            high: isSquare ? nil : height, nominalHigh: isSquare ? nil : height)
+            high: isSquare ? nil : height, nominalHigh: isSquare ? nil : height, leastDpi: 180)
     }
     public static let whiteWallStorySquare = whiteWall("story-square", "Story Square", 205, 205, half: 2100, coverHigh: 2100)
     public static let whiteWallGallerySquare = whiteWall("gallery-square", "Gallery Square", 290, 290, half: 2960, coverHigh: 2960)

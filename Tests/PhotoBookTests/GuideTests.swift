@@ -17,6 +17,7 @@ private final class NoPhotos: PhotoLibrary {
     func favourites() async -> Set<String> { [] }
     func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
     func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
 }
 
 /// The guide over a July of a few photos, without a window.

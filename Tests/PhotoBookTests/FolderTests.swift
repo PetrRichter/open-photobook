@@ -319,6 +319,8 @@ struct FolderTests {
         #expect(await library.photos(in: nil).map(\.id) == ids)
         _ = try await library.image(ids[0], pixels: 20)
 
+        #expect(await library.missing(Set(ids + ["Rome/gone.jpg", "8F0A/L0/001"])) == ["Rome/gone.jpg", "8F0A/L0/001"])
+        #expect(await pile.library().missing(Set(ids)).isEmpty, "the whole folder is away: nobody can say that a photo is gone")
         for id in ["Rome/gone.jpg", "8F0A/L0/001", "../Memory/x"] {
             #expect(await library.quick(id, pixels: 20) == nil)
             await #expect(throws: LibraryError.self) { try await library.image(id, pixels: 20) }
@@ -352,6 +354,7 @@ struct FolderTests {
         #expect(source.folder?.lastPathComponent == "My Photos")
         #expect(await source.authorize())
         #expect(await source.photos(in: nil).map(\.id) == ["a.jpg"])
+        #expect(await source.missing(["a.jpg", "b.jpg"]) == ["b.jpg"], "what stands before the folder passes this on")
 
         // Its disk is gone, and back.
         settings.removeObject(forKey: PhotoSource.mark)

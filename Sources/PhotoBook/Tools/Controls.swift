@@ -208,7 +208,7 @@ struct PhotoControl: View {
                         .labelsHidden().controlSize(.small).frame(width: 150).accessibilityLabel("Zoom")
                         .transition(.scale(scale: 0.1, anchor: .leading).combined(with: .opacity))
                 }
-                if let seat, seat.dpi < 150 * tools.model.year.cover.format.scale {  // as in `PrintCheck`: a smaller book needs fewer
+                if let seat, seat.dpi < PrintProduct.softDpi * tools.model.year.cover.format.sharpness {  // as in `PrintCheck`: a smaller book needs fewer
                     HStack(spacing: 4) { Circle().fill(.orange).frame(width: 6, height: 6); Text("Soft") }.font(.ui(size: 11, weight: .medium)).padding(.horizontal, 4)
                         .accessibilityElement(children: .combine).accessibilityLabel("Soft in print").help("This photo has too few pixels to be sharp at this size")
                 }

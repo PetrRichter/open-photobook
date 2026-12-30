@@ -171,6 +171,9 @@ import BookCore
             case (.softPhoto(let id, let page), .page(let here)) where id == photo.id && page == here: String(localized: "Too small for its place")
             case (.cutFace(let id, let page), .page(let here)) where id == photo.id && page == here: problem.title
             case (.onFold(let id, let page, _), .page(let here)) where id == photo.id && page == here: problem.title
+            case (.missingPhoto(let id, let page), .page(let here)) where id == photo.id && page == here: problem.title
+            case (.missingCover(let side), .cover(let here)) where side == here: problem.title
+            case (.faceUnderTitle, .cover(.front)): problem.title
             case (.softCover(let side), .cover(let here)) where side == here: String(localized: "Too small for its place")
             case (.cutCoverFace(let side), .cover(let here)) where side == here: problem.title
             default: nil

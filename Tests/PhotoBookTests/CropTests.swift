@@ -32,6 +32,7 @@ private final class StuckLibrary: PhotoLibrary, @unchecked Sendable {
     func favourites() async -> Set<String> { [] }
     func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
     func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
 }
 
 /// Crops get better by the way. Nobody waits for it.

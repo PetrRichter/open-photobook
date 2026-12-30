@@ -49,6 +49,44 @@ import Testing
         #expect(page.titleArea.y == PageSize.margin && texts(page)[0].font.ink == nil, "without photos there is nothing to stand on")
     }
 
+    @Test func aTitleOnThePhotosKeepsToThem() async throws {
+        // Two high photos beside each other leave paper at both sides, two wide ones in a row above and below.
+        for (w, h, count) in [(3000, 4000, 1), (4000, 1500, 1), (1500, 4000, 2), (4000, 2000, 3)] {
+            var page = Page(title: "Über den Pass", photos: (0..<count).map { photo("\($0)", w: w, h: h) })
+            page.titlePlace = .over; page.titleStyle = TextStyle(size: 14)
+            page = try await page.laidOut(by: RowLayouter())
+            #expect(!page.needsLayout)
+            let slots = page.placed.map(\.slot), title = page.titleArea
+            let left = slots.map(\.x).min()!, right = slots.map { $0.x + $0.width }.max()!, bottom = slots.map { $0.y + $0.height }.max()!, top = slots.map(\.y).min()!
+            #expect(title.x > left && title.x + title.width < right && title.y > top && title.y + title.height < bottom, "\(w) x \(h): \(title) on \(left)...\(right), \(top)...\(bottom)")
+            #expect(texts(page)[0].slot == title && texts(page)[0].font.ink == TextStyle.Colour.white.ink)
+        }
+        // Photos that fill the page: it stands where it always did.
+        var full = page(1); full.border = .none; full.titlePlace = .over; full.fitAtOnce()
+        #expect(full.titleArea.x == 10 && full.titleArea.width == PageSize.trim - 20 && abs(full.titleArea.y + full.titleArea.height - (PageSize.trim - 9)) < 0.001)
+    }
+    @Test func aTitleThatIsHigherThanItsPhotosIsAProblem() throws {
+        var year = YearBook(cover: Cover(year: 2025)), month = MonthBook(year: 2025, month: 7), page = Page(title: String(repeating: "Over the pass ", count: 14), photos: [photo("a", w: 4000, h: 600)])
+        page.titlePlace = .over; page.titleStyle = TextStyle(size: 40); page.placed[0].slot = Slot(x: 10, y: 116, width: 250, height: 37.5)
+        month.pages = [page]; year.months = [month]
+        let problem = try #require(PrintCheck.problems(in: year).first { $0.kind == .titleIsCut(page.id) }), fixed = try #require(year.fixing(problem)?.year.page(page.id))
+        #expect(fixed.titleArea.y >= 116 && !fixed.title.isEmpty && fixed.title.hasSuffix("…"))
+    }
+
+    @Test func theCaptionOfAFramedPhotoStandsOnTheSamePaperAsItsFrame() {
+        let template = LayoutTemplate.all(for: 3).first { $0.id.hasPrefix("p(") }!
+        for i in 0..<3 {
+            var page = page(template: nil)
+            page.template = template.id; page.placed[i].caption = "On top"; page.fitAtOnce()
+            let edge = page.edge(of: i), slot = page.placed[i].slot
+            guard edge > 0, let words = page.captionArea(i) else { continue }
+            for case .paper(let paper) in page.words {
+                #expect(abs(paper.x - (slot.x - edge)) < 1e-9 && abs(paper.width - (slot.width + 2 * edge)) < 1e-9, "as wide as the frame")
+                #expect(abs(paper.y - (slot.y + slot.height)) < 1e-9 && abs(paper.y + paper.height - (words.y + words.height + edge)) < 1e-9, "not on the photo, and as low as the frames beside it")
+            }
+        }
+    }
+
     @Test(arguments: [nil, 0, 2, 5]) func aCaptionStandsUnderItsPhoto(template: Int?) {
         var page = page(template: template)
         let before = page

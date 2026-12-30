@@ -29,6 +29,7 @@ private final class LivingLibrary: PhotoLibrary, @unchecked Sendable {
         return Dictionary(all.values.flatMap { $0 }.filter { ids.contains($0.id) }.map { ($0.id, $0) }) { a, _ in a }
     }
     func edited() async -> Set<String> { defer { changed = [] }; return changed }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
     func set(_ id: String, _ width: Int, _ height: Int) { all["trip"] = all["trip"]!.map { $0.id == id ? Photo(id: id, width: width, height: height, date: $0.date) : $0 } }
 }
 
@@ -203,6 +204,7 @@ private final class Darkroom: PhotoLibrary, @unchecked Sendable {
     func favourites() async -> Set<String> { [] }
     func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
     func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
 }
 
 @MainActor struct PicturesTests {

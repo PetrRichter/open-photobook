@@ -114,6 +114,7 @@ import Observation
     func favourites() async -> Set<String> { await now.favourites() }
     func find(_ photos: [Photo]) async -> [String: Photo]? { await now.find(photos) }
     func edited() async -> Set<String> { await now.edited() }
+    func missing(_ ids: Set<String>) async -> Set<String> { await now.missing(ids) }
 
     /// How far the look at a folder has come; nil when there is none under way.
     var looking: FolderPhotos.Look? { (now as? FolderPhotos)?.looking }

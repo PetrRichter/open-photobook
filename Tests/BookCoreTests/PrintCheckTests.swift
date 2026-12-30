@@ -67,7 +67,7 @@ import Testing
 
     @Test(arguments: Cover.Side.allCases) func coverTextThatIsTooLongIsFoundAndShortened(side: Cover.Side) async throws {
         var year = try await Self.book()
-        let long = String(repeating: "Twelve months and one wet tent ", count: 60)
+        let long = String(repeating: "Twelve months and one wet tent ", count: 200)
         switch side { case .front: year.cover.subtitle = long; case .spine: year.cover.spine = long; case .back: year.cover.text = long }
         #expect(kinds(year) == [.coverTextIsCut(side)] && PrintCheck.problems(in: year)[0].isMustFix)
         try expectFixed(year, .shorten)
@@ -158,6 +158,217 @@ import Testing
         #expect(kinds(year) == [.coverWithoutPhoto])
         try expectFixed(year, .useFirstPhoto)
         #expect(year.fixing(PrintCheck.problems(in: year)[0])?.year.cover.front?.photo.id == "3-0")
+    }
+
+    @Test func theFirstPhotoForTheCoverIsOneThatIsSharpThere() async throws {
+        var year = try await Self.book()
+        // Too few pixels for the front, enough for the small places on their pages.
+        for (i, width) in [(0, 400), (1, 1500)] {
+            var page = Page(title: "Day \(i)", photos: [photo("3-\(i)", w: width, h: width * 3 / 4), photo("big \(i)")])
+            page = try await Self.arranged(page); year.months[0].pages[i] = page
+        }
+        year.cover.setPhoto(year.months[0].pages[0].placed.first { $0.id == "3-0" }?.photo, on: .front)
+        let soft = try #require(PrintCheck.problems(in: year).first { $0.kind == .softCover(.front) }), without = try #require(year.fixing(soft))
+        #expect(without.fix == .takeOff)
+        func front(_ gone: Set<String>) -> Cover? {
+            PrintCheck.problems(in: without.year, gone: gone).first { $0.kind == .coverWithoutPhoto }.flatMap(without.year.fixing)?.year.cover
+        }
+        let first = try #require(front([]))
+        #expect(first.front?.photo.id.hasPrefix("big") == true && first.design == .full, "not the same photo again")
+        #expect(front(["big 0"])?.front?.photo.id == "big 1", "nor one that is gone")
+        // When all photos are small, one that is sharp with paper around it, or none.
+        var small = without.year
+        small.months = [small.months[0]]
+        for i in small.months[0].pages.indices { small.months[0].pages[i].placed.removeAll { $0.id != "3-1" } }
+        func only(_ year: YearBook) -> Cover? { PrintCheck.problems(in: year).first { $0.kind == .coverWithoutPhoto }.flatMap(year.fixing)?.year.cover }
+        #expect(only(small)?.design == .framed && only(small)?.front?.photo.id == "3-1")
+        for i in small.months[0].pages.indices { small.months[0].pages[i].placed = [] }
+        #expect(only(small) == nil)
+    }
+
+    // MARK: Photos that are gone
+
+    @Test func aPhotoThatIsGoneIsNamedWithItsPage() async throws {
+        let year = try await Self.book(), page = year.months[0].pages[5].id
+        var found = PrintCheck.problems(in: year, gone: ["3-5", "from another book"])
+        #expect(found.map(\.kind) == [.missingPhoto("3-5", page: page)] && found[0].isMustFix && found[0].page == 6 && found[0].photo?.id == "3-5")
+        let done = try #require(year.fixing(found[0]))
+        #expect(done.fix == .takeOff && done.year.page(of: "3-5") == nil && done.year.months[0].aside.map(\.id) == ["3-5"])
+        // On the cover and on its page.
+        found = PrintCheck.problems(in: year, gone: ["3-0"])
+        #expect(found.map(\.kind) == [.missingCover(.front), .missingPhoto("3-0", page: year.months[0].pages[0].id)])
+        #expect(year.fixing(found[0])?.year.cover.front == nil && year.fixing(found[0])?.fix == .takeOff)
+        // Also while the page waits for its layout, and nothing is said about how sharp it would be.
+        var waiting = year
+        waiting.months[0].pages[5].placed[0].photo = photo("3-5", w: 100, h: 75); waiting.months[0].pages[5].border = .wide
+        #expect(kinds(waiting) == [])
+        #expect(PrintCheck.problems(in: waiting, gone: ["3-5"]).map(\.kind) == [.missingPhoto("3-5", page: page)])
+    }
+
+    @Test func whenMostPhotosAreAwayItIsSaidOnce() async throws {
+        let year = try await Self.book(), all = year.photoIDs
+        #expect(all.count == 28)
+        let found = PrintCheck.problems(in: year, gone: all)
+        #expect(found.map(\.kind) == [.missingPhotos(count: 28)] && found[0].isMustFix && year.fixing(found[0]) == nil, "nobody should empty the book because a disk is away")
+        #expect(PrintCheck.problems(in: year, gone: Set(all.sorted().prefix(15))).map(\.kind) == [.missingPhotos(count: 15)])
+        #expect(PrintCheck.problems(in: year, gone: Set(all.sorted().suffix(14))).count == 14)
+    }
+
+    // MARK: The cover's title and faces
+
+    /// A book whose cover shows this photo with a face around `y`.
+    func cover(_ photo: Photo, faceAt y: Double, _ focus: Focus? = nil) async throws -> YearBook {
+        var year = try await Self.book()
+        year.cover.setPhoto(photo, on: .front)
+        year.cover.see(PhotoSubject(x: 0.45, y: y - 0.05, width: 0.1, height: 0.1, hasFaces: true), on: .front)
+        year.cover.front?.focus = focus
+        return year
+    }
+
+    @Test func aFaceUnderTheCoversTitleIsFoundAndShown() async throws {
+        // A photo as high as this has room to move up.
+        let tall = try await cover(photo("tall", w: 3000, h: 5000), faceAt: 0.7, Focus(x: 0.5, y: 0.4))
+        #expect(kinds(tall) == [.faceUnderTitle] && !PrintCheck.problems(in: tall)[0].isMustFix)
+        try expectFixed(tall, .showFace)
+        #expect(tall.fixing(PrintCheck.problems(in: tall)[0])?.year.cover.design == .full)
+        // A wide one has none: it gets smaller, with the title under it.
+        let wide = try await cover(photo("wide"), faceAt: 0.78)
+        #expect(kinds(wide) == [.faceUnderTitle])
+        try expectFixed(wide, .framePhoto)
+        #expect(wide.fixing(PrintCheck.problems(in: wide)[0])?.year.cover.design == .framed)
+        #expect(kinds(try await cover(photo("wide"), faceAt: 0.3)).isEmpty)
+        // Without a title there is no strip of paper.
+        var bare = wide
+        bare.cover.title = ""; #expect(kinds(bare).isEmpty)
+        // A face that is cut does not go under the title instead.
+        let cut = try await cover(photo("tall", w: 3000, h: 5000), faceAt: 0.9, Focus(x: 0.5, y: 0))
+        #expect(kinds(cut) == [.cutCoverFace(.front)])
+        let done = try #require(cut.fixing(PrintCheck.problems(in: cut)[0]))
+        #expect(kinds(done.year).isEmpty, "\(kinds(done.year))")
+    }
+
+    // MARK: Words
+
+    @Test func wordsInTheColourOfTheirPaperAreFoundAndGetTheColourOfTheLook() async throws {
+        var year = try await Self.book()
+        year.cover.spineStyle = TextStyle(size: 20, colour: .navy); year.cover.textStyle = TextStyle(colour: .black)
+        for page in [2, 5] { year.months[0].pages[page].titleStyle = TextStyle(align: .center, colour: .white) }
+        year.months[0].pages[2].look = .night
+        #expect(kinds(year) == [.faintText] && PrintCheck.problems(in: year)[0].page == 6 && PrintCheck.problems(in: year)[0].pages == 1)
+        year.months[0].setLook(.warm)
+        year.cover.look = .forest
+        let found = PrintCheck.problems(in: year)
+        #expect(found.map(\.kind) == [.faintCoverText(.spine), .faintText] && found[1].page == 3 && found[1].pages == 2 && !found[0].isMustFix, "there is no text on the back")
+        let cover = try #require(year.fixing(found[0])), pages = try #require(year.fixing(found[1]))
+        #expect(cover.fix == .automaticColour && cover.year.cover.spineStyle == TextStyle(size: 20) && cover.year.cover.textStyle?.colour == .black)
+        #expect(pages.fix == .automaticColour && pages.pages.isEmpty && pages.year.months[0].pages[5].titleStyle == TextStyle(align: .center))
+        #expect(kinds(pages.year) == [.faintCoverText(.spine)])
+    }
+
+    @Test func whatLiesOnAPhotoIsNotFaint() async throws {
+        var year = try await Self.book(), page = year.months[0].pages[2]
+        page.titleStyle = TextStyle(colour: .white); page.titlePlace = .over; page = try await Self.arranged(page)
+        let over = page.placed[0].slot
+        page.put(Note(.plain, "Hello", x: over.x + 20, y: over.y + 20, style: TextStyle(colour: .white)))
+        year.months[0].pages[2] = page
+        #expect(kinds(year).isEmpty)
+        page.put(Note(.bubble, "Hello", x: over.x + 20, y: over.y + 20, style: TextStyle(colour: .white)))
+        year.months[0].pages[2] = page
+        #expect(kinds(year) == [.faintText], "a bubble is white itself")
+        let done = try #require(year.fixing(PrintCheck.problems(in: year)[0]))
+        #expect(kinds(done.year).isEmpty && done.year.page(page.id)?.titleStyle?.colour == .white)
+    }
+
+    @Test func noLookIsFaintByItself() {
+        for look in Look.allCases { #expect(look.ink.contrast(to: look.paper) > 7) }
+        #expect(abs(Look.hex(0xFFFFFF).contrast(to: Look.hex(0x000000)) - 21) < 0.001)
+    }
+
+    @Test func smallWordsAreCountedAndGetLargerOnAllPagesAtOnce() async throws {
+        var year = try await Self.book()
+        // The app's own 9 pt under photos, in the serifs of this look, for which Saal advises 10.
+        for page in [1, 4, 9] { year.months[1].pages[page].look = .warm; year.months[1].pages[page].placed[0].caption = "By the lake"; year.months[1].pages[page] = try await Self.arranged(year.months[1].pages[page]) }
+        year.months[1].pages[4].put(Note(.plain, "Tiny", x: 20, y: 20, style: TextStyle(size: 6)))
+        let problem = try #require(PrintCheck.problems(in: year).first)
+        #expect(kinds(year) == [.smallText(points: 9, least: 10)] && problem.pages == 3 && problem.page == 16)
+        var done = try #require(year.fixing(problem))
+        #expect(done.fix == .makeLarger && done.pages.isSubset(of: [1, 4, 9].map { year.months[1].pages[$0].id }))
+        for id in done.pages { let page = try await Self.arranged(try #require(done.year.page(id))); done.year.change(id) { $0 = page } }
+        #expect(kinds(done.year).isEmpty, "\(kinds(done.year))")
+        #expect(done.year.months[1].pages[4].captionStyle == TextStyle(size: 10) && done.year.months[1].pages[4].notes?[0].style?.size == 10 && done.year.months[1].pages[4].textStyle == nil)
+        #expect(done.year.months[0] == year.months[0])
+        // In a small book all sizes are counted from its own page.
+        year.choose(.saal19)
+        for m in year.months.indices { for p in year.months[m].pages.indices { year.months[m].pages[p] = try await Self.arranged(year.months[m].pages[p]) } }
+        done = try #require(PrintCheck.problems(in: year).first { if case .smallText = $0.kind { true } else { false } }.flatMap(year.fixing))
+        #expect(!kinds(done.year).contains { if case .smallText = $0 { true } else { false } })
+    }
+
+    // MARK: Pages the printer needs
+
+    @Test func emptyPagesThatTheCountNeedsAreNoMistake() async throws {
+        let page = try await Self.arranged(Page(title: "Day", photos: [photo("a")]))
+        func book(_ filled: Int, _ empty: Int, _ product: PrintProduct) -> YearBook {
+            var month = MonthBook(year: 2025, month: 7)
+            month.pages = (0..<filled).map { _ in var new = Page(); new.placed = page.placed; new.arrangement = page.arrangement; new.title = page.title; return new } + (0..<empty).map { _ in Page() }
+            var year = YearBook(cover: Cover(year: 2025, months: [month]), months: [month])
+            year.cover.choose(product)
+            return year
+        }
+        #expect(kinds(book(26, 0, .ceweXL)) == [.wrongStep(missing: 6)])
+        #expect(kinds(book(26, 6, .ceweXL)).isEmpty, "taking them out would bring that back")
+        #expect(kinds(book(20, 6, .saal28)).isEmpty, "the fewest pages Saal prints")
+        #expect(kinds(book(28, 4, .saal28)).count == 3, "Saal prints 28 pages as well")
+        // One in the middle is said all the same. It has no fix when the printer would refuse the shorter book.
+        var year = book(26, 6, .ceweXL)
+        let first = year.months[0].pages[26].id, second = year.months[0].pages[27].id
+        year.months[0].pages.swapAt(3, 26); year.months[0].pages.swapAt(6, 27)
+        #expect(kinds(year) == [.emptyPage(first), .emptyPage(second)])
+        let done = try #require(year.fixing(PrintCheck.problems(in: year)[0])?.year)
+        #expect(done.pages.count == 32 && kinds(done) == [.emptyPage(second)], "the month gets its last page back")
+        #expect(done.fixing(PrintCheck.problems(in: done)[0]) == nil)
+    }
+
+    @Test func someShopsMayPrintFewerPages() async throws {
+        let page = try await Self.arranged(Page(title: "Day", photos: [photo("a")]))
+        func kinds(_ count: Int, _ product: PrintProduct, _ region: String?) -> [PrintProblem.Kind] {
+            var month = MonthBook(year: 2025, month: 7)
+            month.pages = (0..<count).map { _ in var new = Page(); new.placed = page.placed; new.arrangement = page.arrangement; new.title = page.title; return new }
+            var year = YearBook(cover: Cover(year: 2025, months: [month]), months: [month])
+            year.cover.choose(product)
+            return PrintCheck.problems(in: year, region: region).map(\.kind)
+        }
+        for region in ["CH", "BE", "IT"] { #expect(kinds(160, .ceweSquare, region) == [.manyPagesHere(most: 152)]) }
+        #expect(kinds(160, .ceweSquare, "DE").isEmpty && kinds(160, .ceweSquare, nil).isEmpty && kinds(152, .ceweSquare, "CH").isEmpty)
+        #expect(kinds(176, .ceweXL, "CH").isEmpty && kinds(184, .ceweXL, "CH") == [.manyPagesHere(most: 176)])
+        #expect(kinds(208, .ceweXL, "CH") == [.tooManyPages(extra: 8)] && kinds(160, .saal28, "CH").isEmpty)
+    }
+
+    @Test func aPrinterMayAskForMorePixels() async throws {
+        var year = try await Self.book()
+        let id = year.months[0].pages[4].id
+        year.months[0].pages[4] = try await Self.arranged({ var page = year.months[0].pages[4]; page.title = ""; page.text = ""; page.placed[0].photo = photo("small", w: 2000, h: 1500); return page }())
+        // 250 mm wide on the app's page, 278 at Bookfactory's Maxi: 203 and 183 dpi.
+        #expect(kinds(year).isEmpty)
+        year.cover.choose(.bookfactoryMaxi)
+        #expect(kinds(year) == [.softPhoto("small", page: id)], "Bookfactory warns below 220")
+        try expectFixed(year, .makeSmaller)
+        year.cover.choose(.whiteWallGallerySquare)
+        #expect(!kinds(year).contains(.softPhoto("small", page: id)) && year.cover.format.sharpness > year.cover.format.scale, "WhiteWall asks for 180")
+        year.cover.choose(.saal28)
+        #expect(year.cover.format.sharpness == 1)
+    }
+
+    @Test func onlyWhatIsPrintedMakesFilesOld() async throws {
+        let year = try await Self.book()
+        var new = year
+        new.months[0].aside.append(photo("spare")); new.edit(month: 9) { $0.aside.append(photo("other")) }
+        new.see([.cover(.front, photo("3-0")): PhotoSubject(x: 0.1, y: 0.1, width: 0.2, height: 0.2, hasFaces: true)])
+        #expect(new != year && new.printsLike(year) && year.printsLike(year))
+        new.months[0].pages[3].title = "Day three"
+        #expect(!new.printsLike(year))
+        new = year; new.cover.spine = "2025, our year"
+        #expect(!new.printsLike(year))
     }
 
     @Test func whatMustBeFixedComesFirst() async throws {

@@ -270,6 +270,12 @@ final class FolderPhotos: PhotoLibrary, @unchecked Sendable {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
+    /// The whole folder may be away for a while, with its disk.
+    func missing(_ ids: Set<String>) async -> Set<String> {
+        guard await authorize() else { return [] }
+        return await onHand { ids.filter { self.file($0) == nil } } ?? []
+    }
+
     func image(_ id: String, pixels: Int) async throws -> CGImage {
         try Task.checkCancellation()
         let found = await onHand { () -> (isThere: Bool, image: CGImage?) in

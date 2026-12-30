@@ -83,8 +83,15 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   page. `Page.height` is nil in a square book, so its files stay as they were. Change the shape only with `YearBook.choose` or `setSizes`.
 - `Cover.items(on:)` decides where everything on the cover goes; the screen and the PDF both draw that list.
 - `PrintCheck` measures with the code that draws. A new way for a page or the cover to go wrong in print gets its `Kind` there.
+  What stands for many pages (`smallText`, `faintText`) is one problem with their number in `pages`, and its fix changes all of them.
 - A photo across both pages is drawn once on a sheet of two pages; on single pages each has its half, clipped at the trim or going on into the bleed at the fold (`bleedsAtFold`).
   Which books lie flat is not in the product data, so the print check says nothing about it.
+- Photos that are gone come from `PhotoLibrary.missing`, asked anew each time, never from what a library remembers. It answers with nothing when it cannot know (only some photos allowed, the
+  folder's disk away), and most of a book's photos missing is one problem without a fix: nobody should empty a book because another place was chosen.
+- How sharp a photo has to be is `PrintFormat.sharpness`, not `scale`: some printers ask for more than our 150 dpi (`leastDpi`).
+- `BookModel.export` makes both files in the temporary folder and `putInPlace` moves them together, by way of the goal's own disk: `replaceItemAt` cannot cross disks. CoreGraphics does not say
+  when a disk is full, so `isWhole` reads each file again.
+- Contexts are filled with zeros, which is black: draw white under a photo that may have clear parts (`CGImage.hasClearParts`), on the screen as in the file.
 - `PreflightTests` reads the written PDFs back and checks sizes, bleed, dpi, colour and fonts; a new product in `PrintProduct.all` is checked by itself.
 - A proof (`writeProof`) is drawn by the same code on the same sheets, only `Sheet.shown` is the trimmed part, so what is changed for print shows there too. It may be see-through
   and must work without a printer's sizes.

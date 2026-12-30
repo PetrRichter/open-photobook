@@ -17,6 +17,7 @@ private final class NoLibrary: PhotoLibrary {
     func favourites() async -> Set<String> { [] }
     func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
     func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
 }
 
 /// A July of three double pages and a photo in the tray, without a window. The photos' ids would be heard if they got into a name.

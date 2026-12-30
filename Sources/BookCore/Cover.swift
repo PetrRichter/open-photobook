@@ -120,6 +120,15 @@ public struct Cover: Codable, Hashable, Sendable {
         return picture.map { Placed(photo: $0.photo, slot: side == .front ? frontPhoto(sheet) : backPhoto(sheet), focus: $0.focus, subject: $0.subject) }
     }
 
+    /// Where title and subtitle stand: on "Full Photo" a strip of paper over the photo, else the paper under it.
+    private func titleBand(_ sheet: CoverSheet) -> Slot {
+        let bottom = sheet.trimmedFront.y + sheet.trimmedFront.height, less = 1 - sheet.low  // a low cover has less room around the words
+        return design == .full ? Slot(x: sheet.front.x, y: bottom - 80 + 48 * less, width: sheet.front.width, height: 50 - 18 * less)
+                               : Slot(x: sheet.front.x, y: bottom - 69 + 36 * less, width: sheet.front.width, height: 54 - 18 * less)
+    }
+    /// The strip that covers a part of the front photo; nil when there is none.
+    func strip(on sheet: CoverSheet) -> Slot? { design == .full && front != nil && !(title + subtitle).isEmpty ? titleBand(sheet) : nil }
+
     private func frontPhoto(_ sheet: CoverSheet) -> Slot {
         if design == .full { return sheet.front }
         let board = sheet.trimmedFront, k = sheet.low
@@ -148,9 +157,11 @@ public struct Cover: Codable, Hashable, Sendable {
         let needed = PageText.height(string, font: font, size: size, width: width)
         return (size, min(needed, height), needed > height)
     }
+    /// Saal asks for at least 8 pt, or 10 pt in a serif font.
+    private static func leastSize(on sheet: CoverSheet) -> Double { 10 / sheet.scale }
     /// `most` is the wished size, or else the text's own one.
     private func fitted(_ words: Words, on sheet: CoverSheet, upTo most: Double? = nil) -> Fitted {
-        let least = 10 / sheet.scale  // Saal asks for at least 8 pt, or 10 pt in a serif font.
+        let least = Self.leastSize(on: sheet)
         let width = sheet.trimmedFront.width - sheet.fold - 50
         switch words {
         case .title: return Self.fit(title, look.title(titleStyle), upTo: most ?? titleStyle?.size ?? Self.titleSize, least: least, width: width, height: 28)
@@ -166,10 +177,16 @@ public struct Cover: Codable, Hashable, Sendable {
             return Self.fit(text, look.text(textStyle), upTo: most ?? textStyle?.size ?? Self.textSize, least: least, width: slot.width, height: slot.height)
         }
     }
-    /// It ends well above the corner where Saal may print its barcode.
+    /// It ends well above the corner where Saal may print its barcode. Where no photo is, a text that would be cut begins higher, only as far as it needs and never
+    /// above the photo's place. One that fits stays where it always was.
     private func backText(_ sheet: CoverSheet) -> Slot {
-        let photo = backPhoto(sheet), board = sheet.trimmedFront, y = photo.y + photo.height + 8, width = 120.0
-        return Slot(x: photo.x - (width - photo.width) / 2, y: y, width: width, height: board.y + board.height - 25 - y)
+        let photo = backPhoto(sheet), board = sheet.trimmedFront, bottom = board.y + board.height - 25, width = 120.0
+        var y = photo.y + photo.height + 8
+        if back == nil {
+            let needed = PageText.height(text, font: look.text(textStyle), size: Self.leastSize(on: sheet), width: width)
+            if needed > bottom - y { y = max(photo.y, bottom - needed - 0.01) }
+        }
+        return Slot(x: photo.x - (width - photo.width) / 2, y: y, width: width, height: bottom - y)
     }
 
     private func layout(_ sheet: CoverSheet) -> (items: [Item], cut: Set<Side>) {
@@ -177,11 +194,9 @@ public struct Cover: Codable, Hashable, Sendable {
 
         // Front: the photo, then title and subtitle, centred in the height they have.
         if let photo = placed(.front, on: sheet) { items.append(.photo(photo)) }
-        let board = sheet.trimmedFront, bottom = board.y + board.height
-        let less = 1 - sheet.low  // a low cover has less room around the words
-        let band = design == .full ? Slot(x: sheet.front.x, y: bottom - 80 + 48 * less, width: sheet.front.width, height: 50 - 18 * less)
-                                   : Slot(x: sheet.front.x, y: bottom - 69 + 36 * less, width: sheet.front.width, height: 54 - 18 * less)
-        if design == .full, front != nil, !(title + subtitle).isEmpty { items.append(.paper(band)) }
+        let board = sheet.trimmedFront
+        let band = titleBand(sheet)
+        if let strip = strip(on: sheet) { items.append(.paper(strip)) }
         let x = board.x + sheet.fold + 25, width = board.width - sheet.fold - 50
         let big = fitted(.title, on: sheet), small = fitted(.subtitle, on: sheet)
         if big.isCut || small.isCut { cut.insert(.front) }

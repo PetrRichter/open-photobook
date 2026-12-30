@@ -96,6 +96,23 @@ import Testing
         if product == .saal28 { #expect(cover.sizes(of: .spine, on: sheet, upTo: 28).upperBound < 24, "a thin spine has no room for the usual size") }
     }
 
+    /// Only as much higher as it needs, and only where no photo is.
+    @Test func aLongTextOnTheBackUsesTheRoomOfAMissingPhoto() throws {
+        let sheet = CoverSheet(pages: 26)
+        func slot(_ cover: Cover) throws -> Slot { try #require(cover.items(on: sheet).compactMap { if case .text(_, _, _, let slot, false) = $0, slot.x < sheet.width / 2 { slot } else { nil } }.first) }
+        var cover = Cover(year: 2026)
+        cover.text = "Twelve months, eight trips and one very wet tent."
+        let short = try slot(cover)
+        cover.back = .init(photo("back"))
+        #expect(try slot(cover) == short, "a text that fits stays where it always was")
+        cover.text = String(repeating: "Twelve months, eight trips and one very wet tent. ", count: 28)
+        #expect(cover.tooLong(on: sheet) == [.back], "under a photo there is no more room")
+        cover.back = nil
+        #expect(cover.tooLong(on: sheet).isEmpty)
+        let long = try slot(cover)
+        #expect(long.y < short.y && long.y > sheet.bleedY + 30 && long.y + long.height < sheet.height - sheet.bleedY - 20)
+    }
+
     @Test func theCoverFileShowsFrontSpineAndBackInTheirPlaces() async throws {
         defer { try? FileManager.default.removeItem(at: url) }
         var cover = Cover(year: 2026)
