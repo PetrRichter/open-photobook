@@ -119,7 +119,7 @@ import UniformTypeIdentifiers
 
     /// Puts the note at its place while that is open, and takes it away while it is not.
     private func place() {
-        guard let note, note.isHere, stage.focused.isClose, stage.focused.spread == note.problem.spread, let anchor = anchor(note.problem) else {
+        guard let note, note.isHere, stage.focused.isClose, !stage.focused.isAtBack, stage.focused.spread == note.problem.spread, let anchor = anchor(note.problem) else {
             if hasPin { hasPin = false; stage.setPins([], for: "print") }
             return
         }

@@ -445,7 +445,7 @@ extension Stage {
             case .flow: return camera.morph == 1 && focused.isClose || camera.morph == 0 && !onPages
             // The leaf has to lie down first; it starts to turn with the next frame.
             case .book where time < 0.1 && !reduceMotion || (placement as? BookPlacement)?.turner.leaves.isResting == false: return false
-            default: return focused.isClose && focused.spread == spread
+            default: return focused.isClose && focused.spread == spread && !focused.isAtBack
             }
         }
         /// Flow shows several at once.

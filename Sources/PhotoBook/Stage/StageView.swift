@@ -10,6 +10,8 @@ import SwiftUI
 
     weak var stage: Stage?
     var pointer: CGPoint?
+    /// The pointer is over a control: then `pointer` is nil too.
+    var isOnControl = false
     let pictures: Pictures, painter = PagePainter()
     let surface = Surface(), world = CALayer(), selection = CALayer(), landing = CALayer(), veil = CALayer(), edge = CAGradientLayer()
     var glow: Glow!

@@ -37,10 +37,12 @@ import simd
     // What changes by itself.
     private var isHere = false, age = 0.0, grown = 0.0, shown = 0.0
     private var leanX = 0.0, leanY = 0.0, leanSpeed = SIMD2<Double>()
+    /// How strong the shadow of the case is: none under a cover that lies opened out, which has its own.
+    private var ground = 1.0, groundSpeed = 0.0
     private var colours = [SIMD4<Float>](repeating: SIMD4(1, 1, 1, 1), count: 96), washes: [UUID: (made: [ObjectIdentifier?], spots: [SIMD4<Float>])] = [:]
     private var lastPointer: CGPoint?, quietFor = 0.0
     private var drawn: Signature?
-    private struct Signature: Equatable { var shape: Shape, size: CGSize, scale: Double, isDark: Bool, year: Int, arrivals: Int, grown: Double, leanX: Double, leanY: Double, position: Double }
+    private struct Signature: Equatable { var shape: Shape, size: CGSize, scale: Double, isDark: Bool, year: Int, arrivals: Int, grown: Double, leanX: Double, leanY: Double, ground: Double, position: Double }
     private var yearCount = 0, picturesCount = 0
 
     init(hasCase: Bool, stands: ((Stage) -> Double)? = nil) {
@@ -129,7 +131,8 @@ import simd
     private func read(_ stage: Stage) {
         let now = stage.year
         if year == now { return }
-        let open = spreads.indices.contains(leaves.place) ? spreads[leaves.place].id : nil, wasBack = !spreads.isEmpty && leaves.place == leaves.last + 1
+        // Where a leaf on its way is going, not where it came from: it would snap back and turn again.
+        let open = spreads.indices.contains(leaves.goal) ? spreads[leaves.goal].id : nil, wasBack = !spreads.isEmpty && leaves.goal == leaves.last + 1
         let old = spreads.map(\.id)
         year = now; spreads = now.spreads; yearCount += 1; leaves.tall = now.tall
         if spreads.map(\.id) != old {  // pages came, went or moved: the open ones stay open
@@ -169,7 +172,7 @@ import simd
             if isHere {
                 year = nil; read(stage)
                 leaves.jump(to: wanted(stage))
-                grown = 0; leanX = 0; leanY = 0; leanSpeed = .zero; isUp = false; quietFor = 0
+                grown = 0; leanX = 0; leanY = 0; leanSpeed = .zero; ground = 1; groundSpeed = 0; isUp = false; quietFor = 0
                 colours = target()
             } else if stage.isQuiet { stage.isQuiet = false }
         }
@@ -210,6 +213,15 @@ import simd
         }
         let leans = isClosed && (leanX != wantedX || leanY != wantedY)
 
+        // It goes as back and spine come out from under the front, on the same spring.
+        let isOut = stands == nil && isStraight && isClosed && (stage.tools as? Tools)?.isCoverOpen == true, wantedGround = isOut ? 0.0 : 1
+        if stage.reduceMotion { ground = wantedGround; groundSpeed = 0 } else if ground != wantedGround || groundSpeed != 0 {
+            let s = SpringStep(stiffness: StageView.springs[4].0, damping: StageView.springs[4].1, dt: dt), x = ground - wantedGround, v = groundSpeed
+            ground = wantedGround + s.xx * x + s.xv * v; groundSpeed = s.vx * x + s.vv * v
+            if abs(ground - wantedGround) < 0.002, abs(groundSpeed) < 0.02 { ground = wantedGround; groundSpeed = 0 }
+        }
+        let fades = ground != wantedGround
+
         // Over or under the stage's own pages. They look the same, so it only matters that both are ready.
         let isBent = !leaves.isResting || isClosed && !(isStraight && leanX == 0 && leanY == 0)
         if isBent { isUp = grown > 0 && drawn != nil }
@@ -225,10 +237,10 @@ import simd
         for i in 0..<96 { let d = wash[i] - colours[i]; colours[i] += d * part; far = max(far, abs(d.x), abs(d.y), abs(d.z)) }
         if far < 0.002 { colours = wash }
 
-        let new = Signature(shape: shape, size: stage.window, scale: scale(stage), isDark: isDark(stage), year: yearCount, arrivals: (small?.arrivals ?? 0) + stage.view.arrivals, grown: grown, leanX: leanX, leanY: leanY, position: leaves.position)
+        let new = Signature(shape: shape, size: stage.window, scale: scale(stage), isDark: isDark(stage), year: yearCount, arrivals: (small?.arrivals ?? 0) + stage.view.arrivals, grown: grown, leanX: leanX, leanY: leanY, ground: ground, position: leaves.position)
         if new != drawn || far >= 0.002 || moves || isLate { drawn = new; show(stage, textures) }
         let waits = rests(dt, stage, isWorkedOn)
-        return moves || others || leans || isAside || isLate || far >= 0.002 || grown < 1 && stands == nil || stands != nil && shownFrames < 3 || shown < 1 || isUp && !isBent || waits
+        return moves || others || leans || fades || isAside || isLate || far >= 0.002 || grown < 1 && stands == nil || stands != nil && shownFrames < 3 || shown < 1 || isUp && !isBent || waits
     }
 
     /// When the side bar opens, the case glides aside with the stage's pages, on the same spring. True while it does.
@@ -267,6 +279,14 @@ import simd
     private func rests(_ dt: Double, _ stage: Stage, _ isWorkedOn: Bool) -> Bool {
         let p = stage.view.pointer
         if p != lastPointer || isWorkedOn || !leaves.isResting || stage.isHeld { lastPointer = p; quietFor = 0; if stage.isQuiet { stage.isQuiet = false } }
+        // Whoever reads the controls aloud, goes through them with keys or has the pointer on one needs them to stay.
+        let reader = NSWorkspace.shared, focus = stage.view.window?.firstResponder
+        let hasFocus = focus != nil && focus !== stage.view && focus !== stage.view.window
+        if reader.isVoiceOverEnabled || reader.isSwitchControlEnabled || hasFocus || stage.view.isOnControl {
+            quietFor = 0
+            if stage.isQuiet { stage.isQuiet = false }
+            return false
+        }
         // On the controls it only waits for the next click.
         let isBusy = isClosed || stage.guide.isOn || isWorkedOn || grown < 1 || p.map { $0.y < 60 || $0.y > shape.middle.y + shape.high / 2 + 10 } ?? false
         if isBusy || stage.isQuiet { return false }
@@ -347,7 +367,7 @@ import simd
         #endif
         work.present(drawable); work.commit(); shownFrames += 1
         if isFirst { work.waitUntilCompleted() }
-        if drawn == nil { drawn = Signature(shape: shape, size: size, scale: scale, isDark: false, year: 0, arrivals: 0, grown: 0, leanX: 0, leanY: 0, position: 0) }
+        if drawn == nil { drawn = Signature(shape: shape, size: size, scale: scale, isDark: false, year: 0, arrivals: 0, grown: 0, leanX: 0, leanY: 0, ground: 1, position: 0) }
     }
 
     private var soft: MTLTexture?, depth: MTLTexture?
@@ -356,7 +376,8 @@ import simd
         textures.tick()
         if soft?.width != target.width || soft?.height != target.height {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: target.width, height: target.height, mipmapped: false)
-            d.textureType = .type2DMultisample; d.sampleCount = 4; d.usage = .renderTarget; d.storageMode = .memoryless
+            d.textureType = .type2DMultisample; d.sampleCount = 4; d.usage = .renderTarget
+            d.storageMode = kit.device.supportsFamily(.apple1) ? .memoryless : .private  // the chips of Intel Macs know no other
             soft = kit.device.makeTexture(descriptor: d)
             d.pixelFormat = .depth32Float
             depth = kit.device.makeTexture(descriptor: d)
@@ -366,9 +387,8 @@ import simd
         let left = max(leaves.leaves.reduce(leaves.place) { min($0, $1.low) }, 1), right = min(leaves.leaves.reduce(leaves.place) { max($0, $1.high) }, leaves.last)
         func paper(_ place: Int, _ side: PageSpot.Side, isSmall: Bool = false) -> MTLTexture? { hasPages ? texture(place, side, isSmall: isSmall, stage, textures, work) : nil }
         let leftPage = paper(left, .left), rightPage = paper(right, .right)
-        let sides = sheets.enumerated().map { i, leaf in
-            let isSmall = i > 0 && i < sheets.count - 1
-            let front = paper(leaf.low, .right, isSmall: isSmall), back = paper(leaf.high, .left, isSmall: isSmall)
+        let sides = sheets.map { leaf in
+            let front = paper(leaf.low, .right, isSmall: leaf.isSmall), back = paper(leaf.high, .left, isSmall: leaf.isSmall)
             return leaf.isForward ? (front, back) : (back, front)
         }
         let isFrontOpen = leaves.front >= .pi, isBackOpen = leaves.back >= .pi
@@ -471,7 +491,7 @@ import simd
             e.setRenderPipelineState(kit.shadow)
             let outer = base.x, inner = open < 1 ? min(cos(Float(angle)) * coverSize.x, -board) : -other.x
             for (soft, dark, down, z) in [(S * 0.15, Float(isDark ? 0.6 : 0.3), S * 0.075, -thick * 2.4), (S * 0.03, isDark ? 0.45 : 0.3, S * 0.012, -thick - board * 2)] {
-                var s = TurnerKit.Shadow(box: SIMD4(mirror > 0 ? inner : -outer, -base.y + down, mirror > 0 ? outer : -inner, base.y + down), info: SIMD4(soft, dark * g, z, 0))
+                var s = TurnerKit.Shadow(box: SIMD4(mirror > 0 ? inner : -outer, -base.y + down, mirror > 0 ? outer : -inner, base.y + down), info: SIMD4(soft, dark * g * Float(clamp(ground, 0, 1)), z, 0))
                 e.setVertexBytes(&s, length: MemoryLayout<TurnerKit.Shadow>.stride, index: 2); e.setFragmentBytes(&s, length: MemoryLayout<TurnerKit.Shadow>.stride, index: 2)
                 e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
             }
