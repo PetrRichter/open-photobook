@@ -41,7 +41,7 @@ struct PhotoBookApp: App {
 
     var body: some SwiftUI.Scene {
         Window("Open Photobook", id: "main") {
-            Shell(model: bench.model, stage: bench.stage).id(ObjectIdentifier(bench.stage)).frame(minWidth: 820, minHeight: 560)
+            Shell(model: bench.model, stage: bench.stage).id(ObjectIdentifier(bench.stage)).modifier(LeastWindow())
             #if CHECKS
                 .overlay(alignment: .top) { CaptionView() }
                 .task { await CheckRun.start(bench.model, bench.stage) }

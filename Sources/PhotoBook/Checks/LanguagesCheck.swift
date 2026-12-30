@@ -17,7 +17,7 @@ import BookCore
     run.smallPictures = { small() + [run.control(String(localized: "Guide"))].compactMap { $0 } }  // as in `guideCheck`
     await run.dark(false)
     let before = model.year, part = ProcessInfo.processInfo.environment["PB_PART"] ?? "Views"
-    for (size, name) in [(CGSize(width: 1440, height: 900), "a"), (CGSize(width: 820, height: 560), "b-small")] {
+    for (size, name) in [(CGSize(width: 1440, height: 900), "a"), (CGSize(width: Reading.shared.leastWidth, height: 560), "b-small")] {
         run.window?.setContentSize(size); await run.settle()
         switch part {
         case "Panels": await panels(run, name)

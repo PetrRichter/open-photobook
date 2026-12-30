@@ -3,7 +3,7 @@ import BookCore
 
 /// Lies over the stage and takes the mouse only while a photo is moved in its frame or a text is typed; otherwise everything goes
 /// through to the stage. The page itself draws the typed text, so it stands exactly where it will be printed; here is only the
-/// cursor, what is marked, and a text view nobody sees that knows about keys, accents, other scripts and pasting.
+/// cursor, what is marked, the red dots under misspelled words, and a text view nobody sees that knows about keys, accents, other scripts and pasting.
 @MainActor final class Hands: NSView, NSTextViewDelegate {
     private unowned let tools: Tools
     private let ink = Ink(), input = Input(usingTextLayoutManager: false)
@@ -16,6 +16,8 @@ import BookCore
         input.delegate = self
         input.isRichText = false; input.allowsUndo = false; input.alphaValue = 0
         input.isAutomaticQuoteSubstitutionEnabled = false; input.isAutomaticSpellingCorrectionEnabled = false
+        input.isContinuousSpellCheckingEnabled = true  // only the switch in the Edit menu: nobody sees its red lines, `Ink` draws them
+        input.isOnOneLine = { [unowned self] in self.tools.typing?.isShort == true }
         input.textContainerInset = .zero; input.textContainer?.lineFragmentPadding = 0
         input.ended = { [unowned self] in self.tools.endTyping() }
         input.place = { [unowned self] in caretOnScreen }
@@ -30,7 +32,15 @@ import BookCore
     // MARK: Typing
 
     private final class Input: NSTextView {
-        var ended: () -> Void = {}, place: () -> CGRect? = { nil }
+        var ended: () -> Void = {}, place: () -> CGRect? = { nil }, isOnOneLine: () -> Bool = { false }
+        /// A line copied somewhere else often ends with a break, which a title or a caption would keep as an empty line.
+        override func paste(_ sender: Any?) { if !pasteOneLine() { super.paste(sender) } }
+        override func pasteAsPlainText(_ sender: Any?) { if !pasteOneLine() { super.pasteAsPlainText(sender) } }
+        private func pasteOneLine() -> Bool {
+            guard isOnOneLine(), let string = NSPasteboard.general.string(forType: .string)?.onOneLine else { return false }
+            if !string.isEmpty { insertText(string, replacementRange: selectedRange()) }
+            return true
+        }
         override func resignFirstResponder() -> Bool { let done = super.resignFirstResponder(); if done { ended() }; return done }
         /// Where macOS shows accents and suggestions.
         override func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
@@ -46,6 +56,7 @@ import BookCore
         isBusy = true
         input.isHidden = false
         input.string = string
+        strokes = Strokes(); misspelled = []
         input.setAccessibilityLabel(field.name)
         window?.makeFirstResponder(input)
         isBusy = false
@@ -53,26 +64,96 @@ import BookCore
         // A click puts the cursor there. Without one everything is marked, ready to be replaced.
         if let point, let at = index(at: point) { input.setSelectedRange(NSRange(location: min(at, end), length: 0)) } else { input.setSelectedRange(NSRange(location: 0, length: end)) }
         place()
+        checkSpelling()
     }
     /// The book has another text: undo, for one.
-    func take(_ string: String) { if input.string != string { isBusy = true; input.string = string; isBusy = false } }
+    func take(_ string: String) { if input.string != string { isBusy = true; input.string = string; isBusy = false; strokes = Strokes(); misspelled = []; checkSpelling() } }
     func endTyping() {
         isBusy = true
         if window?.firstResponder === input { window?.makeFirstResponder(stage.view) }
-        input.isHidden = true
+        input.isHidden = true; misspelled = []
         isBusy = false
         place()
     }
-    func textDidChange(_ notification: Notification) { if !isBusy { tools.typed(input.string); place() } }
+    private var strokes = Strokes()
+    /// Before the text changes: what is taken back together, see `Strokes`.
+    func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
+        guard !isBusy, let new = replacementString else { return true }
+        // Letters that are still being put together, as in Japanese, belong to one step.
+        if strokes.isNewStep(range, with: new, at: ProcessInfo.processInfo.systemUptime), !view.hasMarkedText() { tools.typingNumber += 1 }
+        // The red dots go along until the words are looked at again.
+        let longer = (new as NSString).length - range.length
+        misspelled = misspelled.compactMap { word -> NSRange? in
+            if NSMaxRange(word) < range.location { return word }
+            return word.location > NSMaxRange(range) ? NSRange(location: word.location + longer, length: word.length) : nil
+        }
+        return true
+    }
+    func textDidChange(_ notification: Notification) { if !isBusy { tools.typed(input.string); place(); checkSpelling() } }
     func textViewDidChangeSelection(_ notification: Notification) { if !isBusy { place() } }
     func textView(_ view: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.insertNewline(_:)): if tools.typing?.isShort != true { return false }
-        case #selector(NSResponder.cancelOperation(_:)), #selector(NSResponder.insertTab(_:)), #selector(NSResponder.insertBacktab(_:)): break
+        case #selector(NSResponder.insertTab(_:)): if let next = tools.typing.flatMap({ tools.field(beside: $0, 1) }) { tools.type(next); return true }
+        case #selector(NSResponder.insertBacktab(_:)): if let next = tools.typing.flatMap({ tools.field(beside: $0, -1) }) { tools.type(next); return true }
+        case #selector(NSResponder.cancelOperation(_:)): break
         default: return false
         }
         tools.endTyping()
         return true
+    }
+
+    // MARK: Spelling
+
+    /// The words macOS does not know, in the typed text.
+    private var misspelled: [NSRange] = []
+    private let spellTag = NSSpellChecker.uniqueSpellDocumentTag()
+    private func checkSpelling() {
+        let string = input.string
+        guard window != nil, tools.typing != nil, input.isContinuousSpellCheckingEnabled, !string.isEmpty else { return }
+        let whole = NSRange(location: 0, length: (string as NSString).length), kinds = NSTextCheckingResult.CheckingType.spelling.rawValue
+        _ = NSSpellChecker.shared.requestChecking(of: string, range: whole, types: kinds, options: nil, inSpellDocumentWithTag: spellTag) { @Sendable [weak self] _, found, _, _ in
+            let words = found.filter { $0.resultType == .spelling }.map(\.range)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                guard self.tools.typing != nil, self.input.string == string, self.misspelled != words else { return }
+                self.misspelled = words
+                self.place()
+            }
+        }
+    }
+    /// What is wrong and stands still: the word at the cursor is still being written.
+    private var marked: [NSRange] {
+        guard input.isContinuousSpellCheckingEnabled else { return [] }
+        let cursor = input.selectedRange()
+        return misspelled.filter { cursor.length > 0 || NSMaxRange($0) != cursor.location }
+    }
+
+    /// With Control over the typed words: corrections for the word there, and what every text on a Mac offers. The typing goes on.
+    private func typingMenu(at index: Int) -> NSMenu {
+        let string = input.string as NSString, picked = input.selectedRange()
+        var word = picked
+        if picked.length == 0 || !NSLocationInRange(index, picked), string.length > 0 {
+            word = input.selectionRange(forProposedRange: NSRange(location: min(index, string.length - 1), length: 0), granularity: .selectByWord)
+            if string.substring(with: word).contains(where: \.isLetter) { input.setSelectedRange(word) } else { word = NSRange(location: index, length: 0); input.setSelectedRange(word) }
+        }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        func item(_ name: String, isOn: Bool = true, _ action: @escaping () -> Void) { let item = ActionItem(name, action); item.isEnabled = isOn; menu.addItem(item) }
+        let checker = NSSpellChecker.shared, tag = spellTag, letters = word.length > 0 ? string.substring(with: word) : ""
+        if !letters.isEmpty, checker.checkSpelling(of: letters, startingAt: 0, language: nil, wrap: false, inSpellDocumentWithTag: tag, wordCount: nil).length > 0 {
+            for guess in (checker.guesses(forWordRange: word, in: input.string, language: nil, inSpellDocumentWithTag: tag) ?? []).prefix(5) {
+                item(guess) { [input] in input.insertText(guess, replacementRange: word) }
+            }
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
+            item(String(localized: "Learn Spelling")) { [weak self] in checker.learnWord(letters); self?.checkSpelling() }
+            menu.addItem(.separator())
+        }
+        let hasPicked = input.selectedRange().length > 0
+        item(String(localized: "Cut"), isOn: hasPicked) { [input] in input.cut(nil) }
+        item(String(localized: "Copy Words", defaultValue: "Copy"), isOn: hasPicked) { [input] in input.copy(nil) }
+        item(String(localized: "Paste"), isOn: NSPasteboard.general.string(forType: .string) != nil) { [input] in input.paste(nil) }
+        return menu
     }
 
     /// Where this point is on the words before they are turned.
@@ -95,7 +176,7 @@ import BookCore
     // MARK: Cursor, marks and the crop's corners
 
     private final class Ink: NSView {
-        enum What { case typing(caret: CGRect?, marks: [CGRect], turned: Bool, hint: ((CGContext) -> Void)?, spin: Spin?), pointing(CGRect), frame(CGRect, fold: Double?), note(NoteMarks) }
+        enum What { case typing(caret: CGRect?, marks: [CGRect], wrong: [CGRect], turned: Bool, hint: ((CGContext) -> Void)?, spin: Spin?), pointing(CGRect), frame(CGRect, fold: Double?), note(NoteMarks) }
         /// A note is turned around its middle, and what lies on it with it.
         struct Spin { let middle: CGPoint, turn: Double
             func apply(to context: CGContext) { context.translateBy(x: middle.x, y: middle.y); context.rotate(by: turn); context.translateBy(x: -middle.x, y: -middle.y) }
@@ -114,11 +195,13 @@ import BookCore
                 NSColor.controlAccentColor.withAlphaComponent(0.12).setFill()
                 NSBezierPath(roundedRect: box.insetBy(dx: -6, dy: -3), xRadius: 6, yRadius: 6).fill()
             case .note(let note): draw(note, context)
-            case .typing(let caret, let marks, let turned, let hint, let spin):
+            case .typing(let caret, let marks, let wrong, let turned, let hint, let spin):
                 spin?.apply(to: context)
                 hint?(context)
                 NSColor.controlAccentColor.withAlphaComponent(0.28).setFill()
                 for mark in marks { NSBezierPath(rect: mark).fill() }
+                NSColor.systemRed.setStroke()
+                for word in wrong { dots(under: word, turned).stroke() }
                 if isLit, let caret {
                     NSColor.controlAccentColor.setFill()
                     let bar = turned ? CGRect(x: caret.minX, y: caret.minY - 1, width: caret.width, height: 2) : CGRect(x: caret.minX - 1, y: caret.minY, width: 2, height: caret.height)
@@ -143,6 +226,15 @@ import BookCore
                 context.setShadow(offset: .zero, blur: 3, color: CGColor(gray: 0, alpha: 0.45))
                 NSColor.white.setStroke(); path.stroke()
             }
+        }
+        /// As under misspelled words everywhere on a Mac. Turned words run down, so what is under them is on their left.
+        private func dots(under word: CGRect, _ turned: Bool) -> NSBezierPath {
+            let path = NSBezierPath()
+            path.move(to: turned ? CGPoint(x: word.minX, y: word.minY + 1) : CGPoint(x: word.minX + 1, y: word.maxY))
+            path.line(to: turned ? CGPoint(x: word.minX, y: word.maxY - 1) : CGPoint(x: word.maxX - 1, y: word.maxY))
+            path.lineWidth = 2.5; path.lineCapStyle = .round
+            path.setLineDash([0, 4], count: 2, phase: 0)
+            return path
         }
         private func draw(_ note: NoteMarks, _ context: CGContext) {
             let accent = NSColor.controlAccentColor
@@ -181,6 +273,7 @@ import BookCore
         guard !stage.isMoving, let (line, page) = tools.line(field), let caret = caretOnScreen else { return show(nil, in: .zero) }
         let picked = input.selectedRange(), rect = tools.onScreen(page.place.rect), k = rect.width / page.width
         let marks = input.string.isEmpty || picked.length == 0 ? [] : line.flow.marks(picked.location..<picked.location + picked.length).map { tools.onScreen($0, on: page) }
+        let flow = line.flow, wrong: [CGRect] = marked.flatMap { flow.marks($0.location..<NSMaxRange($0)) }.map { tools.onScreen($0, on: page) }
         var hint: ((CGContext) -> Void)?
         if input.string.isEmpty {
             // Drawn like the text itself, only fainter.
@@ -198,7 +291,7 @@ import BookCore
         input.font = NSFont(name: line.font.font, size: line.size); input.alignment = line.font.align == .center ? .center : line.font.align == .right ? .right : .left
         input.setFrameSize(NSSize(width: (line.turned ? line.slot.height : line.slot.width) / PageText.mmPerPoint, height: 20))
         ink.isLit = true
-        show(.typing(caret: picked.length == 0 ? caret : nil, marks: marks, turned: line.turned, hint: hint, spin: spin), in: spin == nil ? tools.onScreen(line.slot, on: page).union(caret).insetBy(dx: -8, dy: -40) : round(tools.onScreen(line.slot, on: page).insetBy(dx: -40, dy: -40)))
+        show(.typing(caret: picked.length == 0 ? caret : nil, marks: marks, wrong: wrong, turned: line.turned, hint: hint, spin: spin), in: spin == nil ? tools.onScreen(line.slot, on: page).union(caret).insetBy(dx: -8, dy: -40) : round(tools.onScreen(line.slot, on: page).insetBy(dx: -40, dy: -40)))
         if picked.length == 0 { blink = Timer.scheduledTimer(withTimeInterval: 0.55, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.ink.isLit.toggle() } } }
     }
     /// Around whichever way it is turned.
@@ -234,9 +327,14 @@ import BookCore
     override func hitTest(_ point: NSPoint) -> NSView? {
         let p = convert(point, from: superview)
         if tools.cropping != nil { return self }
-        if let field = tools.typing, let (line, page) = tools.line(field), tools.onScreen(line.slot, on: page).insetBy(dx: -8, dy: -8).contains(unturned(p, line, page)) { return self }
+        if isOnWords(p) { return self }
         // SwiftUI's controls lie above, so whatever reaches this place is meant for the page.
         return tools.grip(at: p) == nil ? nil : self
+    }
+    /// Over the text that is typed.
+    private func isOnWords(_ p: CGPoint) -> Bool {
+        guard let field = tools.typing, let (line, page) = tools.line(field) else { return false }
+        return tools.onScreen(line.slot, on: page).insetBy(dx: -8, dy: -8).contains(unturned(p, line, page))
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     private func point(_ event: NSEvent) -> CGPoint { convert(event.locationInWindow, from: nil) }
@@ -306,12 +404,18 @@ import BookCore
     private var pointed: Field?, hadCursor = false
     /// What can be done with the note under the pointer.
     override func menu(for event: NSEvent) -> NSMenu? {
-        guard let (field, _) = tools.grip(at: point(event)) else { return super.menu(for: event) }
+        let p = point(event)
+        guard let (field, _) = tools.grip(at: p) else {
+            if tools.cropping == nil, isOnWords(p), let at = index(at: p) { return typingMenu(at: at) }
+            return super.menu(for: event)
+        }
         if tools.note != field { tools.select(note: field) }
         let menu = NSMenu()
         func item(_ name: String, isOn: Bool = false, _ action: @escaping () -> Void) { menu.addItem(ActionItem(name, isOn: isOn, action)) }
         item(String(localized: "Edit Note")) { [tools] in tools.type(field) }
         item(String(localized: "Duplicate Note")) { [tools] in tools.duplicateNote() }
+        if tools.canMoveNote(toPage: -1) { item(String(localized: "Move Note to Page Before")) { [tools] in tools.moveNote(toPage: -1) } }
+        if tools.canMoveNote(toPage: 1) { item(String(localized: "Move Note to Next Page")) { [tools] in tools.moveNote(toPage: 1) } }
         menu.addItem(.separator())
         for kind in Note.Kind.allCases { item(String(localized: kind.name), isOn: tools.isChosen(.noteKind(field, kind))) { [tools] in tools.keep(.noteKind(field, kind)) } }
         menu.addItem(.separator())

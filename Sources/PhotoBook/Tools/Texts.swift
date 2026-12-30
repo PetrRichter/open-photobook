@@ -21,9 +21,10 @@ enum Field: Hashable {
 
     fileprivate var onPage: WritableKeyPath<Page, TextStyle?>? { switch self { case .title: \.titleStyle; case .text: \.textStyle; case .caption: \.captionStyle; case .note(_, let id): \.[styleOfNote: id]; default: nil } }
     fileprivate var onCover: WritableKeyPath<Cover, TextStyle?>? { switch self { case .coverTitle: \.titleStyle; case .subtitle: \.subtitleStyle; case .spine: \.spineStyle; case .back: \.textStyle; default: nil } }
+    fileprivate var ofCover: Cover.Words? { switch self { case .coverTitle: .title; case .subtitle: .subtitle; case .spine: .spine; case .back: .back; default: nil } }
     /// Large and few words, or small ones.
     var isTitle: Bool { part == .title || part == .spine }
-    /// In points. The least is what printers can still print.
+    /// In points as the app counts. The least is what printers can still print; on the cover the room decides, see `Tools.sizes`.
     var sizes: ClosedRange<Double> {
         switch self { case .title: 10...120; case .text: 8...30; case .caption: 7...18; case .note: 8...72; case .coverTitle: 16...72; case .subtitle: 10...36; case .spine: 8...28; case .back: 8...24 }
     }
@@ -63,7 +64,9 @@ extension Tools {
         if part == .notes { return note ?? notes(of: page?.id).last }
         if side != nil { return switch part { case .subtitle: .subtitle; case .spine: .spine; case .back: .back; default: .coverTitle } }
         if part == .captions, let caption { return caption }
-        return fields(of: page?.id).first { $0.part == part }
+        let all = fields(of: page?.id)
+        if part == .captions, let lastCaption, all.contains(lastCaption) { return lastCaption }
+        return all.first { $0.part == part }
     }
     func choose(_ new: Field.Part) {
         guard new != field?.part || new != part else { return }
@@ -86,6 +89,12 @@ extension Tools {
         if let size = style(of: field).size { return size }
         return switch field { case .subtitle: Cover.subtitleSize; case .spine: Cover.spineSize; case .back: Cover.textSize; default: Cover.titleSize }
     }
+    /// As large as it is drawn: on the cover `points` is only the wish, and a long text or a thin spine makes it smaller.
+    func drawnPoints(of field: Field) -> Double { field.ofCover.map { model.year.cover.size(of: $0, on: sheet) } ?? points(of: field) }
+    /// What the slider offers: nothing that would change nothing.
+    func sizes(of field: Field) -> ClosedRange<Double> { field.ofCover.map { model.year.cover.sizes(of: $0, on: sheet, upTo: field.sizes.upperBound) } ?? field.sizes }
+    /// As it is printed, and as the print check counts: in a small book everything is smaller than on the app's page.
+    func printedPoints(of field: Field) -> String { (drawnPoints(of: field) * model.year.cover.format.scale).formatted(.number.precision(.fractionLength(0...1))) }
     func isChosen(_ change: TextChange, for field: Field) -> Bool {
         let style = style(of: field)
         return switch change {
@@ -115,7 +124,7 @@ extension Page.TitlePlace {
     var name: LocalizedStringResource { switch self { case .above: "Above the Photos"; case .below: "Under the Photos"; case .over: "On the Photos" } }
     /// Under its symbol.
     var word: LocalizedStringResource { switch self { case .above: "Above"; case .below: "Below"; case .over: "On Photos" } }
-    var icon: String { switch self { case .above: "inset.filled.bottomthird.rectangle"; case .below: "inset.filled.topthird.rectangle"; case .over: "text.below.photo.fill" } }
+    var icon: String { switch self { case .above: "inset.filled.topthird.rectangle"; case .below: "inset.filled.bottomthird.rectangle"; case .over: "character.textbox" } }
 }
 
 // MARK: In the side bar
@@ -128,17 +137,30 @@ struct TextTab: View {
         if tools.parts.isEmpty { Missing("Click a page.") } else {
             if tools.scope == .book, tools.side == nil { numbers }
             HStack(spacing: 2) { ForEach(tools.parts, id: \.self) { part in segment(part) } }.padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
-            if tools.part == .notes, tools.side == nil, let page = tools.page { NoteList(tools: tools, page: page) }
             if let field = tools.field {
-                if field.part == .notes { kinds(field) } else if field.part == .captions, let page = tools.page { captions(page) } else { words(field) }
-                if field != .spine { SuggestBar(tools: tools, field: field) }
-                if tools.suggester.field != field {  // one thing at a time, also in a small window
-                    setting(field)
-                    fonts(field)
+                // All of it scrolls: in the smallest window with larger text the fonts would have no room of their own.
+                ScrollView {
+                    VStack(spacing: 12) {
+                        notes
+                        if field.part == .notes { kinds(field) } else if field.part == .captions, let page = tools.page { captions(page) } else { words(field) }
+                        if field != .spine { SuggestBar(tools: tools, field: field) }
+                        if tools.suggester.field != field {  // one thing at a time, also in a small window
+                            setting(field)
+                            fonts(field)
+                        }
+                    }
+                    .padding(.vertical, 2)
                 }
-            } else if tools.part != .notes, tools.isAcross { Missing("A photo lies across both pages. The title and the text wait until it is on one page again.")
-            } else if tools.part == .notes { Missing("Words anywhere on the page, also on its photos.") } else { Missing("Put photos on this page, and words can stand under them.") }
+                .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity).id(field.part)
+            } else { notes; nothing }
         }
+    }
+
+    @ViewBuilder private var notes: some View { if tools.part == .notes, tools.side == nil, let page = tools.page { NoteList(tools: tools, page: page) } }
+    /// Why there is no text to set here.
+    @ViewBuilder private var nothing: some View {
+        if tools.part != .notes, tools.isAcross { Missing("A photo lies across both pages. The title and the text wait until it is on one page again.")
+        } else if tools.part == .notes { Missing("Words anywhere on the page, also on its photos.") } else { Missing("Put photos on this page, and words can stand under them.") }
     }
 
     private func segment(_ part: Field.Part) -> some View {
@@ -152,6 +174,12 @@ struct TextTab: View {
 
     /// For the whole book, so it is here when that is what the texts are set for, above the tabs: it belongs to none of them. The Page menus always have it.
     private var numbers: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            numberSwitch
+            if tools.isPageNumberCovered { Text("A photo or text covers the place of the number on this page.").font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 11) }
+        }
+    }
+    private var numberSwitch: some View {
         let isOn = tools.hasPageNumbers
         return Toggle(isOn: Bindable(tools).hasPageNumbers) {
             HStack(spacing: 8) {
@@ -165,13 +193,13 @@ struct TextTab: View {
             .padding(.horizontal, 11).padding(.vertical, 7).background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(0.06)) }.contentShape(.rect)
         }
         .toggleStyle(.button).buttonStyle(.plain).disabled(!tools.canHavePageNumbers)
-        .help("At the foot of every page, on the outer side").accessibilityLabel("Page Numbers in the Whole Book")
+        .help("At the foot of the page, on the outer side, where no photo or text covers it").accessibilityLabel("Page Numbers in the Whole Book")
     }
 
     private func words(_ field: Field) -> some View {
         let string = tools.string(field), isTyped = tools.typing == field
         return Button { tools.type(field) } label: {
-            Text(string.isEmpty ? field.add : string).font(.ui(size: 13)).foregroundStyle(string.isEmpty ? .secondary : .primary).lineLimit(2)
+            Text(string.isEmpty ? field.add : string.replacing("\n", with: " ")).font(.ui(size: 13)).foregroundStyle(string.isEmpty ? .secondary : .primary).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 11).padding(.vertical, 9)
                 .background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(0.06)) }
                 .overlay { if isTyped { RoundedRectangle(cornerRadius: 11).strokeBorder(.tint, lineWidth: 1.5) } }.contentShape(.rect)
@@ -184,7 +212,7 @@ struct TextTab: View {
     }
     /// Every photo of the page with its words.
     private func captions(_ page: Page) -> some View {
-        ScrollView {
+        ScrollViewReader { list in ScrollView {
             VStack(spacing: 4) {
                 ForEach(page.placed) { placed in
                     let field = Field.caption(page.id, placed.id), caption = placed.caption ?? "", isTyped = tools.typing == field
@@ -202,19 +230,26 @@ struct TextTab: View {
                 }
             }
         }
-        .frame(height: min(Double(page.placed.count) * 46 - 4, 134))
+        // The half of a row at the end says that there are more.
+        .scrollEdgeEffectStyle(.soft, for: .all).frame(height: min(Double(page.placed.count) * 46 - 4, 157))
+        .onAppear { if case .caption(_, let photo) = tools.field { list.scrollTo(photo) } }
+        .onChange(of: tools.field) { if case .caption(_, let photo) = tools.field { withAnimation(.snappy(duration: 0.22)) { list.scrollTo(photo) } } } }
     }
 
     private func setting(_ field: Field) -> some View {
-        VStack(spacing: 10) {
+        let sizes = tools.sizes(of: field), printed = tools.printedPoints(of: field)
+        return VStack(spacing: 10) {
+            if tools.side == nil, field.part != .notes, tools.scope != .page { reach.font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
             HStack(spacing: 8) {
                 Text("A").font(.ui(size: 10, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
-                Slider(value: Binding(get: { min(max(tools.points(of: field), field.sizes.lowerBound), field.sizes.upperBound) }, set: { tools.resize(field, to: $0.rounded()) }), in: field.sizes) { Text("Size") } onEditingChanged: { if !$0 { tools.endResizing() } }
-                    .labelsHidden().controlSize(.small).accessibilityLabel("Size")
+                Slider(value: Binding(get: { clamp(tools.drawnPoints(of: field), sizes.lowerBound, sizes.upperBound) }, set: { tools.resize(field, to: clamp($0.rounded(), sizes.lowerBound, sizes.upperBound)) }), in: sizes) { Text("Size") } onEditingChanged: { if !$0 { tools.endResizing() } }
+                    .labelsHidden().controlSize(.small).accessibilityLabel("Size").accessibilityValue("\(printed) pt")
                 Text("A").font(.ui(size: 16, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
-                Button { tools.keep(.text(field, .size(nil))) } label: { Text("\(Int(tools.points(of: field))) pt").font(.ui(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(tools.style(of: field).size == nil ? .secondary : .primary).frame(width: 40, alignment: .trailing).contentShape(.rect) }
+                Button { tools.keep(.text(field, .size(nil))) } label: { Text("\(printed) pt").font(.ui(size: 11, weight: .medium)).monospacedDigit().lineLimit(1).foregroundStyle(tools.style(of: field).size == nil ? .secondary : .primary).frame(width: ui(48), alignment: .trailing).contentShape(.rect) }
                     .buttonStyle(.plain).help("Back to the automatic size").accessibilityLabel("Automatic size")
             }
+            // While it is typed, and beside a note, the page says so itself.
+            if tools.typing != field, field.part != .notes, tools.isCut(field) { CutWords(field: field).frame(maxWidth: .infinity, alignment: .leading) }
             HStack(spacing: 0) {
                 ForEach(TextStyle.Align.allCases, id: \.self) { align in symbol(.text(field, .align(align)), align.name, align.icon) }
                 Spacer(minLength: 0)
@@ -228,6 +263,11 @@ struct TextTab: View {
             }
         }
         .padding(.horizontal, 4)
+    }
+    /// Where size, colour and font go, as the menu at the top says; the words themselves are only for the selected page.
+    private var reach: Text {
+        if tools.scope == .book { return Text("Size, colour and font are for the whole book.") }
+        return tools.model.year.own == nil ? Text("Size, colour and font are for the whole month.") : Text("Size, colour and font are for the whole chapter.")
     }
     private func symbol(_ choice: Choice, _ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil) -> some View {
         ToolButton(name, icon, word: word, isOn: tools.isChosen(choice)) { tools.keep(choice) }.onHover { tools.hover(choice, $0) }
@@ -246,16 +286,13 @@ struct TextTab: View {
 
     /// The words themselves in every font.
     private func fonts(_ field: Field) -> some View {
-        let string = tools.string(field).split(separator: "\n").first.map(String.init) ?? "", sample = string.isEmpty ? field.part.name : String(string.prefix(24))
+        let sample = tools.string(field).sample ?? field.part.name
         let look = tools.side != nil ? tools.model.year.cover.look : tools.page?.appearance ?? .white, plain = tools.note(field)?.plainFont(look) ?? (field.isTitle ? look.titleFont : look.textFont)
-        return ScrollView {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) {
-                font(field, nil, plain, sample)
-                ForEach(TextStyle.Face.allCases, id: \.self) { face in font(field, face, field.isTitle ? face.title : face.text, sample) }
-            }
-            .padding(2)
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) {
+            font(field, nil, plain, sample)
+            ForEach(TextStyle.Face.allCases, id: \.self) { face in font(field, face, field.isTitle ? face.title : face.text, sample) }
         }
-        .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity)
+        .padding(.horizontal, 2)
     }
     private func font(_ field: Field, _ face: TextStyle.Face?, _ font: String, _ sample: String) -> some View {
         let choice = Choice.text(field, .face(face)), isOn = tools.isChosen(choice), isTried = tools.tried == choice, name = face?.name ?? String(localized: "Automatic"), label = face?.name ?? String(localized: "Automatic Font")
@@ -270,6 +307,22 @@ struct TextTab: View {
         }
         .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.animation(.snappy(duration: 0.18), value: isTried)
         .help(label).accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.keep(choice) }
+    }
+}
+
+extension String {
+    /// The first few words, for a tile with a font: whole ones, and of "Lake · 3–9 July" only the lake. nil when there are none.
+    var sample: String? {
+        let line = split(separator: "\n").first.map(String.init) ?? "", start = line.components(separatedBy: " · ")[0]
+        var words = ""
+        for word in start.split(separator: " ") {
+            if !words.isEmpty, words.count + 1 + word.count > 12 { break }
+            if !words.isEmpty { words += " " }
+            words += String(word)
+        }
+        while let last = words.last, ",;:–-".contains(last) { words.removeLast() }
+        words = words.trimmingCharacters(in: .whitespaces)
+        return words.isEmpty ? nil : words
     }
 }
 
@@ -292,8 +345,15 @@ struct TextControl: View {
 struct CutNote: View {
     let field: Field
     var body: some View {
-        HStack(spacing: 6) { Circle().fill(.orange).frame(width: 7, height: 7); Text("The end does not fit") }
-            .font(.ui(size: 12, weight: .medium)).padding(.horizontal, ui(12)).frame(height: ui(30)).glassEffect(.regular, in: .capsule)
+        CutWords(field: field).padding(.horizontal, ui(12)).frame(height: ui(30)).glassEffect(.regular, in: .capsule)
+    }
+}
+/// The same in the side bar, without the glass.
+private struct CutWords: View {
+    let field: Field
+    var body: some View {
+        HStack(spacing: 6) { Circle().fill(.orange).frame(width: 7, height: 7); Text("The end is not printed") }
+            .font(.ui(size: 12, weight: .medium)).help("Shorten the text or make it smaller")
             .accessibilityElement(children: .combine).accessibilityLabel("Too long: \(field.name). The end is not printed.")
     }
 }

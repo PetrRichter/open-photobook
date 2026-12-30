@@ -25,6 +25,8 @@ extension Tools {
             }
         }
         if let held, pages[held.page]?.note(held.note.id) == nil, var page = pages[held.page] ?? stage.year.page(held.page) { page.lay(held.note); pages[held.page] = page }
+        // Carried over to another page it is still in the book where it was.
+        if let held, let home = grasp?.home.page, home != held.page, var page = pages[home] ?? stage.year.page(home) { var gone = held.note; gone.text = ""; page.put(gone); pages[home] = page }
         if grasp?.grip == .paper { scene.heldNote = held?.note.id }
         if let cropping {
             switch cropping.home {

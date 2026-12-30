@@ -7,8 +7,15 @@ import SwiftUI
 
     var isLarge = UserDefaults.standard.bool(forKey: key) { didSet { UserDefaults.standard.set(isLarge, forKey: Self.key) } }
     var scale: Double { isLarge ? 1.25 : 1 }
-    /// The same, for layouts, which SwiftUI may work out on any thread.
+    /// The smallest window: the open side bar beside the 460 points `Stage.fitInset` keeps for the book.
+    var leastWidth: Double { isLarge ? 900 : 820 }
+    /// The same as `scale`, for layouts, which SwiftUI may work out on any thread.
     nonisolated static var saved: Double { UserDefaults.standard.bool(forKey: key) ? 1.25 : 1 }
+}
+
+/// The window never gets smaller than its side bar and a readable page need, and follows the switch.
+struct LeastWindow: ViewModifier {
+    func body(content: Content) -> some View { content.frame(minWidth: Reading.shared.leastWidth, minHeight: 560) }
 }
 
 /// The size of a button, bar or card of the app; it grows with the words in it.

@@ -131,6 +131,9 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     stage.select(nil, page: right.id); await run.settle(); tools.choose(.captions); await run.wait(0.4); run.shot("Texts-7-captions")
     await run.press(control: "Add Caption"); await run.settle()
     run.expect("the first photo's caption is typed", tools.typing == .caption(right.id, right.placed[0].id))
+    (run.window?.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.insertTab(_:))); await run.settle()
+    run.expect("Tab goes to the next caption", tools.typing == .caption(right.id, right.placed[1].id)); run.shot("Texts-7b-tab")
+    (run.window?.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.insertBacktab(_:))); await run.settle()
     await run.frames("typing a caption") { await type("On the way to the top, before the rain") }
     tools.endTyping(); await run.until("the page is arranged again") { !model.year.page(right.id)!.needsLayout }; await run.settle()
     tools.show(nil); await run.settle()
@@ -152,6 +155,8 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     await run.dark(true); run.shot("Texts-14-cover-dark"); await run.dark(false)
     tools.choose(.spine); await run.settle(); await run.wait(0.4); run.shot("Texts-15-spine")
     run.expect("the spine is in sight", tools.isCoverOpen && tools.field == .spine)
+    let spine = tools.sizes(of: .spine), drawn = tools.drawnPoints(of: .spine)
+    run.expect("the slider says how large the spine is and ends where there is no more room", spine.contains(drawn) && tools.line(.spine).map { abs($0.line.size - drawn) < 0.01 } == true)
     tools.openCover(false); tools.show(nil); await run.settle()
     await undo(run, "the texts", to: before, steps: 14)
 }
@@ -172,6 +177,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
     stage.select(nil, page: left.id); tools.show(.text); tools.scope = .book; await run.settle(); await run.wait(0.5); run.shot("Numbers-1-off")
     await run.press(control: "Page Numbers in the Whole Book"); await run.settle(); await run.wait(0.4)
+    run.expect("nothing covers the number, and nothing says so", !tools.isPageNumberCovered)
     run.expect("the switch is on", tools.hasPageNumbers)
     if !tools.hasPageNumbers { tools.hasPageNumbers = true; await run.settle() }
     run.expect("both pages have their number", shown(left.id, spread.leftNumber) && shown(right.id, spread.rightNumber))
@@ -184,6 +190,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     stage.fly(to: .spread(spread.id)); await run.settle(); stage.select(nil, page: left.id); tools.show(.text); await run.settle()
     tools.scope = .page; tools.keep(.look(.night)); stage.select(nil, page: right.id); tools.keep(.border(.none))
     await run.until("the page is arranged") { !model.year.page(right.id)!.needsLayout }; await run.settle(); run.shot("Numbers-4-night-and-borderless")
+    tools.scope = .book; await run.wait(0.4); run.shot("Numbers-4a-covered"); run.expect("the side bar says it when there is no number", tools.isPageNumberCovered != shown(right.id, spread.rightNumber)); tools.scope = .page
     run.expect("the number has the look's ink on the left", shown(left.id, spread.leftNumber))
     tools.show(nil); await run.settle(); await zoom(to: left.id); run.shot("Numbers-4b-night-corner")
     stage.fly(to: .spread(spread.id)); await run.settle(); stage.select(nil, page: nil); await run.settle()
@@ -408,8 +415,12 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     (run.window?.firstResponder as? NSTextView)?.insertText(String(repeating: " And so on, and on, and on, up and down the hills.", count: 110), replacementRange: NSRange(location: NSNotFound, length: 0))
     await run.settle(); run.shot("\(name)-28-too-long")
     run.expect("\(name): a text that does not fit says so", tools.isCut(.text(plain.id)))
-    tools.endTyping(); await run.settle()
-    await undo(run, "\(name): title, size and text", to: clean, steps: 3)
+    tools.endTyping(); await run.settle(); await run.wait(0.3); run.shot("\(name)-29-too-long-not-typed")
+    await undo(run, "\(name): title, size, text and what was pasted into it", to: clean, steps: 4)
+    // Red dots under what macOS does not know. Its service answers when it likes, so only the picture tells.
+    stage.select(nil, page: plain.id); tools.type(.text(plain.id)); await run.settle()
+    await type("We were tierd and happpy"); await type(" at last"); await run.wait(1.5); run.shot("\(name)-29b-spelling")
+    tools.endTyping(); await run.settle(); await undo(run, "\(name): the misspelled words", to: clean)
     tools.show(nil); await run.settle()
     stage.select(nil, page: nil)
 }
