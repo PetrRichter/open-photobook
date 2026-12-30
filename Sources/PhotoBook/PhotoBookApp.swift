@@ -101,7 +101,7 @@ private struct StaysOpen: ViewModifier {
             alert.messageText = String(localized: "Your last changes are not saved")
             alert.informativeText = String(localized: "They could not be written to the disk. Often it is full: make room, then try again.")
             alert.addButton(withTitle: String(localized: "Try Again"))
-            alert.addButton(withTitle: String(localized: "Cancel"))
+            alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"  // AppKit gives Escape only to the English word
         case .files:
             alert.messageText = String(localized: "Your files are not finished yet")
             alert.informativeText = String(localized: "If you quit now, they are missing or incomplete.")
