@@ -47,7 +47,12 @@ private struct Column: PageLayouter {
 @MainActor struct SinceTests {
     private let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), library = LivingLibrary()
     private var store: BookStore { BookStore(folder: folder) { try FileManager.default.removeItem(at: $0) } }
-    private func model() -> BookModel { BookModel(library: library, store: store, layouter: Column()) }
+    /// Never takes the library for a slow one: beside all other tests every answer waits seconds for the main actor, and the next `refresh` would not ask at all.
+    private func model() -> BookModel {
+        let model = BookModel(library: library, store: store, layouter: Column())
+        model.slowAnswer = .infinity
+        return model
+    }
 
     /// July with two photos on a page and two in the tray.
     private func made() async throws -> BookModel {

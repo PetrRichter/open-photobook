@@ -44,6 +44,7 @@ Run workflow). `[baseline]` in the message also runs them on `main`, to tell wha
   the lower part lies outside. The first line of every check says the sizes.
 - `./test.sh` starts all tests at once, and most want the main actor: there a test that takes a moment by itself can take 90 s. So count turns on the main actor in place of seconds
   (`YearChangeTests.isAsked`), and give a `timeLimit` of five minutes, not one.
+  What the app itself leaves out when something was slow is left out there too: `BookModel.refresh` after a slow answer, unless the test sets `slowAnswer`.
 - The app is not in front there, so clicks and drags in SwiftUI lists are left out; the log says so.
 
 Writing a check that holds on any Mac and with any photos: take positions from the scene (`stage.rect(of:)`, `stage.view.frame(ofPin:)`, `control`), wait for a state with `until` or `expectSoon`,

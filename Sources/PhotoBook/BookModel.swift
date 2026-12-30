@@ -212,12 +212,14 @@ import UniformTypeIdentifiers
     @ObservationIgnored private var isRefreshing = false
     /// When the library was last asked, and how long it took to answer.
     @ObservationIgnored private var refreshed = (at: Date.distantPast, took: 0.0)
+    /// From this many seconds on an answer was slow, and the library is left alone for ten times as long as it took.
+    @ObservationIgnored var slowAnswer = 1.0
 
     /// Takes over new albums, years and photos, and what became of those in the open book. For the moment somebody comes back to the app. Returns the ids of photos
     /// that look different now.
     func refresh() async -> Set<String> {
         // A large folder on a slow disk is not gone through at every click on the app.
-        guard canChange, years != nil, !isStarting, !isRefreshing, refreshed.took < 1 || Date.now.timeIntervalSince(refreshed.at) > 10 * refreshed.took else { return [] }
+        guard canChange, years != nil, !isStarting, !isRefreshing, refreshed.took < slowAnswer || Date.now.timeIntervalSince(refreshed.at) > 10 * refreshed.took else { return [] }
         isRefreshing = true
         let start = Date.now
         defer { isRefreshing = false; refreshed = (.now, Date.now.timeIntervalSince(start)) }
