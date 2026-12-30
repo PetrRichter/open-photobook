@@ -255,7 +255,8 @@ import Testing
         for page in [2, 5] { year.months[0].pages[page].titleStyle = TextStyle(align: .center, colour: .white) }
         year.months[0].pages[2].look = .night
         #expect(kinds(year) == [.faintText] && PrintCheck.problems(in: year)[0].page == 6 && PrintCheck.problems(in: year)[0].pages == 1)
-        year.months[0].setLook(.warm)
+        // Its serifs need another height than the letters of white and night: arranged again as in the app, so that only the colours are left to change.
+        for id in year.months[0].setLook(.warm) { let page = try await Self.arranged(try #require(year.page(id))); year.change(id) { $0 = page } }
         year.cover.look = .forest
         let found = PrintCheck.problems(in: year)
         #expect(found.map(\.kind) == [.faintCoverText(.spine), .faintText] && found[1].page == 3 && found[1].pages == 2 && !found[0].isMustFix, "there is no text on the back")
