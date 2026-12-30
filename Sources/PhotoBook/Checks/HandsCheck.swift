@@ -88,14 +88,26 @@ import BookCore
     stage.show(.canvas); await run.settle()
     run.expect("Canvas again", stage.kind == .canvas)
 
-    stage.fly(to: .all); await run.settle()
-    let cover = stage.rect(of: .page(stage.year.spreads[0].id))!.middle, wanted = stage.scene.photos.first { $0.home == .loose(1) }!, oldCover = model.year.cover
+    // A loose photo onto the cover, close enough that photos move and not spreads. The cover comes into the window as far as a hand would push it:
+    // clear of the edge, where a dragged photo would move the wall along.
+    let oldCover = model.year.cover
     stage.fly(to: .month(1)); await run.settle()
-    if let start = stage.rect(of: .photo(wanted.id))?.middle, let goal = stage.rect(of: .page(stage.year.spreads[0].id))?.middle, goal.x > 0 {
+    func coverMiddle() -> CGPoint? { stage.rect(of: .page(stage.year.spreads[0].id))?.middle }
+    if let away = coverMiddle() { stage.pan(by: CGSize(width: max(160 - away.x, 0), height: 0)); await run.settle() }
+    let goal = coverMiddle() ?? .zero, room = CGRect(origin: .zero, size: stage.size).insetBy(dx: 80, dy: 80)
+    /// Where a loose photo of January can be taken hold of: it is in the window, and no other one lies over its middle.
+    func grip(_ spot: PhotoSpot) -> CGPoint? {
+        guard spot.home == .loose(1), let at = stage.rect(of: .photo(spot.id))?.middle, room.contains(at), !stage.view.isCovered(at: stage.view.convert(at, to: nil)) else { return nil }
+        if case .photo(let top)? = stage.hit(at), top.id == spot.id { return at }
+        return nil
+    }
+    let near = stage.scene.photos.compactMap { spot in grip(spot).map { (spot: spot, at: $0) } }.min { abs($0.at.x - goal.x) < abs($1.at.x - goal.x) }
+    run.expect("the cover and a loose photo of January are in sight", room.contains(goal) && near != nil)
+    if room.contains(goal), let (wanted, start) = near {
         await run.drag(from: start, to: goal); await run.wait(0.3); run.shot("5-onto-the-cover"); run.release(at: goal)
         run.expect("a photo dropped on the cover is its new photo", model.year.cover.front?.photo.id == wanted.photo.id && model.loose[1]!.contains { $0.id == wanted.photo.id })
         model.undo(); run.expect("undo brings the cover back", model.year.cover == oldCover)
-    } else { print("the cover is out of sight from January", cover) }
+    }
 
     // Another window size.
     stage.fly(to: .all); await run.settle()

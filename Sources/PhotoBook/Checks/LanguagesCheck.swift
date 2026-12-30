@@ -49,6 +49,20 @@ import BookCore
     for (i, tab) in Tools.Tab.allCases.enumerated() { await bar(tab, "\(i)") }
     stage.select(nil, page: page.id); tools.show(.text)
     for part in [Field.Part.title, .text, .captions, .notes] { tools.choose(part); await run.settle(); await run.wait(0.2); run.shot("\(size)-text-\(part)") }
+    // What is only there while the texts are set for the whole book, and while a photo lies across both pages.
+    tools.choose(.title); tools.scope = .book; await run.settle(); await run.wait(0.3); run.shot("\(size)-text-whole-book"); tools.scope = .page
+    let whole = model.year, shared = model.year.spreads.first { $0.month == 7 && ($0.left?.placed.count ?? 0) > 1 && $0.right?.placed.isEmpty == false }
+    if let shared, let left = shared.left, let widest = left.placed.max(by: { $0.photo.aspect < $1.photo.aspect }) {
+        stage.fly(to: .spread(shared.id)); await run.settle()
+        stage.select(stage.scene.photos.first { $0.photo.id == widest.id && $0.home == .page(left.id) }?.id, page: left.id)
+        tools.setAcross(true); await run.settle(); await run.wait(0.3)
+        run.expect("a photo lies across both pages", model.year.isAcross(left.id))
+        run.shot("\(size)-across-photo"); await bar(.layouts, "across"); await bar(.text, "across-captions")
+        stage.select(nil, page: left.id); tools.choose(.title); await run.settle(); await run.wait(0.3); run.shot("\(size)-across-title-waits")
+        while !model.year.isLike(whole), model.canUndo { model.undo() }
+        await run.settle(); stage.fly(to: .spread(spread.id)); await run.settle()
+        stage.select(nil, page: page.id); if tools.open != .text { tools.show(.text) }
+    } else { run.expect("July has a double page with photos to lay across", false) }
     if size == "a" {
         tools.choose(.title); await run.settle(); await run.wait(0.5)
         await run.press(control: String(localized: "Suggest")); await run.until("there are offers", within: 20) { !tools.suggester.isThinking && !tools.suggester.offers.isEmpty }
@@ -82,6 +96,10 @@ import BookCore
     desk.toggle(); await run.wait(0.4); run.shot("\(size)-check-problems")
     for (i, problem) in desk.problems.prefix(5).enumerated() { desk.show(problem); await run.wait(1.2); await run.settle(); run.shot("\(size)-note-\(i)") }
     while !model.year.isLike(before), model.canUndo { model.undo() }  // not further: the pages were made here too
+    // A face in the fold of a photo across both pages, and one that is cut off. The painted pictures have none, so the book is told of them.
+    await foldAndFace(run, size)
+    while !model.year.isLike(before), model.canUndo { model.undo() }
+    await run.settle()
     // An older book for CEWE asks for its sizes once the number of pages is right.
     model.edit { new in new.edit(month: 7) { book in while book.pages.count < 32 { book.addPage(after: nil) } }; return [] }
     beginAsBefore(model, .cewePortrait); await run.settle(); desk.toggle(); await run.wait(0.5); run.shot("\(size)-check-sizes"); desk.close()
@@ -96,6 +114,9 @@ import BookCore
         try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
     }
     shelf.toggle(); await run.wait(1.2); run.shot("\(size)-shelf")
+    shelf.keepVersion(); await run.wait(0.8)
+    run.expect("the version is in the list", shelf.showsVersions && !shelf.versions.isEmpty)
+    await run.real("\(size)-versions")
     shelf.unfolded = Set(model.folders.prefix(1).map(\.id)); shelf.open(); await run.wait(0.5)
     if let first = model.folders.first?.albums.first, !shelf.has(first) { shelf.pick(first) }
     await run.until("the photos are counted") { shelf.canMake }; run.shot("\(size)-new-albums")
@@ -105,6 +126,30 @@ import BookCore
     shelf.kind = .albums; shelf.close(); await run.settle()
     // The intro, and what stands there without photos.
     stage.intro.open(); await run.wait(1.2); run.shot("\(size)-intro"); run.press("\r", code: 36); await run.wait(0.9); run.shot("\(size)-intro-views"); run.press("\r", code: 36); await run.wait(0.3); await run.until("the opening is over") { !stage.view.isOpening }; await run.settle()
+}
+
+/// The notes at two photos: one across both pages with a face in the fold, one whose crop cuts a face.
+@MainActor private func foldAndFace(_ run: CheckRun, _ size: String) async {
+    let model = run.model, desk = run.stage.desk
+    let pages = model.year.spreads.filter { $0.month == 7 && ($0.left?.placed.count ?? 0) > 1 }.compactMap(\.left)
+    guard pages.count > 1, let wide = pages[0].placed.max(by: { $0.photo.aspect < $1.photo.aspect })?.photo, let cut = pages[1].placed.first?.photo else { return run.expect("July has two left pages with several photos", false) }
+    model.edit { new in
+        guard var first = new.page(pages[0].id), var second = new.page(pages[1].id) else { return [] }
+        first.placed = Page(photos: [wide]).placed; first.see(PhotoSubject(x: 0.47, y: 0.4, width: 0.06, height: 0.2, hasFaces: true), in: wide.id)
+        first.fitAtOnce(); new.put(first); new.layAcross(wide.id, of: first.id)
+        second.see(PhotoSubject(x: 0, y: 0, width: 0.3, height: 0.3, hasFaces: true), in: cut.id); new.put(second)
+        new.edit(month: 7) { $0.setFocus(wide.id, .middle); $0.setFocus(cut.id, Focus(x: 1, y: 1, zoom: 2)) }
+        return Set(new.pages.filter(\.needsLayout).map(\.id))
+    }
+    await run.settle()
+    func fold() -> PrintProblem? { desk.problems.first { if case .onFold = $0.kind { true } else { false } } }
+    func face() -> PrintProblem? { desk.problems.first { if case .cutFace = $0.kind { true } else { false } } }
+    await run.until("the faces are found") { fold() != nil && face() != nil }
+    for (problem, name) in [(fold(), "fold"), (face(), "face")] {
+        guard let problem else { continue }
+        desk.show(problem); await run.wait(1.2); await run.settle(); run.shot("\(size)-note-\(name)")
+    }
+    desk.close(); _ = desk.back()
 }
 
 @MainActor private func guide(_ run: CheckRun, _ size: String) async {
