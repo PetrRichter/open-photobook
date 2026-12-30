@@ -257,6 +257,7 @@ import SwiftUI
         if new == inset { return false }
         inset = new
         (placement(for: .canvas) as? CanvasPlacement)?.inset = new
+        (placement(for: .flow) as? FlowPlacement)?.hasOpenBar = new > 0
         return true
     }
 

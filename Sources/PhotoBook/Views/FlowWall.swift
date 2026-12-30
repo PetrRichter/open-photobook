@@ -10,14 +10,18 @@ enum FlowWall {
 
     static func hero(_ size: CGSize) -> CGRect { CGRect(x: 0, y: 0, width: size.width, height: (size.height * 0.4).rounded()) }
     static func cover(_ size: CGSize, _ tall: Double = 1) -> CGRect {
-        let hero = hero(size), high = (hero.height * 0.74).rounded(), side = high / tall
-        return CGRect(x: (hero.midX - side / 2).rounded(), y: (hero.midY - high / 2 + 10).rounded(), width: side, height: high)
+        // In a low window it would reach under the title and the buttons.
+        let hero = hero(size), bar = 60.0, high = min(hero.height * 0.74, hero.maxY - 14 - bar).rounded(), side = high / tall
+        return CGRect(x: (hero.midX - side / 2).rounded(), y: max(hero.midY - high / 2 + 10, bar).rounded(), width: side, height: high)
     }
+
+    /// What stays free for the bar at the bottom: in a low window it would lie over most of the last row, in a high one it covers little.
+    static func foot(_ size: CGSize) -> Double { 76 * clamp((900 - size.height) / 200, 0, 1) }
 
     /// As many rows as give cells the shape of two photos side by side.
     static func cells(_ count: Int, _ size: CGSize) -> [CGRect] {
         guard count > 0 else { return [] }
-        let top = hero(size).maxY + gap, room = size.height - top
+        let top = hero(size).maxY + gap, room = size.height - top - foot(size)
         func ugly(_ rows: Int) -> Double { abs(log(size.width / (Double(count) / Double(rows)).rounded(.up) / (room / Double(rows)) / 1.9)) }
         let rows = (1...count).min { ugly($0) < ugly($1) }!
         return (0..<rows).flatMap { row -> [CGRect] in
