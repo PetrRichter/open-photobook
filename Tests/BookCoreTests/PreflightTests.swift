@@ -386,6 +386,45 @@ import Testing
         #expect(try Ink(url, page: 1).hasRed, "cover: the heart is there")
     }
 
+    /// The emoji of a print file is cut out instead of see-through: at the same place, in the same colours and without a box around it.
+    @Test func anEmojiLooksInPrintAsOnTheScreen() throws {
+        let w = 1200, h = 400
+        func drawn(isPrint: Bool) throws -> [UInt8] {
+            var pixels = [UInt8](repeating: 0, count: w * h * 4)
+            try pixels.withUnsafeMutableBytes { raw in
+                let c = try #require(CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                               space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+                c.setFillColor(CGColor(srgbRed: 0.3, green: 0.6, blue: 0.9, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+                c.scaleBy(x: 8, y: 8)
+                PageText.draw("We ❤️ it", font: Lettering(Look.white.textFont, align: .center), size: 24, ink: Look.white.ink, in: CGRect(x: 5, y: 5, width: 140, height: 40), isPrint: isPrint, c)
+            }
+            return pixels
+        }
+        let screen = try drawn(isPrint: false), print = try drawn(isPrint: true)
+        let starts = Array(stride(from: 0, to: screen.count, by: 4))
+        func red(_ pixels: [UInt8]) -> Int { starts.filter { pixels[$0] > 204 && pixels[$0 + 1] < 77 }.count }
+        func differs(_ at: Int) -> Bool {
+            for i in at..<at + 3 where abs(Int(screen[i]) - Int(print[i])) > 64 { return true }
+            return false
+        }
+        let hearts = (red(screen), red(print)), different = starts.filter(differs).count
+        #expect(hearts.0 > 1000 && abs(hearts.0 - hearts.1) < hearts.0 / 10, "red pixels: \(hearts)")
+        // Only soft edges may differ. The heart is about 190 pixels wide and high: missing, moved or in a box it would be many more.
+        #expect(different < 3000, "\(different) pixels differ")
+    }
+
+    /// Pixels that are half there or more become full, the rest takes a colour from beside them.
+    @Test func aPictureWithSoftEdgesBecomesFullColours() {
+        let none: [UInt8] = [0, 0, 0, 0], faint: [UInt8] = [20, 0, 0, 25], half: [UInt8] = [128, 0, 0, 128], blue: [UInt8] = [0, 0, 200, 255]
+        var pixels: [UInt8] = [none, none, none, none, faint, half, blue, none].flatMap { $0 }
+        let parts = PageText.makeOpaque(&pixels, width: 4)
+        #expect(parts.map(\.row) == [1] && parts.map(\.columns) == [1..<3])
+        let row: [UInt8] = [255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 200, 255, 0, 0, 200, 255]
+        #expect(pixels == row + row)
+        var empty = [UInt8](repeating: 0, count: 16)
+        #expect(PageText.makeOpaque(&empty, width: 2).isEmpty)
+    }
+
     /// Its shapes are as many as on the screen, but each in a full colour.
     @Test(arguments: [Note.Kind.paper, .bubble]) func theShadowOfANoteIsMadeOfFullColours(kind: Note.Kind) async throws {
         defer { try? FileManager.default.removeItem(at: url) }
@@ -537,7 +576,7 @@ final class PrintedSheet {
         let n = numbers(scanner, 4)
         for (x, y) in [(n[0], n[1]), (n[0] + n[2], n[1]), (n[0], n[1] + n[3]), (n[0] + n[2], n[1] + n[3])] { path.append(CGPoint(x: x, y: y).applying(state.matrix)) }
     }
-    /// The end of a path. All clips of the app are straight rectangles, so the box around one is the clip.
+    /// The end of a path. All clips of the app are straight rectangles, so the box around one is the clip; only an emoji is cut out along its edge, and its box is enough here.
     private func finish(painted: Bool) {
         let box = around(path), seen = box.intersection(state.clip)
         if painted, !seen.isNull { fills.append(mm(seen)) }

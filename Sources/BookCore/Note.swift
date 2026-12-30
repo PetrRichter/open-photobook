@@ -185,7 +185,7 @@ extension Note {
                 }
             }
             turned(origin: origin, height: height, context) { k in
-                PageText.draw(string, font: font, size: size, ink: font.ink ?? Look.white.ink, in: CGRect(x: -slot.width / 2 * k, y: -slot.height / 2 * k, width: slot.width * k, height: slot.height * k), context)
+                PageText.draw(string, font: font, size: size, ink: font.ink ?? Look.white.ink, in: CGRect(x: -slot.width / 2 * k, y: -slot.height / 2 * k, width: slot.width * k, height: slot.height * k), isPrint: upper != nil, context)
             }
         }
 
