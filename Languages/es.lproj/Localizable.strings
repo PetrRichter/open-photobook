@@ -53,7 +53,7 @@
 "Zoom Out" = "Reducir";
 "Whole Book" = "Libro entero";
 "Larger Text and Buttons" = "Texto y botones más grandes";
-"Show Me How It Works" = "Mostrarme cómo funciona";
+"Show Me How It Works" = "Mostrar la visita guiada";
 "Show the Intro Again" = "Volver a ver la introducción";
 "Open Photobook Help" = "Ayuda de Open Photobook";
 "Ask a Question or Report a Problem" = "Hacer una pregunta o informar de un problema";
@@ -76,7 +76,7 @@
 "Replace" = "Reemplazar";
 "Keep Mine" = "Conservar los míos";
 "“%@”" = "“%@”";
-"%@ here and in the folder are not the same. If you replace yours, you can go back to it under Versions. All other books are brought in either way." = "Diferencias entre lo de aquí y la carpeta: %@. Si reemplazas tu libro, puedes volver a él en “Versiones”. Los demás libros se importan en cualquier caso.";
+"%@ here and in the folder are not the same. If you replace yours, you can go back to it under Versions. All other books are brought in either way." = "Libros distintos aquí y en la carpeta: %@. Si reemplazas los tuyos, puedes volver a ellos en “Versiones”. Los demás libros se importan en cualquier caso.";
 "Here: %@" = "Aquí: %@";
 "In the folder: %@" = "En la carpeta: %@";
 "%@, changed %@" = "%@, modificación: %@";
@@ -202,7 +202,7 @@
 "Applies to" = "Se aplica a";
 "The Cover" = "La cubierta";
 "This Page" = "Esta página";
-"All of %@" = "Todo %@";
+"All of %@" = "Todo: %@";
 "Put photos on this page, and their layouts are here." = "Pon fotos en esta página y aquí verás sus diseños.";
 "Click a page." = "Haz clic en una página.";
 "Border" = "Margen";
@@ -249,7 +249,7 @@
 "This Year" = "Este año";
 "By Date" = "Por fecha";
 "All Photos" = "Todas las fotos";
-"All of “%@”" = "Todo “%@”";
+"All of “%@”" = "Todo de “%@”";
 "Photos from" = "Fotos de";
 "Photos from %@" = "Fotos de: %@";
 "Choose an album, a month or a year" = "Elegir un álbum, un mes o un año";
@@ -508,7 +508,7 @@
 "Pay once. No subscription." = "Un solo pago. Sin suscripción.";
 "As many trip and album books as you like" = "Todos los libros de viajes y álbumes que quieras";
 "The looks Warm, Sky, Forest and Night" = "Los estilos Cálido, Cielo, Bosque y Noche";
-"Words under and on your photos" = "Texto debajo y encima de tus fotos";
+"Words under and on your photos" = "Texto debajo de tus fotos y en ellas";
 "Books you have made always stay yours to change and print" = "Los libros que has creado siempre podrás editarlos e imprimirlos";
 "Unlock" = "Desbloquear";
 "Unlock for %@" = "Desbloquear por %@";

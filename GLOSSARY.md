@@ -32,7 +32,7 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Printer:** the company that prints the book. *Decide later* leaves it open and settles only the shape. *(Druckerei; Noch offen · tiskárna; Rozhodnout později · imprimeur ; À décider · tipografia; Decidi più tardi · imprenta; Decidir más tarde)*
 - **Size:** a printer's book by its finished page, in centimetres as measured. The printer's own name for it stands beside it and is often rounded. *(Größe · velikost · taille · dimensioni · tamaño)*
 - **Extras:** what the App Store version unlocks for one payment. *(Extras · doplňky · extras · extra · extras)*
-- **Cover, front, back, spine:** the outside of the book. *(Einband, Vorderseite, Rückseite, Rücken · obálka, přední strana, zadní strana, hřbet · couverture, première de couverture, quatrième de couverture, dos · copertina, fronte, retro, dorso · cubierta, portada, contraportada, lomo)*
+- **Cover, front, back, spine:** the outside of the book. *(Einband, Vorderseite, Rückseite, Rücken · obálka, přední strana, zadní strana, hřbet · couverture, première de couverture, quatrième de couverture (short: arrière), dos · copertina, fronte, retro, dorso · cubierta, portada, contraportada, lomo)*
 - **Border:** the paper around the photos of a page. *(Rand · okraj · marge · margine · margen)*
 - **Proof:** one small PDF of the whole book, for the screen and the family, before it is ordered. Never for the printer. *(Korrekturabzug · nátisk · épreuve · bozza · prueba)*
 - **Bleed, template:** the printer's words for the paper that is cut off, and for the file with a book's sizes. *(Beschnitt, Vorlage · spadávka, šablona · fond perdu, modèle · abbondanza, modello · sangrado, plantilla)*
