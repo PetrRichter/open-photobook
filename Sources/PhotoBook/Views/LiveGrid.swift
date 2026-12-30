@@ -16,14 +16,15 @@ struct Listing: Sendable {
         }
     }
     /// Any photos, by the month they were taken in.
-    static func byDate(_ photos: [Photo]) -> Listing {
-        let calendar = Calendar.current
+    static func byDate(_ photos: [Photo], clocks: Clocks = .home) -> Listing {
+        let calendar = bookCalendar
         func name(_ date: Date) -> String { "\(shortMonth(monthNames[calendar.component(.month, from: date) - 1])) \(calendar.component(.year, from: date))" }
         var months: [(name: String, month: Int?, photos: [Photo])] = [], end = Date.distantPast
-        for photo in photos.sorted(by: { ($0.date, $0.id) < ($1.date, $1.id) }) {
-            if months.isEmpty || photo.date >= end {
-                end = calendar.dateInterval(of: .month, for: photo.date)?.end ?? .distantFuture
-                months.append((photo.date.timeIntervalSince1970 < -3_000_000_000 ? "" : name(photo.date), nil, []))
+        let dated = photos.map { (photo: $0, date: clocks.date($0)) }.sorted { ($0.date, $0.photo.id) < ($1.date, $1.photo.id) }
+        for (photo, date) in dated {
+            if months.isEmpty || date >= end {
+                end = calendar.dateInterval(of: .month, for: date)?.end ?? .distantFuture
+                months.append((date.timeIntervalSince1970 < -3_000_000_000 ? "" : name(date), nil, []))
             }
             months[months.count - 1].photos.append(photo)
         }

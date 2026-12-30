@@ -4,18 +4,27 @@ import Foundation
 public struct Source: Sendable {
     public let name: String
     public let photos: [Photo]
-    public init(name: String, photos: [Photo]) {
-        self.name = name.trimmingCharacters(in: .whitespaces)
+    let clocks: Clocks
+    public init(name: String, photos: [Photo], clocks: Clocks = .home) {
+        self.name = name.trimmingCharacters(in: .whitespaces); self.clocks = clocks
         self.photos = photos.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
     }
     /// Everything of a month, not a trip; without a name it comes from the library by date.
     public var isCameraRoll: Bool { ["", "camera roll"].contains(name.lowercased()) }
+    func filter(_ isWanted: (Photo) -> Bool) -> Source { Source(name: name, photos: photos.filter(isWanted), clocks: clocks) }
+    /// Without photos that have no date.
+    fileprivate func dates(_ photos: [Photo]) -> [Date] { photos.filter { $0.date != .distantPast }.map(clocks.date) }
 }
 
-/// "7-July", "10 - Oktober" and " 11 -  Novemeber" are months; "2021" and "1. Den" are not.
+/// "7-July", "10 - Oktober" and " 11 -  Novemeber" are months; "2021", "1. Den", "3-Day Hike" and "1 - Paris" are not. The first three letters of the
+/// month's name, in any language of the app, are enough.
 public func monthNumber(_ folderName: String) -> Int? {
-    guard let match = folderName.wholeMatch(of: #/\s*(\d{1,2})\s*-.*/#), let n = Int(match.1) else { return nil }
-    return (1...12).contains(n) ? n : nil
+    guard let match = folderName.wholeMatch(of: #/\s*(\d{1,2})\s*-\s*(.*)/#), let n = Int(match.1), (1...12).contains(n) else { return nil }
+    return monthBeginnings[n - 1].contains(beginning(String(match.2))) ? n : nil
+}
+private func beginning(_ word: String) -> String { String(word.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).prefix(3)) }
+private let monthBeginnings: [Set<String>] = (0..<12).map { month in
+    Set(["en", "de", "cs", "fr", "it", "es"].map { beginning(formatter($0).standaloneMonthSymbols[month]) })
 }
 
 /// The language of the app, "en", "de", "cs", "fr", "it" or "es". Whatever the app writes by itself, also into a new book, is in this one. Tests always run in English.
@@ -24,19 +33,20 @@ public let appLanguage = Bundle.main.preferredLocalizations.first.map { String($
 /// Not the Mac's own region, so that a book looks the same wherever it was made.
 func locale(_ language: String) -> Locale { Locale(identifier: ["de": "de_DE", "cs": "cs_CZ", "fr": "fr_FR", "it": "it_IT", "es": "es_ES"][language] ?? "en_GB") }
 
-func format(_ date: Date, _ pattern: String, in language: String = appLanguage) -> String {
+private func formatter(_ language: String) -> DateFormatter {
     let f = DateFormatter()
     f.locale = locale(language)
+    f.calendar = bookCalendar
+    return f
+}
+func format(_ date: Date, _ pattern: String, in language: String = appLanguage) -> String {
+    let f = formatter(language)
     f.dateFormat = pattern
     return f.string(from: date)
 }
 
 /// As they stand alone, with a capital letter in every language.
-public let monthNames: [String] = {
-    let f = DateFormatter()
-    f.locale = locale(appLanguage)
-    return f.standaloneMonthSymbols.map(\.capitalized)
-}()
+public let monthNames: [String] = formatter(appLanguage).standaloneMonthSymbols.map(\.capitalized)
 
 public func monthTitle(year: Int, month: Int) -> String { dated(monthNames[month - 1], String(year)) }
 
@@ -48,8 +58,7 @@ public func shortMonth(_ word: String) -> String { shortMonths[word] ?? word }
 private let shortMonths: [String: String] = {
     var all: [String: String] = [:]
     for language in ["en", "de", "cs", "fr", "it", "es"] {
-        let f = DateFormatter()
-        f.locale = locale(language)
+        let f = formatter(language)
         for month in 0..<12 {
             // The first three letters of "červen" and "červenec" are the same, and those of "juin" and "juillet". No full stop, as in the others.
             let short = ["cs", "fr"].contains(language) ? f.shortStandaloneMonthSymbols[month].replacing(".", with: "") : String(f.standaloneMonthSymbols[month].prefix(3))
@@ -70,15 +79,21 @@ func days(_ first: Date, _ last: Date, in language: String = appLanguage) -> Str
     return format(first, "M") == format(last, "M") ? "\(number(first))–\(whole(last))" : "\(whole(first)) – \(whole(last))"
 }
 
-func tripTitle(_ name: String, _ photos: [Photo]) -> String {
-    guard let first = photos.map(\.date).min(), let last = photos.map(\.date).max() else { return name }
-    return "\(name) · \(days(first, last))"
+/// The same with the years where there are two: "28 December 2025 – 3 January 2026".
+func span(_ first: Date, _ last: Date) -> String {
+    let years = [first, last].map { format($0, "y") }
+    return years[0] == years[1] ? days(first, last) : "\(dated(days(first, first), years[0])) – \(dated(days(last, last), years[1]))"
 }
 
-private func daysTitle(_ photos: [Photo], in chapter: String?) -> String {
-    let dates = photos.map(\.date).filter { $0 != .distantPast }
+func tripTitle(_ name: String, _ photos: [Photo], clocks: Clocks = .home) -> String {
+    let dates = Source(name: name, photos: [], clocks: clocks).dates(photos)
+    guard let first = dates.min(), let last = dates.max() else { return name }
+    return "\(name) · \(span(first, last))"
+}
+
+private func daysTitle(_ dates: [Date], in chapter: String) -> String {
     guard let first = dates.min(), let last = dates.max(), days(first, last) != chapter else { return "" }
-    return days(first, last)
+    return span(first, last)
 }
 
 /// Splits photos (sorted by date) into pages of about `target`, preferring to break where time passed.
@@ -104,32 +119,104 @@ func splitIntoPages(_ photos: [Photo], target: Int) -> [[Photo]] {
     return pages.reversed()
 }
 
+/// What a chapter of a book of one's own is made of; its name alone does not tell.
+struct Part {
+    let name: String
+    /// All of an album, whose days are worth saying. A chapter by dates says them in its name.
+    var isWhole = true
+    /// Its photos come from the library, not from an album.
+    var isByDate = false
+    init(name: String, isWhole: Bool = true, isByDate: Bool = false) { self.name = name; self.isWhole = isWhole; self.isByDate = isByDate }
+    init(_ chapter: OwnBook.Chapter) { self.init(name: chapter.name, isWhole: chapter.from == nil && chapter.to == nil, isByDate: chapter.album == nil) }
+}
+
+/// The photos of one album page by page, with a title where one begins. `photos` are those to place, `kept` all that are in the book.
+private func pages(of source: Source, _ photos: [Photo], kept: [Photo], in part: Part?) -> [(title: String, photos: [Photo])] {
+    let day = 86_400.0, dates = source.dates(kept), time = (dates.max() ?? .distantPast).timeIntervalSince(dates.min() ?? .distantPast)
+    // What was taken over some weeks is no trip, and more goes on a page. A quiet time has more pages instead of crowded ones.
+    let isByDate = part.map { $0.isByDate && time > 14 * day } ?? source.name.isEmpty
+    let target = isByDate ? (photos.count > 40 ? 11 : 6) : source.isCameraRoll ? 11 : 6
+    var groups: [(title: String, photos: [Photo])] = []
+    if let part, !part.isWhole, time > 31 * day {
+        // A whole year in one chapter: its months are the only thing that divides it.
+        var month: Int?
+        for photo in photos {
+            let new = photo.date == .distantPast ? month : bookCalendar.component(.month, from: source.clocks.date(photo))
+            if groups.isEmpty || new != month && month != nil { groups.append((new.map { monthNames[$0 - 1] } ?? "", [])) }
+            else if month == nil, let new { groups[0].title = monthNames[new - 1] }  // before it only photos without a date
+            month = new
+            groups[groups.count - 1].photos.append(photo)
+        }
+    } else {
+        let title = if let part { part.isWhole ? daysTitle(dates, in: part.name) : "" } else { source.isCameraRoll ? source.name : tripTitle(source.name, kept, clocks: source.clocks) }
+        groups = [(title, photos)]
+    }
+    return groups.flatMap { group in splitIntoPages(group.photos, target: target).enumerated().map { ($0.offset == 0 ? group.title : "", $0.element) } }
+}
+
+/// A month begins on a left page, so an odd number of pages leaves an empty one at its end, which is paid for too. The fullest page becomes two instead, where the
+/// most time passed; `first` is the first one that may. Without a page of at least six photos everything stays as it is.
+private func evenOut(_ pages: inout [Page], from first: Int, beside others: Int = 0) {
+    guard (pages.count + others) % 2 == 1 else { return }
+    /// Where a page would be divided, and how long nothing was taken there.
+    func cut(_ page: Page) -> (at: Int, time: Double) {
+        let dates = page.placed.map(\.photo.date), count = dates.count
+        let gaps = (2...count - 2).map { (at: $0, time: dates[$0].timeIntervalSince(dates[$0 - 1])) }
+        return gaps.max { ($0.time, -abs(2 * $0.at - count)) < ($1.time, -abs(2 * $1.at - count)) }!
+    }
+    let full = pages.indices.dropFirst(first).filter { pages[$0].placed.count >= 6 }.map { (index: $0, count: pages[$0].placed.count, cut: cut(pages[$0])) }
+    guard let (at, count, (cut, _)) = full.max(by: { ($0.count, $0.cut.time) < ($1.count, $1.cut.time) }) else { return }
+    let photos = pages[at].placed.map(\.photo)
+    pages[at].placed.removeLast(count - cut)
+    pages.insert(Page(photos: Array(photos[cut...])), at: at + 1)
+}
+
+/// Trips by their first day, the camera roll last. An album without any date comes after the trips.
+private func ordered(_ sources: [Source]) -> [Source] {
+    let first = { (s: Source) in s.dates(s.photos).min() ?? .distantFuture }
+    return sources.filter { !$0.isCameraRoll }.sorted { first($0) < first($1) } + sources.filter(\.isCameraRoll)
+}
+
 /// First version of a month: opening page, trips by date, camera roll last. Positions are not set yet.
 /// `chapter` is its name in a book of its own; there the first page after the opening one only says which days these are.
 public func draft(year: Int, month: Int, chapter: String? = nil, sources: [Source], aside: Set<String>, opener: String?) -> MonthBook {
+    draft(year: year, month: month, part: chapter.map { Part(name: $0) }, sources: sources, aside: aside, opener: opener)
+}
+func draft(year: Int, month: Int, part: Part?, sources: [Source], aside: Set<String>, opener: String?) -> MonthBook {
     var book = MonthBook(year: year, month: month)
     var used: Set<String> = []
-    let first = { (s: Source) in s.photos.first?.date ?? .distantFuture }
-    let ordered = sources.filter { !$0.isCameraRoll }.sorted { first($0) < first($1) } + sources.filter(\.isCameraRoll)
     let openerPhoto = sources.flatMap(\.photos).first { $0.id == opener }
-    book.pages = [Page(style: .month, title: chapter ?? monthTitle(year: year, month: month), photos: openerPhoto.map { [$0] } ?? [])]
+    book.pages = [Page(style: .month, title: part?.name ?? monthTitle(year: year, month: month), photos: openerPhoto.map { [$0] } ?? [])]
     if let openerPhoto { used.insert(openerPhoto.id) }
-    for source in ordered {
+    for source in ordered(sources) {
         let fresh = source.photos.filter { used.insert($0.id).inserted }
         book.aside += fresh.filter { aside.contains($0.id) }
-        let kept = source.photos.filter { !aside.contains($0.id) }
-        var split = splitIntoPages(fresh.filter { !aside.contains($0.id) }, target: source.isCameraRoll ? 11 : 6)
-        if chapter != nil || source.name.isEmpty, openerPhoto == nil, book.pages.count == 1, let first = split.first {
+        var split = pages(of: source, fresh.filter { !aside.contains($0.id) }, kept: source.photos.filter { !aside.contains($0.id) }, in: part)
+        if part != nil || source.name.isEmpty, openerPhoto == nil, book.pages.count == 1, let first = split.first {
             // A day has few photos: the opening page takes some of them instead of staying empty.
-            let part = split.count == 1 ? (first.count + 1) / 2 : first.count
-            book.pages[0] = Page(style: .month, title: book.pages[0].title, photos: Array(first[..<part]))
-            split = (part < first.count ? [Array(first[part...])] : []) + split.dropFirst()
+            let taken = split.count == 1 ? (first.photos.count + 1) / 2 : first.photos.count
+            book.pages[0] = Page(style: .month, title: book.pages[0].title, photos: Array(first.photos[..<taken]))
+            split.removeFirst()
+            if taken < first.photos.count { split.insert((first.title, Array(first.photos[taken...])), at: 0) }
+            else if split.first?.title.isEmpty == true { split[0].title = first.title }
         }
-        for (i, photos) in split.enumerated() {
-            let title = i > 0 ? "" : chapter != nil ? daysTitle(kept, in: chapter) : source.isCameraRoll ? source.name : tripTitle(source.name, kept)
-            book.pages.append(Page(title: title, photos: photos))
-        }
+        book.pages += split.map { Page(title: $0.title, photos: $0.photos) }
     }
+    if book.pages.count > 1 { evenOut(&book.pages, from: 1) }
+    return book
+}
+
+/// Pages for photos that came later, to stand behind the `others` the month has.
+func draftMore(year: Int, month: Int, part: Part?, sources: [Source], aside: Set<String>, others: Int) -> MonthBook {
+    var book = MonthBook(year: year, month: month)
+    var used: Set<String> = []
+    for source in ordered(sources) {
+        let fresh = source.photos.filter { used.insert($0.id).inserted }, kept = fresh.filter { !aside.contains($0.id) }
+        book.aside += fresh.filter { aside.contains($0.id) }
+        // The name of the camera roll stands there already.
+        book.pages += pages(of: source, kept, kept: kept, in: part).map { Page(title: source.isCameraRoll && part == nil ? "" : $0.title, photos: $0.photos) }
+    }
+    evenOut(&book.pages, from: 0, beside: others)
     return book
 }
 
@@ -147,6 +234,8 @@ func twins(_ photos: [Photo], quality: [String: Double], favourites: Set<String>
     let burst: TimeInterval = 180
     var clusters: [[Photo]] = []
     for photo in photos.sorted(by: { $0.date < $1.date }) {
+        // Each photo is compared with all before it, which takes a while for thousands. Who cancels throws the answer away.
+        if Task.isCancelled { return [:] }
         let home = clusters.lastIndex { cluster in
             func closer(_ other: Photo, than limit: Double) -> Bool { (distance(other, photo) ?? .infinity) < limit }
             let near = cluster.filter { photo.date.timeIntervalSince($0.date) <= burst }
@@ -172,10 +261,11 @@ public func nearIdentical(in sources: [Source], quality: [String: Double], favou
 }
 
 func twins(in sources: [Source], quality: [String: Double], favourites: Set<String>, distance: (Photo, Photo) -> Double?) -> [String: Photo] {
-    let inTrips = Set(sources.filter { !$0.isCameraRoll }.flatMap(\.photos))
-    let all = inTrips.union(sources.flatMap(\.photos))
-    let ranked = Dictionary(uniqueKeysWithValues: all.map { ($0.id, quality[$0.id, default: 0] + (inTrips.contains($0) ? 10 : 0)) })
-    return twins(Array(all), quality: ranked, favourites: favourites, distance: distance)
+    // By their ids: one that was edited between the reading of two albums is there with two sizes, and must not be its own twin.
+    let trips = sources.filter { !$0.isCameraRoll }.flatMap(\.photos), inTrips = Set(trips.map(\.id))
+    let all = Dictionary((trips + sources.flatMap(\.photos)).map { ($0.id, $0) }) { first, _ in first }
+    let ranked = Dictionary(uniqueKeysWithValues: all.keys.map { ($0, quality[$0, default: 0] + (inTrips.contains($0) ? 10 : 0)) })
+    return twins(Array(all.values), quality: ranked, favourites: favourites, distance: distance)
 }
 
 // Measured on 92 photos of July 2025. Minutes apart: same shot 0.06-0.27, different pictures from 0.30.
@@ -183,10 +273,15 @@ func twins(in sources: [Source], quality: [String: Double], favourites: Set<Stri
 let sameSceneLimit = 0.28
 let samePictureLimit = 0.08
 
+/// These two would not both be in a first version.
+func areTwins(_ a: Photo, _ b: Photo, _ distance: (Photo, Photo) -> Double?) -> Bool {
+    (distance(a, b) ?? .infinity) < (abs(a.date.timeIntervalSince(b.date)) <= 180 ? sameSceneLimit : samePictureLimit)
+}
+
 /// The month's opening picture: the best landscape photo of a trip, or of the camera roll if no trip has one. Without any landscape
-/// photo the best upright one. Among photos of the right shape a favourite comes first.
+/// photo the best upright one. In a portrait book, `tall` times as high as wide, an upright one comes first: it fills the page. Among photos of the right shape a favourite comes first.
 /// It is not repeated inside the trip, so only albums with at least 4 photos give one away.
-public func chooseOpener(_ sources: [Source], aside: Set<String>, quality: [String: Double], favourites: Set<String> = []) -> String? {
+public func chooseOpener(_ sources: [Source], aside: Set<String>, quality: [String: Double], favourites: Set<String> = [], tall: Double = 1) -> String? {
     func best(_ group: [Source], _ shapes: ClosedRange<Double>, loved: Bool) -> String? {
         group.map { $0.photos.filter { !aside.contains($0.id) } }.filter { $0.count >= 4 }.joined()
             .filter { shapes.contains($0.aspect) && (!loved || favourites.contains($0.id)) }
@@ -196,5 +291,5 @@ public func chooseOpener(_ sources: [Source], aside: Set<String>, quality: [Stri
     func opener(_ shapes: ClosedRange<Double>) -> String? {
         best(trips, shapes, loved: true) ?? best(roll, shapes, loved: true) ?? best(trips, shapes, loved: false) ?? best(roll, shapes, loved: false)
     }
-    return opener(1.2...2) ?? opener(0.5...1.2)
+    return (tall > 1.1 ? opener(0.6...0.85) : nil) ?? opener(1.2...2) ?? opener(0.5...1.2)
 }

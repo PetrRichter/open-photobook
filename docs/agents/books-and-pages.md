@@ -18,6 +18,14 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - A cover that cannot be read is shown as a plain one, and `BookModel.edit` takes back every change to it: it could never be saved, and what is unsaved blocks going back to a version.
 - `BookModel.lossAtQuitting` decides whether the app may end; `Leaving` in `PhotoBookApp.swift` only asks. Closing the window ends the app too, and by then the window is gone, so its
   button is off while something would be lost. The check build ends without a question.
+- A day, month or year of a photo is asked of `Clocks` and `bookCalendar`, never of `Calendar.current`: Apple Photos gives a moment, and on a trip overseas the evening belongs to another day than at
+  home; and this Mac's calendar may have 13 months. `PhotoLibrary.clocks` knows the places, `Source.clocks` carries them into a fill, `BookModel.day(of:)` says a date in words. In a folder the camera's clock is right already.
+- What a chapter is made of decides how it is made (`Part`): a whole album says its days on its second page, one by dates does not; by dates over more than two weeks 11 photos go on a page (6 when there
+  are at most 40), else 6; one cut by years has its months as titles. An odd number of pages is evened out by dividing the fullest one, or the printer's empty page would follow.
+- Making pages again leaves alone what a hand put into the tray (`YearBook.leftOut`), and `put` moves to the tray whatever it does not know. No photo may leave a month by itself.
+- `BookModel.late` are photos that came after the pages of their month were made: offered by the library and nowhere in the book. They are in no file, and `late` is only right because a fill puts every photo
+  of its month on a page or in the tray. `fillLate` adds pages behind the others, `leaveLate` puts them into the tray for good.
+- While pages are made, undo waits only for steps that change that month (`YearHistory.undoParts`).
 - Near-identical limits in `Draft.swift` were measured on real photos; the July 2025 car case is a test.
 - Favourites are no field of `Photo`: books would keep an old answer, and the same photo from the library and from a book would no longer be equal. `BookModel.favourites` holds
   the ids, fresh from Apple Photos; `fill`, `setCount` and `laidOut` get them. A page that is laid out without them loses the larger place, so go through `BookModel.laidOut`.

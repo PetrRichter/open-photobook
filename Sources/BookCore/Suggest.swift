@@ -5,9 +5,10 @@ public struct PhotoFacts: Hashable, Sendable {
     let date: Date, place: Town?, latitude: Double?, seen: [String]
     /// `seen` is what Apple's Vision sees, by its own names, the surest first.
     public init(date: Date, place: Town? = nil, latitude: Double? = nil, longitude: Double? = nil, seen: [String] = []) {
-        self.date = date; self.place = place; self.latitude = latitude
+        self.place = place; self.latitude = latitude
+        self.date = longitude.map { date + Clocks.shift(longitude: $0, at: date) } ?? date  // the day it was there
         // Before noon by the sun over that place, or by this Mac's clock.
-        let hour = longitude.map { (date.timeIntervalSince1970 / 3600 + $0 / 15 + 24).truncatingRemainder(dividingBy: 24) } ?? Double(Calendar.current.component(.hour, from: date))
+        let hour = longitude.map { (date.timeIntervalSince1970 / 3600 + $0 / 15 + 24).truncatingRemainder(dividingBy: 24) } ?? Double(bookCalendar.component(.hour, from: date))
         self.seen = seen.map { $0 == "sunset_sunrise" ? hour < 12 ? "sunrise" : "sunset" : $0 }
     }
 }
@@ -28,7 +29,7 @@ public struct PageFacts: Sendable {
 
     public init(_ kind: Kind, _ photos: [PhotoFacts], names: [String] = []) {
         self.kind = kind
-        let calendar = Calendar.current, dates = photos.map(\.date).filter { $0 != .distantPast }  // that is what a photo without a date has
+        let calendar = bookCalendar, dates = photos.map(\.date).filter { $0 != .distantPast }  // that is what a photo without a date has
         days = dates.min().flatMap { first in dates.max().map { (first, $0, (calendar.dateComponents([.day], from: calendar.startOfDay(for: first), to: calendar.startOfDay(for: $0)).day ?? 0) + 1) } }
         func most<T: Hashable>(_ all: [T]) -> [(T, Int)] {
             var count: [T: (Int, Int)] = [:]
@@ -48,10 +49,13 @@ public struct PageFacts: Sendable {
 
     // MARK: Dates
 
+    /// The months of the book's calendar, not of the Mac's.
+    private static func style(_ language: String) -> Date.FormatStyle { var style = Date.FormatStyle(locale: locale(language)); style.calendar = bookCalendar; return style }
+
     /// "23 July 2025", "3–9 July 2025", "July 2025", "May–July 2025", "2025": as exact as it is worth saying.
     func date(in language: String) -> String? {
         guard let days else { return nil }
-        let style = Date.FormatStyle(locale: locale(language)), calendar = Calendar.current, year = { calendar.component(.year, from: $0) }
+        let style = Self.style(language), calendar = bookCalendar, year = { calendar.component(.year, from: $0) }
         let isOneYear = year(days.first) == year(days.last)
         // Not `Date.IntervalFormatStyle`: in Czech it says "3.–9. 7. 2025".
         if days.count <= 14 {
@@ -64,8 +68,8 @@ public struct PageFacts: Sendable {
     }
     /// "July 2025", when all of them are from one month.
     private func month(in language: String) -> String? {
-        guard let days, Calendar.current.isDate(days.first, equalTo: days.last, toGranularity: .month) else { return nil }
-        return days.last.formatted(Date.FormatStyle(locale: locale(language)).month(.wide).year())
+        guard let days, bookCalendar.isDate(days.first, equalTo: days.last, toGranularity: .month) else { return nil }
+        return days.last.formatted(Self.style(language).month(.wide).year())
     }
     private func season(in language: String) -> String? {
         guard let season else { return nil }
@@ -73,7 +77,7 @@ public struct PageFacts: Sendable {
                      "it": ["Primavera", "Estate", "Autunno", "Inverno"], "es": ["Primavera", "Verano", "Otoño", "Invierno"]]
         return (names[language] ?? names["en"]!)[season.rawValue]
     }
-    private var isWeekend: Bool { days.map { $0.count == 2 && Calendar.current.component(.weekday, from: $0.first) == 7 } ?? false }
+    private var isWeekend: Bool { days.map { $0.count == 2 && bookCalendar.component(.weekday, from: $0.first) == 7 } ?? false }
     /// "A weekend", "Three days". A Czech place would need another ending after it, so there is none in Czech.
     private func span(in language: String) -> String? {
         guard let days, language != "cs" else { return nil }
@@ -114,7 +118,7 @@ public struct PageFacts: Sendable {
         let stay = span.flatMap { span in place.flatMap { Self.at($0, in: language) }.map { "\(span) \($0)" } }
         var all: [String?]
         switch kind {
-        case .title: all = [joined(both ?? place, month(in: language) ?? date), scenes.first, stay, names.first, both, scenes.dropFirst().first, place, date, season(in: language).flatMap { season in days.map { BookCore.dated(season, String(Calendar.current.component(.year, from: $0.last)), in: language) } }]
+        case .title: all = [joined(both ?? place, month(in: language) ?? date), scenes.first, stay, names.first, both, scenes.dropFirst().first, place, date, season(in: language).flatMap { season in days.map { BookCore.dated(season, String(bookCalendar.component(.year, from: $0.last)), in: language) } }]
         case .caption: all = [joined(place, date), joined(scenes.first, place), scenes.first, scenes.dropFirst().first, place, date]
         case .text:
             // "Zeit für ein Eis" keeps its capital letter.
@@ -137,7 +141,7 @@ public struct PageFacts: Sendable {
         let where_ = places.map { place in [place.name(in: language), locale.localizedString(forRegionCode: place.country)].compactMap { $0 }.joined(separator: ", ") }
         if !where_.isEmpty { lines.append((isGerman ? "Ort: " : "Place: ") + where_.joined(separator: isGerman ? " und " : " and ")) }
         if let days, let date = date(in: language) {
-            let day = days.count == 1 ? days.first.formatted(Date.FormatStyle(locale: locale).weekday(.wide)) + ", " : "", length = days.count > 1 ? span(in: language).map { " (\($0.prefix(1).lowercased())\($0.dropFirst()))" } ?? "" : ""
+            let day = days.count == 1 ? days.first.formatted(Self.style(language).weekday(.wide)) + ", " : "", length = days.count > 1 ? span(in: language).map { " (\($0.prefix(1).lowercased())\($0.dropFirst()))" } ?? "" : ""
             lines.append((isGerman ? "Datum: " : "Date: ") + day + date + length)
         }
         let seen = things.prefix(kind == .text ? 3 : 5).map { isGerman ? $0.de[0] : $0.name }
@@ -179,8 +183,8 @@ public struct PageFacts: Sendable {
         let names = Set(places.flatMap { [$0.name(in: language), locale(language).localizedString(forRegionCode: $0.country) ?? ""] }.flatMap(Self.words))
         var allowed = names
         if let days {
-            let style = Date.FormatStyle(locale: locale(language))
-            for date in [days.first, days.last] { allowed.formUnion(Self.words(date.formatted(style.month(.wide))) + [String(Calendar.current.component(.year, from: date))] + (days.count == 1 ? [date.formatted(style.weekday(.wide)).lowercased(), String(Calendar.current.component(.day, from: date))] : [])) }
+            let style = Self.style(language)
+            for date in [days.first, days.last] { allowed.formUnion(Self.words(date.formatted(style.month(.wide))) + [String(bookCalendar.component(.year, from: date))] + (days.count == 1 ? [date.formatted(style.weekday(.wide)).lowercased(), String(bookCalendar.component(.day, from: date))] : [])) }
         }
         allowed.formUnion((span(in: language) ?? "").isEmpty ? [] : Self.words(span(in: language)!))
         if isWeekend { allowed.formUnion(isGerman ? ["samstag", "sonntag", "zwei", "tage", "tagen"] : ["saturday", "sunday", "two", "days"]) }

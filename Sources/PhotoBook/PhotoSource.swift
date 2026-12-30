@@ -111,6 +111,7 @@ import Observation
     func image(_ id: String, pixels: Int) async throws -> CGImage { try await now.image(id, pixels: pixels) }
     func quick(_ id: String, pixels: Int) async -> CGImage? { await now.quick(id, pixels: pixels) }
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { await now.coordinates(id) }
+    func clocks(_ photos: [Photo]) async -> Clocks { await now.clocks(photos) }
     func favourites() async -> Set<String> { await now.favourites() }
     func find(_ photos: [Photo]) async -> [String: Photo]? { await now.find(photos) }
     func edited() async -> Set<String> { await now.edited() }

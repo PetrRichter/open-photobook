@@ -80,6 +80,31 @@ func ids(_ page: Page) -> [String] { page.placed.map(\.photo.id) }
         let across = [photo("a", minutes: -1440 * 2), photo("b")]
         #expect(tripTitle("Clariden", across) == "Clariden · 29 June – 1 July")
     }
+
+    @Test func aTitleOverTwoYearsNamesBoth() {
+        let christmas = [photo("a", minutes: 1440 * 176), photo("b", minutes: 1440 * (176 + 365))]
+        #expect(tripTitle("Grandma", christmas) == "Grandma · 24 December 2025 – 24 December 2026")
+    }
+
+    /// From a messenger, or scanned.
+    @Test func aPhotoWithoutADateChangesNoTitleAndNoOrder() {
+        let undated = Photo(id: "x", width: 4, height: 3, date: .distantPast)
+        #expect(tripTitle("Rome", [undated, photo("a", minutes: 1440 * 2), photo("b", minutes: 1440 * 8)]) == "Rome · 3–9 July")
+        #expect(tripTitle("Rome", [undated]) == "Rome")
+        let rome = Source(name: "Rome", photos: [undated, photo("r", minutes: 1440 * 8)]), lake = Source(name: "Lake", photos: [photo("l")]), scans = Source(name: "Scans", photos: [Photo(id: "z", width: 4, height: 3, date: .distantPast)])
+        #expect(draft(year: 2025, month: 7, sources: [scans, rome, lake], aside: [], opener: nil).pages.map(\.title).filter { !$0.isEmpty } == ["July 2025", "Lake · 1 July", "Rome · 9 July", "Scans"])
+    }
+
+    @Test func aMonthDoesNotEndWithAnEmptyPageWhereOneMoreHelps() {
+        func pages(_ photos: [Photo]) -> [[String]] { draft(year: 2025, month: 7, sources: [Source(name: "Trip", photos: photos)], aside: [], opener: "0").pages.map(ids) }
+        // Two pages of six, the second with a night after its second photo.
+        let photos = (0..<13).map { photo("\($0)", minutes: Double($0) + ($0 > 6 ? 3000 : 0) + ($0 > 8 ? 600 : 0)) }
+        #expect(pages(photos) == [["0"], ["1", "2", "3", "4", "5", "6"], ["7", "8"], ["9", "10", "11", "12"]])
+        #expect(pages((0..<4).map { photo("\($0)", minutes: Double($0)) }).count == 2, "even already")
+        // Two pages of four are too small to divide.
+        let few = (0..<9).map { photo("\($0)", minutes: Double($0) + ($0 > 4 ? 90_000 : 0)) }
+        #expect(pages(few).map(\.count).allSatisfy { $0 < 6 } ? pages(few).count == 3 : pages(few).count % 2 == 0)
+    }
 }
 
 extension MonthBook {
@@ -159,10 +184,10 @@ extension MonthBook {
 }
 
 @Suite struct FolderNames {
-    @Test(arguments: [("7-July", 7), ("10 - Oktober", 10), (" 11 -  Novemeber", 11), ("1 - January ", 1), ("12-December", 12)])
+    @Test(arguments: [("7-July", 7), ("10 - Oktober", 10), (" 11 -  Novemeber", 11), ("1 - January ", 1), ("12-December", 12), ("7-Juli", 7), ("6 - červen", 6), ("02 - Fevrier", 2), ("8-AGOSTO 2025", 8)])
     func monthFromFolderName(name: String, month: Int) { #expect(monthNumber(name) == month) }
 
-    @Test(arguments: ["Finals", "13-x", "2021", "1. Den", "Sisikon", "0-x"])
+    @Test(arguments: ["Finals", "13-x", "2021", "1. Den", "Sisikon", "0-x", "3-Day Hike", "1 - Paris", "7-March", "7-"])
     func otherNamesAreNotMonths(name: String) { #expect(monthNumber(name) == nil) }
 }
 
@@ -210,6 +235,13 @@ extension MonthBook {
         #expect(nearIdentical(in: [trip, roll], quality: [:], favourites: ["roll"]) { _, _ in 0.1 } == ["trip"], "also against a trip's photo")
     }
 
+    /// Edited in Apple Photos between the reading of two albums.
+    @Test func onePhotoWithTwoSizesIsNotItsOwnTwin() {
+        let trip = Source(name: "Trip", photos: [photo("a")]), roll = Source(name: "", photos: [photo("a", w: 3000), photo("b", minutes: 500)])
+        #expect(nearIdentical(in: [roll, trip], quality: [:]) { _, _ in 0.01 } == ["b"])
+        #expect(nearIdentical(in: [roll, trip], quality: [:]) { _, _ in 0.5 }.isEmpty)
+    }
+
     @Test func anEditedCopyStaysOnlyAsTheFavourite() {
         let pair = [photo("original"), photo("copy", minutes: 60 * 24 * 17)]
         #expect(nearIdentical(pair, quality: [:], favourites: ["copy"]) { _, _ in 0.057 } == ["original"])
@@ -231,6 +263,13 @@ extension MonthBook {
         let upright = Source(name: "Walk", photos: (0..<4).map { photo("u\($0)", w: 3000, h: 4000) })
         #expect(chooseOpener([upright], aside: [], quality: ["u2": 0.8]) == "u2")
         #expect(chooseOpener([roll, upright], aside: [], quality: quality) == "c0", "a landscape photo still comes first")
+    }
+
+    @Test func aPortraitBookOpensWithAnUprightPhoto() {
+        let trip = Source(name: "Trip", photos: (0..<4).map { photo("w\($0)") } + [photo("tall", w: 3000, h: 4000), photo("strip", w: 1000, h: 4000)])
+        let quality = ["w1": 1, "strip": 0.9, "tall": 0.1]
+        #expect(chooseOpener([trip], aside: [], quality: quality, tall: 4.0 / 3) == "tall" && chooseOpener([trip], aside: [], quality: quality) == "w1")
+        #expect(chooseOpener([trip], aside: ["tall"], quality: quality, tall: 4.0 / 3) == "w1", "without one as ever")
     }
 
     @Test func aFavouriteOfTheRightShapeOpensTheMonth() {

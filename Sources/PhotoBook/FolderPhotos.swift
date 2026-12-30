@@ -319,6 +319,9 @@ final class FolderPhotos: PhotoLibrary, @unchecked Sendable {
         return (isSouth ? -latitude : latitude, isWest ? -longitude : longitude)
     }
 
+    /// The camera's clock showed the time there already.
+    func clocks(_ photos: [Photo]) async -> Clocks { .home }
+
     /// A file has no such mark.
     func favourites() async -> Set<String> { [] }
 }
