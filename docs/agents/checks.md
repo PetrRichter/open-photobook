@@ -28,7 +28,7 @@
 ## At GitHub, without a Mac
 
 The same checks run on a virtual Mac there (`.github/workflows/checks.yml`): for a push whose last commit message holds `[checks]`, or by hand (Actions, Window checks,
-Run workflow). `[baseline]` in the message also runs them on `main`, to tell what a change broke from what was broken before.
+Run workflow; the field there takes the names of only some checks). `[baseline]` in the message also runs them on `main`, to tell what a change broke from what was broken before.
 
 - **Reading a run.** A group is red when one of its checks has a `false` line, crashed or was stopped (`check.sh` ends with an error), but never for the code of `main`.
   The job summary lists for each check how many lines are true, every `false` line, and `the app crashed` or `stopped after`: whatever came after those two was never looked at. Every

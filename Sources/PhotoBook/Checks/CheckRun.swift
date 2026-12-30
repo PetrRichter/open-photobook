@@ -62,7 +62,7 @@ import QuartzCore
     }
 
     private let started = CACurrentMediaTime()
-    private var clock: String { String(format: "%4.1f s  ", CACurrentMediaTime() - started) }
+    var clock: String { String(format: "%4.1f s  ", CACurrentMediaTime() - started) }
     func expect(_ what: String, _ isTrue: Bool) { print("\(clock)\(what): \(isTrue)"); if !isTrue { failed += 1 } }
     func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
     @discardableResult func until(_ what: String, within seconds: Double = 10, _ isDone: () -> Bool) async -> Bool {

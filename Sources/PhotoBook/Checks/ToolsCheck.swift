@@ -555,8 +555,18 @@ extension CheckRun {
     func keepSmallPictures() {
         smallPictures = { self.controls { name in ["Photo, ", "Foto, ", "Fotka, "].contains { name.hasPrefix($0) } } + self.controls { $0.hasPrefix("Layout ") || $0.hasPrefix("Rozvržení ") || $0.hasPrefix("Photo ") || $0 == String(localized: "Loose photo") || smallNames.contains($0.replacing(", an extra", with: "")) }.map { $0.insetBy(dx: $0.height > 40 ? 4 : 0, dy: $0.height > 40 ? 4 : 0) }.filter { $0.height > 34 } }
     }
-    /// Clicks a control through the window.
-    func press(control name: String) async { await press(control(name), name) }
+    /// Clicks a control through the window. A control that has only just come is waited for a moment, as a hand would;
+    /// one that never comes is said together with what is there, which mostly tells why.
+    func press(control name: String) async {
+        let end = CACurrentMediaTime() + (Self.isSlow ? 6 : 1.5)
+        while control(name) == nil, CACurrentMediaTime() < end { await wait(0.05) }
+        if control(name) == nil {
+            var names: [String] = []
+            _ = controls { name in if !name.isEmpty, !names.contains(name) { names.append(name) }; return false }
+            print("\(clock)no “\(name)” among: \(names.prefix(60).joined(separator: " | "))")
+        }
+        await press(control(name), name)
+    }
     func press(_ rect: CGRect?, _ name: String) async {
         guard let rect else { return expect("“\(name)” is there", false) }
         realClick(rect.middle); await wait(0.05)

@@ -1,5 +1,5 @@
 # The app plays itself in a real window on a Mac at GitHub, with painted pictures in place of photos, and keeps the pictures it takes.
-# It takes long, so it runs only when asked: by hand (Actions, Window checks, Run workflow), or for a push whose last commit message
+# It takes long, so it runs only when asked: by hand (Actions, Window checks, Run workflow; there also for only some checks, by name), or for a push whose last commit message
 # holds [checks]. With [baseline] the same checks also run on main, to tell what a change broke from what never worked on these Macs.
 # [languages] shows every place with words in each language, side by side, in two of them also with larger text; alone it runs nothing else.
 # A run is red when a check has a false line, crashed or was stopped; only what runs on main's code never makes it red.
@@ -7,6 +7,10 @@ name: Window checks
 on:
   push:
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Only these checks, by name and with a space between (empty: all of them)'
+        default: ''
 concurrency:
   group: checks-${{ github.sha }}
 permissions:
@@ -22,7 +26,10 @@ jobs:
       - id: list
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
+          ONLY: ${{ inputs.only }}
         run: |
+          case "$ONLY" in *[!A-Za-z\ ]*) echo "names of checks only"; exit 1;; esac
+          if [ -n "$ONLY" ]; then echo "matrix={\"include\":[{\"group\":\"only\",\"checks\":\"$ONLY\",\"code\":\"\"}]}" >> "$GITHUB_OUTPUT"; exit 0; fi
           LIST='{"group":"views","checks":"Stage Hands Canvas Flow Live Book Gallery","code":""},{"group":"tools","checks":"Tools Notes Suggest Print","code":""},{"group":"books","checks":"Trips Shapes Intro Shop Guide","code":""},{"group":"sandbox","checks":"Print","code":"","sandbox":"1"}'
           case "$MESSAGE" in *"[baseline]"*)
             LIST="$LIST"',{"group":"views-main","checks":"Stage Hands Canvas Flow Live Book","code":"main"},{"group":"tools-main","checks":"Tools Notes Suggest Print","code":"main"},{"group":"books-main","checks":"Trips Shapes Intro Shop Guide","code":"main"}';;
