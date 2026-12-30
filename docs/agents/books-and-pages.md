@@ -18,7 +18,8 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - A cover that cannot be read is shown as a plain one, and `BookModel.edit` takes back every change to it: it could never be saved, and what is unsaved blocks going back to a version.
 - `BookModel.lossAtQuitting` decides whether the app may end; `Leaving` in `PhotoBookApp.swift` only asks. Closing the window ends the app too, and by then the window is gone, so its
   button is off while something would be lost. The check build ends without a question.
-- Near-identical limits in `Draft.swift` were measured on real photos; the July 2025 car case is a test.
+- Near-identical limits in `Draft.swift` were measured on real photos; the July 2025 car case is a test. They do not hold for flat drawings: saved as a JPEG, one was
+  0.31 from itself. So a test that asks Vision copies its drawing without loss, and no drawing is a reason to change a limit.
 - Favourites are no field of `Photo`: books would keep an old answer, and the same photo from the library and from a book would no longer be equal. `BookModel.favourites` holds
   the ids, fresh from Apple Photos; `fill`, `setCount` and `laidOut` get them. A page that is laid out without them loses the larger place, so go through `BookModel.laidOut`.
   The page comes first: a favourite gets a larger place only on a page that stays at least nine tenths as full as without the mark and, with all photos counted the same, costs

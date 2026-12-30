@@ -36,10 +36,11 @@ import UniformTypeIdentifiers
             } }
         }
     }
-    /// The same picture as another program would save it.
+    /// The same picture in another file, every pixel as it was. Not a JPEG: its traces are lost in a photo, but in a drawing of a few flat colours they are the only
+    /// fine structure there is, and Vision put such a copy 0.31 away (macOS 26 at GitHub). What a JPEG does to a photo only photos can tell; the limits come from them.
     private static func savedAgain(_ image: CGImage) throws -> CGImage {
-        let data = NSMutableData(), out = try #require(CGImageDestinationCreateWithData(data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil))
-        CGImageDestinationAddImage(out, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
+        let data = NSMutableData(), out = try #require(CGImageDestinationCreateWithData(data as CFMutableData, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(out, image, nil)
         #expect(CGImageDestinationFinalize(out))
         let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
         return try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
