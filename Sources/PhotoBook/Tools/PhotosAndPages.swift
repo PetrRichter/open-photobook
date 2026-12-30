@@ -94,6 +94,7 @@ extension Tools {
 
     func removePhoto() {
         endCrop(keep: false)
+        if side != nil, stage.focused.photo != nil, model.refusesCover() { return }
         if let side, stage.focused.photo != nil { stage.select(nil, page: stage.focused.page); change { $0.cover.setPhoto(nil, on: side); return [] }; stage.say(String(localized: "Taken off the cover")) } else { stage.removeSelected(); stage.refresh() }
     }
     /// A loose photo joins the open page with the fewest photos, or the page it is given.

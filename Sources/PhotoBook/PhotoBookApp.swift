@@ -3,9 +3,22 @@ import SwiftUI
 
 @main
 struct PhotoBookApp: App {
+    @NSApplicationDelegateAdaptor(Leaving.self) private var leaving
     @State private var bench: Workbench
 
-    init() { _bench = State(initialValue: Workbench()) }
+    init() {
+        #if !CHECKS
+        // A second copy, in Downloads or from before an update, would write its months over those of the first one.
+        if let id = Bundle.main.bundleIdentifier,
+           let other = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { !$0.isTerminated && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }) {
+            _ = other.activate(options: [])
+            exit(0)
+        }
+        #endif
+        let bench = Workbench()
+        _bench = State(initialValue: bench)
+        Leaving.bench = bench
+    }
 
     /// Only the App Store version sells anything; the shop's own check has a stand-in.
     static func makeCashier() -> Cashier? {
@@ -42,6 +55,7 @@ struct PhotoBookApp: App {
     var body: some SwiftUI.Scene {
         Window("Open Photobook", id: "main") {
             Shell(model: bench.model, stage: bench.stage).id(ObjectIdentifier(bench.stage)).frame(minWidth: 820, minHeight: 560)
+                .modifier(StaysOpen(model: bench.model))
             #if CHECKS
                 .overlay(alignment: .top) { CaptionView() }
                 .task { await CheckRun.start(bench.model, bench.stage) }
@@ -50,6 +64,55 @@ struct PhotoBookApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1440, height: 900)
         .commands { BookCommands(bench: bench) }
+    }
+}
+
+/// Closing the only window ends the app, and by the time that asks, the window is gone: so its button is off while something would be lost.
+private struct StaysOpen: ViewModifier {
+    let model: BookModel
+    func body(content: Content) -> some View { content.windowDismissBehavior(model.isUnsaved || model.work != nil ? .disabled : .automatic) }
+}
+
+/// Asks before the app ends when something would be lost with it.
+@MainActor final class Leaving: NSObject, NSApplicationDelegate {
+    static weak var bench: Workbench?
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        #if CHECKS
+        return .terminateNow  // a check never opens a dialog
+        #else
+        guard let bench = Self.bench else { return .terminateNow }
+        (bench.stage.tools as? Tools)?.endCrop(keep: true)
+        while let loss = bench.model.lossAtQuitting() {
+            switch ask(about: loss) {
+            case .alertFirstButtonReturn: if loss != .changes { return .terminateCancel }
+            case .alertSecondButtonReturn: return loss == .changes ? .terminateCancel : .terminateNow
+            default: return .terminateNow
+            }
+        }
+        return .terminateNow
+        #endif
+    }
+
+    private func ask(about loss: BookModel.Loss) -> NSApplication.ModalResponse {
+        let alert = NSAlert()
+        switch loss {
+        case .changes:
+            alert.messageText = String(localized: "Your last changes are not saved")
+            alert.informativeText = String(localized: "They could not be written to the disk. Often it is full: make room, then try again.")
+            alert.addButton(withTitle: String(localized: "Try Again"))
+            alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"  // AppKit gives Escape only to the English word
+        case .files:
+            alert.messageText = String(localized: "Your files are not finished yet")
+            alert.informativeText = String(localized: "If you quit now, they are missing or incomplete.")
+            alert.addButton(withTitle: String(localized: "Keep Going"))
+        case .pages:
+            alert.messageText = String(localized: "Pages are still being made")
+            alert.informativeText = String(localized: "If you quit now, you have to start making them again.")
+            alert.addButton(withTitle: String(localized: "Keep Going"))
+        }
+        alert.addButton(withTitle: String(localized: "Quit Anyway"))
+        return alert.runModal()
     }
 }
 
@@ -111,6 +174,9 @@ struct BookCommands: Commands {
             if stage.shop.isSelling { Button("All Extras…") { stage.shop.offer() }.disabled(model.years == nil || stage.intro.scene != nil) }
         }
         CommandGroup(replacing: .saveItem) {
+            // It stood in the group that is replaced here.
+            Button("Close") { NSApp.keyWindow?.performClose(nil) }.keyboardShortcut("w")
+            Divider()
             Button("Keep a Version") { stage.shelf.keepVersion() }.disabled(!model.canKeepVersion || stage.intro.scene != nil)
             Divider()
             Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(model.year.pages.isEmpty && model.year.unreadable.isEmpty)

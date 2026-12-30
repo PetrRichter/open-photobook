@@ -197,22 +197,48 @@ import SwiftUI
 
     /// Found in the chosen folder, while the app asks about those that are here too, but differ.
     private(set) var found: [OtherBook] = []
+    /// Books in the folder that are damaged.
+    private var unreadable: [String] = []
     var isReplacing = false
+    /// How far each of them is, here and there, so that someone can tell the newer one. Only the names when there are many.
+    var question: String {
+        let books = found.filter { $0.state == .differs }
+        let all = String(localized: "\(differing) here and in the folder are not the same. If you replace yours, you can go back to it under Versions. All other books are brought in either way.")
+        if books.count > 3 { return all }
+        let sides = books.compactMap { book -> String? in
+            guard let here = book.here, let there = book.there else { return nil }
+            return [String(localized: "“\(book.name)”"), String(localized: "Here: \(words(here))"), String(localized: "In the folder: \(words(there))")].joined(separator: "\n")
+        }
+        return ([all] + sides).joined(separator: "\n\n")
+    }
+    private func words(_ book: OtherBook.Glimpse) -> String {
+        let pages = String(localized: "\(book.pages) pages"), date = book.changed.formatted(date: .abbreviated, time: .shortened)
+        return String(localized: "\(pages), changed \(date)")
+    }
     var differing: String { found.filter { $0.state == .differs }.map { String(localized: "“\($0.name)”") }.formatted() }
 
     func bringIn() {
         guard model.canChange, let folder = askForFolder() else { return }
-        found = model.books(in: folder)
-        if found.isEmpty { model.problem = String(localized: "There are no books of Open Photobook in this folder. They lie in a folder called PhotoBook.") }
-        else if found.allSatisfy({ $0.state == .same }) { model.problem = String(localized: "These books are all here already.") }
+        (found, unreadable) = model.books(in: folder)
+        if found.isEmpty, !unreadable.isEmpty { tellUnreadable() }
+        else if found.isEmpty { model.problem = String(localized: "There are no books of Open Photobook in this folder. They lie in a folder called PhotoBook.") }
+        else if found.allSatisfy({ $0.state == .same }) { model.problem = String(localized: "These books are all here already."); tellUnreadable() }
         else if found.contains(where: { $0.state == .differs }) { isReplacing = true }
         else { bringIn(replacing: false) }
     }
     func bringIn(replacing: Bool) {
         let chosen = found.filter { $0.state == .new || replacing && $0.state == .differs }
         found = []
-        if chosen.isEmpty { return }
-        stage.change { if let number = self.model.bring(chosen) { await self.model.open(number) } }
+        if chosen.isEmpty { return tellUnreadable() }
+        stage.change {
+            if let number = self.model.bring(chosen) { await self.model.open(number) }
+            self.tellUnreadable()
+        }
+    }
+    /// Or somebody believes that all books came along, and deletes the old ones.
+    private func tellUnreadable() {
+        if !unreadable.isEmpty { model.tell(String(localized: "Damaged in that folder and not brought in: \(unreadable.formatted())")) }
+        unreadable = []
     }
 
     #if CHECKS
@@ -243,7 +269,7 @@ extension View {
         .alert("Delete “\(model.year.title)”?", isPresented: $shelf.isDeleting) {
             Button("Delete", role: .destructive) { shelf.delete() }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("The book goes to the Trash. Until you quit the app you can bring it back from the book menu. Your photos stay where they are.") }
+        } message: { Text("The book goes to the Trash. Until you quit the app you can bring it back from the book menu, and later from the Trash in Finder. Your photos stay where they are.") }
         .alert("Rename Version", isPresented: $shelf.isRenamingVersion) {
             TextField("Name", text: $shelf.newName)
             Button("Rename") { shelf.renameVersion() }
@@ -257,6 +283,6 @@ extension View {
             Button("Replace", role: .destructive) { shelf.bringIn(replacing: true) }
             Button("Keep Mine") { shelf.bringIn(replacing: false) }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("\(shelf.differing) here and in the folder are not the same. If you replace yours, it goes to the Trash. All other books are brought in either way.") }
+        } message: { Text(shelf.question) }
     }
 }

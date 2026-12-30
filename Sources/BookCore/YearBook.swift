@@ -348,6 +348,12 @@ public struct YearBook: Hashable, Sendable {
         return parts
     }
 
+    /// How many of the pages that were there before look different now.
+    public func changedPages(since old: YearBook) -> Int {
+        let before = Dictionary(old.months.flatMap(\.pages).map { ($0.id, $0) }) { first, _ in first }
+        return months.lazy.filter { $0 != old.month($0.month) }.flatMap(\.pages).count { page in before[page.id].map { $0 != page } ?? false }
+    }
+
     fileprivate mutating func restore(_ part: YearPart, from old: YearBook) {
         switch part {
         case .cover: cover = old.cover
