@@ -12,7 +12,8 @@ struct LooseTray: View {
     let tools: Tools
     @State private var held: String?
     /// How wide the button is, and how wide with its words.
-    @State private var width = 0.0, whole = 0.0
+    @State private var width = 0.0
+    @State private var whole = 0.0
     private static let edge = 18.0, gap = 10.0
 
     var body: some View {
