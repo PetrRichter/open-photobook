@@ -130,20 +130,50 @@ public struct Cover: Codable, Hashable, Sendable {
         return Slot(x: sheet.bleedX + (sheet.trimmedBack.width - sheet.fold - side) / 2, y: sheet.bleedY + 60 * sheet.low + max(sheet.tall - PageSize.trim, 0) / 2, width: side, height: side)
     }
 
+    /// The texts of the cover. Each is as large as was wished, or as there is room for.
+    public enum Words: CaseIterable, Sendable { case title, subtitle, spine, back }
+
+    /// In points: as large as this text is drawn.
+    public func size(of words: Words, on sheet: CoverSheet) -> Double { fitted(words, on: sheet).size }
+    /// The sizes this text can have with its words and its font, none larger than `most`: a larger wish than the last one changes nothing.
+    public func sizes(of words: Words, on sheet: CoverSheet, upTo most: Double) -> ClosedRange<Double> {
+        let least = fitted(words, on: sheet, upTo: 1).size
+        return least...max(fitted(words, on: sheet, upTo: most).size, least + 1)
+    }
+
+    private typealias Fitted = (size: Double, height: Double, isCut: Bool)
+    /// The largest size that fits.
+    private static func fit(_ string: String, _ font: Lettering, upTo largest: Double, least: Double, width: Double, height: Double) -> Fitted {
+        let size = stride(from: largest, to: least, by: -1).first { PageText.height(string, font: font, size: $0, width: width) <= height } ?? least
+        let needed = PageText.height(string, font: font, size: size, width: width)
+        return (size, min(needed, height), needed > height)
+    }
+    /// `most` is the wished size, or else the text's own one.
+    private func fitted(_ words: Words, on sheet: CoverSheet, upTo most: Double? = nil) -> Fitted {
+        let least = 10 / sheet.scale  // Saal asks for at least 8 pt, or 10 pt in a serif font.
+        let width = sheet.trimmedFront.width - sheet.fold - 50
+        switch words {
+        case .title: return Self.fit(title, look.title(titleStyle), upTo: most ?? titleStyle?.size ?? Self.titleSize, least: least, width: width, height: 28)
+        case .subtitle: return Self.fit(subtitle, look.text(subtitleStyle), upTo: most ?? subtitleStyle?.size ?? Self.subtitleSize, least: least, width: width, height: 14)
+        case .spine:  // One line, clear of both edges.
+            let length = sheet.trimmed.height - 50, font = look.title(spineStyle), largest = most ?? spineStyle?.size ?? Self.spineSize
+            let line = Self.fit(spine, font, upTo: largest, least: least, width: length, height: sheet.spine * 0.75)
+            // The room around the letters belongs to a line, so on a thin spine it may take nearly all of it.
+            if !line.isCut || sheet.smallest >= least { return line }
+            return Self.fit(spine, font, upTo: min(largest, least), least: sheet.smallest, width: length, height: sheet.spine * 0.9)
+        case .back:
+            let slot = backText(sheet)
+            return Self.fit(text, look.text(textStyle), upTo: most ?? textStyle?.size ?? Self.textSize, least: least, width: slot.width, height: slot.height)
+        }
+    }
+    /// It ends well above the corner where Saal may print its barcode.
+    private func backText(_ sheet: CoverSheet) -> Slot {
+        let photo = backPhoto(sheet), board = sheet.trimmedFront, y = photo.y + photo.height + 8, width = 120.0
+        return Slot(x: photo.x - (width - photo.width) / 2, y: y, width: width, height: board.y + board.height - 25 - y)
+    }
+
     private func layout(_ sheet: CoverSheet) -> (items: [Item], cut: Set<Side>) {
         var items = [Item.paper(Slot(x: 0, y: 0, width: sheet.width, height: sheet.height))], cut: Set<Side> = []
-        let least = 10 / sheet.scale  // Saal asks for at least 8 pt, or 10 pt in a serif font.
-        /// The largest size that fits.
-        func fit(_ string: String, _ font: Lettering, upTo largest: Double, least: Double, width: Double, height: Double) -> (size: Double, height: Double, isCut: Bool) {
-            let size = stride(from: largest, to: least, by: -1).first { PageText.height(string, font: font, size: $0, width: width) <= height } ?? least
-            let needed = PageText.height(string, font: font, size: size, width: width)
-            return (size, min(needed, height), needed > height)
-        }
-        func fit(_ string: String, _ font: Lettering, upTo largest: Double, width: Double, height: Double, _ side: Side) -> (size: Double, height: Double) {
-            let found = fit(string, font, upTo: largest, least: least, width: width, height: height)
-            if found.isCut { cut.insert(side) }
-            return (found.size, found.height)
-        }
 
         // Front: the photo, then title and subtitle, centred in the height they have.
         if let photo = placed(.front, on: sheet) { items.append(.photo(photo)) }
@@ -153,32 +183,26 @@ public struct Cover: Codable, Hashable, Sendable {
                                    : Slot(x: sheet.front.x, y: bottom - 69 + 36 * less, width: sheet.front.width, height: 54 - 18 * less)
         if design == .full, front != nil, !(title + subtitle).isEmpty { items.append(.paper(band)) }
         let x = board.x + sheet.fold + 25, width = board.width - sheet.fold - 50
-        let big = fit(title, look.title(titleStyle), upTo: titleStyle?.size ?? Self.titleSize, width: width, height: 28, .front)
-        let small = fit(subtitle, look.text(subtitleStyle), upTo: subtitleStyle?.size ?? Self.subtitleSize, width: width, height: 14, .front)
+        let big = fitted(.title, on: sheet), small = fitted(.subtitle, on: sheet)
+        if big.isCut || small.isCut { cut.insert(.front) }
         let top = band.y + (band.height - big.height - small.height) / 2
         if !title.isEmpty { items.append(.text(title, font: look.title(titleStyle), size: big.size, Slot(x: x, y: top, width: width, height: big.height), turned: false)) }
         if !subtitle.isEmpty {
             items.append(.text(subtitle, font: look.text(subtitleStyle), size: small.size, Slot(x: x, y: top + big.height, width: width, height: small.height), turned: false))
         }
 
-        // Spine: one line, clear of both edges.
         if !spine.isEmpty {
-            let length = sheet.trimmed.height - 50
-            let font = look.title(spineStyle), largest = spineStyle?.size ?? Self.spineSize
-            var line = fit(spine, font, upTo: largest, least: least, width: length, height: sheet.spine * 0.75)
-            // The room around the letters belongs to a line, so on a thin spine it may take nearly all of it.
-            if line.isCut, sheet.smallest < least { line = fit(spine, font, upTo: min(largest, least), least: sheet.smallest, width: length, height: sheet.spine * 0.9) }
+            let line = fitted(.spine, on: sheet)
             if line.isCut { cut.insert(.spine) }
-            items.append(.text(spine, font: font, size: line.size,
-                               Slot(x: (sheet.width - line.height) / 2, y: sheet.bleedY + 25, width: line.height, height: length), turned: true))
+            items.append(.text(spine, font: look.title(spineStyle), size: line.size,
+                               Slot(x: (sheet.width - line.height) / 2, y: sheet.bleedY + 25, width: line.height, height: sheet.trimmed.height - 50), turned: true))
         }
 
-        // Back: the text ends well above the corner where Saal may print its barcode.
         if let photo = placed(.back, on: sheet) { items.append(.photo(photo)) }
         if !text.isEmpty {
-            let photo = backPhoto(sheet), y = photo.y + photo.height + 8, width = 120.0
-            let block = fit(text, look.text(textStyle), upTo: textStyle?.size ?? Self.textSize, width: width, height: bottom - 25 - y, .back)
-            items.append(.text(text, font: look.text(textStyle), size: block.size, Slot(x: photo.x - (width - photo.width) / 2, y: y, width: width, height: block.height), turned: false))
+            let slot = backText(sheet), block = fitted(.back, on: sheet)
+            if block.isCut { cut.insert(.back) }
+            items.append(.text(text, font: look.text(textStyle), size: block.size, Slot(x: slot.x, y: slot.y, width: slot.width, height: block.height), turned: false))
         }
         return (items, cut)
     }
