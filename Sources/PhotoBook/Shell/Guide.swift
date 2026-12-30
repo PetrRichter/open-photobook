@@ -202,7 +202,9 @@ import SwiftUI
         switch step {
         case .pages:
             // The button lies at the right end of the row over the photos.
-            guard let row = emptyMonth.flatMap({ stage.rect(of: stage.placement.makePages($0).at) }) else { return nil }
+            guard let month = emptyMonth, let row = stage.rect(of: stage.placement.makePages(month).at) else { return nil }
+            // Beside a long name it reaches over that end.
+            if let button = stage.view.pins.first(where: { $0.pin.id == "make \(month)" && !$0.host.isHidden })?.host.frame, button.maxX > row.maxX + 1 { return button.insetBy(dx: -8, dy: -7) }
             let width = min(row.width, 118 * Reading.shared.scale)
             return CGRect(x: row.maxX - width, y: row.minY, width: width, height: row.height).insetBy(dx: -8, dy: -7)
         case .chapter:

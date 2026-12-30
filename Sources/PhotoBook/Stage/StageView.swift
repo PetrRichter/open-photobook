@@ -35,7 +35,7 @@ import SwiftUI
     var picturesChanged = false, textChanged = false, sinceWish = 0, lastCamera: Camera?, lastSize = CGSize.zero, isRebased = false
     /// Springs: (stiffness, damping), by `Body.spring`.
     static let springs = [(13.0, 0.86), (12.0, 0.84), (9.0, 0.92), (26.0, 0.9), (12.0, 0.9)]
-    var pins: [(pin: Pin, host: PinHost, isSmall: Bool)] = []
+    var pins: [(pin: Pin, host: PinHost, form: Pin.Form)] = []
     var lastShown: Camera?
     static let edgeHeight = 124.0
     var sceneChanged = true, veilGoal = 0.0, veilShown = 0.0, outlineGoal: CGRect?, outlineShown = 0.0, glowGoal: StageScene.Glow?

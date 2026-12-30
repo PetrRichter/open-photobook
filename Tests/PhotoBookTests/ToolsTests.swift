@@ -649,6 +649,24 @@ private final class NoLibrary: PhotoLibrary {
     }
 }
 
+@MainActor @Suite struct TheCanvasCamera {
+    @Test func zoomingOutWithTheKeysStaysOut() async {
+        let desk = await Desk(isCalm: true), before = desk.stage.camera.zoom
+        desk.stage.zoomStep(-0.5); desk.settle()
+        #expect(desk.stage.camera.zoom < before * 0.8)
+    }
+
+    @Test func itLeavesPagesThatAnUndoTookAway() async {
+        let desk = await Desk(isCalm: true), before = desk.model.year, open = desk.stage.focused.spread
+        desk.stage.select(nil, page: desk.right)
+        desk.tools.addPage(); desk.settle()
+        #expect(desk.stage.focused.spread != open && desk.stage.focused.isClose)
+        desk.model.undo(); desk.stage.refresh(); desk.settle()
+        #expect(desk.model.year.months == before.months)
+        #expect(desk.stage.focused.spread == open && desk.stage.focused.isClose)
+    }
+}
+
 extension HowManyOnThePage {
     /// The tray gets smaller below the open pages, and everything in the year makes room.
     @Test func theOpenPagesStayWhereTheyAre() async {

@@ -178,6 +178,37 @@ private struct InRows: PageLayouter {
     run.expect("Escape goes back to the year", stage.isHome)
     twice(middle(july[2])); await run.settle()
     run.expect("twice on a spread is no way in and out again", stage.focused.isClose)
+    // The menu's Zoom Out, first thing after flying there.
+    let near = stage.camera.zoom
+    stage.zoomStep(-0.5); await run.settle()
+    run.expect("zooming out with the keys stays out", stage.camera.zoom < near * 0.8)
+
+    // Undo takes away the pages that are open: the camera goes to the last ones that are left.
+    if let tools = stage.tools as? Tools, let last = july.last?.left {
+        stage.fly(to: .spread(july.last!.id)); await run.settle()
+        stage.select(nil, page: last.id); tools.addPage(); tools.addPage(); await run.settle()
+        run.expect("the new pages are open", stage.focused.isClose && stage.focused.spread != july.last!.id)
+        while !model.year.isLike(year), model.canUndo { model.undo() }
+        await run.settle(); await run.wait(0.2); await run.settle()
+        run.expect("the camera is not left at an empty place", stage.focused.isClose && stage.focused.spread == july.last!.id)
+        run.shot("15-new-pages-undone")
+
+        // Far more photos in the tray than its row can hold.
+        model.edit { year in
+            let ids = (year.month(7)?.pages ?? []).dropFirst(4).map(\.id)
+            year.edit(month: 7) { book in for id in ids { book.deletePage(id) } }
+            return []
+        }
+        await run.settle(); stage.fly(to: .month(7)); await run.settle(); run.shot("21-full-tray-month")
+        stage.fly(to: .spread(july[1].id)); await run.settle()
+        run.expect("the row holds some of them, and a button says how many there are", canvas.waiting(on: stage) > CanvasPlacement.mostInTray)
+        run.shot("21-full-tray"); await run.dark(true); run.shot("21-full-tray-dark"); await run.dark(false)
+        tools.showLoose(); await run.settle(); await run.wait(0.5); run.shot("21-full-tray-side-bar")
+        run.expect("the side bar shows what is not in the book", tools.open == .photos && tools.browser.onlyNew)
+        tools.show(nil); tools.browser.onlyNew = false
+        stage.show(.book); tools.isTrayOpen = true; await run.settle(); await run.wait(0.5); run.shot("21-full-tray-book"); tools.isTrayOpen = false
+        stage.show(.canvas); model.edit { $0 = year; return [] }; await run.settle()
+    }
     stage.fly(to: .all); await run.settle()
 
     // The wall for other books and windows.
@@ -190,6 +221,7 @@ private struct InRows: PageLayouter {
     model.edit { $0.months.removeAll { $0.month != 7 }; return [] }; await run.settle(); await windows("one")
     run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.settle(); run.shot("20-one")
     model.edit { $0.months = []; return [] }; await run.settle(); await windows("empty")
+    run.expect("every “Make pages” has the same form", Set(stage.view.pins.filter { $0.pin.side == .end && !$0.host.isHidden }.map(\.form)).count == 1)
     model.edit { $0 = year; return [] }  // for KEEP=1
     run.expect("no problem came up", model.problem == nil)
 }

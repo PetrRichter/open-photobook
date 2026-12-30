@@ -204,6 +204,8 @@ struct ViewSwitch: View {
 /// Beside the name of a month without pages; while they are being made it shows how far they are, and cancels.
 struct MakePages: View {
     let model: BookModel, month: Int, isSmall: Bool
+    /// One word instead of two, where all of them have little room.
+    var isShort = false
     /// Where no name stands next to it.
     var saysMonth = false
     @State private var isPointed = false
@@ -214,10 +216,11 @@ struct MakePages: View {
             HStack(spacing: 5) {
                 if let fill {
                     Ring(part: fill.progress).frame(width: 12, height: 12)
-                    if !isSmall { Text(fill.text).monospacedDigit(); Image(systemName: "xmark").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary) }
+                    if !isSmall, !isShort { Text(fill.text).monospacedDigit() }
+                    if !isSmall { Image(systemName: "xmark").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary) }
                 } else {
                     Image(systemName: "sparkles")
-                    if !isSmall { Text(saysMonth ? "Make pages for \(model.year.name(month))" : "Make pages") }
+                    if isShort { Text("Pages") } else if !isSmall { Text(saysMonth ? "Make pages for \(model.year.name(month))" : "Make pages") }
                 }
             }
             .font(.ui(size: 12, weight: .semibold)).padding(.horizontal, isSmall ? 6 : 9).frame(height: ui(22))

@@ -164,6 +164,18 @@ import SwiftUI
         if wasHome, kind == .canvas, placement.camera(for: .all, year, loose: loose, size: size, from: camera) != flight?.path.to ?? camera { fly(to: .all) }
         sceneChanged()
         updateWhereabouts()
+        if !wasHome, case .page(let id)? = held?.anchor, page(id) == nil { leaveEmptyPlace(of: old.pages.first { $0.id == id }?.month) }
+    }
+
+    /// The pages in the middle of the window are gone, for example with an undo. Where nothing took their place the camera goes to what is left of their month.
+    private func leaveEmptyPlace(of month: Int?) {
+        guard kind == .canvas, flight == nil, drag == nil, let month else { return }
+        let middle = camera.visible(size).scaled(1 / 3), last = spreads.last { $0.month == month }
+        let hasPages = scene.pages.contains { $0.place.rect.intersects(middle) }, hasPhotos = scene.photos.contains { $0.home.isLoose && $0.place.rect.intersects(middle) }
+        // Close up only pages will do: a few loose photos, large and blurred, are no place to be.
+        if hasPages || hasPhotos && (last == nil || !focused.isClose) { return }
+        select(nil, page: nil)
+        fly(to: focused.isClose ? last.map { .spread($0.id) } ?? .month(month) : .month(month))
     }
 
     /// The page or loose photo nearest to the middle of the window.
@@ -489,7 +501,9 @@ import SwiftUI
                 new.detail = "\(spread.leftNumber)–\(spread.rightNumber)" + (spread.trip.map { "  ·  " + $0.components(separatedBy: " · ")[0] } ?? "")
             } else {
                 let count = year.month(month).map { yearPages([$0]).count } ?? 0
-                new.detail = count > 0 ? String(localized: "\(count) pages") : String(localized: "\(loose[month]?.count ?? 0) photos")
+                let left = loose[month]?.count ?? 0
+                new.detail = count > 0 ? String(localized: "\(count) pages") : String(localized: "\(left) photos")
+                if count > 0, left > 0 { new.detail += "  ·  " + String(localized: "\(left) in Tray") }
             }
         } else if !showsYear, focused.isClose || kind != .canvas { new.title = String(localized: "Cover") }
         if new != whereabouts { whereabouts = new }
@@ -522,7 +536,10 @@ import SwiftUI
             setPins(months.map { month in
                 // While pages are made again, the old ones stay in sight.
                 let place = year.month(month)?.pages.isEmpty ?? true ? placement.makePages(month) : (.label("month \(month)"), .trailing)
-                return Pin(id: "make \(month)", anchor: place.at, side: place.side) { AnyView(MakePages(model: model, month: month, isSmall: $0, saysMonth: kind == .live)) }
+                var pin = Pin(id: "make \(month)", anchor: place.at, side: place.side) { AnyView(MakePages(model: model, month: month, isSmall: $0, saysMonth: kind == .live)) }
+                pin.room = .own("room \(month)")
+                pin.short = { AnyView(MakePages(model: model, month: month, isSmall: false, isShort: true)) }
+                return pin
             }, for: "months")
         }
         intro.pointOut()
