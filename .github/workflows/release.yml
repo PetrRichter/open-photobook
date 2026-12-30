@@ -18,11 +18,13 @@ permissions:
 jobs:
   app:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       HAS_CERTIFICATE: ${{ secrets.DEVELOPER_ID_P12 != '' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Nothing goes out that fails a test
+        run: ./test.sh
       - name: The version is the tag
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
