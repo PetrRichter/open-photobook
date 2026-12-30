@@ -4,91 +4,143 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Writes the pages as the printer wants them: double pages or single ones, each with bleed around it, sRGB photos at 300 dpi, fonts embedded.
+/// Writes the pages as the printer wants them: double pages or single ones, each with the bleed the printer wants around it, sRGB photos at 300 dpi, fonts embedded.
+/// Nothing in it is see-through: PDF 1.3, which CEWE asks for, does not have that.
 /// Page 1 is a left page. At Saal it is printed on the inside of the front cover; elsewhere an empty right page comes before it.
-/// `image` gets a photo and the pixels its longer side needs. Any error stops the export; an existing file stays as it was.
-public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFormat(.saal28), progress: (Double) -> Void = { _ in },
+/// `numbers` are the book's page numbers, when it has them. `image` gets a photo and the pixels its longer side needs. Any error stops the export; an existing file stays as it was.
+public func writePDF(_ pages: [Page], to url: URL, format: PrintFormat = PrintFormat(.saal28), numbers: PageNumbers? = nil, progress: (Double) -> Void = { _ in },
                      image: @escaping (Photo, Int) async throws -> CGImage) async throws {
-    let product = format.product
-    guard product.side != nil || format.sizes != nil else { throw LayoutError(String(localized: "\(product.printer)’s sizes are missing.")) }
-    let pages = product.hasSpreads ? pages : [Page(id: UUID(), like: pages.first)] + pages + [Page(id: UUID(), like: pages.last)]
-    let sides = product.hasSpreads ? 2 : 1, bleed = product.bleed / format.scale, tall = format.pageHeight ?? PageSize.trim, height = tall + 2 * bleed
-    /// How much of the sheet belongs to one page.
-    let part = product.hasSpreads ? bleed + PageSize.trim : PageSize.trim + 2 * bleed
-    let sheet = Sheet(width: Double(sides) * part, height: height, bleedX: bleed, bleedY: bleed, scale: format.scale, image: image)
-    try await write(to: url, sheet, count: (pages.count + sides - 1) / sides, progress: progress) { pdf, i in
-        for side in 0..<sides {
-            let x = Double(side) * part, at = i * sides + side
-            // A borderless photo ends at the fold, it does not run onto the page next to it.
-            pdf.saveGState()
-            defer { pdf.restoreGState() }
-            pdf.clip(to: sheet.rect(Slot(x: x, y: 0, width: part, height: height)))
-            let look = pages[min(at, pages.count - 1)].appearance
-            sheet.fill(look.paper, Slot(x: x, y: 0, width: part, height: height), pdf)
-            guard at < pages.count else { continue }
-            let page = pages[at], left = side == 0 ? bleed : part
-            func moved(_ s: Slot) -> Slot { Slot(x: s.x + left, y: s.y + bleed, width: s.width, height: s.height) }
-            for (i, placed) in page.placed.enumerated() {
-                if page.edge(of: i) > 0 { sheet.fill(look.paper, moved(placed.slot.grown(page.edge(of: i))), pdf) }
-                try await sheet.draw(placed.photo, focus: placed.focus, in: moved(placed.slot.reaching(bleed, tall)), pdf)
-            }
-            for word in page.words {
-                switch word {
-                case .paper(let slot): sheet.fill(look.paper, moved(slot), pdf)
-                case .text(let string, let font, let size, let slot, _): sheet.draw(string, font: font, size: size, ink: look.ink, in: moved(slot), pdf)
-                case .note(let note): note.moved(x: left, y: bleed).draw(origin: .none, height: height, pdf)
-                case .photo: break
-                }
-            }
-        }
-    }
+    guard format.knowsPage else { throw LayoutError(String(localized: "\(format.product.printer)’s sizes are missing.")) }
+    try await write(leaves(of: pages, format, numbers: numbers, isProof: false, image: image), to: url, progress: progress)
 }
 
 /// The cover as one sheet: back, spine, front. The spine is as wide as a book of this many pages needs.
 public func writeCover(_ cover: Cover, pages: Int, to url: URL, image: @escaping (Photo, Int) async throws -> CGImage) async throws {
-    let format = cover.format, size = CoverSheet(pages: pages, format)
+    let format = cover.format
     if format.lacksSizes(pages: pages) { throw LayoutError(String(localized: "\(format.product.printer)’s sizes for this many pages are missing.")) }
-    let sheet = Sheet(width: size.width, height: size.height, bleedX: size.bleedX, bleedY: size.bleedY, scale: size.scale, image: image)
-    try await write(to: url, sheet, count: 1) { pdf, _ in
+    try await write([leaf(of: cover, pages: pages, image: image)], to: url)
+}
+
+/// A proof: one small file to look at on a screen and to send, never to print. The front of the cover, all double pages as they lie open, whatever
+/// the printer wants, and the back. Everything is as the finished book shows it, without bleed; where a printer's sizes are missing, as large as its book is called.
+public func writeProof(_ year: YearBook, to url: URL, progress: (Double) -> Void = { _ in }, image: @escaping (Photo, Int) async throws -> CGImage) async throws {
+    let pages = year.pages
+    func side(_ side: Cover.Side) -> Leaf { leaf(of: year.cover, pages: pages.count, proof: side, image: image) }
+    try await write([side(.front)] + leaves(of: pages, year.cover.format, numbers: year.pageNumbers, isProof: true, image: image) + [side(.back)], to: url, progress: progress)
+}
+
+/// A page of a file, and what draws on it.
+private typealias Leaf = (sheet: Sheet, draw: (CGContext) async throws -> Void)
+
+/// The book's pages: double ones or single ones, as the printer takes them; in a proof always double ones.
+private func leaves(of pages: [Page], _ format: PrintFormat, numbers: PageNumbers?, isProof: Bool, image: @escaping (Photo, Int) async throws -> CGImage) -> [Leaf] {
+    let product = format.product, hasSpreads = product.hasSpreads || isProof
+    let shown = shownPages(pages), pages = hasSpreads ? shown : [Page(id: UUID(), like: pages.first)] + shown + [Page(id: UUID(), like: pages.last)]
+    let sides = hasSpreads ? 2 : 1, bleed = product.bleed / format.scale, tall = format.pageHeight ?? PageSize.trim, height = tall + 2 * bleed
+    /// How much of the sheet belongs to one page.
+    let part = hasSpreads || !product.bleedsAtFold ? bleed + PageSize.trim : PageSize.trim + 2 * bleed
+    return (0..<(pages.count + sides - 1) / sides).map { i -> Leaf in
+        // Sheet 0 of single pages is a right page: without bleed at the fold its finished paper begins at once.
+        let start = hasSpreads || product.bleedsAtFold || !i.isMultiple(of: 2) ? bleed : 0
+        let trim = Slot(x: start, y: bleed, width: Double(sides) * PageSize.trim, height: tall)
+        let sheet = Sheet(width: Double(sides) * part, height: height, trim: trim, scale: format.scale, image: image, proof: isProof ? trim : nil)
+        return (sheet, { pdf in
+            for side in 0..<sides {
+                let x = Double(side) * part, at = i * sides + side
+                // One across both pages is drawn once, with the left one. On single pages each has its half, which goes on into the bleed at the fold if there is one.
+                let isWhole = sides == 2 && at < pages.count && pages[at].isAcross, isDrawn = isWhole && side == 1
+                let area = isWhole && side == 0 ? Slot(x: 0, y: 0, width: sheet.width, height: height) : Slot(x: x, y: 0, width: part, height: height)
+                // A borderless photo ends at the fold, it does not run onto the page next to it.
+                pdf.saveGState()
+                defer { pdf.restoreGState() }
+                pdf.clip(to: sheet.rect(area))
+                let look = pages[min(at, pages.count - 1)].appearance
+                /// For print the shadows of notes are mixed with whatever they lie on, so that nothing is see-through: with this page's and, under one across, the other's.
+                func lying(on at: Int, _ left: Double) -> [Note.Drawn] { pages.indices.contains(at) ? (pages[at].notes ?? []).map { pages[at].drawn($0).moved(x: left, y: bleed) } : [] }
+                let notes: [Note.Drawn] = isProof ? [] : lying(on: at, side == 0 ? start : part) + (isWhole && side == 0 ? lying(on: at + 1, part) : [])
+                func paper(_ slot: Slot) {
+                    sheet.fill(look.paper, slot, pdf)
+                    let near = notes.filter { $0.reach.touches(slot) }
+                    if near.isEmpty { return }
+                    pdf.saveGState(); defer { pdf.restoreGState() }
+                    pdf.clip(to: sheet.rect(slot))
+                    Note.Drawn.shade(near, on: look.paper, origin: sheet.shown, height: sheet.shown.height, pdf)
+                }
+                if !isDrawn { paper(area) }
+                guard at < pages.count else { continue }
+                let page = pages[at], left = side == 0 ? start : part
+                // Where single pages are written, an empty one comes first; the numbers count the book's own pages.
+                let words = page.words(with: numbers?[at - (hasSpreads ? 0 : product.emptyPages / 2)])
+                func moved(_ s: Slot) -> Slot { Slot(x: s.x + left, y: s.y + bleed, width: s.width, height: s.height) }
+                for (i, placed) in page.placed.enumerated() where !isDrawn {
+                    if page.edge(of: i) > 0 { paper(moved(placed.slot.grown(page.edge(of: i)))) }
+                    try await sheet.draw(placed.photo, focus: placed.shown, in: moved(placed.slot.reaching(bleed, of: page.ground)), under: notes, pdf)
+                }
+                for word in words {
+                    switch word {
+                    case .paper(let slot): paper(moved(slot))
+                    case .text(let string, let font, let size, let slot, _): sheet.draw(string, font: font, size: size, ink: look.ink, in: moved(slot), pdf)
+                    case .note(let note):
+                        let upper: [Note.Drawn]? = isProof ? nil : Array(notes.drop { $0.id != note.id }.dropFirst())
+                        note.moved(x: left, y: bleed).draw(origin: sheet.shown, height: sheet.shown.height, under: upper, pdf)
+                    case .photo: break
+                    }
+                }
+            }
+        })
+    }
+}
+
+/// The whole cover, or in a `proof` one side of it.
+private func leaf(of cover: Cover, pages: Int, proof side: Cover.Side? = nil, image: @escaping (Photo, Int) async throws -> CGImage) -> Leaf {
+    let size = CoverSheet(pages: pages, cover.format), shown = side.map { $0 == .front ? size.trimmedFront : $0 == .back ? size.trimmedBack : size.trimmedSpine }
+    // Without the printer's sizes the cover is drawn like Saal's, and is as much larger as the pages are.
+    let sheet = Sheet(width: size.width, height: size.height, trim: size.trimmed, scale: side == nil ? size.scale : cover.format.scale, image: image, proof: shown)
+    return (sheet, { pdf in
         for item in cover.items(on: size) {
             switch item {
             case .paper(let slot): sheet.fill(cover.look.paper, slot, pdf)
-            case .photo(let placed): try await sheet.draw(placed.photo, focus: placed.focus, in: placed.slot, pdf)
+            case .photo(let placed): if placed.slot.touches(sheet.shown) { try await sheet.draw(placed.photo, focus: placed.shown, in: placed.slot, pdf) }
             case .text(let string, let font, let points, let slot, let turned):
-                sheet.draw(string, font: font, size: points, ink: cover.look.ink, in: slot, turned: turned, pdf)
+                if slot.touches(sheet.shown) { sheet.draw(string, font: font, size: points, ink: cover.look.ink, in: slot, turned: turned, pdf) }
             case .note: break
             }
         }
-    }
+    })
 }
 
 private extension Slot {
     /// Borderless photos end `PageSize.bleed` beyond the page. Printed larger or smaller that is not the printer's bleed, so they end where that does.
-    func reaching(_ bleed: Double, _ tall: Double) -> Slot {
+    func reaching(_ bleed: Double, of paper: Slot) -> Slot {
         if bleed == PageSize.bleed { return self }
-        func end(_ edge: Double, _ page: Double) -> Double { edge < 0.001 - PageSize.bleed ? -bleed : edge > page + PageSize.bleed - 0.001 ? page + bleed : edge }
-        let left = end(x, PageSize.trim), top = end(y, tall)
-        return Slot(x: left, y: top, width: end(x + width, PageSize.trim) - left, height: end(y + height, tall) - top)
+        func end(_ edge: Double, _ from: Double, _ to: Double) -> Double { edge < from + 0.001 - PageSize.bleed ? from - bleed : edge > to + PageSize.bleed - 0.001 ? to + bleed : edge }
+        let left = end(x, paper.x, paper.x + paper.width), top = end(y, 0, paper.height)
+        return Slot(x: left, y: top, width: end(x + width, paper.x, paper.x + paper.width) - left, height: end(y + height, 0, paper.height) - top)
     }
 }
 
-private func write(to url: URL, _ sheet: Sheet, count: Int, progress: (Double) -> Void = { _ in },
-                   draw: (CGContext, Int) async throws -> Void) async throws {
+private func write(_ leaves: [Leaf], to url: URL, progress: (Double) -> Void = { _ in }) async throws {
     let draft = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
     defer { try? FileManager.default.removeItem(at: draft) }
-    let real = CGAffineTransform(scaleX: sheet.scale, y: sheet.scale)
-    var media = sheet.rect(Slot(x: 0, y: 0, width: sheet.width, height: sheet.height)).applying(real)
-    var trim = sheet.rect(Slot(x: sheet.bleedX, y: sheet.bleedY, width: sheet.width - 2 * sheet.bleedX, height: sheet.height - 2 * sheet.bleedY)).applying(real)
-    guard let pdf = CGContext(draft as CFURL, mediaBox: &media, nil) else { throw LayoutError(String(localized: "Could not create the PDF.")) }
-    let info = [kCGPDFContextTrimBox: NSData(bytes: &trim, length: MemoryLayout<CGRect>.size),
-                kCGPDFContextBleedBox: NSData(bytes: &media, length: MemoryLayout<CGRect>.size)] as CFDictionary
-    for i in 0..<count {
+    var first = leaves.first.map { $0.sheet.rect($0.sheet.shown) } ?? .zero  // each page says its own
+    guard let pdf = CGContext(draft as CFURL, mediaBox: &first, nil) else { throw LayoutError(String(localized: "Could not create the PDF.")) }
+    for (i, (sheet, draw)) in leaves.enumerated() {
         try Task.checkCancellation()
-        pdf.beginPDFPage(info)
+        let real = CGAffineTransform(scaleX: sheet.scale, y: sheet.scale)
+        func box(_ slot: Slot) -> NSData {
+            var box = sheet.rect(slot).applying(real)
+            return NSData(bytes: &box, length: MemoryLayout<CGRect>.size)
+        }
+        var boxes = [kCGPDFContextMediaBox: box(sheet.shown)]
+        if sheet.proof == nil {
+            boxes[kCGPDFContextTrimBox] = box(sheet.trim)
+            boxes[kCGPDFContextBleedBox] = box(sheet.shown)
+        }
+        pdf.beginPDFPage(boxes as CFDictionary)
         pdf.concatenate(real)
-        try await draw(pdf, i)
+        try await draw(pdf)
         pdf.endPDFPage()
-        progress(Double(i + 1) / Double(count))
+        progress(Double(i + 1) / Double(leaves.count))
     }
     pdf.closePDF()
     try Task.checkCancellation()
@@ -99,14 +151,23 @@ private func write(to url: URL, _ sheet: Sheet, count: Int, progress: (Double) -
     }
 }
 
-/// One sheet of paper. Slots count in mm from its top left, PDFs in points from the bottom left. Printed it is `scale` times as large.
+/// One sheet of paper. Slots count in mm from its top left, PDFs in points from the bottom left of what is `shown`. Printed it is `scale` times as large.
 private struct Sheet {
-    let width, height, bleedX, bleedY, scale: Double
+    let width, height: Double
+    /// The finished paper.
+    let trim: Slot
+    let scale: Double
     let image: (Photo, Int) async throws -> CGImage
+    /// The part of the sheet that a proof shows; nil in a file for the printer, who gets all of it.
+    let proof: Slot?
+
+    var shown: Slot { proof ?? Slot(x: 0, y: 0, width: width, height: height) }
+    var dpi: Double { proof == nil ? 300 : 110 }
+    var quality: Double { proof == nil ? 0.92 : 0.7 }
 
     func rect(_ s: Slot) -> CGRect {
         let k = 72 / 25.4
-        return CGRect(x: s.x * k, y: (height - s.y - s.height) * k, width: s.width * k, height: s.height * k)
+        return CGRect(x: (s.x - shown.x) * k, y: (shown.height - s.y + shown.y - s.height) * k, width: s.width * k, height: s.height * k)
     }
 
     func fill(_ colour: Look.Ink, _ slot: Slot, _ pdf: CGContext) {
@@ -114,10 +175,17 @@ private struct Sheet {
         pdf.fill(rect(slot))
     }
 
-    func draw(_ photo: Photo, focus: Focus?, in slot: Slot, _ pdf: CGContext) async throws {
+    /// The shadows of `notes` go into the photo's own pixels.
+    func draw(_ photo: Photo, focus: Focus?, in slot: Slot, under notes: [Note.Drawn] = [], _ pdf: CGContext) async throws {
         let expected = slot.covered(byAspect: photo.aspect, focus: focus)
-        let pixels = Int((max(expected.width, expected.height) / 25.4 * 300 * scale).rounded(.up))
-        let picture = try printReady(try await image(photo, pixels), longSide: pixels)
+        let pixels = Int((max(expected.width, expected.height) / 25.4 * dpi * scale).rounded(.up))
+        let near = notes.filter { $0.kind != .plain && $0.reach.touches(slot) }
+        let shade: (CGContext) -> Void = { c in
+            let whole = rect(slot.covered(byAspect: Double(c.width) / Double(c.height), focus: focus))
+            c.scaleBy(x: Double(c.width) / whole.width, y: Double(c.height) / whole.height); c.translateBy(x: -whole.minX, y: -whole.minY)
+            for note in near { note.shadow(origin: shown, height: shown.height, c) }
+        }
+        let picture = try printReady(try await image(photo, pixels), longSide: pixels, quality: quality, over: near.isEmpty ? nil : shade)
         pdf.saveGState()
         pdf.clip(to: rect(slot))
         // The picture's own shape counts: it may have been cropped in Apple Photos since the page was made.
@@ -150,7 +218,9 @@ extension PageText {
 
 extension Page {
     /// Title, text, captions and notes with their places in mm, as the screen and the PDF draw them: over the photos.
-    public var words: [Cover.Item] {
+    public var words: [Cover.Item] { words(with: nil) }
+    /// The same with the number of the page, in a book that has them.
+    public func words(with number: PageNumber?) -> [Cover.Item] {
         var words: [Cover.Item] = []
         if !title.isEmpty { words.append(.text(title, font: titleLettering, size: titlePoints, titleArea, turned: false)) }
         if !text.isEmpty { words.append(.text(text, font: appearance.text(textStyle), size: textPoints, textArea, turned: false)) }
@@ -158,15 +228,18 @@ extension Page {
             guard let caption = placed.caption, let area = captionArea(i) else { continue }
             // Where it lies on another photo there is paper behind it.
             if template != nil, self.placed.indices.contains(where: { $0 != i && self.placed[$0].slot.touches(area) }) { words.append(.paper(area.grown(1.5))) }
-            words.append(.text(caption, font: appearance.text(captionStyle), size: captionPoints, area, turned: false))
+            words.append(.text(caption, font: captionLettering, size: captionPoints, area, turned: false))
         }
-        return words + (notes ?? []).map { .note(drawn($0)) }
+        let notes: [Cover.Item] = (self.notes ?? []).map { .note(drawn($0)) }
+        if let number = number.flatMap({ item($0, among: words + notes) }) { words.append(number) }
+        return words + notes
     }
 }
 
 /// Printers want sRGB, iPhones shoot Display P3. JPEG keeps the file at a size that can be uploaded.
-private func printReady(_ image: CGImage, longSide: Int) throws -> CGImage {
-    let scale = min(1, Double(longSide) / Double(max(image.width, image.height)))
+/// `over` draws on the photo, which then gets at least half of the wanted pixels, or a shadow on a small one would be coarse.
+private func printReady(_ image: CGImage, longSide: Int, quality: Double, over: ((CGContext) -> Void)? = nil) throws -> CGImage {
+    let wanted = Double(longSide) / Double(max(image.width, image.height)), scale = over == nil ? min(1, wanted) : min(max(1, wanted / 2), wanted)
     let w = max(1, Int(Double(image.width) * scale)), h = max(1, Int(Double(image.height) * scale))
     let data = NSMutableData()
     guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
@@ -174,10 +247,11 @@ private func printReady(_ image: CGImage, longSide: Int) throws -> CGImage {
     else { throw LayoutError(String(localized: "A photo could not be prepared for printing.")) }
     c.interpolationQuality = .high
     c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+    over?(c)
     guard let converted = c.makeImage(),
           let out = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)
     else { throw LayoutError(String(localized: "A photo could not be prepared for printing.")) }
-    CGImageDestinationAddImage(out, converted, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
+    CGImageDestinationAddImage(out, converted, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
     guard CGImageDestinationFinalize(out), let source = CGImageSourceCreateWithData(data, nil),
           let jpeg = CGImageSourceCreateImageAtIndex(source, 0, nil)
     else { throw LayoutError(String(localized: "A photo could not be prepared for printing.")) }

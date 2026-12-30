@@ -38,7 +38,7 @@ final class BookPlacement: Placement {
         // Of the widths that nearly fit the one whose height is closest to whole points: the turner's pictures then lie pixel on pixel.
         let most = max(min((size.width - 2 * Rail.room) / 2, room / tall), 100).rounded(.down)
         let side = (0..<12).map { most - Double($0) }.min { abs($0 * tall - ($0 * tall).rounded()) < abs($1 * tall - ($1 * tall).rounded()) }!, high = (side * tall).rounded(), middle = (top + room / 2).rounded()
-        let front = CoverSheet(pages: pages, year.cover.format).trimmedFront, height = (min(high, room) * 0.92).rounded(), width = (height * front.width / front.height * 2).rounded() / 2
+        let front = CoverSheet(pages: pages, year.cover.format).trimmedFront, height = (min(high, room) * 0.92).rounded(), width = (height * front.width / front.height).rounded()
         return BookTurner.Shape(middle: CGPoint(x: (size.width / 2).rounded(), y: (middle - high / 2).rounded() + high / 2), side: side, high: high,
                                 cover: CGRect(x: ((size.width - width) / 2).rounded(), y: (middle - height / 2).rounded(), width: width, height: height))
     }
@@ -47,8 +47,9 @@ final class BookPlacement: Placement {
         if let last, last.size == size, last.spread == focus.spread, last.year == year, last.loose == loose { return last.scene }
         let shape = Self.shape(size, year, pages: year.pages.count)
         var scene = openSpread(year, loose, focus.spread, left: CGRect(x: shape.middle.x - shape.side, y: shape.middle.y - shape.high / 2, width: shape.side, height: shape.high))
-        // The cover lies in the middle of the window.
-        let cover = year.coverSpots(at: shape.cover)
+        // The cover lies in the middle of the window, in whole points like the turner's: with half a point more or less it would get
+        // wider or blurred as it comes to lie flat, on a screen that is no Retina one.
+        let cover = year.coverSpots(at: shape.cover, isFitted: true)
         scene.pages[0].place.rect = cover.page.place.rect
         for photo in cover.photos { if let i = scene.photos.firstIndex(where: { $0.id == photo.id }) { scene.photos[i].place.rect = photo.place.rect } }
         // The spreads before and after lie unseen under the open one, so their photos are there before anyone turns a page.
@@ -123,7 +124,7 @@ final class BookPlacement: Placement {
         if turner.leaves.isPeeking { _ = turner.letGo(turned: false) }
     }
 
-    private var held: (forward: Bool, start: CGPoint, offset: CGVector, isLifted: Bool, hasMoved: Bool)?
+    private var held: (forward: Bool, start: CGPoint, offset: CGVector, isLifted: Bool, hasMoved: Bool, way: HandWay)?
 
     func press(_ phase: NSEvent.Phase, at point: CGPoint, time: Double, stage: Stage) -> Bool {
         if phase == .began {
@@ -138,19 +139,21 @@ final class BookPlacement: Placement {
             stage.select(nil, page: nil)
             let isLifted = !stage.reduceMotion && turner.lift(forward: forward, at: on.y, hand: .holding)
             let now = turner.leaves.leaves.last?.at ?? on, from = isShut ? turner.onLeaf(point, forward: forward) : on
-            held = (forward, point, CGVector(dx: now.x - from.x, dy: now.y - from.y), isLifted, false)
+            var way = HandWay(); way.add(now.x, at: time)
+            held = (forward, point, CGVector(dx: now.x - from.x, dy: now.y - from.y), isLifted, false, way)
             return true
         }
         guard var now = held else { return false }
         if hypot(point.x - now.start.x, point.y - now.start.y) > 4 { now.hasMoved = true }
+        let p = turner.onLeaf(point, forward: now.forward)
+        now.way.add(p.x + now.offset.dx, at: time)
         held = now
         if phase == .changed, now.isLifted, now.hasMoved {
-            let p = turner.onLeaf(point, forward: now.forward)
             turner.move(to: CGPoint(x: p.x + now.offset.dx, y: p.y + now.offset.dy))
         }
         if phase == .ended {
             held = nil
-            if now.isLifted { land(turner.letGo(turned: now.hasMoved ? nil : true), stage) }
+            if now.isLifted { land(turner.letGo(turned: !now.hasMoved || now.way.turns), stage) }
             else if !now.hasMoved { _ = step(now.forward ? 1 : -1, stage: stage) }
         }
         return true
@@ -240,13 +243,13 @@ struct CoverButton: View {
         scene.pages.append(page)
         scene.photos += photos.map { var photo = $0; photo.place.opacity = page.place.opacity; return photo }
     }
-    let cover = year.coverSpots(at: right)
+    let cover = year.coverSpots(at: right), numbers = year.pageNumbers
     add(cover.page, cover.photos)
     for month in year.numbers {
         for spread in spreads where spread.month == month {
             for (page, rect, side) in [(spread.left, left, PageSpot.Side.left), (spread.right, right, .right)] {
                 guard let page else { continue }
-                let spots = page.spots(at: rect, side: side, month: month, spread: spread.id, names: &names)
+                let spots = spread.shown(page).spots(at: rect, side: side, month: month, spread: spread.id, number: numbers?[spread, isLeft: side == .left], names: &names)
                 add(spots.page, spots.photos)
             }
         }

@@ -41,14 +41,14 @@ struct LooseTray: View {
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 6) {
                 ForEach(photos) { photo in
-                    SmallPhoto(tools: tools, photo: photo, width: height * photo.aspect, height: height).clipShape(.rect(cornerRadius: 5))
+                    SmallPhoto(tools: tools, photo: photo, width: height * photo.aspect, height: height).heart(tools.model.favourites.contains(photo.id)).clipShape(.rect(cornerRadius: 5))
                         .opacity(held == photo.id ? 0.25 : 1).contentShape(.rect)
                         .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("stage")).onChanged { drag in
                             if held == nil, let spot = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home.isLoose }) { held = photo.id; stage.pickUp(spot, at: drag.location) }
                             if held != nil { stage.moveDrag(to: drag.location) }
                         }.onEnded { _ in held = nil; stage.drop() })
                         .onTapGesture { tools.putOnPage(photo) }
-                        .accessibilityElement().accessibilityLabel("Loose photo").accessibilityAddTraits(.isButton).accessibilityAction { tools.putOnPage(photo) }.help("Put on Page")
+                        .accessibilityElement().accessibilityLabel("Loose photo").accessibilityValue(tools.model.favourites.contains(photo.id) ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(.isButton).accessibilityAction { tools.putOnPage(photo) }.help("Put on Page")
                 }
             }
             .padding(.horizontal, 9)

@@ -20,12 +20,19 @@ public struct LayoutError: LocalizedError {
 public protocol PageLayouter: Sendable {
     /// One slot per photo, in the same order, inside a width x height area that starts at 0,0.
     func slots(aspects: [Double], width: Double, height: Double) async throws -> [Slot]
+    /// The same with one `importance` per photo: twice the others' asks for a larger place. Only their proportions count.
+    func slots(aspects: [Double], importance: [Double], width: Double, height: Double) async throws -> [Slot]
+}
+extension PageLayouter {
+    public func slots(aspects: [Double], importance: [Double], width: Double, height: Double) async throws -> [Slot] { try await slots(aspects: aspects, width: width, height: height) }
 }
 
 public enum PageText {
     public static let mmPerPoint = 25.4 / 72
     public static func titleSize(_ style: Page.Style) -> Double { style == .month ? 44 : 17 }
     public static let textSize = 11.0, captionSize = 9.0
+    /// On a photo across both pages: thin white letters on a picture need more than dark ones on paper.
+    static let captionOnPhotoSize = 12.0
 
     static func attributed(_ string: String, font: Lettering, size: Double, ink: Look.Ink = Look.white.ink) -> CFAttributedString {
         let ink = font.ink ?? ink
@@ -73,7 +80,7 @@ extension Page {
     // How the texts are set.
     public var titlePoints: Double { titleStyle?.size ?? PageText.titleSize(style) }
     public var textPoints: Double { textStyle?.size ?? PageText.textSize }
-    public var captionPoints: Double { captionStyle?.size ?? PageText.captionSize }
+    public var captionPoints: Double { captionStyle?.size ?? (isAcross ? PageText.captionOnPhotoSize : PageText.captionSize) }
     /// On photos white can be read where the ink of the paper cannot.
     var titleLettering: Lettering {
         let set = appearance.title(titleStyle)
@@ -123,9 +130,18 @@ extension Page {
     public func captionArea(_ i: Int) -> Slot? {
         guard placed[i].slot != .none, let h = placed[i].captionHeight else { return nil }
         let s = placed[i].slot, x = max(s.x, 5)
+        // Across both pages there is no paper under it: the words lie on it, as a title can.
+        if s.isAcross { return Slot(x: PageSize.margin, y: tall - 9 - h, width: innerWidth, height: h) }
         return Slot(x: x, y: s.y + s.height + 1.5, width: min(s.x + s.width, PageSize.trim - 5) - x, height: h)
     }
     private func captionHeight(_ i: Int, width: Double) -> Double { PageText.height(placed[i].caption ?? "", font: appearance.text(captionStyle), size: captionPoints, width: max(width, 1)) }
+    /// White can be read on a photo where the ink of the paper cannot.
+    var captionLettering: Lettering {
+        let set = appearance.text(captionStyle)
+        return isAcross && set.ink == nil ? Lettering(set.font, align: set.align, ink: TextStyle.Colour.white.ink) : set
+    }
+    /// The caption of a photo that lies across both pages takes no room from it.
+    mutating func setCaptionOnPhoto() { placed[0].captionHeight = placed[0].caption?.isEmpty == false ? min(captionHeight(0, width: innerWidth), tall * 0.4) : nil }
     /// The end of it is not printed.
     public func captionIsCut(_ i: Int) -> Bool { captionArea(i).map { captionHeight(i, width: $0.width) > $0.height + 0.001 } ?? false }
 
@@ -167,7 +183,12 @@ extension Page {
         template = arranged.template; arrangement = arranged.arrangement
     }
 
-    public func laidOut(by layouter: PageLayouter) async throws -> Page {
+    /// On the 264 pages of the gallery with one favourite it gets nearly half as much room again, and the pages stay as full. That it never gets less than
+    /// without the mark is not this number's doing: `TreeLayouter` takes no such page.
+    private static let favouriteImportance = 2.0
+
+    /// On an automatic page `favourites` get the larger places.
+    public func laidOut(by layouter: PageLayouter, favourites: Set<String> = []) async throws -> Page {
         var page = self
         if let chosen = chosenTemplate { page.use(chosen); return page }
         page.template = nil  // chosen for another number of photos
@@ -175,7 +196,7 @@ extension Page {
         // A photo with words under it takes a higher cell. How wide it gets is not known yet: about as wide as its share of the page.
         let share = (area.width * area.height / Double(max(placed.count, 1))).squareRoot()
         let shapes = placed.indices.map { i in placed[i].caption?.isEmpty == false ? share / (share / placed[i].photo.aspect + 1.5 + captionHeight(i, width: share)) : placed[i].photo.aspect }
-        page.set(try await layouter.slots(aspects: shapes, width: area.width, height: area.height)
+        page.set(try await layouter.slots(aspects: shapes, importance: placed.map { favourites.contains($0.id) ? Self.favouriteImportance : 1 }, width: area.width, height: area.height)
             .map { Slot(x: area.x + $0.x, y: area.y + $0.y, width: $0.width, height: $0.height) }, in: area)
         return page
     }

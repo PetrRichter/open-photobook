@@ -12,7 +12,7 @@ import QuartzCore
 
     /// Packages 3 to 8 have their file ready, so nobody needs to edit this list.
     static let checks: [String: (CheckRun) async -> Void] = [
-        "Stage": stageCheck, "Hands": handsCheck, "Canvas": canvasCheck, "Flow": flowCheck, "Live": liveCheck, "Book": bookCheck, "Tools": toolsCheck, "Print": printCheck, "Trips": tripsCheck, "Pictures": picturesCheck, "Intro": introCheck, "Shop": shopCheck, "Notes": notesCheck, "Shapes": shapesCheck, "Suggest": suggestCheck, "Guide": guideCheck, "Languages": languagesCheck,
+        "Stage": stageCheck, "Hands": handsCheck, "Canvas": canvasCheck, "Flow": flowCheck, "Live": liveCheck, "Book": bookCheck, "Tools": toolsCheck, "Print": printCheck, "Trips": tripsCheck, "Pictures": picturesCheck, "Intro": introCheck, "Shop": shopCheck, "Notes": notesCheck, "Shapes": shapesCheck, "Suggest": suggestCheck, "Guide": guideCheck, "Languages": languagesCheck, "Gallery": galleryCheck,
         "Showcase": showcase, "ShowPrepare": showPrepare,
     ]
 
@@ -32,7 +32,10 @@ import QuartzCore
         run.stage.view.point(to: nil)
         // PB_SIZE=1280x800 gives pictures of 2560 x 1600, which the App Store takes; 1440 x 900 does not fit under the menu bar of a small screen.
         let sides = (env["PB_SIZE"] ?? "1440x900").split(separator: "x").compactMap { Double($0) }
-        run.window?.setContentSize(CGSize(width: sides[0], height: sides[1]))
+        run.freeWindow()
+        run.window?.setContentSize(CGSize(width: sides[0], height: sides[1])); await run.wait(0.3)
+        print("the window: \(Int(stage.window.width)) x \(Int(stage.window.height)), on a screen of \(run.window?.screen.map { "\(Int($0.frame.width)) x \(Int($0.frame.height))" } ?? "nothing")\(Self.isSlow ? "; a slow Mac: times are only told" : "")")
+        run.expect("the window is as large as the checks count on", abs(stage.window.width - sides[0]) < 1 && stage.window.height > sides[1] - 1)
         // The turner's Metal layers stand still then, and the clock runs slower.
         var wasCovered = false
         let watch = Task { while !Task.isCancelled { if run.window?.occlusionState.contains(.visible) == false { wasCovered = true }; try? await Task.sleep(for: .seconds(0.5)) } }
@@ -46,14 +49,39 @@ import QuartzCore
 
     var window: NSWindow? { stage.view.window }
 
+    /// PB_SLOW=1, for a virtual Mac without a real graphics chip, like those at GitHub: how long something took is told, never judged, and `until`
+    /// waits four times as long. What has to happen stays the same.
+    static let isSlow = ProcessInfo.processInfo.environment["PB_SLOW"] != nil
+
+    /// macOS makes no window higher than its screen, and the one at GitHub has 768 points. The checks draw their pictures themselves, so the lower
+    /// part may lie outside.
+    private func freeWindow() {
+        guard let window, let own = object_getClass(window), let method = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.constrainFrameRect(_:to:))) else { return }
+        let asAsked: @convention(block) (NSWindow, NSRect, NSScreen?) -> NSRect = { _, frame, _ in frame }
+        for type in [NSWindow.self, own] as [AnyClass] { class_replaceMethod(type, #selector(NSWindow.constrainFrameRect(_:to:)), imp_implementationWithBlock(asAsked), method_getTypeEncoding(method)) }
+    }
+
     private let started = CACurrentMediaTime()
     private var clock: String { String(format: "%4.1f s  ", CACurrentMediaTime() - started) }
     func expect(_ what: String, _ isTrue: Bool) { print("\(clock)\(what): \(isTrue)"); if !isTrue { failed += 1 } }
     func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
     @discardableResult func until(_ what: String, within seconds: Double = 10, _ isDone: () -> Bool) async -> Bool {
-        let end = CACurrentMediaTime() + seconds
+        let end = CACurrentMediaTime() + seconds * (Self.isSlow ? 4 : 1)
         while !isDone() { if CACurrentMediaTime() > end { expect(what, false); return false }; await wait(0.03) }
         return true
+    }
+    /// Like `expect`, for what may take a moment.
+    func expectSoon(_ what: String, within seconds: Double = 3, _ isTrue: () -> Bool) async { if await until(what, within: seconds, isTrue) { expect(what, true) } }
+    /// A time this Mac should keep to.
+    func quick(_ what: String, _ milliseconds: Double, under limit: Double) {
+        if Self.isSlow { print("\(clock)\(what): \(String(format: "%.1f", milliseconds)) of \(Int(limit)) ms, not judged here") } else { expect(what, milliseconds < limit) }
+    }
+    /// July's double pages. Most checks go through several of them and would crash without; so they say what is missing and stop.
+    func july(atLeast count: Int) -> [Spread]? {
+        let july = model.year.spreads.filter { $0.month == 7 }
+        print("photos on July's pages:", model.year.month(7)?.pages.map { "\($0.placed.count)" }.joined(separator: " ") ?? "none", "and in its tray:", model.loose[7]?.count ?? 0)
+        expect("July has \(count) double pages or more: \(july.count)", july.count >= count)
+        return july.count >= count ? july : nil
     }
     /// Until the stage stands still and all pictures are there.
     func settle() async {
@@ -74,7 +102,7 @@ import QuartzCore
         guard !times.isEmpty else { return expect("\(what) moved", false) }
         func ms(_ part: Double) -> String { String(format: "%.2f", times[min(Int(Double(times.count) * part), times.count - 1)] * 1000) }
         print("\(clock)frame time, \(what): middle \(ms(0.5)) ms, 95 % \(ms(0.95)) ms, longest \(ms(1)) ms, \(times.count) frames in \(String(format: "%.1f", seconds)) s")
-        expect("\(what) stays under 8 ms", times[Int(Double(times.count) * 0.95)] < 0.008)
+        quick("\(what) stays under 8 ms", times[Int(Double(times.count) * 0.95)] * 1000, under: 8)
     }
 
     // MARK: Hands

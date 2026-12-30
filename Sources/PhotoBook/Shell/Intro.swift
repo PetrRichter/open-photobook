@@ -28,7 +28,7 @@ import SwiftUI
     var scene: Scene? { isOpen ? isAsking && model.access == true ? nil : isOnViews ? .views : .first : model.access == false ? .noAccess : model.isEmpty ? .noPhotos : nil }
 
     func start() async { if !isOpen { await model.start() } }
-    /// Back from System Settings or from Apple Photos.
+    /// Back from System Settings, from Apple Photos or from the Finder.
     func lookAgain() async { if !isOpen, scene != nil { await model.start() } }
 
     /// From the Help menu.
@@ -43,10 +43,31 @@ import SwiftUI
             if model.years != nil { return close() }
             isAsking = true
             Task { await model.start(); isOpen = false; isAsking = false }
+        case .noAccess where model.photoFolder != nil, .noPhotos where model.photoFolder != nil: chooseFolder()
         case .noAccess: NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!)
         case .noPhotos: if let photos = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Photos") { NSWorkspace.shared.open(photos) }
         case nil: break
         }
+    }
+    // The other button, where no photo is there yet: a folder in place of Apple Photos, or back.
+    var offersOther: Bool { switch scene { case .views: model.years == nil; case .noAccess, .noPhotos: true; case .first, nil: false } }
+    func other() { if model.photoFolder == nil { chooseFolder() } else { take(.applePhotos) } }
+    private func chooseFolder() { if let folder = PhotoSource.askForFolder(model.photoFolder) { take(.folder(folder)) } }
+    /// Takes the photos from another place, as long as none of them has been shown. False when it is too late for that, see `Workbench`.
+    @discardableResult func take(_ place: PhotoSource.Place) -> Bool {
+        guard scene != nil, !isAsking, model.years == nil || model.isEmpty, let source = model.library as? PhotoSource else { return false }
+        source.choose(place)
+        switch scene {
+        case .views: goOn()
+        case .noAccess, .noPhotos:
+            Task {
+                // The app may just have looked at the old place again, because the dialog was closed.
+                while model.isStarting { try? await Task.sleep(for: .milliseconds(20)) }
+                await model.start()
+            }
+        case .first, nil: break
+        }
+        return true
     }
     /// Return goes on. Escape closes the intro only when it is seen again.
     func key(_ event: NSEvent) {
@@ -131,12 +152,21 @@ struct IntroView: View {
                 .padding(.top, isTight ? 20 : 28)
                 Text("You start in Canvas. Stay in the one you like best:\nyou can change your book in all four.").font(.ui(size: 14, weight: .medium)).padding(.top, isTight ? 18 : 22)
             } else {
-                Text(scene == .noAccess ? "Turn on Open Photobook in System Settings,\nunder Privacy & Security, Photos." : "Add photos to Apple Photos, then come back here.")
+                Text(words)
                     .font(.ui(size: 16)).foregroundStyle(.secondary).padding(.top, 16)
             }
             // Flat, not glass: prominent glass wipes out in `CheckRun.shot` what lies around it.
-            Button(action: goOn) { Text(button).font(.ui(size: 15, weight: .semibold)).frame(minWidth: 130) }
-                .buttonStyle(PanelButton(isProminent: true, height: 42)).disabled(stage.intro.isAsking).padding(.top, isTight ? 20 : 34)
+            // Side by side where the words need the height, else below each other: long names would lie over the grey photos.
+            let stack = scene == .views ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            stack {
+                Button(action: goOn) { Text(button).font(.ui(size: 15, weight: .semibold)).frame(minWidth: 130) }
+                    .buttonStyle(PanelButton(isProminent: true, height: 42))
+                if stage.intro.offersOther {
+                    Button { stage.intro.other() } label: { Text(folder == nil ? "Use a Folder Instead…" : "Use Apple Photos").font(.ui(size: 15, weight: .semibold)) }
+                        .buttonStyle(PanelButton(isProminent: false, height: 42))
+                }
+            }
+            .disabled(stage.intro.isAsking).padding(.top, isTight ? 20 : 34)
             if scene == .first { Text("Your photos stay on this Mac. Your library is never changed.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, isTight ? 10 : 16) }
         }
         .fixedSize().id(scene).transition(.opacity)
@@ -162,7 +192,29 @@ struct IntroView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var title: LocalizedStringKey { switch scene { case .first: "Your photos,\nas a book."; case .views: "One book,\nfour views."; case .noAccess: "No access to\nyour photos."; case .noPhotos: "No photos\nyet." } }
-    private var button: LocalizedStringKey { switch scene { case .first, .views: "Continue"; case .noAccess: "Open System Settings"; case .noPhotos: "Open Apple Photos" } }
+    /// The folder the photos come from, in place of Apple Photos.
+    private var folder: URL? { stage.model.photoFolder }
+    private var title: LocalizedStringKey {
+        switch scene {
+        case .first: "Your photos,\nas a book."
+        case .views: "One book,\nfour views."
+        case .noAccess: folder == nil ? "No access to\nyour photos." : "Your folder\nis not there."
+        case .noPhotos: "No photos\nyet."
+        }
+    }
+    /// Why there are no photos, and what helps.
+    private var words: LocalizedStringKey {
+        if let name = folder?.lastPathComponent {
+            return scene == .noAccess ? "“\(name)” cannot be opened. Connect its disk,\nor choose the folder again if it was moved:\nyour books find their photos in it." : "There are no photos in “\(name)”.\nAdd some, or choose another folder."
+        }
+        return scene == .noAccess ? "Turn on Open Photobook in System Settings,\nunder Privacy & Security, Photos." : "Add photos to Apple Photos, then come back here."
+    }
+    private var button: LocalizedStringKey {
+        switch scene {
+        case .first, .views: "Continue"
+        case .noAccess: folder == nil ? "Open System Settings" : "Choose a Folder…"
+        case .noPhotos: folder == nil ? "Open Apple Photos" : "Choose a Folder…"
+        }
+    }
     private func goOn() { stage.intro.goOn() }
 }

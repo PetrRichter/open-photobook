@@ -108,10 +108,11 @@ struct ChoiceButton<Content: View>: View {
 struct SmallPage: View {
     let picture: (Photo) -> CGImage?, page: PageSpot, photos: [PhotoSpot]
 
+    /// Of a photo that lies across both pages it shows this page's half.
     init(_ tools: Tools, _ page: Page, _ side: Double) {
         picture = { tools.thumb($0) }
         var names = PhotoNames()
-        (self.page, photos) = page.spots(at: CGRect(x: 0, y: 0, width: side, height: side * page.tall / PageSize.trim), side: .left, month: 1, spread: page.id, names: &names)
+        (self.page, photos) = page.spots(at: CGRect(x: 0, y: 0, width: side, height: side * page.tall / PageSize.trim), side: .left, month: 1, spread: page.id, number: nil, isHalf: true, names: &names)
     }
     init(_ tools: Tools, _ cover: Cover, _ side: Double) {
         var year = tools.model.year
@@ -161,6 +162,15 @@ struct SmallPhoto: View {
     }
 }
 
+extension View {
+    /// The small heart of a favourite, where Apple Photos has it too. It only shows what is marked there.
+    func heart(_ isFavourite: Bool) -> some View {
+        overlay(alignment: .bottomLeading) {
+            if isFavourite { Image(systemName: "heart.fill").font(.ui(size: 9, weight: .bold)).foregroundStyle(.white).shadow(color: .black.opacity(0.6), radius: 2).padding(4).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+    }
+}
+
 extension Look { var name: String { switch self { case .white: String(localized: "White"); case .warm: String(localized: "Warm"); case .sky: String(localized: "Sky"); case .forest: String(localized: "Forest"); case .night: String(localized: "Night") } } }
 extension Page.Border {
     var name: String { switch self { case .none: String(localized: "No Border"); case .thin: String(localized: "Thin Border"); case .wide: String(localized: "Wide Border") } }
@@ -187,7 +197,7 @@ struct PhotoControl: View {
                 Button { if tools.open != .photos { tools.show(.photos) } } label: {
                     NamedIcon("Replace", "arrow.triangle.2.circlepath").frame(height: ui(40)).contentShape(.rect)
                 }
-                .buttonStyle(.plain).accessibilityLabel("Replace").help("Choose another photo from Apple Photos")
+                .buttonStyle(.plain).accessibilityLabel("Replace").help(tools.model.photoFolder == nil ? "Choose another photo from Apple Photos" : "Choose another photo from your folder")
                 ToolButton("Choose Visible Part", "crop", word: "Crop", isOn: isCropping) { isCropping ? tools.endCrop(keep: true) : tools.startCrop() }
                 if isCropping {
                     Slider(value: Binding(get: { seat?.focus?.zoom ?? 1 }, set: { tools.zoomCrop(to: $0) }), in: Placed.zooms) { Text("Zoom") } minimumValueLabel: {

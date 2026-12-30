@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>%lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld pagina</string>
+      <key>many</key><string>%lld di pagine</string>
+      <key>other</key><string>%lld pagine</string>
+    </dict>
+  </dict>
+  <key>%lld Pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld pagina</string>
+      <key>many</key><string>%lld di pagine</string>
+      <key>other</key><string>%lld pagine</string>
+    </dict>
+  </dict>
+  <key>%lld photos</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld foto</string>
+      <key>many</key><string>%lld di foto</string>
+      <key>other</key><string>%lld foto</string>
+    </dict>
+  </dict>
+  <key>%lld more pages needed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Manca %lld pagina</string>
+      <key>many</key><string>Mancano %lld di pagine</string>
+      <key>other</key><string>Mancano %lld pagine</string>
+    </dict>
+  </dict>
+  <key>%lld pages too many</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld pagina di troppo</string>
+      <key>many</key><string>%lld di pagine di troppo</string>
+      <key>other</key><string>%lld pagine di troppo</string>
+    </dict>
+  </dict>
+  <key>%lld chapters, %lld photos</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%1$#@a@, %2$#@b@</string>
+    <key>a</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld capitolo</string>
+      <key>many</key><string>%lld di capitoli</string>
+      <key>other</key><string>%lld capitoli</string>
+    </dict>
+    <key>b</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld foto</string>
+      <key>many</key><string>%lld di foto</string>
+      <key>other</key><string>%lld foto</string>
+    </dict>
+  </dict>
+</dict></plist>

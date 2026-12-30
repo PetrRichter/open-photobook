@@ -5,24 +5,35 @@
 ## What it does
 
 - **Any book:** a trip, a few albums, a span of days, or a whole year with its months as chapters; square, landscape or portrait.
-- **It makes the first version.** Near-identical shots are found and the best one stays, the rest are grouped by trip and date and laid out on pages. Whatever is left out waits beside the book, nothing is lost.
+- **It makes the first version.** Near-identical shots are found and the best one stays, the rest are grouped by trip and date and laid out on pages.
+  Your favourites in Apple Photos always stay and get the larger places. Whatever is left out waits beside the book, nothing is lost.
+- **From Apple Photos or a folder.** A folder's sub-folders are its albums. All books take their photos from one of the two at a time; change it under File, Photos From.
 - **Any photo, any layout.** Click a photo and take another one from all your albums, try dozens of layouts with your own photos in them, choose font, size and
   colour of every text, and write under your photos.
+- **One photo across both pages.** A panorama fills the whole double page, with faces kept away from the fold where the photo has the room.
+- **Page numbers** if you want them: one switch for the whole book, and they match the pages of the printed one.
 - **Notes anywhere:** plain words, a paper note or a speech bubble, on the page or right on a photo.
 - **Words when you ask for them.** "Suggest" offers titles and captions from the place, the date and what is in your photos, "Add Place" writes the town.
   Both work on your Mac alone: the app brings its own list of towns, and Apple's model in macOS finds the words, if it is switched on. Nothing is written without your click.
 - **You change everything by dragging.** Swap photos, move them to another page, carry whole double pages, crop, try a layout or a cover before you choose it.
+- **Versions of your book.** Keep one before you try something bold, and go back whenever you like. The app also keeps one by itself before large changes.
+- **Faces stay in the picture.** Where a layout or the cover crops a photo, it keeps the faces, or whatever draws the eye, until you choose the visible part yourself.
 - **Four views of the same book:** *Canvas* shows every page at once, *Flow* scrolls from a wall of photos into finished pages, *Live* puts your library beside the open book, and *Book* lets you leaf through it.
 - **It shows you around.** A guide leads through your own first book and can be called again from the Help menu. There are words under the symbols, larger text and buttons if you want them, and the keys you know from Apple Photos.
-- **English, German and Czech,** whichever your Mac speaks.
-- **Checked before printing:** photos too small for their place, text that does not fit, empty pages, wrong page counts.
-- **PDF files for printers** such as Saal Digital and CEWE. You upload and order there yourself.
+- **For VoiceOver and the keyboard too.** VoiceOver reads the whole book, from the chapters down to every photo and its caption, in all four views. Moving and
+  swapping photos, pages and double pages is also in the Page menu and among VoiceOver's actions.
+- **English, German, Czech, French, Italian and Spanish,** whichever your Mac speaks.
+- **Checked before printing:** photos too small for their place, faces that are cut off, faces in the fold, text that does not fit, empty pages, wrong page counts.
+- **Starts from what can be printed:** choose a printer and one of its sizes for a new book, or only a shape, and the printer later.
+- **PDF files for printers** such as Saal Digital, CEWE and WhiteWall. You upload and order there yourself.
+- **A proof to share:** one small PDF of the whole book, for the family to look through before you order.
 
-It reads your Apple Photos library and never changes it. The app makes no network connections; a photo that is only in iCloud is loaded by macOS.
+It reads Apple Photos or a folder of photos, and changes neither. The app makes no network connections; a photo that is only in iCloud is loaded by macOS.
 
 ## What you need
 
 macOS 26 or newer and Apple's command line tools (`xcode-select --install`). Xcode itself is not needed. Only tried on Apple silicon.
+Your photos are in Apple Photos, or in a folder (JPEG, HEIC, PNG, TIFF, RAW and whatever else macOS can read), with sub-folders if you like.
 
 ## Build it
 
@@ -30,17 +41,23 @@ macOS 26 or newer and Apple's command line tools (`xcode-select --install`). Xco
 ./make-app.sh
 ```
 
-This makes `Open Photobook.app` in the same folder. Open it and allow access to Photos.
+This makes `Open Photobook.app` in the same folder. Open it and allow access to Photos, or choose a folder instead.
 
 ## Printing
 
-Choose the shape of the pages and the printer in the print check, at the top right. A new book has its shape from the start; changing
-it later lays the pages out anew.
+For a new book you choose the printer and one of its sizes, or only the shape and the printer later. Before the first page you find this under
+“Size” at the top right, afterwards in the print check; another shape lays the pages out anew.
 
-| Printer | Books | What to know |
+| Printer | Finished pages, in cm | What to know |
 |---|---|---|
-| Saal Digital | 28 x 28 cm, 19 x 19 cm, landscape 28 x 19 cm, portrait 21 x 28 cm | The app knows all sizes. |
-| CEWE | 30 x 30 cm, 21 x 21 cm, landscape 28 x 21 cm, portrait 21 x 28 cm | CEWE does not publish its exact sizes. The app asks for five numbers (six when the pages are not square) from CEWE's own template, which opens in Adobe InDesign. |
+| Saal Digital | 27 x 27, 18.8 x 18.8, landscape 28 x 18.8, portrait 21 x 27 | Pages lie flat. |
+| CEWE | 20.5 x 20.5, 29 x 29, landscape 19 x 14.8, 27 x 20.5, 38.2 x 29, portrait 20.5 x 27, 27 x 35.6 | Digital printing on standard paper. The sizes come from CEWE's own template generator of 2023. |
+| Bookfactory | 20.5 x 20.5, 30 x 29.4, landscape 20.5 x 15, 27 x 20.5, 29.7 x 21, 40 x 29.4, portrait 20.5 x 27, 21 x 29.7 | Delivers in Switzerland only. It asks for PDF/X-4, which the app does not make: not known yet whether it takes the files. |
+| WhiteWall | 20.5 x 20.5, 29 x 29, landscape 27 x 20.5, 38.2 x 29, portrait 20.5 x 27, 27 x 35.6 | Silk-matt inkjet paper. It asks for PDF 1.4 or newer: not known yet whether it takes the files. |
+| Lulu | 21.6 x 21.6, landscape 27.9 x 21.6, portrait 21.6 x 27.9 | For outside Europe too. Plainer paper than a photo book has. |
+
+The app knows all these sizes from the printers themselves, and nothing has to be typed in. Only a book that was made for CEWE with an earlier version still
+asks for them, until you choose its size once more.
 
 No book has been printed from this app yet. Look at the printer's own preview before you order, and please report how it went.
 
@@ -52,7 +69,7 @@ You do not need to program. Open this folder with a coding agent such as Claude 
 - **"Show me that it works"** lets the app play by itself with a folder of your photos, without touching your library or your books.
 - **"Add a dark blue page colour"**, another font or a layout with one big photo.
 - **"I want to print at ..."** another printer or in another size, from the printer's own published numbers.
-- **"Translate it into French"**, or improve the German and Czech.
+- **"Translate it into Dutch"**, or improve one of the languages it has.
 
 By hand: `./test.sh` runs all tests, `./show.command` plays the best moments, and `./check.sh <name>` tries the real window without a person.
 The last two need a folder of your photos, as `<year>/<number>-<Month>/<Album>/<photo>.jpeg`, about 40 a month:
@@ -78,4 +95,4 @@ By [GeoNames](https://www.geonames.org) (places with more than 500 people), unde
 
 ## Not connected with
 
-Apple, Saal Digital or CEWE. Apple Photos and Mac are trademarks of Apple Inc.
+Apple, Saal Digital, CEWE, Bookfactory, WhiteWall or Lulu. Apple Photos and Mac are trademarks of Apple Inc.

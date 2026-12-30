@@ -10,9 +10,15 @@ import SwiftUI
     private(set) var isOpen = false
     /// The form for a new book, in place of all books.
     private(set) var isNew = false
+    /// The versions of the open book, in place of all books.
+    private(set) var showsVersions = false
     var name = ""
     var kind = Kind.albums
+    /// What the book is made for; nil while only its shape is decided.
+    private(set) var size: PrintProduct?
     var shape = PrintProduct.Shape.square
+    /// The printers and their sizes, in place of the form.
+    private(set) var isChoosingSize = false
     /// The chosen albums, and the folders that show what is in them.
     private(set) var picked: Set<String> = []
     var unfolded: Set<String> = []
@@ -32,14 +38,15 @@ import SwiftUI
 
     func open() {
         guard stage.shop.extras.allowsBook(beside: model.books.count) else { return stage.shop.offer { self.open() } }
-        if model.canChange { move { isNew = true; isOpen = true } }
+        if !isOpen || !isNew { plan = nil }  // photos may have come since
+        if model.canChange { move { isNew = true; isChoosingSize = false; showsVersions = false; isOpen = true } }
     }
     /// All books, at the left; again, and it folds away.
     func toggle() {
         if isOpen { return close() }
-        if model.canChange { started = model.started; move { isNew = false; isOpen = true } }
+        if model.canChange { started = model.started; move { isNew = false; showsVersions = false; isOpen = true } }
     }
-    func showAll() { started = model.started; move { isNew = false } }
+    func showAll() { started = model.started; move { isNew = false; showsVersions = false } }
     func close() { move { isOpen = false } }
     private func move(_ change: () -> Void) { withAnimation(stage.reduceMotion ? nil : Rail.spring, change) }
 
@@ -56,10 +63,10 @@ import SwiftUI
         if model.year.year != number { stage.changeYear(number) }
     }
     /// Only the open book can be renamed or deleted, so it is opened first.
-    func ask(toRename book: OwnBook) { onceOpen(book) { self.newName = book.name; self.isRenaming = true } }
-    func ask(toDelete book: OwnBook) { onceOpen(book) { self.isDeleting = self.model.canDelete } }
-    private func onceOpen(_ book: OwnBook, _ act: @escaping () -> Void) {
-        if model.year.year == book.number { act() } else { stage.change { await self.model.open(book.number); if self.model.year.year == book.number { act() } } }
+    func ask(toRename book: OwnBook) { onceOpen(book.number) { self.newName = book.name; self.isRenaming = true } }
+    func ask(toDelete book: OwnBook) { onceOpen(book.number) { self.isDeleting = self.model.canDelete } }
+    private func onceOpen(_ number: Int, _ act: @escaping () -> Void) {
+        if model.year.year == number { act() } else { stage.change { await self.model.open(number); if self.model.year.year == number { act() } } }
     }
 
     /// Covers and albums are larger here than in the side bar.
@@ -83,6 +90,24 @@ import SwiftUI
         faces[album.id] = (photos.first, photos.count)
     }
 
+    // MARK: Versions of the open book
+
+    private(set) var versions: [BookVersion] = []
+    /// The one that is being renamed or deleted.
+    private var asked: BookVersion?
+    var isRenamingVersion = false
+    var isDeletingVersion = false
+
+    func showVersions(of number: Int) { onceOpen(number) { self.showVersions() } }
+    private func showVersions() { versions = model.versions; move { isNew = false; showsVersions = true; isOpen = true } }
+    /// The list shows it, wherever this was asked for.
+    func keepVersion() { model.keepVersion(); showVersions() }
+    func goBack(to version: BookVersion) { close(); stage.change { self.model.goBack(to: version) } }
+    func ask(toRename version: BookVersion) { asked = version; newName = version.name ?? ""; isRenamingVersion = true }
+    func ask(toDelete version: BookVersion) { asked = version; isDeletingVersion = true }
+    func renameVersion() { if let asked { model.rename(asked, to: newName); versions = model.versions } }
+    func deleteVersion() { if let asked { model.delete(asked); versions = model.versions } }
+
     // MARK: A new book
 
     func has(_ album: Album) -> Bool { album.albums.contains { picked.contains($0.id) } }
@@ -103,9 +128,19 @@ import SwiftUI
     struct Choice: Equatable { let kind: Kind, picked: Set<String>, from, to: Date }
     var choice: Choice { Choice(kind: kind, picked: picked, from: from, to: to) }
 
+    func chooseSize() { move { isChoosingSize = true } }
+    func showForm() { move { isChoosingSize = false } }
+    func choose(_ product: PrintProduct) { size = product; shape = product.shape; showForm() }
+    func decideLater(_ shape: PrintProduct.Shape) { size = nil; self.shape = shape; showForm() }
+    /// The chosen printer's book of another shape.
+    func choose(_ new: PrintProduct.Shape) { size = size?.other(new); shape = new }
+    /// Until a printer is chosen it is Saal's first one, as ever.
+    var product: PrintProduct { size ?? PrintProduct.saal28.other(shape) ?? .saal28 }
+
     /// Looks up the photos of the choice. Cancelled when the choice changes meanwhile.
     func count() async {
         let asked = choice
+        if plan?.choice == asked { return }  // the form was only away for a moment
         plan = nil
         let new: Plan
         switch asked.kind {
@@ -137,7 +172,7 @@ import SwiftUI
     var draft: YearBook {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         var cover = Cover(year: OwnBook.numbers.lowerBound, name: name.isEmpty ? plan?.name ?? "" : name)
-        cover.product = (PrintProduct.saal28.other(shape) ?? .saal28).id
+        cover.choose(product)
         cover.front = plan?.first.map { Cover.Picture($0) }
         return YearBook(cover: cover)
     }
@@ -146,11 +181,11 @@ import SwiftUI
     func make() {
         guard canMake, let plan else { return }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let number = model.make(name.isEmpty ? plan.name : name, plan.chapters, for: PrintProduct.saal28.other(shape) ?? .saal28) else { return }
+        guard let number = model.make(name.isEmpty ? plan.name : name, plan.chapters, for: product) else { return }
         close()
         self.name = ""
         picked = []
-        shape = .square
+        shape = .square; size = nil
         stage.changeYear(number)
     }
 
@@ -209,6 +244,15 @@ extension View {
             Button("Delete", role: .destructive) { shelf.delete() }
             Button("Cancel", role: .cancel) {}
         } message: { Text("The book goes to the Trash. Until you quit the app you can bring it back from the book menu. Your photos stay where they are.") }
+        .alert("Rename Version", isPresented: $shelf.isRenamingVersion) {
+            TextField("Name", text: $shelf.newName)
+            Button("Rename") { shelf.renameVersion() }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Delete This Version?", isPresented: $shelf.isDeletingVersion) {
+            Button("Delete", role: .destructive) { shelf.deleteVersion() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("The version goes to the Trash. Your book stays as it is.") }
         .alert("Replace What You Have Here?", isPresented: $shelf.isReplacing) {
             Button("Replace", role: .destructive) { shelf.bringIn(replacing: true) }
             Button("Keep Mine") { shelf.bringIn(replacing: false) }

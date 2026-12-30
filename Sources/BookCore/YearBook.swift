@@ -25,8 +25,11 @@ public struct Spread: Hashable, Identifiable, Sendable {
     /// The title of the trip these pages belong to.
     public let trip: String?
     public let left, right: Page?
-    /// 0 is the cover; spread n holds pages 2n - 1 and 2n.
+    /// 0 is the cover, 1 the first pages.
     public let number: Int
+    /// The numbers of its pages; those that are printed, when the book has page numbers.
+    public let leftNumber: Int
+    public var rightNumber: Int { leftNumber + 1 }
 }
 
 /// What happened while a month was filled, in this order.
@@ -54,9 +57,15 @@ public struct YearBook: Hashable, Sendable {
     /// The cover as long as nobody changes it.
     private var plainCover: Cover {
         var plain = Cover(year: year, name: own?.name, months: months)
-        // Where it is printed is no change to the cover.
-        plain.product = cover.product; plain.template = cover.template
+        // Where it is printed, and with which numbers, is no change to the cover.
+        plain.product = cover.product; plain.template = cover.template; plain.knowsHeight = cover.knowsHeight; plain.pageNumbers = cover.pageNumbers
         return plain
+    }
+    /// Nor is what the photo on it shows.
+    private func isPlain(_ cover: Cover) -> Bool {
+        var a = cover, b = plainCover
+        a.front?.subject = nil; b.front?.subject = nil
+        return a == b
     }
 
     // MARK: Looking things up
@@ -72,13 +81,14 @@ public struct YearBook: Hashable, Sendable {
 
     /// The cover, then the double pages; a month starts on a left page.
     public var spreads: [Spread] {
-        var all = [Spread(id: fixedID(year: year, month: 0), month: nil, trip: nil, left: nil, right: nil, number: 0)]
+        var all = [Spread(id: fixedID(year: year, month: 0), month: nil, trip: nil, left: nil, right: nil, number: 0, leftNumber: 0)]
+        let first = firstNumber
         for book in months {
             let pages = yearPages([book])
             var trip: String?
             for i in stride(from: 0, to: pages.count, by: 2) {
                 let titles = pages[i...i + 1].filter { $0.style == .normal && !$0.title.isEmpty }.map(\.title)
-                all.append(Spread(id: pages[i].id, month: book.month, trip: titles.first ?? trip, left: pages[i], right: pages[i + 1], number: all.count))
+                all.append(Spread(id: pages[i].id, month: book.month, trip: titles.first ?? trip, left: pages[i], right: pages[i + 1], number: all.count, leftNumber: first + 2 * (all.count - 1)))
                 trip = titles.last ?? trip
             }
         }
@@ -130,6 +140,10 @@ public struct YearBook: Hashable, Sendable {
     /// Ask the book as it was before the drag, not the preview, or the answer flickers.
     public func dropTarget(for photoID: String, x: Double, y: Double, on pageID: UUID) -> DropTarget? {
         guard let page = page(pageID) else { return nil }
+        // A photo across both pages is taken from either of them, and nothing joins it there.
+        if let there = page.placed.first ?? openPages(with: pageID)?.left.placed.first, isAcross(pageID) {
+            return there.id == photoID ? nil : self.page(of: photoID) == nil ? .replace(there.id) : .swap(there.id)
+        }
         let isHome = page.placed.contains { $0.id == photoID }
         for placed in page.placed.reversed() where placed.id != photoID {  // the uppermost first
             let s = placed.slot, fromSide = min(x - s.x, s.x + s.width - x), fromTop = min(y - s.y, s.y + s.height - y)
@@ -173,12 +187,12 @@ public struct YearBook: Hashable, Sendable {
         case .add(let id):
             guard let page = page(id), !page.placed.contains(where: { $0.id == photo.id }) else { return [] }
             let old = lift(photo.id)
-            change(id) { $0.placed.append(Placed(photo: photo, slot: .none, focus: old.placed?.focus, caption: old.placed?.caption)); $0.arrangeAtOnce(keepingOrder: false) }
+            change(id) { $0.placed.append(Placed(photo: photo, slot: .none, focus: old.placed?.focus, caption: old.placed?.caption, subject: old.placed?.subject)); $0.arrangeAtOnce(keepingOrder: false) }
             return old.pages.union([id])
         case .replace(let other):
             guard photo.id != other, let page = page(of: other), let theirs = page.placed.first(where: { $0.id == other }) else { return [] }
             let old = lift(photo.id), copies = lift(other, except: page.id).pages
-            change(page.id) { $0.exchange([other: Placed(photo: photo, slot: .none, focus: old.placed?.focus, caption: old.placed?.caption)]) }
+            change(page.id) { $0.exchange([other: Placed(photo: photo, slot: .none, focus: old.placed?.focus, caption: old.placed?.caption, subject: old.placed?.subject)]) }
             edit(monthOf: page.id) { $0.aside.append(theirs.photo) }
             return old.pages.union(copies).union([page.id])
         case .swap(let other):
@@ -196,12 +210,13 @@ public struct YearBook: Hashable, Sendable {
     /// Those that shared a page with so little time between them are most likely the same picture twice.
     private static let twinTime = 60.0
 
-    /// So many photos on this page, arranged anew. The smallest go to the tray; those that join come from `free`, the nearest in time first.
+    /// So many photos on this page, arranged anew. The smallest go to the tray, favourites last; those that join come from `free`, the nearest in time first.
     @discardableResult
-    public mutating func setCount(_ count: Int, on id: UUID, from free: [Photo]) -> Set<UUID> {
+    public mutating func setCount(_ count: Int, on id: UUID, from free: [Photo], favourites: Set<String> = []) -> Set<UUID> {
         guard let page = page(id), count > 0, count != page.placed.count else { return [] }
         if count < page.placed.count {
-            let small = page.placed.sorted { $0.slot.width * $0.slot.height < $1.slot.width * $1.slot.height }.prefix(page.placed.count - count).map(\.photo), ids = Set(small.map(\.id))
+            func worth(_ placed: Placed) -> (Int, Double) { (favourites.contains(placed.id) ? 1 : 0, placed.slot.width * placed.slot.height) }
+            let small = page.placed.sorted { worth($0) < worth($1) }.prefix(page.placed.count - count).map(\.photo), ids = Set(small.map(\.id))
             edit(monthOf: id) { $0.aside += small }
             change(id) { $0.placed.removeAll { ids.contains($0.id) } }
         } else {
@@ -213,7 +228,7 @@ public struct YearBook: Hashable, Sendable {
             for photo in new { _ = lift(photo.id) }
             change(id) { $0.placed = ($0.placed + new.map { Placed(photo: $0, slot: .none) }).sorted { ($0.photo.date, $0.id) < ($1.photo.date, $1.id) } }
         }
-        change(id) { $0.template = nil; $0.fitAtOnce() }
+        change(id) { $0.endAcross(); $0.template = nil; $0.fitAtOnce() }
         return self.page(id)?.needsLayout == true ? [id] : []
     }
     private func pageBefore(_ id: UUID) -> [Photo] {
@@ -243,12 +258,13 @@ public struct YearBook: Hashable, Sendable {
 
     /// A new version of a month, not in the book yet: arrange its pages, then `put` it there.
     /// A photo another month already has, on a page or loose, stays there and is left out of this one without an event.
-    public func fill(month number: Int, from sources: [Source], quality: [String: Double],
+    /// `favourites` are the ids of the photos marked as such in Apple Photos: they stay, and one of them opens the month.
+    public func fill(month number: Int, from sources: [Source], quality: [String: Double], favourites: Set<String> = [],
                      distance: (Photo, Photo) -> Double?) -> (book: MonthBook, events: [FillEvent]) {
         let taken = photos(outside: number)
         let sources = sources.map { Source(name: $0.name, photos: $0.photos.filter { !taken.contains($0.id) }) }
-        let twins = twins(in: sources, quality: quality, distance: distance), aside = Set(twins.keys)
-        var book = draft(year: year, month: number, chapter: own.map { _ in name(number) }, sources: sources, aside: aside, opener: chooseOpener(sources, aside: aside, quality: quality))
+        let twins = twins(in: sources, quality: quality, favourites: favourites, distance: distance), aside = Set(twins.keys)
+        var book = draft(year: year, month: number, chapter: own.map { _ in name(number) }, sources: sources, aside: aside, opener: chooseOpener(sources, aside: aside, quality: quality, favourites: favourites))
         if let first = month(number)?.pages.first { for i in book.pages.indices { book.pages[i].dress(like: first) } }
         book.fit(pageHeight)
         let offered = Dictionary(sources.flatMap(\.photos).map { ($0.id, $0) }) { first, _ in first }
@@ -268,9 +284,9 @@ public struct YearBook: Hashable, Sendable {
         let taken = photos(outside: new.month)
         for p in new.pages.indices { new.pages[p].placed.removeAll { taken.contains($0.id) } }
         new.aside.removeAll { taken.contains($0.id) }
-        let coverIsUntouched = !unreadable.contains(.cover) && cover == plainCover
+        let coverIsUntouched = !unreadable.contains(.cover) && isPlain(cover)
         guard edit(month: new.month, { $0 = new }) != nil else { return [] }
-        if coverIsUntouched { cover = plainCover }
+        if coverIsUntouched, !isPlain(cover) { cover = plainCover }
         return Set(month(new.month)?.pages.filter(\.needsLayout).map(\.id) ?? [])
     }
 
@@ -303,10 +319,9 @@ public struct YearBook: Hashable, Sendable {
     public var tall: Double { (pageHeight ?? PageSize.trim) / PageSize.trim }
 
     /// Makes the book for another product. In another shape all pages are laid out anew; photos, their order, texts, looks and chosen layouts stay.
-    /// Saal's 28 x 28 is not written down, so books that never had a choice keep their file as it is.
     @discardableResult
     public mutating func choose(_ product: PrintProduct) -> Set<UUID> {
-        cover.product = product == .saal28 ? nil : product.id
+        cover.choose(product)
         return fit()
     }
     /// The numbers from the printer's own template. A page of another height than its name says moves the photos a little.
@@ -363,8 +378,9 @@ extension MonthBook {
 private extension Page {
     /// Puts other photos in the places of these, which keep their slots if the shapes allow it.
     mutating func exchange(_ new: [String: Placed]) {
+        if let old = across, let other = new[old] { across = other.photo.id }
         for i in placed.indices {
-            if let other = new[placed[i].id] { placed[i] = Placed(photo: other.photo, slot: placed[i].slot, focus: other.focus, caption: other.caption, captionHeight: placed[i].captionHeight) }
+            if let other = new[placed[i].id] { placed[i] = Placed(photo: other.photo, slot: placed[i].slot, focus: other.focus, caption: other.caption, captionHeight: placed[i].captionHeight, subject: other.subject) }
         }
         arrangeAtOnce(keepingOrder: true)
     }

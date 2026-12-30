@@ -10,7 +10,7 @@ Books save the raw value or id of each design. Add new ones; keep the existing n
 ## A look (paper, ink, fonts of a page)
 
 1. `Sources/BookCore/Look.swift`: a `case` with `paper`, `ink` and, if it uses the serif fonts, `hasSerifs`. The paper is printed: muted colours, and ink against paper with a contrast of at least 7 to 1.
-2. Its shown name in `extension Look` in `Sources/PhotoBook/Tools/Controls.swift`, as `String(localized:)`, with its German and Czech in `Languages`.
+2. Its shown name in `extension Look` in `Sources/PhotoBook/Tools/Controls.swift`, as `String(localized:)`, with its translations in `Languages`.
 
 The compiler points to every `switch` that lacks it. All views, the turning page and the PDF read these values, so nothing else is needed.
 

@@ -27,7 +27,8 @@ import Foundation
     await run.dark(true); run.shot("05-year-dark"); await run.dark(false)
 
     // Flying.
-    let july = model.year.spreads.filter { $0.month == 7 }, spread = july[2]
+    guard let july = run.july(atLeast: 6) else { return }
+    let spread = july[2]
     await run.frames("pointing across the year") {
         for other in model.year.spreads.dropFirst().prefix(24) { stage.view.point(to: stage.rect(of: .spread(other.id))?.middle); await run.wait(0.08) }
         stage.view.point(to: nil); await run.settle()
@@ -53,9 +54,9 @@ import Foundation
     await run.frames("dragging") { await run.drag(from: place(a.id), to: place(b.id)) }
     run.shot("10-dragging")
     await run.wait(0.5); run.shot("11-preview")
-    run.expect("the book waits for the drop", model.year == before)
+    run.expect("the book waits for the drop", model.year.isLike(before))
     stage.back()
-    run.expect("Escape puts the photo back", stage.drag == nil && model.year == before)
+    run.expect("Escape puts the photo back", stage.drag == nil && model.year.isLike(before))
     run.release(at: .zero)
     await run.settle()
     // As a person drags: a photo that rose under the pointer.
@@ -77,7 +78,7 @@ import Foundation
         await run.drag(from: from.middle, to: corner); run.release(at: corner); await run.settle()
         run.expect("a loose photo lands on a page", model.year.page(of: a.id)?.id == pages[1].id)
     }
-    while model.canUndo, model.year.month(7) != before.month(7) { model.undo() }
+    while model.canUndo, !model.year.isLike(before) { model.undo() }
 
     // Flow, with the same spread under the eye.
     stage.fly(to: .spread(spread.id)); await run.settle()

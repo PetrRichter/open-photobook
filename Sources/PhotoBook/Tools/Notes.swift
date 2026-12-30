@@ -47,7 +47,7 @@ extension Tools {
         endCrop(keep: true)
         let area = page.noteArea, x = max(seat.slot.x + 6, area.x + 3), y = max(seat.slot.y + 5, area.y + 3)
         let right = min(seat.slot.x + seat.slot.width - 6, area.x + area.width - 3), bottom = min(seat.slot.y + seat.slot.height - 5, area.y + area.height - 3)
-        let size = min(max(((right - x) / 5).rounded(), 12), 30), high = size * 0.5, whole = seat.slot.covered(byAspect: photo.photo.aspect, focus: seat.focus)
+        let size = min(max(((right - x) / 5).rounded(), 12), 30), high = size * 0.5, whole = seat.slot.covered(byAspect: photo.photo.aspect, focus: seat.shown)
         let taken = (page.notes ?? []).map { page.drawn($0).around }
         let picture = stage.pictures.best(photo.photo.id, 0)?.surface
         /// How bright the photo is there, and how much is going on.

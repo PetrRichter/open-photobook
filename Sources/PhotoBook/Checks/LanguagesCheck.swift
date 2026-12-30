@@ -2,7 +2,7 @@
 import AppKit
 import BookCore
 
-/// Every place with words, in a normal and in the smallest window, moved by code: PB_LANG=de|cs ./check.sh Languages, with PB_LARGE=1 for
+/// Every place with words, in a normal and in the smallest window, moved by code: PB_LANG=de|cs|fr|it|es ./check.sh Languages, with PB_LARGE=1 for
 /// larger text. PART=Views|Panels|Guide|Shop picks one window. Look at the pictures: nothing cut off, no "…" that is not in the English, no English.
 @MainActor func languagesCheck(_ run: CheckRun) async {
     let model = run.model, stage = run.stage
@@ -27,7 +27,7 @@ import BookCore
         }
         stage.show(.canvas); stage.fly(to: .all); await run.settle()
     }
-    while model.year != before, model.canUndo { model.undo() }
+    while !model.year.isLike(before), model.canUndo { model.undo() }
     if part == "Views" { menus() }
     run.expect("no problem came up", model.problem == nil)
 }
@@ -61,34 +61,45 @@ import BookCore
 
 @MainActor private func panels(_ run: CheckRun, _ size: String) async {
     let model = run.model, stage = run.stage, desk = stage.desk, shelf = stage.shelf, before = model.year
-    desk.toggle(); await run.settle(); await run.wait(0.4); run.shot("\(size)-check"); desk.close()
+    desk.toggle(); await run.settle(); await run.wait(0.4); run.shot("\(size)-check"); desk.toggleSizes(); await run.wait(0.4); await run.real("\(size)-check-printers"); desk.close()
     // One of each: a photo zoomed in too far, a text that is too long, an empty page.
-    let filled = model.year.month(7)!.pages.filter { !$0.placed.isEmpty }, soft = filled[1].placed[0]
+    let filled = model.year.month(7)!.pages.filter { $0.placed.count > 1 }
+    guard filled.count > 3 else { return run.expect("July has four pages with several photos", false) }
+    // The photo with the fewest pixels on an inch, as in `printCheck`; and the empty page not at the end, where one may only fill up the month.
+    let (softPage, soft) = filled.prefix(2).flatMap { page in page.placed.map { (page, $0) } }.min { $0.1.dpi < $1.1.dpi }!
+    var empty: UUID?
     model.edit { new in
         new.edit(month: 7) { book in
-            book.setFocus(soft.id, Focus(x: 0.4, y: 0.4, zoom: 4)); book.setText(filled[2].id, text: String(repeating: "A long day by the lake. ", count: 400)); book.addPage(after: nil)
+            book.setFocus(soft.id, Focus(x: 0.4, y: 0.4, zoom: 4)); book.setText(filled[2].id, text: String(repeating: "A long day by the lake. ", count: 400)); empty = book.addPage(after: filled[2].id)
         }
         return Set(new.pages.filter(\.needsLayout).map(\.id))
     }
-    await run.settle(); await run.until("the problems are found") { desk.problems.count > 2 }
+    await run.settle(); await run.until("the problems are found") {
+        let kinds = desk.problems.map(\.kind)
+        return kinds.contains(.softPhoto(soft.id, page: softPage.id)) && kinds.contains(.textIsCut(filled[2].id)) && empty.map { kinds.contains(.emptyPage($0)) } == true
+    }
+    print("problems:", desk.problems.map(\.title))
     desk.toggle(); await run.wait(0.4); run.shot("\(size)-check-problems")
     for (i, problem) in desk.problems.prefix(5).enumerated() { desk.show(problem); await run.wait(1.2); await run.settle(); run.shot("\(size)-note-\(i)") }
-    while model.year != before, model.canUndo { model.undo() }  // not further: the pages were made here too
-    // The sizes are asked for once the number of pages is right.
+    while !model.year.isLike(before), model.canUndo { model.undo() }  // not further: the pages were made here too
+    // An older book for CEWE asks for its sizes once the number of pages is right.
     model.edit { new in new.edit(month: 7) { book in while book.pages.count < 32 { book.addPage(after: nil) } }; return [] }
-    desk.choose(.ceweXL); await run.settle(); desk.toggle(); await run.wait(0.5); run.shot("\(size)-check-sizes"); desk.close()
-    while model.year != before, model.canUndo { model.undo() }  // not further: the pages were made here too
+    beginAsBefore(model, .cewePortrait); await run.settle(); desk.toggle(); await run.wait(0.5); run.shot("\(size)-check-sizes"); desk.close()
+    while !model.year.isLike(before), model.canUndo { model.undo() }  // not further: the pages were made here too
     await run.settle()
     if size == "a" {
         let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-languages-\(ProcessInfo.processInfo.processIdentifier)/Book")
         desk.folder = folder; desk.save(anyway: true); await run.until("it is saved", within: 60) { desk.panel == .saved }
         await run.wait(0.4); run.shot("\(size)-saved"); print("files:", model.saved.map(\.lastPathComponent)); desk.close()
+        desk.saveProof(); await run.until("the proof is saved", within: 60) { desk.panel == .proof }
+        await run.wait(0.4); run.shot("\(size)-proof"); print("proof:", model.proof?.lastPathComponent ?? ""); desk.close()
         try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
     }
     shelf.toggle(); await run.wait(1.2); run.shot("\(size)-shelf")
     shelf.unfolded = Set(model.folders.prefix(1).map(\.id)); shelf.open(); await run.wait(0.5)
     if let first = model.folders.first?.albums.first, !shelf.has(first) { shelf.pick(first) }
     await run.until("the photos are counted") { shelf.canMake }; run.shot("\(size)-new-albums")
+    shelf.chooseSize(); await run.wait(0.5); await run.real("\(size)-new-sizes"); shelf.showForm(); await run.wait(0.4)
     shelf.kind = .dates; shelf.from = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 3))!; shelf.to = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 24))!
     await run.wait(0.3); await run.until("the days are counted") { shelf.canMake }; run.shot("\(size)-new-dates"); print("name:", shelf.plan?.name ?? "")
     shelf.kind = .albums; shelf.close(); await run.settle()

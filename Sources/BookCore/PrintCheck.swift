@@ -10,6 +10,10 @@ public struct PrintProblem: Hashable, Identifiable, Sendable {
         case unreadable(YearPart)
         case titleIsCut(UUID), textIsCut(UUID), captionIsCut(String, page: UUID), noteIsCut(UUID, page: UUID), coverTextIsCut(Cover.Side)
         case softPhoto(String, page: UUID), softCover(Cover.Side)
+        /// A face goes over the edge of its place, or into what is cut off the paper.
+        case cutFace(String, page: UUID), cutCoverFace(Cover.Side)
+        /// A photo across both pages has a face in the fold, or whatever else draws the eye.
+        case onFold(String, page: UUID, isFace: Bool)
         case emptyPage(UUID), coverWithoutPhoto
         /// The pages' texts, smaller than the printer advises.
         case smallText(points: Double, least: Double)
@@ -21,7 +25,7 @@ public struct PrintProblem: Hashable, Identifiable, Sendable {
     public var place: String?
     /// The double page to look at.
     public var spread: UUID?
-    /// The soft photo, as large as it is now.
+    /// The photo it is about, as large as it is now.
     public var photo: Photo?
     public var id: Kind { kind }
 
@@ -29,12 +33,12 @@ public struct PrintProblem: Hashable, Identifiable, Sendable {
     public var isMustFix: Bool {
         switch kind {
         case .tooFewPages, .tooManyPages, .wrongStep, .sizesNeeded, .unreadable, .titleIsCut, .textIsCut, .captionIsCut, .noteIsCut, .coverTextIsCut: true
-        case .softPhoto, .softCover, .emptyPage, .coverWithoutPhoto, .smallText: false
+        case .softPhoto, .softCover, .cutFace, .cutCoverFace, .onFold, .emptyPage, .coverWithoutPhoto, .smallText: false
         }
     }
 }
 
-public enum PrintFix: Hashable, Sendable { case makeSmaller, takeOff, shorten, removePage, useFirstPhoto }
+public enum PrintFix: Hashable, Sendable { case makeSmaller, takeOff, shorten, removePage, useFirstPhoto, showFace, moveOffFold }
 
 public enum PrintCheck {
     /// What must be fixed first, then what is worth a look, each from the cover to the last page. `known` are photos as the library has
@@ -46,7 +50,7 @@ public enum PrintCheck {
         var found = year.unreadable.sorted { $0.order < $1.order }.map { part in
             PrintProblem(kind: .unreadable(part), month: part == .cover ? nil : part.order, place: part == .cover ? nil : year.name(part.order))
         }
-        let spreads = year.spreads, count = (spreads.count - 1) * 2, format = year.cover.format, product = format.product, range = product.ownPages
+        let spreads = year.spreads, count = (spreads.count - 1) * 2, format = year.cover.format, product = format.product, range = format.ownPages
         if count == 0 { return found }
         let over = (count - range.lowerBound) % product.step
         if count < range.lowerBound { found.append(PrintProblem(kind: .tooFewPages(missing: range.lowerBound - count))) }
@@ -59,13 +63,19 @@ public enum PrintCheck {
             return format.scale == 1 ? photo : Photo(id: photo.id, width: Int(Double(photo.width) / format.scale), height: Int(Double(photo.height) / format.scale), date: photo.date)
         }
 
+        /// Cropped in Apple Photos since, its faces are somewhere else.
+        func isAsSeen(_ placed: Placed) -> Bool { known[placed.id].map { abs($0.aspect / placed.photo.aspect - 1) < 0.02 } ?? true }
+        func cutsFace(_ placed: Placed, on paper: Slot) -> Bool { isAsSeen(placed) && placed.cutsFace(on: paper) }
+
         if !year.unreadable.contains(.cover) {
             let sheet = CoverSheet(pages: count, format), cut = year.cover.tooLong(on: sheet), spread = spreads[0].id
             for side in Cover.Side.allCases.reversed() {
                 if cut.contains(side) { found.append(PrintProblem(kind: .coverTextIsCut(side), spread: spread)) }
                 if var placed = year.cover.placed(side, on: sheet) {
+                    let isCut = cutsFace(placed, on: sheet.board(of: side))
                     placed.photo = now(placed.photo)
                     if placed.isSoft { found.append(PrintProblem(kind: .softCover(side), spread: spread, photo: placed.photo)) }
+                    if isCut { found.append(PrintProblem(kind: .cutCoverFace(side), spread: spread, photo: placed.photo)) }
                 }
             }
             if year.cover.front == nil { found.append(PrintProblem(kind: .coverWithoutPhoto, spread: spread)) }
@@ -75,8 +85,9 @@ public enum PrintCheck {
         let fillers = Set(year.months.compactMap { $0.pages.count.isMultiple(of: 2) ? $0.pages.last?.id : $0.blankEnd?.id })
         var hasSmallText = false
         for spread in spreads.dropFirst() {
-            for (page, number) in [(spread.left, spread.number * 2 - 1), (spread.right, spread.number * 2)] {
-                guard let page else { continue }
+            for (page, number) in [(spread.left, spread.leftNumber), (spread.right, spread.rightNumber)] {
+                // As it is printed: over a photo across both pages no title can be too long.
+                guard let page = page.map(spread.shown) else { continue }
                 func add(_ kind: PrintProblem.Kind, _ photo: Photo? = nil) {
                     found.append(PrintProblem(kind: kind, month: spread.month, page: number, place: spread.month.map(year.name), spread: spread.id, photo: photo))
                 }
@@ -88,14 +99,17 @@ public enum PrintCheck {
                 let sizes = [(!page.title.isEmpty, page.titlePoints, serifs(page.titleStyle)), (!page.text.isEmpty, page.textPoints, serifs(page.textStyle)), (page.placed.contains { $0.caption != nil }, page.captionPoints, serifs(page.captionStyle))]
                 for (isThere, size, hasSerifs) in sizes + (page.notes ?? []).map({ (true, $0.points, $0.hasSerifs(page.appearance)) }) where isThere && !hasSmallText {
                     let points = size * format.scale, least = hasSerifs ? product.smallestSerif : product.smallestSans
-                    if points < least { hasSmallText = true; add(.smallText(points: (points * 10).rounded() / 10, least: least)) }
+                    if let least, points < least { hasSmallText = true; add(.smallText(points: (points * 10).rounded() / 10, least: least)) }
                 }
                 if page.placed.isEmpty {
                     if page.title.isEmpty, page.text.isEmpty, page.notes == nil, !fillers.contains(page.id) { add(.emptyPage(page.id)) }
-                } else if !page.needsLayout {
+                } else if !page.needsLayout, page.ground.x == 0 {  // a photo across both pages is the left one's
                     for var placed in page.placed {
+                        let isCut = cutsFace(placed, on: page.ground), isOnFold = isAsSeen(placed) && placed.liesOnFold
                         placed.photo = now(placed.photo)
                         if placed.isSoft { add(.softPhoto(placed.id, page: page.id), placed.photo) }
+                        if isCut { add(.cutFace(placed.id, page: page.id), placed.photo) }
+                        else if isOnFold { add(.onFold(placed.id, page: page.id, isFace: placed.subject?.hasFaces == true), placed.photo) }
                     }
                 }
             }
@@ -130,7 +144,8 @@ extension YearBook {
             new.change(pageID) { page in
                 guard let at = page.placed.firstIndex(where: { $0.id == id }) else { return }
                 func with(_ caption: String) -> Page { var new = page; new.placed[at].caption = caption; new.fitAtOnce(); return new }
-                page = with(shortened(page.placed[at].caption ?? "") { !with($0).captionIsCut(at) })
+                func shown(_ page: Page) -> Page { isAcross(pageID) ? laidAcross(page, Page())?.left ?? page : page }
+                page = with(shortened(page.placed[at].caption ?? "") { !shown(with($0)).captionIsCut(at) })
             }
             return done(.shorten, [pageID])
         case .noteIsCut(let id, let pageID):
@@ -152,7 +167,18 @@ extension YearBook {
             return done(.shorten)
         case .softPhoto(let id, let pageID):
             guard let photo = problem.photo, let page = page(pageID) else { return nil }
-            if let sharp = page.sharp(photo, scale: cover.format.scale) { new.change(pageID) { $0 = sharp }; return done(.makeSmaller) }
+            if isAcross(pageID), var mine = shownPage(pageID)?.placed.first {
+                mine.photo = photo; mine = mine.zoomedOut
+                if !mine.isSoft, let focus = mine.focus { new.edit(monthOf: pageID) { $0.setFocus(id, focus) }; return done(.makeSmaller) }
+                // On one page it is half as large.
+                new.endAcross(pageID)
+                if let single = new.page(pageID), let slot = single.placed.first?.slot, slot != .none {
+                    mine.slot = slot; mine.focus = nil
+                    if !mine.isSoft { return done(.makeSmaller, [pageID]) }
+                    if let sharp = single.sharp(photo, scale: cover.format.scale) { new.change(pageID) { $0 = sharp }; return done(.makeSmaller) }
+                }
+                new = self
+            } else if let sharp = page.sharp(photo, scale: cover.format.scale) { new.change(pageID) { $0 = sharp }; return done(.makeSmaller) }
             new.edit(monthOf: pageID) { $0.remove(id) }
             return done(.takeOff, [pageID])
         case .softCover(let side):
@@ -160,6 +186,19 @@ extension YearBook {
             if let sharp = cover.sharp(photo, on: side, sheet) { new.cover = sharp; return done(.makeSmaller) }
             new.cover.setPhoto(nil, on: side)
             return done(.takeOff)
+        case .cutFace(let id, let pageID):
+            guard let page = shownPage(pageID), let placed = page.placed.first(where: { $0.id == id }),
+                  let focus = placed.besideFold(on: page.ground, least: 150 * cover.format.scale) ?? placed.showingFaces(on: page.ground) else { return nil }
+            new.edit(monthOf: pageID) { $0.setFocus(id, focus) }
+            return done(.showFace)
+        case .onFold(let id, let pageID, _):
+            guard let page = shownPage(pageID), let focus = page.placed.first(where: { $0.id == id })?.besideFold(on: page.ground, least: 150 * cover.format.scale) else { return nil }
+            new.edit(monthOf: pageID) { $0.setFocus(id, focus) }
+            return done(.moveOffFold)
+        case .cutCoverFace(let side):
+            guard let focus = cover.placed(side, on: sheet)?.showingFaces(on: sheet.board(of: side)) else { return nil }
+            if side == .front { new.cover.front?.focus = focus } else { new.cover.back?.focus = focus }
+            return done(.showFace)
         case .emptyPage(let id):
             new.edit(monthOf: id) { $0.deletePage(id) }
             return done(.removePage)
@@ -179,6 +218,10 @@ private func shortened(_ string: String, fits: (String) -> Bool) -> String {
     let end = letters[...low].lastIndex(where: \.isWhitespace) ?? low
     let short = String(letters[..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
     return short.isEmpty ? "" : short + "…"
+}
+
+private extension CoverSheet {
+    func board(of side: Cover.Side) -> Slot { switch side { case .front: trimmedFront; case .spine: trimmedSpine; case .back: trimmedBack } }
 }
 
 private extension Cover.Side {

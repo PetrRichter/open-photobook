@@ -181,10 +181,13 @@
 "Move Back" = "Nach vorne verschieben";
 "Move Forward" = "Nach hinten verschieben";
 "Remove Page" = "Seite entfernen";
+"Page Numbers" = "Seitenzahlen";
+"Page Numbers in the Whole Book" = "Seitenzahlen im ganzen Buch";
+"At the foot of every page, on the outer side" = "Unten auf jeder Seite, am äußeren Rand";
 "Applies to" = "Gilt für";
 "The Cover" = "Der Einband";
 "This Page" = "Diese Seite";
-"All of %@" = "Alles aus %@";
+"All of %@" = "Alles: %@";
 "Put photos on this page, and their layouts are here." = "Leg Fotos auf diese Seite, dann stehen hier ihre Layouts.";
 "Click a page." = "Klicke auf eine Seite.";
 "Border" = "Rand";
@@ -244,6 +247,7 @@
 "All of them are in the book" = "Alle sind schon im Buch";
 "Photo, on page %lld" = "Foto, auf Seite %lld";
 "Photo, not in the book" = "Foto, nicht im Buch";
+"Favourite" = "Favorit";
 "Not in Book" = "Nicht im Buch";
 "Show only photos that are not in the book" = "Nur Fotos zeigen, die nicht im Buch sind";
 "Where the photos come from" = "Woher die Fotos kommen";
@@ -254,12 +258,7 @@
 "Place in the book" = "Stelle im Buch";
 "Map of the book" = "Übersicht des Buchs";
 "Photo, %@, page %lld" = "Foto, %@, Seite %lld";
-"Photo, %@, not in the book" = "Foto, %@, nicht im Buch";
-"Photo, %@, on the cover" = "Foto, %@, auf dem Einband";
 "Photo, %@, add to the open page" = "Foto, %@, zur offenen Seite hinzufügen";
-"Photo %lld of %lld on page %lld" = "Foto %lld von %lld auf Seite %lld";
-"Photo %lld of %lld on the cover" = "Foto %lld von %lld auf dem Einband";
-"Note on page %lld: %@" = "Notiz auf Seite %lld: %@";
 
 /* Texts */
 "Title" = "Titel";
@@ -349,7 +348,8 @@
 
 /* Checking and saving for printing */
 "Save for Printing" = "Für den Druck sichern";
-"Save Anyway…" = "Trotzdem sichern …";
+"Save for Printing Anyway…" = "Trotzdem für den Druck sichern …";
+"To look at on a screen, not for printing" = "Zum Ansehen am Bildschirm, nicht für den Druck";
 "Stop saving" = "Sichern abbrechen";
 "Stop Saving" = "Sichern abbrechen";
 "Creates a folder with two files: all pages, and the cover." = "Erstellt einen Ordner mit zwei Dateien: alle Seiten und der Einband.";
@@ -365,6 +365,12 @@
 "For %@: %lld to %lld pages" = "Für %@: %lld bis %lld Seiten";
 "For %@: %lld, %lld, %lld … to %lld pages" = "Für %@: %lld, %lld, %lld … bis %lld Seiten";
 "Print With" = "Drucken bei";
+"Size and Printer" = "Größe und Druckerei";
+"Decide Later" = "Noch offen";
+"Only the shape for now. You can choose the printer at any time." = "Vorerst nur das Format. Die Druckerei kannst du jederzeit wählen.";
+"The real page size, and below it the printer’s name for it" = "Echte Seitengröße, darunter der Name bei der Druckerei";
+"Switzerland only" = "Nur Schweiz";
+"%@ × %@ cm" = "%@ × %@ cm";
 "Shape of the Pages" = "Format der Seiten";
 "Square" = "Quadrat";
 "Landscape" = "Querformat";
@@ -382,11 +388,12 @@
 "The text is cut off" = "Der Text ist abgeschnitten";
 "The cover text is too long" = "Text auf dem Einband zu lang";
 "This photo will look soft" = "Dieses Foto wird unscharf";
+"A face is cut off" = "Ein Gesicht ist angeschnitten";
 "This page is empty" = "Diese Seite ist leer";
 "The cover has no photo" = "Der Einband hat kein Foto";
 "%@ prints books from %lld pages" = "%@ druckt Bücher ab %lld Seiten";
 "%@ prints books up to %lld pages" = "%@ druckt Bücher bis %lld Seiten";
-"This app makes %@ books in steps of %lld pages" = "Bücher für %@ gehen in Schritten von %lld Seiten";
+"%@ books go in steps of %lld pages" = "Bücher für %@ gehen in Schritten von %lld Seiten";
 "Fill in the five numbers above" = "Trag oben die fünf Zahlen ein";
 "Fill in the six numbers above" = "Trag oben die sechs Zahlen ein";
 "%@ pt here, %@ advises %@" = "Hier %@ pt, %@ empfiehlt %@";
@@ -398,13 +405,14 @@
 "Make Smaller" = "Verkleinern";
 "Shorten" = "Kürzen";
 "Use First Photo" = "Erstes Foto nehmen";
+"Show Whole Face" = "Ganzes Gesicht zeigen";
 "Solved" = "Gelöst";
 "Next Problem" = "Nächstes Problem";
 "Two Files Are Ready" = "Zwei Dateien sind bereit";
 "Choose at %@" = "Wähle bei %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Lade dort beide Dateien hoch, und sieh sie dir in der Vorschau von %@ an, bevor du bestellst.";
 "Show Files" = "Dateien zeigen";
-"Open %@’s Page" = "Seite von %@ öffnen";
+"Open %@’s Page" = "%@ öffnen";
 "The page to upload both files to" = "Die Seite, auf der du beide Dateien hochlädst";
 "From %@’s Template" = "Aus der Vorlage von %@";
 "Get It" = "Holen";
@@ -417,7 +425,16 @@
 "Spine width" = "Breite des Rückens";
 "%@ in millimetres" = "%@ in Millimetern";
 "These do not fit a book of %@. All in mm, and without bleed?" = "Das passt nicht zu einem Buch von %@. Alles in mm und ohne Beschnitt?";
+"Use the Sizes the App Knows" = "Bekannte Maße nehmen";
+"The app knows %@’s sizes for standard paper by now. Your pages follow them, and nothing has to be typed." = "Die App kennt die Maße von %@ für Standardpapier inzwischen. Deine Seiten richten sich danach, und du musst nichts eintragen.";
 "Choose %lld pages in %@’s Template Generator. InDesign shows the sizes under Document Setup; measure the spine on the cover." = "Wähle %lld Seiten im Vorlagengenerator von %@. InDesign zeigt die Maße unter „Dokument einrichten“; miss den Rücken auf dem Einband.";
+"Save a Proof…" = "Korrekturabzug sichern …";
+"Save a proof" = "Korrekturabzug sichern";
+"One small PDF of the whole book, to look at on a screen and to send. It is not for printing." = "Ein kleines PDF des ganzen Buchs, zum Ansehen am Bildschirm und zum Verschicken. Es ist nicht für den Druck.";
+"%@ proof" = "%@ Korrekturabzug";
+"The Proof Is Ready" = "Korrekturabzug bereit";
+"Send it to your family and let them leaf through it before you order. It is only for the screen, not for printing." = "Schick ihn deiner Familie, und lass sie darin blättern, bevor du bestellst. Er ist nur für den Bildschirm, nicht für den Druck.";
+"Show File" = "Datei zeigen";
 
 /* What the printers call their books */
 "CEWE PHOTOBOOK %@, hardcover, with the paper and the number of pages of your template" = "CEWE FOTOBUCH %@, Hardcover, mit dem Papier und der Seitenzahl deiner Vorlage";
@@ -425,9 +442,23 @@
 "XL Square" = "XL";
 "Large Landscape" = "Groß Panorama";
 "Large Portrait" = "Groß";
+"Small Landscape" = "Compact Panorama";
+"XXL Landscape" = "XXL Panorama";
+"XXL Portrait" = "XXL";
+"CEWE PHOTOBOOK %@, hardcover, digital printing on standard paper" = "CEWE FOTOBUCH %@, Hardcover, Digitaldruck auf Standardpapier";
+"The sizes come from CEWE’s template generator of 2023." = "Die Maße stammen aus dem Vorlagengenerator von CEWE von 2023.";
+"CEWE Switzerland may print at most %lld pages." = "CEWE Schweiz druckt vielleicht höchstens %lld Seiten.";
 "hardcover %@, unpadded, photo cover, glossy, matte or silk photo paper" = "Hardcover %@, unwattiert, Fotoeinband, Fotopapier glänzend, matt oder seidenmatt";
 "HighEnd print, padded and special covers differ." = "HighEnd-Druck, wattierte und besondere Einbände haben andere Maße.";
 "The file has an empty page at the start and at the end, so your double pages stay together." = "Die Datei hat am Anfang und am Ende eine leere Seite, damit deine Doppelseiten zusammenbleiben.";
+"hardcover %@, glued binding, paper Profibulk 1.1 with 170 g/m², “PDF mit 3mm Beschnitt”" = "Hardcover %@, Klebebindung, Papier Profibulk 1.1 mit 170 g/m², „PDF mit 3mm Beschnitt“";
+"Bookfactory delivers inside Switzerland only." = "Bookfactory liefert nur innerhalb der Schweiz.";
+"It asks for PDF/X-4, and this app makes plain PDFs: see first whether the upload takes them." = "Dort wird PDF/X-4 verlangt, und diese App macht einfache PDFs: Sieh zuerst nach, ob sie beim Hochladen angenommen werden.";
+"Coffee Table Book %@, hardcover, silk-matt inkjet paper" = "Coffee Table Book %@, Hardcover, Inkjet-Papier seidenmatt";
+"WhiteWall recommends texts of 11 pt or larger." = "WhiteWall empfiehlt Texte ab 11 pt.";
+"It asks for PDF 1.4 or newer, and this app often makes PDF 1.3: see first whether the upload takes them." = "Dort wird PDF 1.4 oder neuer verlangt, und diese App macht oft PDF 1.3: Sieh zuerst nach, ob sie beim Hochladen angenommen werden.";
+"Photo Book, %@ %@, Hardcover Case Wrap, Premium Color, 80# Coated" = "Photo Book, %@ %@, Hardcover Case Wrap, Premium Color, 80# Coated";
+"Lulu’s paper is plainer than that of a photo book." = "Das Papier von Lulu ist einfacher als das eines Fotobuchs.";
 
 /* The extras of the App Store version */
 "All Extras" = "Alle Extras";
@@ -443,6 +474,26 @@
 "No earlier purchase was found for this Apple Account." = "Für diesen Apple Account wurde kein früherer Kauf gefunden.";
 "The App Store did not answer. (%@)" = "Der App Store hat nicht geantwortet. (%@)";
 "The extras cannot be bought right now." = "Die Extras lassen sich gerade nicht kaufen.";
+
+/* Versions of a book */
+"Versions…" = "Fassungen …";
+"Versions" = "Fassungen";
+"Keep a Version" = "Fassung behalten";
+"Keep This Version" = "Diese Fassung behalten";
+"Go Back to This Version" = "Zu dieser Fassung zurückkehren";
+"A version is your whole book as it is now. The app also keeps one by itself before large changes." = "Eine Fassung ist dein ganzes Buch, wie es jetzt ist. Vor großen Änderungen behält die App auch von selbst eine.";
+"No versions yet" = "Noch keine Fassungen";
+"Kept automatically" = "Automatisch behalten";
+"Before going back" = "Vor dem Zurückkehren";
+"More about this version" = "Mehr zu dieser Fassung";
+"Rename Version" = "Fassung umbenennen";
+"Delete This Version?" = "Diese Fassung löschen?";
+"The version goes to the Trash. Your book stays as it is." = "Die Fassung kommt in den Papierkorb. Dein Buch bleibt, wie es ist.";
+"This version cannot be read." = "Diese Fassung ist nicht lesbar.";
+"The version could not be kept. (%@)" = "Die Fassung konnte nicht behalten werden. (%@)";
+"The book could not go back to this version. It is as before. (%@)" = "Das Buch konnte nicht zu dieser Fassung zurückkehren. Es ist wie vorher. (%@)";
+"The version could not be renamed. (%@)" = "Die Fassung konnte nicht umbenannt werden. (%@)";
+"The version could not be moved to the Trash. (%@)" = "Die Fassung konnte nicht in den Papierkorb gelegt werden. (%@)";
 
 /* When something goes wrong */
 "This cannot be read in the app’s folder and was left as it is: %@" = "Im Ordner der App nicht lesbar, wurde so gelassen: %@";
@@ -477,7 +528,7 @@
 "Years in Apple Photos" = "Jahre in Apple Fotos";
 "Open one, and its book can be made." = "Öffne eines, und sein Buch kann entstehen.";
 "Books that another copy of this app has saved" = "Bücher, die eine andere Kopie dieser App gesichert hat";
-"A trip, albums, any days" = "Reise, Alben, einige Tage";
+"A trip, albums, any days" = "Reise, Alben, Zeitraum";
 "More about “%@”" = "Mehr zu „%@“";
 "Rename…" = "Umbenennen …";
 "Delete…" = "Löschen …";
@@ -493,3 +544,71 @@
 "Book is for leafing through" = "Book ist zum Blättern";
 "Turn the pages, as it will be printed." = "Blättere durch das Buch, wie es gedruckt wird.";
 "You start in Canvas. Stay in the one you like best:\nyou can change your book in all four." = "Du beginnst in Canvas. Bleib, wo es dir am besten gefällt:\nÄndern kannst du dein Buch in allen vier.";
+
+/* Photos from a folder */
+"Photos From" = "Fotos aus";
+"Apple Photos" = "Apple Fotos";
+"A Folder…" = "Einem Ordner …";
+"Use a Folder Instead…" = "Stattdessen einen Ordner nehmen …";
+"Use Apple Photos" = "Apple Fotos nehmen";
+"Choose a Folder…" = "Ordner wählen …";
+"Use Folder" = "Ordner nehmen";
+"Choose the folder with your photos. It is only read, never changed. All your books take their photos from one place at a time: while it is this folder, those from Apple Photos or another folder are missing." = "Wähle den Ordner mit deinen Fotos. Er wird nur gelesen und nie verändert. Alle deine Bücher nehmen ihre Fotos von einem einzigen Ort: Solange es dieser Ordner ist, fehlen die aus Apple Fotos oder einem anderen Ordner.";
+"Take All Photos from Apple Photos?" = "Alle Fotos aus Apple Fotos nehmen?";
+"All your books take their photos from one place at a time. Those from your folder are missing until you choose it again. Your books and your folder stay as they are." = "Alle deine Bücher nehmen ihre Fotos von einem einzigen Ort. Die aus deinem Ordner fehlen, bis du ihn wieder wählst. Deine Bücher und dein Ordner bleiben, wie sie sind.";
+"Your folder\nis not there." = "Dein Ordner\nist nicht da.";
+"“%@” cannot be opened. Connect its disk,\nor choose the folder again if it was moved:\nyour books find their photos in it." = "„%@“ lässt sich nicht öffnen. Schließ die Festplatte an,\noder wähle den Ordner neu, wenn er verschoben wurde:\nDeine Bücher finden ihre Fotos darin wieder.";
+"There are no photos in “%@”.\nAdd some, or choose another folder." = "In „%@“ sind keine Fotos.\nFüge welche hinzu, oder wähle einen anderen Ordner.";
+"There are no photos in your folder." = "In deinem Ordner sind keine Fotos.";
+"Years in your folder" = "Jahre in deinem Ordner";
+"Everything in your folder" = "Alles in deinem Ordner";
+"Choose another photo from your folder" = "Ein anderes Foto aus deinem Ordner wählen";
+"A photo is not in your folder: %@" = "Ein Foto ist nicht in deinem Ordner: %@";
+"A photo could not be read: %@" = "Ein Foto konnte nicht gelesen werden: %@";
+
+/* VoiceOver and the keyboard */
+"Page %lld, left" = "Seite %lld, links";
+"Page %lld, right" = "Seite %lld, rechts";
+"Title: %@" = "Titel: %@";
+"Subtitle: %@" = "Untertitel: %@";
+"Text: %@" = "Text: %@";
+"Caption: %@" = "Bildtext: %@";
+"Note: %@" = "Notiz: %@";
+"Text on the spine: %@" = "Text auf dem Rücken: %@";
+"Text on the back: %@" = "Text auf der Rückseite: %@";
+"In the tray" = "In der Ablage";
+"Too small for its place" = "Zu klein für seinen Platz";
+"Out of sight. Press to go there." = "Nicht im Fenster. Drücken, um hinzugehen.";
+"The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Die Pfeiltasten verschieben das Foto, Plus und Minus zoomen, der Zeilenschalter behält es.";
+"Undone" = "Widerrufen";
+"Redone" = "Wiederholt";
+"Moved to page %lld" = "Jetzt auf Seite %lld";
+"Swapped with a photo on page %lld" = "Mit einem Foto auf Seite %lld getauscht";
+"Now pages %lld and %lld" = "Jetzt Seiten %lld und %lld";
+"Now on the cover" = "Jetzt auf dem Einband";
+"Taken off the cover" = "Vom Einband genommen";
+"Page added" = "Seite hinzugefügt";
+"Page removed" = "Seite entfernt";
+"Move Photo to Page Before" = "Foto auf die vorige Seite legen";
+"Move Photo to Next Page" = "Foto auf die nächste Seite legen";
+"Swap with Photo Before" = "Mit dem vorigen Foto tauschen";
+"Swap with Next Photo" = "Mit dem nächsten Foto tauschen";
+"Put Photo on Cover" = "Foto auf den Einband legen";
+"Move Double Page Back" = "Doppelseite nach vorne verschieben";
+"Move Double Page Forward" = "Doppelseite nach hinten verschieben";
+
+/* One photo across a double page */
+"Across Both Pages" = "Über beide Seiten";
+"Across both pages" = "Über beide Seiten gelegt";
+"Lay across Both Pages" = "Über beide Seiten legen";
+"Put Back on One Page" = "Wieder auf eine Seite legen";
+"Now across both pages" = "Liegt jetzt über beiden Seiten";
+"On one page again" = "Wieder auf einer Seite";
+"A photo lies across both pages" = "Ein Foto liegt über beiden Seiten";
+"A photo lies across both pages." = "Ein Foto liegt über beiden Seiten.";
+"A photo lies across both pages. The title and the text wait until it is on one page again." = "Ein Foto liegt über beiden Seiten. Titel und Text warten, bis es wieder auf einer Seite ist.";
+"The photo fills the left and the right page. The others go to the tray." = "Das Foto füllt die linke und die rechte Seite. Die anderen kommen in die Ablage.";
+"Select the photo for it first." = "Wähle zuerst das Foto dafür aus.";
+"A face lies in the fold" = "Ein Gesicht liegt im Falz";
+"The main thing lies in the fold" = "Das Wichtigste liegt im Falz";
+"Move off the Fold" = "Vom Falz wegrücken";

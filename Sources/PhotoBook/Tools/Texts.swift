@@ -82,7 +82,7 @@ extension Tools {
     }
     func points(of field: Field) -> Double {
         if let note = note(field) { return note.points }
-        if let page = field.page.flatMap({ model.year.page($0) }) { return field.part == .title ? page.titlePoints : field.part == .text ? page.textPoints : page.captionPoints }
+        if let page = field.page.flatMap({ model.year.shownPage($0) }) { return field.part == .title ? page.titlePoints : field.part == .text ? page.textPoints : page.captionPoints }
         if let size = style(of: field).size { return size }
         return switch field { case .subtitle: Cover.subtitleSize; case .spine: Cover.spineSize; case .back: Cover.textSize; default: Cover.titleSize }
     }
@@ -126,6 +126,7 @@ struct TextTab: View {
 
     var body: some View {
         if tools.parts.isEmpty { Missing("Click a page.") } else {
+            if tools.scope == .book, tools.side == nil { numbers }
             HStack(spacing: 2) { ForEach(tools.parts, id: \.self) { part in segment(part) } }.padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
             if tools.part == .notes, tools.side == nil, let page = tools.page { NoteList(tools: tools, page: page) }
             if let field = tools.field {
@@ -135,6 +136,7 @@ struct TextTab: View {
                     setting(field)
                     fonts(field)
                 }
+            } else if tools.part != .notes, tools.isAcross { Missing("A photo lies across both pages. The title and the text wait until it is on one page again.")
             } else if tools.part == .notes { Missing("Words anywhere on the page, also on its photos.") } else { Missing("Put photos on this page, and words can stand under them.") }
         }
     }
@@ -143,9 +145,27 @@ struct TextTab: View {
         let isOn = part == (tools.field?.part ?? tools.part)
         return Button { tools.choose(part) } label: {
             Text(part.name).font(.ui(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary).lineLimit(1).fixedSize()
-                .frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Capsule().fill(.primary.opacity(0.1)) } }.contentShape(.capsule)
+                .padding(.horizontal, ui(3)).frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Capsule().fill(.primary.opacity(0.1)) } }.contentShape(.capsule)
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    /// For the whole book, so it is here when that is what the texts are set for, above the tabs: it belongs to none of them. The Page menus always have it.
+    private var numbers: some View {
+        let isOn = tools.hasPageNumbers
+        return Toggle(isOn: Bindable(tools).hasPageNumbers) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Page Numbers").font(.ui(size: 13)).lineLimit(1)
+                    Text("Whole Book").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.ui(size: 15)).foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            }
+            .padding(.horizontal, 11).padding(.vertical, 7).background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(0.06)) }.contentShape(.rect)
+        }
+        .toggleStyle(.button).buttonStyle(.plain).disabled(!tools.canHavePageNumbers)
+        .help("At the foot of every page, on the outer side").accessibilityLabel("Page Numbers in the Whole Book")
     }
 
     private func words(_ field: Field) -> some View {
@@ -178,7 +198,7 @@ struct TextTab: View {
                         .padding(4).background { RoundedRectangle(cornerRadius: 10).fill(.primary.opacity(field == tools.field ? 0.12 : 0.05)) }  // the one "Suggest" is for
                         .overlay { if isTyped { RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 1.5) } }.contentShape(.rect)
                     }
-                    .buttonStyle(.plain).accessibilityLabel(caption.isEmpty ? "Add Caption" : "Caption").accessibilityValue(caption)
+                    .buttonStyle(.plain).accessibilityLabel(caption.isEmpty ? "Add Caption" : "Caption").accessibilityValue(caption.isEmpty ? placed.photo.date.formatted(date: .long, time: .shortened) : caption)
                 }
             }
         }
@@ -249,7 +269,7 @@ struct TextTab: View {
             .overlay { if isOn { RoundedRectangle(cornerRadius: 11).strokeBorder(.tint, lineWidth: 2) } }.contentShape(.rect)
         }
         .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.animation(.snappy(duration: 0.18), value: isTried)
-        .help(label).accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        .help(label).accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.keep(choice) }
     }
 }
 

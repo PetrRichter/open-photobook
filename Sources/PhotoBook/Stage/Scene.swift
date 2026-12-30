@@ -79,6 +79,8 @@ struct PageSpot: Equatable, Identifiable {
     var place: Place
     /// Lies in a book that a turner draws, which throws the shadow for it.
     var isBound = false
+    /// The number among its words; nil in a book without them.
+    var number: PageNumber?
     var notes: [Note.Drawn] { words.compactMap { if case .note(let note) = $0 { note } else { nil } } }
 }
 
@@ -199,8 +201,8 @@ struct Pin: Identifiable {
     func target(of drag: Drag, at point: CGPoint, stage: Stage) -> DropTarget?
     /// Zooming with keys, for views that do not zoom the camera; true when the view has done it.
     func zoomStep(_ amount: Double, stage: Stage) -> Bool
-    /// More things for VoiceOver.
-    func elements(on stage: Stage) -> [(name: String, rect: CGRect, press: () -> Void)]
+    /// More things for VoiceOver than the book itself, which `VoiceOver` reads in every view.
+    func elements(on stage: Stage) -> [(id: String, name: String, rect: CGRect, press: () -> Void)]
     /// A row of its own above the view switch.
     func shelf(stage: Stage) -> AnyView
 
@@ -244,7 +246,7 @@ extension Placement {
     func takesOff(at point: CGPoint) -> Bool { true }
     func target(of drag: Drag, at point: CGPoint, stage: Stage) -> DropTarget? { nil }
     func zoomStep(_ amount: Double, stage: Stage) -> Bool { false }
-    func elements(on stage: Stage) -> [(name: String, rect: CGRect, press: () -> Void)] { [] }
+    func elements(on stage: Stage) -> [(id: String, name: String, rect: CGRect, press: () -> Void)] { [] }
     func shelf(stage: Stage) -> AnyView { AnyView(EmptyView()) }
     func join(_ stage: Stage) {}
     func go(to goal: Goal, stage: Stage) -> Bool { false }
@@ -299,38 +301,43 @@ struct PhotoNames {
     static func cover(_ side: Cover.Side, _ id: String) -> PhotoID { PhotoID(photo: id, copy: side == .front ? -1 : -2) }
 }
 
-/// The part of a photo that lies inside an area of `inside` mm, drawn into `rect`.
+/// The part of a photo that lies inside an area of `inside` mm, drawn into `rect`. Book rounds the height of its pages to whole points, so a photo that goes
+/// to the lower edge of the paper ends where `rect` does: no hair of paper shows there.
 func placedPhoto(_ placed: Placed, inside: Slot, rect: CGRect) -> (rect: CGRect, crop: Crop) {
     let k = rect.width / inside.width, s = placed.slot
     let x0 = max(s.x, inside.x), y0 = max(s.y, inside.y)
     let w = max(min(s.x + s.width, inside.x + inside.width) - x0, 0), h = max(min(s.y + s.height, inside.y + inside.height) - y0, 0)
-    let whole = s.covered(byAspect: placed.photo.aspect, focus: placed.focus)
+    let whole = s.covered(byAspect: placed.photo.aspect, focus: placed.shown)
     let crop = Crop(x: whole.width - w > 0.001 ? (x0 - whole.x) / (whole.width - w) : 0.5,
                     y: whole.height - h > 0.001 ? (y0 - whole.y) / (whole.height - h) : 0.5,
                     zoom: w > 0 && h > 0 ? whole.width / max(w, h * placed.photo.aspect) : 1)
-    return (CGRect(x: rect.minX + (x0 - inside.x) * k, y: rect.minY + (y0 - inside.y) * k, width: w * k, height: h * k), crop)
+    let top = rect.minY + (y0 - inside.y) * k, isToTheEdge = h > 0 && y0 + h > inside.y + inside.height - 0.001
+    return (CGRect(x: rect.minX + (x0 - inside.x) * k, y: top, width: w * k, height: isToTheEdge ? rect.maxY - top : h * k), crop)
 }
 
 extension Page {
-    /// All of the paper, in mm.
+    /// All of the page, in mm.
     var trimmed: Slot { Slot(x: 0, y: 0, width: PageSize.trim, height: tall) }
-    /// This page and its photos at `rect`, which has the page's shape. Photos that wait for their first layout are left out.
-    func spots(at rect: CGRect, side: PageSpot.Side, month: Int, spread: UUID, names: inout PhotoNames) -> (page: PageSpot, photos: [PhotoSpot]) {
-        let k = rect.width / PageSize.trim, photos = placed.enumerated().compactMap { i, placed -> PhotoSpot? in
+    /// This page and its photos at `rect`, which has the page's shape. Photos that wait for their first layout are left out. Ask `Spread.shown` for the page.
+    /// A photo across both pages is one spot, the left page's, and reaches over the page beside it. `isHalf`: each page has its part of it, for a picture of one page.
+    func spots(at rect: CGRect, side: PageSpot.Side, month: Int, spread: UUID, number: PageNumber?, isHalf: Bool = false, names: inout PhotoNames) -> (page: PageSpot, photos: [PhotoSpot]) {
+        let k = rect.width / PageSize.trim, isWhole = isAcross && !isHalf, paper = isWhole ? ground : trimmed
+        let room = CGRect(x: rect.minX, y: rect.minY, width: paper.width * k, height: rect.height), mine = isWhole && paper.x < 0 ? [] : placed
+        let photos = mine.enumerated().compactMap { i, placed -> PhotoSpot? in
             let id = names.next(placed.id)
             guard placed.slot != .none else { return nil }
-            let (inner, crop) = placedPhoto(placed, inside: trimmed, rect: rect)
+            let (inner, crop) = placedPhoto(placed, inside: paper, rect: room)
             return PhotoSpot(id: id, photo: placed.photo, home: .page(self.id), place: Place(rect: inner), crop: crop, edge: edge(of: i) > 0 ? .init(width: edge(of: i) * k, paper: appearance.paper, order: i) : nil)
         }
-        return (PageSpot(id: id, side: side, paper: appearance.paper, ink: appearance.ink, words: words, width: PageSize.trim, month: month, spread: spread, place: Place(rect: rect)), photos)
+        return (PageSpot(id: id, side: side, paper: appearance.paper, ink: appearance.ink, words: words(with: number), width: PageSize.trim, month: month, spread: spread, place: Place(rect: rect), number: number), photos)
     }
 }
 
 extension YearBook {
-    /// The front of the cover at `rect`, which gets the cover's own shape.
-    func coverSpots(at rect: CGRect) -> (page: PageSpot, photos: [PhotoSpot]) {
+    /// The front of the cover at `rect`, which gets the cover's own shape. `isFitted`: it has that shape already, but for a rounding that has to stay.
+    func coverSpots(at rect: CGRect, isFitted: Bool = false) -> (page: PageSpot, photos: [PhotoSpot]) {
         let sheet = self.sheet, front = sheet.trimmedFront
-        let rect = CGRect(x: rect.minX, y: rect.minY, width: rect.height * front.width / front.height, height: rect.height)
+        let rect = isFitted ? rect : CGRect(x: rect.minX, y: rect.minY, width: rect.height * front.width / front.height, height: rect.height)
         let words = cover.items(on: sheet).dropFirst().compactMap { item -> Cover.Item? in
             func moved(_ s: Slot) -> Slot { Slot(x: s.x - front.x, y: s.y - front.y, width: s.width, height: s.height) }
             switch item {

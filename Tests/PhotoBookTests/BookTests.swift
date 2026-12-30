@@ -67,6 +67,25 @@ struct LeavesTests {
         book.run(); #expect(book.place == 6 && book.isResting)
     }
 
+    @Test func aFlickCountsAsTheHandMadeItHoweverFewFramesThereWere() {
+        /// From the edge to `end` within `seconds`, seen so many times, then held still.
+        func turns(to end: Double, seconds: Double, seen: Int, still: Double = 0) -> Bool {
+            var way = HandWay()
+            for i in 0...seen { let t = Double(i) / Double(seen); way.add(1 + (end - 1) * t, at: 5 + seconds * t) }
+            way.add(end, at: 5 + seconds + still)
+            return way.turns
+        }
+        for seen in [1, 2, 5, 40] {
+            #expect(turns(to: 0.55, seconds: 0.14, seen: seen), "a flick, seen \(seen) times")
+            #expect(!turns(to: 0.45, seconds: 0.5, seen: seen, still: 0.3), "not far enough, and held still")
+            #expect(turns(to: -0.25, seconds: 0.6, seen: seen, still: 0.3), "past the middle")
+        }
+        var back = HandWay()
+        for i in 0...10 { back.add(1 - 0.12 * Double(i), at: Double(i) * 0.02) }
+        for i in 1...6 { back.add(-0.2 + 0.1 * Double(i), at: 0.2 + Double(i) * 0.02) }
+        #expect(!back.turns, "taken back again")
+    }
+
     @Test func aPageLetGoFallsWhereItIsNearerOrWhereItIsThrown() {
         func turned(_ way: Double, seconds: Double, thenStill: Bool) -> Bool {
             var book = Leaves(place: 5, last: 20)
@@ -167,6 +186,9 @@ struct StripTests {
                 let open = CGRect(x: shape.middle.x - shape.side, y: shape.middle.y - shape.high / 2, width: 2 * shape.side, height: shape.high)
                 #expect(CGRect(x: 40, y: 56, width: size.width - 80, height: size.height - 56 - 132).contains(open), "\(size) \(open)")
                 #expect(shape.high == shape.high.rounded() && abs(shape.high - shape.side * year.tall) < 0.1 && abs(open.minY - open.minY.rounded()) < 1e-9 && open.contains(shape.cover.insetBy(dx: 1, dy: 1)))
+                // The turner's picture of the cover and the stage's have the same size, in whole points: also a screen that is no Retina one shows no step between them.
+                let cover = BookPlacement.shape(size, year, pages: 0).cover, flat = BookPlacement().scene(year, loose: [:], camera: Camera(), size: size, focus: Focused(spread: year.spreads[0].id)).pages[0].place.rect
+                #expect(cover.width == cover.width.rounded() && cover.height == cover.height.rounded() && flat == cover, "\(product.id) \(size) \(flat) \(cover)")
             }
         }
     }
@@ -189,7 +211,7 @@ struct StripTests {
             let shown = scene.pages.filter { $0.place.opacity > 0.05 }
             #expect(Set(shown.map(\.spread)) == [spread.id])
             #expect(scene.pages.allSatisfy { $0.isBound })
-            if i == 0 { #expect(shown[0].place.rect.origin == shape.cover.origin && abs(shown[0].place.rect.width - shape.cover.width) <= 0.25, "the turner rounds to half points") } else { #expect(shown.first { $0.side == .right }!.place.rect.minX == shape.middle.x && shown.count == 2) }
+            if i == 0 { #expect(shown[0].place.rect.origin == shape.cover.origin && abs(shown[0].place.rect.width - shape.cover.width) <= 0.5, "the turner rounds to whole points") } else { #expect(shown.first { $0.side == .right }!.place.rect.minX == shape.middle.x && shown.count == 2) }
             // Unseen, but close enough to being seen that their photos are loaded.
             let waiting = Set(scene.pages.filter { $0.place.opacity > 0.004 && $0.place.opacity < 0.05 }.map(\.spread))
             #expect(waiting == Set([i - 1, i + 1].filter(all.indices.contains).map { all[$0].id }))

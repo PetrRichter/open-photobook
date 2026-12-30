@@ -59,11 +59,13 @@ public struct Slot: Codable, Hashable, Sendable {
 public struct Placed: Codable, Hashable, Identifiable, Sendable {
     public var photo: Photo
     public var slot: Slot
-    /// nil shows the middle.
+    /// The visible part someone chose. Nobody has when it is nil; what shows then says `shown`.
     public var focus: Focus?
     public var caption: String?
     /// What the caption takes under the photo, in mm.
     var captionHeight: Double?
+    /// What the photo shows; nil when nobody has looked yet, as in books saved before there was this.
+    public internal(set) var subject: PhotoSubject?
     public var id: String { photo.id }
 
     /// Enough of the photo is hidden to be worth moving it.
@@ -103,6 +105,8 @@ public struct Page: Codable, Hashable, Identifiable, Sendable {
     public internal(set) var notes: [Note]?
     /// In mm for a page `PageSize.trim` wide; nil is a square page, as in books saved before there were others. `YearBook` keeps it the same on all pages.
     public internal(set) var height: Double?
+    /// The photo that was laid across this page and the one to its right; nil in books saved before there was this. Whether it does now, says `laidAcross`.
+    public internal(set) var across: String?
     /// What the current slots were worked out for. `captions` are all texts under the photos and how they are set; nil when there are none.
     struct Arrangement: Codable, Hashable, Sendable { let area: Slot, count: Int, template: String?; var captions: [String]? }
     var arrangement: Arrangement?

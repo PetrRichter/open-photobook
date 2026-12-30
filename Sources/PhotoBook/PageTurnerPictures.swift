@@ -8,11 +8,12 @@ import Metal
     /// As wide as a page is drawn.
     static let pixels = 384
     private let library: PhotoLibrary
-    private var kept: [UUID: (page: Page, picture: IOSurface)] = [:]
+    private struct Leaf: Equatable { let page: Page, number: PageNumber? }
+    private var kept: [UUID: (leaf: Leaf, picture: IOSurface)] = [:]
     /// Back, spine and front side by side.
     private(set) var cover: IOSurface?
     private var coverOf: (cover: Cover, pages: Int)?, coverIsRunning = false
-    private var missing: [Page] = [], running: Set<UUID> = [], year: YearBook?
+    private var missing: [Leaf] = [], running: Set<UUID> = [], year: YearBook?
     /// Counts what has arrived, so that others notice.
     private(set) var arrivals = 0
     var arrived: () -> Void = {}
@@ -26,9 +27,9 @@ import Metal
     func want(_ year: YearBook, around place: Int) {
         guard year != self.year else { return }
         self.year = year
-        let pages = year.pages, ids = Set(pages.map(\.id))
+        let numbers = year.pageNumbers, pages = shownPages(year.pages).enumerated().map { Leaf(page: $0.element, number: numbers?[$0.offset]) }, ids = Set(pages.map(\.page.id))
         kept = kept.filter { ids.contains($0.key) }
-        missing = pages.enumerated().filter { kept[$0.element.id]?.page != $0.element && !$0.element.needsLayout }
+        missing = pages.enumerated().filter { kept[$0.element.page.id]?.leaf != $0.element && !$0.element.page.needsLayout }
             .sorted { abs($0.offset / 2 + 1 - place) > abs($1.offset / 2 + 1 - place) }.map(\.element)
         next()
     }
@@ -45,14 +46,14 @@ import Metal
             }
         }
         // A page that changed while it is being drawn waits for its next turn.
-        while running.count < 3, let at = missing.lastIndex(where: { !running.contains($0.id) }) {
-            let page = missing.remove(at: at)
+        while running.count < 3, let at = missing.lastIndex(where: { !running.contains($0.page.id) }) {
+            let leaf = missing.remove(at: at), page = leaf.page
             running.insert(page.id)
             let library = library
             Task(priority: .utility) {
-                let picture = await PagePainter.picture(of: page, pixels: Self.pixels, from: library)
+                let picture = await PagePainter.picture(of: page, number: leaf.number, pixels: Self.pixels, from: library)
                 running.remove(page.id)
-                if let picture { kept[page.id] = (page, picture); arrivals += 1; arrived() }
+                if let picture { kept[page.id] = (leaf, picture); arrivals += 1; arrived() }
                 next()
             }
         }
@@ -63,7 +64,7 @@ import Metal
         let size = CoverSheet(pages: pages, cover.format), area = size.trimmed, k = 1100 / area.height, items = cover.items(on: size)
         var photos: [String: CGImage] = [:]
         for case .photo(let placed) in items {
-            let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.focus)
+            let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.shown)
             photos[placed.id] = try? await library.image(placed.id, pixels: Int(max(whole.width, whole.height) * k))
         }
         return drawnSurface(Int((area.width * k).rounded()), 1100, opaque: true) { context in
@@ -76,7 +77,7 @@ import Metal
                 case .photo(let placed):
                     guard let image = photos[placed.id] else { continue }
                     context.saveGState(); context.clip(to: box(placed.slot))
-                    context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.focus)))
+                    context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.shown)))
                     context.restoreGState()
                 case .text(let string, let font, let points, let slot, let turned): PageText.draw(string, font: font, size: points, ink: cover.look.ink, in: box(slot), turned: turned, context)
                 case .note: break
@@ -89,7 +90,7 @@ import Metal
 /// Pages at full size as textures, put together from the very pictures the stage shows, so that nobody can tell which of the two
 /// is on top. Only a few are kept; a page whose photos have not arrived shows its small picture.
 @MainActor final class PageTextures {
-    enum Source: Equatable { case page(Page), cover(Cover, pages: Int) }
+    enum Source: Equatable { case page(Page, PageNumber?), cover(Cover, pages: Int) }
     private final class Entry {
         let source: Source, page: PageSpot, photos: [PhotoSpot], width, height: Int
         var texture: MTLTexture?, made: [ObjectIdentifier] = [], used = 0

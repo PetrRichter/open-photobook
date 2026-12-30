@@ -20,7 +20,9 @@ import BookCore
         if part == "Cover" { await cover(run, tools, kind) }
     }
     if part == "Layouts" { await layouts(run, tools) }
+    if part == "Across" { await across(run, tools) }
     if part == "Texts" { await texts(run, tools) }
+    if part == "Numbers" { await numbers(run, tools) }
     if part == "Cover" { await tray(run, tools) }
     run.expect("no problem came up", model.problem == nil)
 }
@@ -30,15 +32,18 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
 /// Undoes until the book is as it was, and says how many steps that took.
 @MainActor private func undo(_ run: CheckRun, _ what: String, to before: YearBook, steps: Int = 1) async {
     var count = 0
-    while run.model.year != before, run.model.canUndo, count < steps + 3 { run.model.undo(); count += 1 }
-    run.expect("\(what): undone in \(steps), it took \(count)", run.model.year == before && count == steps)
+    while !run.model.year.isLike(before), run.model.canUndo, count < steps + 3 { run.model.undo(); count += 1 }
+    run.expect("\(what): undone in \(steps), it took \(count)", run.model.year.isLike(before) && count == steps)
     await run.settle()
 }
 
 /// Photos to the edges and over each other look the same in every view, and while the page turns.
 @MainActor private func layouts(_ run: CheckRun, _ tools: Tools) async {
     let model = run.model, stage = run.stage, before = model.year
-    let spread = model.year.spreads.first { $0.month == 7 && (3...4).contains($0.left!.placed.count) && (3...4).contains($0.right!.placed.count) }!
+    guard let july = run.july(atLeast: 1) else { return }
+    // The full layouts are for up to five photos; the right page needs more than two, for the tray.
+    func fits(_ spread: Spread, _ left: ClosedRange<Int>, _ right: ClosedRange<Int>) -> Bool { left.contains(spread.left!.placed.count) && right.contains(spread.right!.placed.count) }
+    guard let spread = july.first(where: { fits($0, 3...4, 3...4) }) ?? july.first(where: { fits($0, 2...5, 3...6) }) else { return run.expect("July has a double page with three or four photos on both sides", false) }
     func all(_ page: Page) -> [LayoutTemplate] { LayoutTemplate.all(for: page.placed.count) }
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
     stage.select(nil, page: spread.left!.id); tools.show(.layouts); await run.settle(); await run.wait(0.6); run.shot("Layouts-1")
@@ -58,10 +63,50 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     await undo(run, "the layouts", to: before, steps: 2)
 }
 
+/// One photo over both pages: made in the side bar, moved in its frame, the same in every view and while the page turns, and one undo brings the others back.
+@MainActor private func across(_ run: CheckRun, _ tools: Tools) async {
+    let model = run.model, stage = run.stage, before = model.year, turner = (stage.placement(for: .book) as! BookPlacement).turner
+    // The widest photo that shares its double page with others.
+    let july = before.spreads.filter { $0.month == 7 && !$0.left!.placed.isEmpty && !$0.right!.placed.isEmpty }
+    let (spread, photo) = july.flatMap { spread in (spread.left!.placed + spread.right!.placed).map { (spread, $0.photo) } }.max { $0.1.aspect < $1.1.aspect }!
+    let left = spread.left!.id, right = spread.right!.id, others = spread.left!.placed.count + spread.right!.placed.count - 1, loose = model.loose[7]?.count ?? 0
+    func spot() -> PhotoSpot? { stage.scene.photos.first { $0.photo.id == photo.id && $0.home == .page(left) } }
+    stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
+    stage.select(stage.scene.photos.first { $0.photo.id == photo.id && $0.home.page == before.page(of: photo.id)?.id }!.id, page: before.page(of: photo.id)!.id); tools.show(.layouts); await run.settle(); await run.wait(0.4); run.shot("Across-1-before")
+    tools.hover(.across(true), true); await run.settle(); run.shot("Across-2-tried")
+    run.expect("it is only tried on", model.year.isLike(before)); tools.hover(.across(true), false); await run.settle()
+    await run.press(control: "Across Both Pages"); await run.settle(); await run.wait(0.4)
+    run.expect("the photo lies across, the others are in the tray", model.year.isAcross(left) && model.year.page(right)?.placed.isEmpty == true && model.loose[7]?.count == loose + others)
+    let page = stage.page(left)!.place.rect
+    run.expect("from edge to edge over both pages", spot().map { abs($0.place.rect.width - 2 * page.width) < 0.01 && abs($0.place.rect.minX - page.minX) < 0.01 } ?? false)
+    run.shot("Across-3-canvas"); await run.dark(true); run.shot("Across-3-canvas-dark"); await run.dark(false)
+    tools.startCrop(); tools.zoomCrop(to: 1.3); tools.moveCrop(by: CGSize(width: -120, height: 20)); await run.settle(); await run.wait(0.3); run.shot("Across-4-crop")
+    tools.endCrop(keep: true); await run.settle()
+    run.expect("the visible part is in the book", model.year.page(left)?.placed.first?.focus?.zoom == 1.3 && model.year.isAcross(left))
+    tools.type(.caption(left, photo.id)); await run.settle()
+    for letter in "From one end of the lake to the other" { (run.window?.firstResponder as? NSTextView)?.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0)); await run.wait(0.02) }
+    await run.settle(); run.shot("Across-5-caption")  // the letters are drawn beside the main thread
+    run.expect("the caption is a little larger than one on paper", stage.page(left)!.words.contains { if case .text(_, _, let size, _, _) = $0 { size == 12 } else { false } } && tools.points(of: .caption(left, photo.id)) == 12)
+    tools.endTyping(); if tools.open != .text { tools.show(.text) }; tools.choose(.title); await run.settle(); await run.wait(0.4); run.shot("Across-6-title-waits")
+    await run.dark(true); run.shot("Across-6-title-waits-dark"); await run.dark(false)
+    tools.show(nil); stage.select(nil, page: nil); await run.settle()
+    for kind in [ViewKind.flow, .live, .book] { stage.show(kind); await run.settle(); await run.wait(0.3); run.shot("Across-7-\(kind.name)") }
+    stage.view.point(to: CGPoint(x: 330, y: 884)); await run.settle()
+    await run.same("a photo across both pages", turner, CGRect(origin: .zero, size: stage.size))
+    await run.dark(true); run.shot("Across-7-Book-dark"); await run.dark(false)
+    run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.35); run.shot("Across-8-turning"); await run.settle()
+    run.press(String(UnicodeScalar(NSLeftArrowFunctionKey)!)); await run.wait(0.35); run.shot("Across-9-turning-back"); await run.settle()
+    stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
+    while let one = model.year.page(left)?.placed.first, one.caption != nil || one.focus != nil, model.canUndo { model.undo() }
+    await undo(run, "the photo across both pages", to: before); run.shot("Across-10-undone")
+}
+
 /// Fonts, size, colour and place of the texts, and words under photos: chosen in the side bar, the same in every view.
 @MainActor private func texts(_ run: CheckRun, _ tools: Tools) async {
     let model = run.model, stage = run.stage
-    let spread = model.year.spreads.first { $0.month == 7 && !$0.left!.title.isEmpty && $0.left!.placed.count > 1 && $0.right!.placed.count > 1 }!, left = spread.left!, right = spread.right!, title = Field.title(left.id)
+    // At most five on the left: only those have a full layout, which comes at the end.
+    guard let july = run.july(atLeast: 1), let spread = july.first(where: { !$0.left!.title.isEmpty && (2...5).contains($0.left!.placed.count) && $0.right!.placed.count > 1 }) else { return run.expect("a trip begins on a left page of July", false) }
+    let left = spread.left!, right = spread.right!, title = Field.title(left.id)
     func type(_ text: String) async { for letter in text { (run.window?.firstResponder as? NSTextView)?.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0)); await run.wait(0.02) } }
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
     let before = model.year
@@ -70,7 +115,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     run.expect("the side bar has the texts, the title is still typed", tools.open == .text && tools.typing == title && tools.field == title)
     run.shot("Texts-2-side-bar")
     tools.hover(.text(title, .face(.didot)), true); await run.settle(); run.shot("Texts-3-font-tried")
-    run.expect("a font is only tried on", model.year == before)
+    run.expect("a font is only tried on", model.year.isLike(before))
     tools.hover(.text(title, .face(.didot)), false)
     await run.press(control: "Didot"); await run.settle()
     run.expect("the font is in the book", model.year.page(left.id)?.titleStyle == TextStyle(face: .didot))
@@ -109,6 +154,44 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     run.expect("the spine is in sight", tools.isCoverOpen && tools.field == .spine)
     tools.openCover(false); tools.show(nil); await run.settle()
     await undo(run, "the texts", to: before, steps: 14)
+}
+
+/// Page numbers: one switch for the whole book, the same in every view and while the page turns.
+@MainActor private func numbers(_ run: CheckRun, _ tools: Tools) async {
+    let model = run.model, stage = run.stage, before = model.year, turner = (stage.placement(for: .book) as! BookPlacement).turner
+    let spread = before.spreads.first { $0.month == 7 && $0.left!.placed.count > 1 && $0.right!.placed.count > 1 }!, left = spread.left!, right = spread.right!
+    func shown(_ id: UUID, _ number: Int) -> Bool { stage.page(id)?.words.contains { if case .text(String(number), _, _, _, _) = $0 { true } else { false } } ?? false }
+    /// The lower outer corner of a page, 60 mm of it, or the foot of both pages, with a little of what is around the paper.
+    func zoom(to id: UUID, isLeft: Bool = true, both: Bool = false) async {
+        guard let page = stage.page(id)?.place.rect else { return run.expect("the page is there to zoom in on", false) }
+        let mm = page.width / PageSize.trim, out = 6 * mm, wide = both ? 2 * page.width + 2 * out : 66 * mm, high = 34 * mm
+        let foot = CGRect(x: isLeft ? page.minX - out : page.maxX + out - wide, y: page.maxY + out - high, width: wide, height: high)
+        stage.camera = Camera.framing(foot, in: CGRect(x: 20, y: 80, width: stage.size.width - 40, height: stage.size.height - 170), of: stage.size)
+        await run.settle(); await run.wait(0.6)
+    }
+    stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
+    stage.select(nil, page: left.id); tools.show(.text); tools.scope = .book; await run.settle(); await run.wait(0.5); run.shot("Numbers-1-off")
+    await run.press(control: "Page Numbers in the Whole Book"); await run.settle(); await run.wait(0.4)
+    run.expect("the switch is on", tools.hasPageNumbers)
+    if !tools.hasPageNumbers { tools.hasPageNumbers = true; await run.settle() }
+    run.expect("both pages have their number", shown(left.id, spread.leftNumber) && shown(right.id, spread.rightNumber))
+    run.expect("no photo has moved", model.year.months == before.months)
+    run.shot("Numbers-2-on"); await run.dark(true); run.shot("Numbers-3-on-dark"); await run.dark(false)
+    tools.show(nil); await run.settle()
+    await zoom(to: left.id); run.shot("Numbers-3a-left-corner"); await run.dark(true); run.shot("Numbers-3b-left-corner-dark"); await run.dark(false)
+    await zoom(to: right.id, isLeft: false); run.shot("Numbers-3c-right-corner")
+    await zoom(to: left.id, both: true); run.shot("Numbers-3d-both-feet")
+    stage.fly(to: .spread(spread.id)); await run.settle(); stage.select(nil, page: left.id); tools.show(.text); await run.settle()
+    tools.scope = .page; tools.keep(.look(.night)); stage.select(nil, page: right.id); tools.keep(.border(.none))
+    await run.until("the page is arranged") { !model.year.page(right.id)!.needsLayout }; await run.settle(); run.shot("Numbers-4-night-and-borderless")
+    run.expect("the number has the look's ink on the left", shown(left.id, spread.leftNumber))
+    tools.show(nil); await run.settle(); await zoom(to: left.id); run.shot("Numbers-4b-night-corner")
+    stage.fly(to: .spread(spread.id)); await run.settle(); stage.select(nil, page: nil); await run.settle()
+    for kind in [ViewKind.flow, .live, .book] { stage.show(kind); await run.settle(); await run.wait(0.3); run.shot("Numbers-5-\(kind.name)") }
+    await run.dark(true); run.shot("Numbers-6-Book-dark"); await run.dark(false); stage.view.point(to: CGPoint(x: 330, y: 884)); await run.settle()
+    await run.same("pages with numbers", turner, CGRect(origin: .zero, size: stage.size))
+    run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.45); run.shot("Numbers-7-turning"); await run.settle()
+    await undo(run, "the numbers", to: before, steps: 3)
 }
 
 /// Another photo for the selected one: from the side bar, by click and by hand.
@@ -170,9 +253,9 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     await run.frames("\(name): moving the photo in its frame") { await run.realDrag(from: start, to: CGPoint(x: start.x + 60, y: start.y + 30)) }
     run.shot("\(name)-3-crop-moved")
     let held = tools.cropping?.placed.focus
-    run.expect("\(name): the book waits for the end of the crop", model.year == before)
+    run.expect("\(name): the book waits for the end of the crop", model.year.isLike(before))
     run.press("\u{1b}"); await run.wait(0.3)
-    run.expect("\(name): Escape takes the crop back", tools.cropping == nil && model.year == before && stage.focused.photo != nil)
+    run.expect("\(name): Escape takes the crop back", tools.cropping == nil && model.year.isLike(before) && stage.focused.photo != nil)
     tools.zoomCrop(to: 2); tools.moveCrop(by: CGSize(width: 40, height: -20)); await run.wait(0.2)
     run.press("\r"); await run.settle()
     run.expect("\(name): Return keeps it", model.year.page(page.id)!.placed[1].focus?.zoom == 2 && held?.zoom == zoom)
@@ -188,20 +271,20 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     run.shot("\(name)-5-layouts")
     let templates = LayoutTemplate.all(for: page.placed.count), other = templates[2], was = spot().place.rect
     await run.frames("\(name): trying a layout on") { tools.hover(.layout(other), true); await run.wait(0.15); run.shot("\(name)-6-layout-on-its-way"); await run.settle() }
-    run.expect("\(name): a layout under the pointer shows on the page", spot().place.rect != was && model.year == before)
+    run.expect("\(name): a layout under the pointer shows on the page", spot().place.rect != was && model.year.isLike(before))
     run.shot("\(name)-6-layout-tried")
     tools.hover(.layout(other), false); await run.settle()
-    run.expect("\(name): and goes back", spot().place.rect == was && model.year == before)
+    run.expect("\(name): and goes back", spot().place.rect == was && model.year.isLike(before))
     await run.press(control: "Layout 3"); await run.settle()
     run.expect("\(name): a click keeps it", model.year.page(page.id)?.template == other.id)
     await run.press(control: "Automatic"); await run.settle()
-    run.expect("\(name): Automatic brings the same page back", model.year == before)
+    run.expect("\(name): Automatic brings the same page back", model.year.isLike(before))
     model.undo(); await run.settle(); run.expect("\(name): undo goes back to the layout", model.year.page(page.id)?.template == other.id)
     await undo(run, "\(name): the layouts", to: before)
 
     // Borders and looks.
     tools.hover(.border(.wide), true); await run.settle(); run.shot("\(name)-7-border-tried")
-    run.expect("\(name): a border is only tried on", model.year == before)
+    run.expect("\(name): a border is only tried on", model.year.isLike(before))
     tools.hover(.border(.wide), false)
     await run.press(control: "No Border"); await run.settle()
     run.expect("\(name): the border is off", model.year.page(page.id)?.border == Page.Border.none && !model.year.page(page.id)!.needsLayout)
@@ -212,7 +295,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     tools.scope = .month
     await run.frames("\(name): a look for the month") { tools.hover(.look(.warm), true); await run.settle() }
     run.shot("\(name)-9-look-month")
-    run.expect("\(name): a look is only tried on", model.year == before && stage.page(spread.left!.id)?.paper == Look.warm.paper)
+    run.expect("\(name): a look is only tried on", model.year.isLike(before) && stage.page(spread.left!.id)?.paper == Look.warm.paper)
     tools.hover(.look(.warm), false)
     await run.press(control: "Night"); await run.settle()
     run.expect("\(name): the whole month is dark", model.year.month(7)!.pages.allSatisfy { $0.look == .night } && !model.year.pages.contains(where: \.needsLayout))
@@ -259,7 +342,11 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     await run.press(control: "Take off the Page"); await run.settle()
     run.expect("\(name): the photo is loose", model.year.page(of: photo.id) == nil)
     if let loose = stage.scene.photos.first(where: { $0.photo.id == photo.id }) {
-        if kind == .flow { stage.fly(to: .spread(july[0].id)); await run.settle() }  // there they lie under the trip's first pages
+        if kind == .flow {  // there it lies under the pages with the photo taken closest to it, which need not be those it came from
+            let y = stage.rect(of: .photo(loose.id))?.minY ?? 0
+            func away(_ spread: Spread) -> Double { stage.rect(of: .spread(spread.id)).map { abs(y - $0.maxY) } ?? .infinity }
+            stage.fly(to: .spread(july.min { away($0) < away($1) }!.id)); await run.settle()
+        }
         stage.select(loose.id, page: nil); await run.wait(0.4); run.shot("\(name)-11-loose")
         await run.press(control: "Put on Page"); await run.settle()
         run.expect("\(name): and back on a page", model.year.page(of: photo.id) != nil)
@@ -312,7 +399,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     stage.select(nil, page: plain.id); await run.wait(0.4)
     let clean = model.year
     await run.press(control: "Text"); await run.settle(); await run.press(control: "Add Title"); await run.settle(); run.shot("\(name)-24-new-title")
-    run.expect("\(name): nothing is in the book before the first letter", model.year == clean && tools.typing == .title(plain.id))
+    run.expect("\(name): nothing is in the book before the first letter", model.year.isLike(clean) && tools.typing == .title(plain.id))
     await type("Über den Pass"); await run.wait(0.1); run.shot("\(name)-25-new-title-typed"); await run.settle()
     tools.keep(.text(.title(plain.id), .size(44))); await run.settle(); run.shot("\(name)-26-large-title")
     tools.type(.text(plain.id)); await run.settle()
@@ -332,7 +419,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     stage.fly(to: .spread(id)); await run.settle()
     stage.select(nil, page: id); await run.wait(0.6); run.shot("\(name)-30-cover")
     tools.hover(.design(.framed), true); await run.settle(); run.shot("\(name)-31-design-tried")
-    run.expect("\(name): a design is only tried on", model.year == before)
+    run.expect("\(name): a design is only tried on", model.year.isLike(before))
     tools.hover(.design(.framed), false)
     tools.show(.layouts); await run.settle(); await run.wait(0.4); run.shot("\(name)-31b-designs")
     await run.press(control: "Framed"); await run.settle()

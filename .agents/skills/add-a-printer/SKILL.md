@@ -13,11 +13,14 @@ date. What cannot be found published stays empty, and the app asks the person fo
    Done when every field below has a source or is known to be unpublished.
 2. **Write it down** in `Sources/BookCore/Printers.swift`, as a `PrintProduct` in `PrintProduct.all`:
    - sizes published: like `saal28`, with `side`, `high` for a page that is not square, and a `CoverTable` whose rows begin at a number of pages;
-   - not published: like the `cewe` books, with `side: nil` and `covers: nil`; the app then asks for `TemplateSizes`.
+   - several books of one printer: like `whiteWall`, a function for what they share, and a `CoverTable` made from one side of the cover and the list of spines;
+   - not published: with `side: nil` and `covers: nil`; the app then asks for `TemplateSizes`. No product is like that at the moment.
+   - `bleedsAtFold` is false when single pages have no bleed at the binding edge. `smallestSans` and `smallestSerif` are nil when the printer names no size.
+   - `reach` and `shops` decide where the printer stands in the list for a new book (`PrintProduct.printers(in:)`).
    - `id` is saved in books: choose it once. `step`, `pageCounts` and `hasSpreads` are as the printer counts.
-3. **Test** in `Tests/BookCoreTests/PrinterTests.swift` (`ShapeTests.swift` for landscape and portrait): the size of the page and cover files for at least two page counts, copied from the printer's own
+3. **Test** in `Tests/BookCoreTests/PrinterTests.swift` (`ShapeTests.swift` for landscape and portrait, `Preflight.published` in `PreflightTests.swift` for the sheet with bleed): the size of the page and cover files for at least two page counts, copied from the printer's own
    template and not from the table you typed.
-4. **See it:** `./test.sh`, then `./check.sh Print` and, for a new shape, `./check.sh Shapes`. Words you added (`choice`, `note`) need German and Czech, in the printer's own product names.
+4. **See it:** `./test.sh`, then `./check.sh Print` and `PART=New ./check.sh Shapes`, which shows the list of printers and sizes. Words you added (`choice`, `note`) need every language in `Languages`, in the printer's own product names.
 
 Tell the person at the end that nobody has printed this product yet, which numbers were not published, and that they should look at the printer's own preview before paying.
 

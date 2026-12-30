@@ -54,14 +54,14 @@ final class LivePlacement: Placement {
         if let book, book.year == year, book.loose == loose { return book }
         var new = Book(year: year, loose: loose, spreads: year.spreads), names = PhotoNames()
         let unit = CGRect(x: 0, y: 0, width: 1, height: year.tall), byMonth = Dictionary(grouping: new.spreads, by: { $0.month ?? 0 })
-        let cover = year.coverSpots(at: unit)
+        let cover = year.coverSpots(at: unit), numbers = year.pageNumbers
         new.leaves.append((cover.page, cover.photos))
         for month in year.numbers {
             for spread in byMonth[month] ?? [] {
                 for (page, side) in [(spread.left, PageSpot.Side.left), (spread.right, .right)] {
                     guard let page else { continue }
-                    let spots = page.spots(at: unit, side: side, month: month, spread: spread.id, names: &names)
-                    for placed in page.placed { new.pages[placed.id] = Where(page: page.id, spread: spread.id, number: spread.number * 2 - (side == .left ? 1 : 0), id: PhotoID(photo: placed.id)) }
+                    let spots = spread.shown(page).spots(at: unit, side: side, month: month, spread: spread.id, number: numbers?[spread, isLeft: side == .left], names: &names)
+                    for placed in page.placed { new.pages[placed.id] = Where(page: page.id, spread: spread.id, number: side == .left ? spread.leftNumber : spread.rightNumber, id: PhotoID(photo: placed.id)) }
                     for spot in spots.photos { new.pages[spot.photo.id]!.id = spot.id }
                     new.leaves.append((spots.page, spots.photos))
                 }
@@ -403,7 +403,7 @@ final class LivePlacement: Placement {
         guard let all = book?.spreads, let from = all.firstIndex(where: { $0.id == stage.focused.spread }), let to = all.firstIndex(where: { $0.id == id }), from != to else { return }
         turner.turn(to: to - from, on: stage)
     }
-    private func numbers(_ spread: Spread) -> String { spread.month == nil ? String(localized: "Cover") : "\(spread.number * 2 - 1) – \(spread.number * 2)" }
+    private func numbers(_ spread: Spread) -> String { spread.month == nil ? String(localized: "Cover") : "\(spread.leftNumber) – \(spread.rightNumber)" }
     private func describe(_ book: Book) {
         guard let at = book.spreads.firstIndex(where: { $0.id == seen }) else { return }
         shown.pages = numbers(book.spreads[at]); shown.isFirst = at == 0; shown.isLast = at == book.spreads.count - 1
@@ -722,13 +722,13 @@ final class LivePlacement: Placement {
 
     func back(stage: Stage) { if abs(goalShare - LiveFrame.normal) > 0.01 { setShare(LiveFrame.normal, on: stage) } else { stage.show(.canvas) } }
 
-    func elements(on stage: Stage) -> [(name: String, rect: CGRect, press: () -> Void)] {
+    func elements(on stage: Stage) -> [(id: String, name: String, rect: CGRect, press: () -> Void)] {
         let frame = frame(stage.size), window = CGRect(x: 0, y: 56, width: frame.split, height: stage.size.height - 56)
         return frame.rows(from: lastTop, to: lastTop + stage.size.height).compactMap { i in
             let photo = listing.photos[i], r = frame.rect(i).offsetBy(dx: 0, dy: -lastTop), page = book?.pages[photo.id]
             guard window.contains(r.middle) else { return nil }
             let date = photo.date.formatted(date: .long, time: .shortened)
-            return (page.map { String(localized: "Photo, \(date), page \($0.number)") } ?? String(localized: "Photo, \(date), add to the open page"), r, { [weak self, weak stage] in
+            return (photo.id, page.map { String(localized: "Photo, \(date), page \($0.number)") } ?? String(localized: "Photo, \(date), add to the open page"), r, { [weak self, weak stage] in
                 guard let self, let stage, let spot = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home.isLoose }) else { return }
                 clickInGrid(spot, stage)
             })

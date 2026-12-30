@@ -8,7 +8,7 @@ import Testing
     let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
     let mm = 25.4 / 72
 
-    /// Made up for these tests: CEWE does not publish its sizes, so the app asks for them.
+    /// Made up for these tests: as somebody typed them in before the app knew CEWE's own sizes.
     static func template(_ pages: Int, side: Double = 292, spine: Double = 14) -> TemplateSizes {
         TemplateSizes(pages: pages, side: side, coverWidth: 2 * side + 6 + spine, coverHeight: side + 6, spine: spine, coverBleed: 12)
     }
@@ -42,6 +42,11 @@ import Testing
             #expect(product.side == nil || product.covers != nil, "what is not published is asked for")
         }
         #expect(PrintProduct.ceweXL.shop(in: "CH").upload.host() == "www.cewe.ch" && PrintProduct.ceweXL.shop(in: "FR").upload.host() == "www.cewe.de")
+        #expect(PrintProduct.saal28.shop(in: "FR").upload.host() == "www.saal-digital.fr" && PrintProduct.saal28.shop(in: "CH").upload.host() == "www.saal-digital.eu")
+        for product in [PrintProduct.saal28, .ceweXL, .whiteWallStorySquare] { #expect(product.shop(in: "IT").upload.absoluteString.contains(#/\.it/|\/it\//#), "\(product.id) has an Italian page") }
+        for product in [PrintProduct.saal28, .whiteWallStorySquare] { #expect(product.shop(in: "ES").upload.absoluteString.contains(#/\.es/|\/es\//#), "\(product.id) has a Spanish page") }
+        // Switzerland has two languages at WhiteWall.
+        #expect(["fr", "de"].map { PrintProduct.whiteWallStorySquare.shop(in: "CH", language: $0).upload.path() } == ["/ch-fr/beau-livre/telechargement-pdf", "/ch/bildband/pdf-upload"])
     }
 
     // MARK: Saal 19 x 19
@@ -94,12 +99,13 @@ import Testing
         #expect(pdf.pageCount == 26, "an empty page before the first and one after the last")
         for i in [0, 1, 25] {
             let page = try #require(pdf.page(at: i))
-            #expect(abs(page.bounds(for: .mediaBox).width * mm - 298) < 0.01 && abs(page.bounds(for: .mediaBox).height * mm - 298) < 0.01)
-            #expect(abs(page.bounds(for: .trimBox).width * mm - 292) < 0.01 && abs(page.bounds(for: .trimBox).minX * mm - 3) < 0.01)
+            #expect(abs(page.bounds(for: .mediaBox).width * mm - 295) < 0.01 && abs(page.bounds(for: .mediaBox).height * mm - 298) < 0.01)
+            // Bleed at the top, the bottom and outside, none at the fold: so are the pages of CEWE's own InDesign templates (docs/printers-to-add.md).
+            #expect(abs(page.bounds(for: .trimBox).width * mm - 292) < 0.01 && abs(page.bounds(for: .trimBox).minX * mm - (i % 2 == 0 ? 0 : 3)) < 0.01)
         }
         #expect(pdf.page(at: 24)?.string?.contains("The last one") == true && pdf.page(at: 25)?.string?.isEmpty != false)
         let photo = try Ink(url, page: 3), empty = try Ink(url, page: 1)
-        #expect([0.4, 297.6].allSatisfy { x in [0.4, 297.6].allSatisfy { photo.isRed(x, $0) } }, "into the bleed on all four sides")
+        #expect([0.4, 294.6].allSatisfy { x in [0.4, 297.6].allSatisfy { photo.isRed(x, $0) } }, "from the fold into the bleed on the other three sides")
         #expect(abs(empty.red(100, 100) - Look.night.paper.red) < 0.02, "it looks like the page beside it")
         let file = String(decoding: try Data(contentsOf: url).prefix(8), as: UTF8.self)
         #expect(file == "%PDF-1.3", "the version CEWE's own export has")
@@ -120,10 +126,11 @@ import Testing
     @Test func withoutTheRightSizesNoFileIsWritten() async throws {
         defer { try? FileManager.default.removeItem(at: url) }
         await #expect(throws: LayoutError.self) { try await writeCover(cewe(24), pages: 32, to: url) { _, _ in solid(4, 3, red: 1) } }
-        var none = cewe(24); none.template = nil
+        var none = cewe(24); none.product = PrintProduct.cewePortrait.id; none.template = nil  // an older book
         await #expect(throws: LayoutError.self) { try await writePDF([Page(), Page()], to: url, format: none.format) { _, _ in solid(4, 3, red: 1) } }
         #expect(!FileManager.default.fileExists(atPath: url.path))
-        #expect(CoverSheet(pages: 24, none.format) == CoverSheet(pages: 24), "until then the screen shows a cover like Saal's")
+        let shown = CoverSheet(pages: 24, none.format), saals = CoverSheet(pages: 24)
+        #expect(shown.width == saals.width && shown.spine == saals.spine && shown.fold == saals.fold && shown.height == saals.height + 90, "until then the screen shows a cover like Saal's")
     }
 
     @Test func sizesThatCannotBeRightAreNotTaken() {
@@ -134,6 +141,134 @@ import Testing
         }
         var other = cewe(24); other.product = PrintProduct.ceweSquare.id
         #expect(other.format.sizes == nil)
+    }
+
+    // MARK: The sizes CEWE's template generator holds
+
+    /// As the printer counts: pages, back and front together, their height, and the spine, all without bleed, for Digitaldruck Standard. Back and front were read from
+    /// the InDesign files in the generator (XL: 599.5 mm with a spine of 7.5), the spines from its table; docs/printers-to-add.md.
+    static let cewesCovers: [(product: PrintProduct, pages: Int, sides: Double, height: Double, spine: Double, bleedX: Double)] = [
+        (.ceweXL, 26, 592, 296, 7, 10), (.ceweXL, 74, 592, 296, 10.9, 10), (.ceweXL, 202, 592, 296, 21.3, 10),
+        (.ceweSquare, 34, 420, 210, 7, 10), (.ceweSquare, 42, 420, 210, 8.3, 10), (.ceweSquare, 154, 420, 210, 17.4, 10),
+        (.ceweLandscape, 26, 550, 210, 7, 10), (.ceweLandscape, 194, 550, 210, 20, 10),
+        (.cewePortrait, 58, 420, 275, 9.6, 10), (.cewePortrait, 194, 420, 275, 20, 10),
+        (.ceweCompact, 26, 390, 153, 7, 15), (.ceweCompact, 74, 390, 153, 10.9, 15),
+        (.ceweXXLLandscape, 26, 778, 296, 9, 15), (.ceweXXLLandscape, 178, 778, 296, 20.7, 15),
+        (.ceweXXLPortrait, 26, 552, 362, 7, 10), (.ceweXXLPortrait, 178, 552, 362, 18.7, 10)]
+    @Test func cewesCoversAreTheGenerators() {
+        for row in Self.cewesCovers { expectCover(row.product, row.pages, row.sides + row.spine, row.height, row.spine, bleed: (row.bleedX, 10), fold: 9) }
+    }
+    func expectCover(_ product: PrintProduct, _ pages: Int, _ width: Double, _ height: Double, _ spine: Double, bleed: (Double, Double), fold: Double) {
+        let sheet = CoverSheet(pages: pages - product.emptyPages, PrintFormat(product)), k = sheet.scale, name = "\(product.id), \(pages) pages"
+        #expect(product.pageCounts.contains(pages) && (pages - product.pageCounts.lowerBound) % product.step == 0, "\(name)")
+        #expect(abs(sheet.trimmed.width * k - width) < 0.06 && abs(sheet.trimmed.height * k - height) < 0.06, "\(name): \(sheet.trimmed.width * k) x \(sheet.trimmed.height * k)")
+        #expect(abs(sheet.spine * k - spine) < 0.06 && abs(sheet.fold * k - fold) < 0.06, "\(name): \(sheet.spine * k)")
+        #expect(abs(sheet.bleedX * k - bleed.0) < 0.01 && abs(sheet.bleedY * k - bleed.1) < 0.01, "\(name)")
+    }
+
+    @Test func cewesPagesAreTheGenerators() {
+        for (product, width, height) in [(.ceweXL, 290, 290), (.ceweSquare, 205, 205), (.ceweLandscape, 270, 205), (.cewePortrait, 205, 270), (.ceweCompact, 190, 148),
+                                         (.ceweXXLLandscape, 382, 290), (.ceweXXLPortrait, 270, 356)] as [(PrintProduct, Double, Double)] {
+            #expect(product.page?.width == width && product.page?.height == height && !product.bleedsAtFold && product.bleed == 3, "\(product.id)")
+        }
+    }
+
+    // MARK: Bookfactory, WhiteWall and Lulu
+
+    /// The same as for CEWE. Bookfactory's from the sample covers its page makes, WhiteWall's from its InDesign templates (Gallery Square with 60 pages is 603.4 mm wide; the others
+    /// were noted for another paper, so only their sides are from there); docs/printers-to-add.md.
+    static let otherCovers: [(product: PrintProduct, pages: Int, sides: Double, height: Double, spine: Double, bleedX: Double, bleedY: Double, fold: Double)] = [
+        (.bookfactoryCarre, 40, 418, 210, 7.2, 17, 17, 10), (.bookfactoryCarre, 100, 418, 210, 12.9, 17, 17, 10), (.bookfactoryCarre, 318, 418, 210, 33.4, 17, 17, 10),
+        (.bookfactoryMaxi, 40, 608, 299, 7.4, 17, 17, 10), (.bookfactoryMaxi, 16, 608, 299, 6, 17, 17, 10), (.bookfactoryWide, 100, 548, 210, 13.1, 17, 17, 10),
+        (.bookfactoryStandard, 100, 418, 275, 12.9, 17, 17, 10), (.bookfactoryA4Hoch, 100, 428, 302, 13.1, 17, 17, 10), (.bookfactoryA4Quer, 40, 602, 215, 7.4, 17, 17, 10),
+        (.bookfactoryJumbo, 100, 808, 299, 13.1, 17, 17, 10), (.bookfactoryPanorama, 40, 418, 155, 7.2, 17, 17, 10), (.bookfactoryCarre, 16, 418, 210, 6, 17, 17, 10),
+        (.whiteWallGallerySquare, 60, 592, 296, 11.4, 10, 10, 12), (.whiteWallGallerySquare, 200, 592, 296, 23.4, 10, 10, 12), (.whiteWallStorySquare, 28, 420, 210, 8.4, 10, 10, 12),
+        (.whiteWallExhibitionLandscape, 44, 550, 210, 9.9, 10, 10, 12), (.whiteWallExhibitionPortrait, 124, 420, 275, 17.4, 10, 10, 12),
+        (.whiteWallPortfolioLandscape, 100, 778, 296, 14.4, 15, 10, 12), (.whiteWallPortfolioPortrait, 28, 552, 362, 8.4, 10, 10, 12)]
+    @Test func theOthersCoversAreAsPublished() {
+        for row in Self.otherCovers { expectCover(row.product, row.pages, row.sides + row.spine, row.height, row.spine, bleed: (row.bleedX, row.bleedY), fold: row.fold) }
+    }
+    /// The whole file with its wrap, in inches, as Lulu's own cover templates have it.
+    @Test func lulusCoversAreItsTemplates() {
+        for (product, pages, width, height) in [(.luluSquare, 60, 19, 10.25), (.luluSquare, 224, 19.563, 10.25), (.luluLandscape, 86, 24.25, 10.25)] as [(PrintProduct, Int, Double, Double)] {
+            let sheet = CoverSheet(pages: pages - 2, PrintFormat(product)), inch = 25.4 / sheet.scale
+            #expect(abs(sheet.width / inch - width) < 0.001 && abs(sheet.height / inch - height) < 0.001 && abs(sheet.bleedX / inch - 0.625) < 0.001, "\(product.id), \(pages) pages")
+        }
+        #expect(abs(CoverSheet(pages: 82, PrintFormat(.luluPortrait)).height * PrintFormat(.luluPortrait).scale / 25.4 - 12.75) < 0.001)
+    }
+
+    @Test func whatAPrinterDoesNotSayIsNotInvented() async throws {
+        #expect(PrintProduct.all.filter { $0.smallestSans == nil }.allSatisfy { ["Bookfactory", "WhiteWall", "Lulu"].contains($0.printer) && $0.smallestSerif == nil })
+        var year = try await year(14, .bookfactoryCarre), small = TextStyle()
+        small.size = 7
+        year.months[0].pages[5].text = "A long day."; year.months[0].pages[5].textStyle = small
+        #expect(!kinds(year).contains { if case .smallText = $0 { true } else { false } })
+    }
+
+    /// A rule of our own where the printer has none: Saal's 15 x 15 and Bookfactory's A5 hoch are not offered, because words of the usual size get too small on them.
+    @Test func captionsStayLegibleInEverySize() {
+        for product in PrintProduct.all { #expect(PageText.captionSize * PrintFormat(product).scale >= 6, "\(product.id)") }
+    }
+
+    // MARK: Who is offered first
+
+    @Test func printersOfTheRegionComeFirst() {
+        #expect(PrintProduct.printers(in: "CH").first == "Bookfactory" && PrintProduct.printers(in: "CH")[1...2] == ["CEWE", "WhiteWall"], "with a shop for Switzerland")
+        for region in ["DE", "CZ", "GB", "FR", "US", nil] { #expect(PrintProduct.printers(in: region).last == "Bookfactory", "it delivers in Switzerland only") }
+        #expect(PrintProduct.printers(in: "DE").first == "CEWE" && PrintProduct.printers(in: "CZ").first == "CEWE")
+        #expect(PrintProduct.printers(in: "FR") == ["Saal", "WhiteWall", "CEWE", "Lulu", "Bookfactory"], "CEWE has no page for PDFs in France")
+        #expect(PrintProduct.printers(in: "SE") == ["Saal", "CEWE", "WhiteWall", "Lulu", "Bookfactory"] && PrintProduct.printers(in: nil) == PrintProduct.printers(in: "SE"))
+        #expect(PrintProduct.printers(in: "US").first == "Lulu", "the others are at home in Europe")
+        #expect(PrintProduct.onlyRegion(of: "Bookfactory") == "CH" && PrintProduct.onlyRegion(of: "CEWE") == nil)
+    }
+
+    @Test func everySizeIsOfferedOnceUnderItsShape() {
+        for region in ["DE", "CH", "IT", "BE", nil] {
+            let offered = PrintProduct.printers(in: region).flatMap { printer in PrintProduct.Shape.allCases.flatMap { PrintProduct.sizes(of: printer, $0, in: region) } }
+            #expect(Set(offered).count == offered.count && Set(PrintProduct.all).subtracting(offered) == (["CH", "IT", "BE"].contains(region) ? [.ceweXXLLandscape] : []), "its spine is another one there")
+        }
+        #expect(PrintProduct.sizes(of: "Bookfactory", .square, in: "CH") == [.bookfactoryCarre, .bookfactoryMaxi], "30 x 29.4 cm counts as square")
+        #expect(PrintProduct.sizes(of: "CEWE", .landscape, in: "DE") == [.ceweCompact, .ceweLandscape, .ceweXXLLandscape], "from small to large")
+    }
+
+    // MARK: Every table
+
+    @Test func theSpineGrowsWithThePages() throws {
+        for product in PrintProduct.all {
+            let table = try #require(product.covers), range = product.pageCounts
+            for (a, b) in zip(table.rows, table.rows.dropFirst()) { #expect(a[0] < b[0] && a[1] <= b[1] && a[2] <= b[2] && a[3] <= b[3], "\(product.id): \(a), \(b)") }
+            #expect(table.rows[0][0] <= range.lowerBound && table.rows.last![0] <= max(range.upperBound, 202), "\(product.id)")
+            // Half a cover is a little wider than a page, whatever the spine.
+            for row in table.rows { #expect((0...8).contains(Double(row[1] - row[2]) / 2 * table.mm - Double(table.bleedX) * table.mm - product.side!), "\(product.id): \(row)") }
+        }
+    }
+
+    /// The thinnest book of every printer has a year on its spine, whatever the look, and no word is smaller than 8 pt (10 pt at Saal).
+    @Test(arguments: PrintProduct.all) func theYearHasRoomOnEverySpine(product: PrintProduct) {
+        for look in Look.allCases {
+            var cover = Cover(year: 2026)
+            cover.choose(product); cover.look = look
+            let sheet = CoverSheet(pages: product.ownPages.lowerBound, cover.format), least = product.hasSpreads ? 10.0 : 8
+            #expect(cover.tooLong(on: sheet).isEmpty, "\(look)")
+            for case .text(_, _, let size, let slot, let turned) in cover.items(on: sheet) where turned { #expect(size * sheet.scale > least - 0.01 && slot.width < sheet.spine * 0.9 + 0.01, "\(look)") }
+        }
+    }
+
+    // MARK: Books from before the app knew them
+
+    @Test func typedSizesStayUntilASizeIsChosenAgain() throws {
+        var year = YearBook(cover: cewe(32))
+        #expect(year.cover.format.isTyped && year.cover.format.sizes == Self.template(32) && year.cover.format.lacksSizes(pages: 40))
+        #expect(year.cover.format.choice.contains("your template") && year.cover.format.ownPages == 24...200)
+        year.choose(.ceweXL)
+        #expect(!year.cover.format.isTyped && year.cover.template == nil && year.cover.format == PrintFormat(.ceweXL) && !year.cover.format.lacksSizes(pages: 40))
+        #expect(year.cover.format.choice.contains("standard paper"))
+        // Nothing was typed in yet: square pages stay as they are with CEWE's own numbers.
+        var untyped = cewe(32); untyped.template = nil
+        #expect(untyped.format == PrintFormat(.ceweXL))
+        // CEWE's table is in doubt about the longest Large books, but numbers typed for one still count.
+        var long = Cover(year: 2026); long.product = PrintProduct.cewePortrait.id
+        #expect(long.format.ownPages == 24...200 && PrintProduct.cewePortrait.ownPages == 24...192)
     }
 
     // MARK: The print check
@@ -149,10 +284,10 @@ import Testing
     }
 
     @Test func eachPrinterHasItsOwnPageCounts() async throws {
-        for (count, expected) in [(22, .tooFewPages(missing: 2)), (24, .sizesNeeded), (26, .wrongStep(missing: 6)), (30, .wrongStep(missing: 2)), (32, .sizesNeeded),
-                                  (200, .sizesNeeded), (202, .tooManyPages(extra: 2))] as [(Int, PrintProblem.Kind)] {
+        for (count, expected) in [(22, .tooFewPages(missing: 2)), (24, nil), (26, .wrongStep(missing: 6)), (30, .wrongStep(missing: 2)), (32, nil),
+                                  (200, nil), (202, .tooManyPages(extra: 2))] as [(Int, PrintProblem.Kind?)] {
             let found = PrintCheck.problems(in: try await year(count, .ceweXL))
-            #expect(found.map(\.kind) == [expected] && found[0].isMustFix, "\(count) pages")
+            #expect(found.map(\.kind) == [expected].compactMap { $0 } && found.allSatisfy(\.isMustFix), "\(count) pages")
         }
         #expect(try await kinds(year(130, .saal19)).isEmpty)
         #expect(try await kinds(year(132, .saal19)) == [.tooManyPages(extra: 2)])

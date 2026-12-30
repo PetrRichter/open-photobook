@@ -25,8 +25,9 @@ struct ToolCommands: Commands {
                     }
                 }
                 .disabled(page?.placed.isEmpty ?? true)
-                Button("Next Layout") { next(tools, 1) }.keyboardShortcut("l").disabled(page?.placed.isEmpty ?? true)
-                Button("Previous Layout") { next(tools, -1) }.keyboardShortcut("l", modifiers: [.command, .shift]).disabled(page?.placed.isEmpty ?? true)
+                Button("Next Layout") { tools.nextLayout(1) }.keyboardShortcut("l").disabled(page?.placed.isEmpty ?? true)
+                Button("Previous Layout") { tools.nextLayout(-1) }.keyboardShortcut("l", modifiers: [.command, .shift]).disabled(page?.placed.isEmpty ?? true)
+                Toggle("Across Both Pages", isOn: Binding(get: { tools.isAcross }, set: { tools.setAcross($0) })).disabled(page == nil || !tools.canLayAcross)
                 Menu("Border") { ForEach(Page.Border.allCases, id: \.self) { choice(tools, .border($0), $0.name) } }.disabled(page == nil)
                 Menu("Look") { ForEach(Look.allCases, id: \.self) { choice(tools, .look($0), $0.name) } }.disabled(!isAny)
                 Picker("Border and Look Apply To", selection: Bindable(tools).scope) {
@@ -38,11 +39,13 @@ struct ToolCommands: Commands {
                 Button("Choose Visible Part of Photo") { tools.startCrop() }.keyboardShortcut("k").disabled(!isAny || stage.focused.photo == nil)
                 Button("Take Photo off the Page") { tools.removePhoto() }.disabled(!isAny || stage.focused.photo == nil)
                 Menu("Put Photo on Page") {
+                    let first = model.year.firstNumber
                     ForEach(Array(model.year.pages.enumerated()).filter { model.year.month(stage.month ?? 0)?.pages.contains($0.element) ?? false }, id: \.element.id) { i, other in
-                        Button(other.title.isEmpty ? "Page \(i + 1)" : "Page \(i + 1): \(other.title)") { if let photo = tools.selectedPhoto?.photo { tools.putOnPage(photo, other.id) } }
+                        Button(other.title.isEmpty ? "Page \(i + first)" : "Page \(i + first): \(other.title)") { if let photo = tools.selectedPhoto?.photo { tools.putOnPage(photo, other.id) } }
                     }
                 }
                 .disabled(stage.focused.photo == nil || isCover)
+                movesOfPhoto(tools)
                 Divider()
                 Menu("Cover Design") { ForEach(Cover.Design.allCases, id: \.self) { choice(tools, .design($0), $0.name) } }.disabled(!isCover)
                 Button(tools.isCoverOpen ? "Close the Cover" : "Show Spine and Back") { tools.openCover(!tools.isCoverOpen) }.disabled(!isCover)
@@ -50,7 +53,10 @@ struct ToolCommands: Commands {
                 Button("Add Empty Page") { tools.addPage() }.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(page == nil)
                 Button("Move Page Back") { tools.movePage(-1) }.keyboardShortcut("[").disabled(page == nil || !tools.canMovePage(-1))
                 Button("Move Page Forward") { tools.movePage(1) }.keyboardShortcut("]").disabled(page == nil || !tools.canMovePage(1))
+                movesOfSpread(tools)
                 Button("Remove Page") { tools.removePage() }.keyboardShortcut(.delete).disabled(page == nil || !tools.canRemovePage || tools.typing != nil || stage.focused.photo != nil)  // in a text, Command-Delete deletes a line
+                Divider()
+                Toggle("Page Numbers in the Whole Book", isOn: Bindable(tools).hasPageNumbers).disabled(!tools.canHavePageNumbers)
             }
         }
     }
@@ -58,9 +64,16 @@ struct ToolCommands: Commands {
     private func choice(_ tools: Tools, _ choice: Choice, _ name: String) -> some View {
         Toggle(name, isOn: Binding(get: { tools.isChosen(choice) }, set: { _ in tools.keep(choice) }))
     }
-    private func next(_ tools: Tools, _ step: Int) {
-        guard let page = tools.page else { return }
-        let all: [LayoutTemplate?] = [nil] + LayoutTemplate.all(for: page.placed.count), now = all.firstIndex { $0?.id == page.template } ?? 0
-        tools.keep(.layout(all[(now + step + all.count) % all.count]))
+    /// What is otherwise done by dragging.
+    @ViewBuilder private func movesOfPhoto(_ tools: Tools) -> some View {
+        Button("Move Photo to Page Before") { tools.movePhoto(-1) }.keyboardShortcut("[", modifiers: [.command, .option]).disabled(!tools.canMovePhoto(-1))
+        Button("Move Photo to Next Page") { tools.movePhoto(1) }.keyboardShortcut("]", modifiers: [.command, .option]).disabled(!tools.canMovePhoto(1))
+        Button("Swap with Photo Before") { tools.swapPhoto(-1) }.keyboardShortcut("[", modifiers: [.command, .control]).disabled(!tools.canSwapPhoto(-1))
+        Button("Swap with Next Photo") { tools.swapPhoto(1) }.keyboardShortcut("]", modifiers: [.command, .control]).disabled(!tools.canSwapPhoto(1))
+        Button("Put Photo on Cover") { tools.putOnCover() }.disabled(!tools.canPutOnCover)
+    }
+    @ViewBuilder private func movesOfSpread(_ tools: Tools) -> some View {
+        Button("Move Double Page Back") { tools.moveSpread(tools.openSpread, -1) }.keyboardShortcut("[", modifiers: [.command, .shift]).disabled(!tools.canMoveSpread(tools.openSpread, -1))
+        Button("Move Double Page Forward") { tools.moveSpread(tools.openSpread, 1) }.keyboardShortcut("]", modifiers: [.command, .shift]).disabled(!tools.canMoveSpread(tools.openSpread, 1))
     }
 }

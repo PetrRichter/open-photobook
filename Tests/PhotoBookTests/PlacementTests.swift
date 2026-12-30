@@ -71,6 +71,68 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         #expect(names.allSatisfy { $0 == names[0] })
     }
 
+    // MARK: A photo across both pages
+
+    /// July's second double page with one of its photos across, and that photo.
+    private func across(_ year: YearBook) -> (year: YearBook, spread: Spread, photo: String) {
+        var new = year
+        let spread = year.spreads.filter { $0.month == 7 }[1], photo = spread.right!.placed[0].id
+        new.layAcross(photo, of: spread.right!.id)
+        return (new, new.spreads.first { $0.id == spread.id }!, photo)
+    }
+
+    @Test(arguments: shapes) func aPhotoAcrossBothPagesIsOnePhotoInEveryView(product: PrintProduct) async throws {
+        let (plain, _) = try await demoYear(product), (year, spread, photo) = across(plain), loose = Dictionary(uniqueKeysWithValues: year.months.map { ($0.month, $0.aside) })
+        #expect(spread.isAcross && spread.right!.placed.isEmpty)
+        let wanted = Set(year.pages.flatMap(\.placed).map(\.id) + loose.values.flatMap { $0 }.map(\.id))
+        for kind in ViewKind.allCases {
+            let view = kind.makePlacement(), focus = Focused(spread: spread.id, isClose: true)
+            let scene = view.scene(year, loose: loose, camera: view.camera(for: .spread(spread.id), year, loose: loose, size: size, from: Camera(morph: 1)), size: size, focus: focus)
+            let inside = scene.photos.filter { if case .cover = $0.home { false } else { !$0.id.isInGrid } }
+            #expect(Set(inside.map(\.photo.id)) == wanted && inside.count == wanted.count, "\(kind)")
+            let spots = inside.filter { $0.photo.id == photo }, left = scene.pages.first { $0.id == spread.left!.id }!, right = scene.pages.first { $0.id == spread.right!.id }!
+            #expect(spots.map(\.id) == [PhotoID(photo: photo)] && spots[0].home == .page(left.id), "\(kind)")
+            #expect(isNear(spots[0].place.rect, left.place.rect.union(right.place.rect)), "\(kind): \(spots[0].place.rect)")
+            #expect(left.words.isEmpty && right.words.isEmpty, "\(kind): titles wait")
+        }
+    }
+
+    /// Book rounds the height of its pages up or down; photos to the edge go along, the others stay as they are.
+    @Test func noPaperShowsUnderAPhotoThatGoesToTheEdge() {
+        var page = Page(photos: [Photo(id: "a", width: 4000, height: 3000, date: .now), Photo(id: "b", width: 4000, height: 3000, date: .now)])
+        page.placed[0].slot = Slot(x: -3, y: 100, width: 276, height: 173); page.placed[1].slot = Slot(x: 10, y: 10, width: 80, height: 60)
+        for high in [299.6, 300, 300.4] {
+            let rect = CGRect(x: 40, y: 20, width: 300, height: high), spots = page.placed.map { placedPhoto($0, inside: page.trimmed, rect: rect).rect }
+            #expect(spots[0].maxY == rect.maxY && abs(spots[1].height - 60 * 300 / 270) < 1e-9, "\(high)")
+        }
+    }
+
+    /// What a turning leaf carries on each side, and what the strip shows.
+    @Test(arguments: shapes) func eachPageAloneShowsItsHalf(product: PrintProduct) async throws {
+        let (plain, _) = try await demoYear(product), (year, spread, _) = across(plain), rect = CGRect(x: 0, y: 0, width: 300, height: 300 * year.tall)
+        let halves = [spread.left!, spread.right!].map { page -> PhotoSpot in
+            var names = PhotoNames()
+            return spread.shown(page).spots(at: rect, side: .left, month: 7, spread: spread.id, number: nil, isHalf: true, names: &names).photos[0]
+        }
+        #expect(halves.allSatisfy { isNear($0.place.rect, rect) }, "each fills its page")
+        let parts = halves.map { $0.crop.part(of: $0.photo.aspect, in: rect.size) }
+        #expect(abs(parts[0].maxX - parts[1].minX) < 1e-9 && abs(parts[0].width - parts[1].width) < 1e-9 && abs(parts[0].minY - parts[1].minY) < 1e-9 && abs(parts[0].height - parts[1].height) < 1e-9, "one goes on where the other ends")
+        var names = PhotoNames()
+        let whole = spread.shown(spread.left!).spots(at: rect, side: .left, month: 7, spread: spread.id, number: nil, names: &names).photos[0]
+        let all = whole.crop.part(of: whole.photo.aspect, in: whole.place.rect.size)
+        #expect(isNear(all, parts[0].union(parts[1]), 1e-9), "together they are what the flat views show")
+    }
+
+    @Test func aPhotoDraggedOverEitherPageTakesItsPlace() async throws {
+        let (plain, _) = try await demoYear(), (year, spread, photo) = across(plain), other = year.spreads.last!.left!.placed[0].photo
+        let view = CanvasPlacement(), loose = [7: year.month(7)!.aside], camera = view.camera(for: .spread(spread.id), year, loose: loose, size: size, from: Camera())
+        let scene = view.scene(year, loose: loose, camera: camera, size: size, focus: Focused()), from = scene.photos.first { $0.photo.id == other.id }!
+        var drag = Drag(photo: other, id: from.id, from: from.home, base: year, point: .zero, start: scene, new: from)
+        drag.preview = drag.previewed(dropping: .swap(photo))
+        let new = drag.laid(over: scene).photos.first { $0.photo.id == other.id }!, pages = scene.pages.filter { $0.spread == spread.id }
+        #expect(isNear(new.place.rect, pages[0].place.rect.union(pages[1].place.rect)))
+    }
+
     // MARK: Canvas
 
     @Test(arguments: shapes) func canvasCoversNothingAndFitsTheWindow(product: PrintProduct) async throws {

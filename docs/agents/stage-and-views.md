@@ -5,19 +5,33 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 ## The stage
 
 - `Stage` shows the year, `Placement` (one per view, `Views/`) says where everything lies, `StageView` moves layers there.
+  Its files are one type: `StageView.swift` holds what is stored, `StageViewBodies.swift` what lies there, `StageViewScene.swift` takes over a scene, `StageViewFrame.swift` draws each
+  frame, and beside them are `StageViewOpening`, `StageViewPins` (controls that stick to something), `StageViewHands` (pointer and keys) and `StageViewPicture` (for checks).
   `Stage/Scene.swift` is the contract. Views never touch layers; the book changes only through `BookModel.edit` and `drop`.
 - `Placement.scene` runs for every frame the camera moves: pure, and cached for whatever does not depend on the camera.
   Name photos with `PhotoNames`, pages first, then loose, or they jump instead of flying when the view changes.
+- Ask `spread.shown(page)` for the page before `spots`. A photo across both pages is one `PhotoSpot`, the left page's, as wide as both; `isHalf: true` gives each page its part, for pictures of
+  one page (the turner's textures, the side bar). What lays other versions of pages over a scene goes through `year.shown(with:)`, or the page beside is forgotten.
 - In Live a photo on a page is there twice: the page has its real name, the grid `PhotoID.inGrid`. Look photos up by id, not by
   `photo.id`, and move only the real one. What stays in the window while the grid scrolls has `Place.isInWindow`.
 - A placement with a state of its own calls `stage.changed()` (things spring there) or `stage.again()` (straight, next frame too).
 - What a view plays by itself (`Placement.play`, `staged`: a month filling itself, a carried spread) is laid over the finished scene.
   The book is changed first and never waits for it.
+- `Stage.reduceMotion` follows this Mac's setting unless `isCalm` says otherwise. GitHub's Macs ask for less motion: a test or check that
+  needs one or the other sets `isCalm`. Without motion there is no flight, so nothing may wait for one to learn where the camera goes.
 - To dim much at once use `StageScene.veil`, not a thousand opacities.
 - Everything on the stage moves by `StageView.step(dt)`, never by its own clock or a Core Animation animation, so that it can
   be stepped evenly for videos. Only the cross-fade for reduced motion is an exception.
 - A layer over the stage must take the size it is offered. One that asks for the stage's size makes the window grow.
 - SwiftUI glass that changes size costs 5 to 10 ms a frame. Do not animate it while the camera flies.
+
+## VoiceOver
+
+- `Stage/VoiceOver.swift` reads the book as one tree, the same in every view, made from the scene only when somebody asks. An element (`Spoken`) looks up its name and
+  place each time, so the camera costs nothing, and it stays the same object while its photo is in the book. `Placement.elements` is only for what is not in the book itself.
+- Its actions call what the menus call, through `Stage.arrive(at:)`, which first opens the pages: far away `Stage.look` takes back what is selected. Something new that can be
+  done by dragging gets a step in `Tools/ByKey.swift`, the Page menu and `deeds`, and says in a few words what happened (`Stage.say`, silent for the pointer).
+- SwiftUI: `.accessibilityElement(children: .ignore)` on a button takes its press away; add `.accessibilityAction`.
 
 ## Single views
 
@@ -37,6 +51,10 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
   the stage's pages, while something bends or leans it lies over them; the hand-over is only `zPosition`. That works because its page
   textures are put together from the very pictures `StageView` shows. Change how a page looks there (fold, text, crop) and in
   `PageTextures` and the page shader together; `./check.sh Book` compares the pixels.
+- Everything the turner has a texture of has whole points for its size, the cover too (`coverSpots(at:isFitted:)`): half a point is invisible on a Retina screen and a blur on others.
+- Whether a page let go falls over is asked of the hand (`HandWay`, with the times of its events), not of the leaf: the leaf follows on a spring from frame to frame, and after one
+  late frame a quick flick fell back.
+- A page's number is not in the `Page`: `PageTextures.Source` and `SmallPages.Leaf` hold it beside the page, or a picture with an old number would stay.
 - The Metal layer appears in `CheckRun.shot` because `StageView.picture` hands the turners' layers to `CARenderer` beside `world`; it
   shows what was presented last. To step the stage by itself, for a video, set `BookTurner.waits`, or frames may be left out: the
   turner asks macOS for pictures in the background and never lets the window wait for one.

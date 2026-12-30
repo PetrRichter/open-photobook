@@ -14,7 +14,11 @@ struct Thing: Sendable {
     init(_ label: String, _ en: String, _ de: String, _ scene: (String, String, String)? = nil) {
         self.label = label; self.en = en.split(separator: " ").map(String.init); self.de = de.split(separator: " ").map(String.init); self.scene = scene
     }
-    func scene(in language: String) -> String? { language == "de" ? scene?.de : language == "cs" ? scene?.cs : scene?.en }
+    func scene(in language: String) -> String? {
+        switch language { case "de": scene?.de; case "cs": scene?.cs; default: Self.others[language].map { $0[label] } ?? scene?.en }
+    }
+    /// The languages that only have scenes: no model is asked in them, so they need no words for it. A test says when one is missing here.
+    static let others = ["fr": french, "it": italian, "es": spanish]
     var name: String { label == "cityscape" ? "city" : label.replacing("_", with: " ") }
 
     static let known = Dictionary(uniqueKeysWithValues: all.map { ($0.label, $0) })
@@ -121,6 +125,63 @@ struct Thing: Sendable {
         Thing("bird", "bird", "Vogel Vögel"),
         Thing("child", "child kid", "Kind"),
         Thing("baby", "baby", "Baby"),  // not "people": nobody calls their family that
+    ]
+    private static let french: [String: String] = [
+        "lake": "Au bord du lac", "beach": "À la plage", "ocean": "Au bord de la mer", "shore": "Au bord de l’eau", "river": "Au bord de la rivière",
+        "waterfall": "À la cascade", "island": "Sur l’île", "harbour": "Au port", "lighthouse": "Au pied du phare", "mountain": "À la montagne",
+        "glacier": "Au glacier", "cave": "Dans la grotte", "desert": "Dans le désert", "forest": "En forêt", "snow": "Dans la neige",
+        "rainbow": "Un arc-en-ciel", "sunset": "Coucher de soleil", "sunrise": "Lever de soleil", "night_sky": "La nuit", "garden": "Au jardin",
+        "flower": "Au milieu des fleurs", "park": "Au parc", "vineyard": "Dans les vignes", "farm": "À la ferme",
+        "cityscape": "En ville", "bridge": "Près du pont", "fountain": "À la fontaine", "museum": "Au musée", "aquarium": "À l’aquarium", "zoo": "Au zoo",
+        "playground": "À l’aire de jeux", "amusement_park": "Au parc d’attractions",
+        "train": "En train", "airplane": "En avion", "automobile": "En route", "motorcycle": "À moto", "bicycle": "À vélo", "boat": "Sur l’eau",
+        "sailboat": "À la voile", "cruise_ship": "Sur le bateau", "kayak": "En kayak", "canoe": "En canoë", "chairlift": "En télésiège", "cableway": "En téléphérique",
+        "hiking": "En randonnée", "rock_climbing": "À l’escalade", "camping": "Sous la tente", "tent": "Sous la tente", "fishing": "À la pêche",
+        "swimming": "Dans l’eau", "pool": "À la piscine", "underwater": "Sous l’eau", "surfing": "Sur la planche", "skiing": "À ski", "snowboarding": "En snowboard",
+        "sledding": "Sur la luge", "snowman": "Le bonhomme de neige", "ice_skating": "Sur la glace", "soccer": "Football", "stadium": "Au stade",
+        "birthday_cake": "Anniversaire", "christmas_tree": "Noël", "christmas_decoration": "Noël", "easter_egg": "Pâques", "jack_o_lantern": "Halloween",
+        "gift": "L’heure des cadeaux", "wedding": "Le mariage", "wedding_dress": "Le mariage", "graduation": "La remise des diplômes",
+        "concert": "Au concert", "fireworks": "Feu d’artifice", "restaurant": "À table", "pizza": "L’heure de la pizza", "grill": "Barbecue",
+        "ice_cream": "L’heure de la glace", "cake": "L’heure du gâteau", "coffee": "L’heure du café", "wine": "Santé", "beer": "Santé",
+        "dog": "Avec le chien", "cat": "Le chat", "horse": "Avec les chevaux",
+    ]
+    private static let italian: [String: String] = [
+        "lake": "In riva al lago", "beach": "In spiaggia", "ocean": "Al mare", "shore": "In riva all’acqua", "river": "Lungo il fiume",
+        "waterfall": "Alla cascata", "island": "Sull’isola", "harbour": "Al porto", "lighthouse": "Al faro", "mountain": "In montagna",
+        "glacier": "Al ghiacciaio", "cave": "Nella grotta", "desert": "Nel deserto", "forest": "Nel bosco", "snow": "Sulla neve",
+        "rainbow": "Un arcobaleno", "sunset": "Tramonto", "sunrise": "Alba", "night_sky": "Di notte", "garden": "In giardino",
+        "flower": "Tra i fiori", "park": "Al parco", "vineyard": "Tra le vigne", "farm": "In fattoria",
+        "cityscape": "In città", "bridge": "Al ponte", "fountain": "Alla fontana", "museum": "Al museo", "aquarium": "All’acquario", "zoo": "Allo zoo",
+        "playground": "Al parco giochi", "amusement_park": "Al luna park",
+        "train": "In treno", "airplane": "In aereo", "automobile": "In viaggio", "motorcycle": "In moto", "bicycle": "In bicicletta", "boat": "Sull’acqua",
+        "sailboat": "A vela", "cruise_ship": "Sulla nave", "kayak": "In kayak", "canoe": "In canoa", "chairlift": "In seggiovia", "cableway": "In funivia",
+        "hiking": "In escursione", "rock_climbing": "In arrampicata", "camping": "In tenda", "tent": "In tenda", "fishing": "A pesca",
+        "swimming": "In acqua", "pool": "In piscina", "underwater": "Sott’acqua", "surfing": "Sulla tavola", "skiing": "Sugli sci", "snowboarding": "Sullo snowboard",
+        "sledding": "Sulla slitta", "snowman": "Il pupazzo di neve", "ice_skating": "Sul ghiaccio", "soccer": "Calcio", "stadium": "Allo stadio",
+        "birthday_cake": "Compleanno", "christmas_tree": "Natale", "christmas_decoration": "Natale", "easter_egg": "Pasqua", "jack_o_lantern": "Halloween",
+        "gift": "È ora dei regali", "wedding": "Il matrimonio", "wedding_dress": "Il matrimonio", "graduation": "Il diploma",
+        "concert": "Al concerto", "fireworks": "Fuochi d’artificio", "restaurant": "A tavola", "pizza": "È ora di pizza", "grill": "Grigliata",
+        "ice_cream": "È ora di gelato", "cake": "È ora di torta", "coffee": "È ora di caffè", "wine": "Salute", "beer": "Salute",
+        "dog": "Con il cane", "cat": "Il gatto", "horse": "Con i cavalli",
+    ]
+    private static let spanish: [String: String] = [
+        "lake": "Junto al lago", "beach": "En la playa", "ocean": "Junto al mar", "shore": "Junto al agua", "river": "Junto al río",
+        "waterfall": "En la cascada", "island": "En la isla", "harbour": "En el puerto", "lighthouse": "En el faro", "mountain": "En la montaña",
+        "glacier": "En el glaciar", "cave": "En la cueva", "desert": "En el desierto", "forest": "En el bosque", "snow": "En la nieve",
+        "rainbow": "Un arcoíris", "sunset": "Puesta de sol", "sunrise": "Amanecer", "night_sky": "De noche", "garden": "En el jardín",
+        "flower": "Entre flores", "park": "En el parque", "vineyard": "Entre viñedos", "farm": "En la granja",
+        "cityscape": "En la ciudad", "bridge": "Junto al puente", "fountain": "En la fuente", "museum": "En el museo", "aquarium": "En el acuario", "zoo": "En el zoo",
+        "playground": "En el parque infantil", "amusement_park": "En el parque de atracciones",
+        "train": "En tren", "airplane": "En avión", "automobile": "En camino", "motorcycle": "En moto", "bicycle": "En bici", "boat": "En el agua",
+        "sailboat": "A vela", "cruise_ship": "En el barco", "kayak": "En kayak", "canoe": "En canoa", "chairlift": "En telesilla", "cableway": "En teleférico",
+        "hiking": "De senderismo", "rock_climbing": "Escalando", "camping": "En la tienda", "tent": "En la tienda", "fishing": "De pesca",
+        "swimming": "En el agua", "pool": "En la piscina", "underwater": "Bajo el agua", "surfing": "Sobre la tabla", "skiing": "Sobre los esquís", "snowboarding": "En snowboard",
+        "sledding": "En trineo", "snowman": "El muñeco de nieve", "ice_skating": "Sobre el hielo", "soccer": "Fútbol", "stadium": "En el estadio",
+        "birthday_cake": "Cumpleaños", "christmas_tree": "Navidad", "christmas_decoration": "Navidad", "easter_egg": "Pascua", "jack_o_lantern": "Halloween",
+        "gift": "Hora de los regalos", "wedding": "La boda", "wedding_dress": "La boda", "graduation": "La graduación",
+        "concert": "En el concierto", "fireworks": "Fuegos artificiales", "restaurant": "A la mesa", "pizza": "Hora de la pizza", "grill": "Barbacoa",
+        "ice_cream": "Hora del helado", "cake": "Hora de la tarta", "coffee": "Hora del café", "wine": "Salud", "beer": "Salud",
+        "dog": "Con el perro", "cat": "El gato", "horse": "Con los caballos",
     ]
 }
 

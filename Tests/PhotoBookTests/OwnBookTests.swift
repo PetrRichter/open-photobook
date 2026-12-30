@@ -196,6 +196,56 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         #expect(model.year.cover.front != nil, "the first fill still makes the cover")
     }
 
+    @Test func aNewBookStartsFromWhatCanBePrinted() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), shelf = stage.shelf
+        Self.stages.append(stage)
+        #expect(shelf.size == nil && shelf.product == .saal28, "nothing is decided")
+        shelf.open(); shelf.pick(model.folders[0].children![0]); await shelf.count()
+        let plan = shelf.plan
+        shelf.chooseSize(); #expect(shelf.isChoosingSize)
+        shelf.choose(.ceweXL)
+        #expect(!shelf.isChoosingSize && shelf.shape == .square && shelf.product == .ceweXL && shelf.draft.cover.format == PrintFormat(.ceweXL))
+        await shelf.count(); #expect(shelf.plan?.choice == plan?.choice && shelf.canMake)
+        shelf.choose(.landscape)
+        #expect(shelf.size == .ceweLandscape, "the same printer's book of another shape")
+        shelf.decideLater(.portrait)
+        #expect(shelf.size == nil && shelf.product == .saal21x28)
+        shelf.choose(.ceweLandscape); shelf.make()
+        while model.year.own == nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.year.cover.format == PrintFormat(.ceweLandscape) && !model.canUndo && shelf.size == nil && shelf.shape == .square)
+        #expect(desk.store.load(year: model.year.year, own: model.year.own) == model.year, "with CEWE's own height, also after a new start")
+        model.fill(1)
+        while model.isFilling(1) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.year.pages.allSatisfy { abs($0.tall - 205) < 1e-9 && !$0.needsLayout })
+    }
+
+    @Test func aYearGetsItsSizeBeforeItsFirstPage() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), print = stage.desk
+        Self.stages.append(stage)
+        #expect(model.year.own == nil && model.year.pages.isEmpty)
+        print.toggleSizes(); print.pick(.ceweCompact)
+        #expect(print.panel == .sizes && print.product == .ceweCompact && model.canUndo, "the list stays: there are no pages to check yet")
+        model.fill(7)
+        while model.isFilling(7) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!model.year.pages.isEmpty && model.year.pages.allSatisfy { $0.height == model.year.pageHeight && !$0.needsLayout })
+        print.pick(.ceweSquare)
+        #expect(print.panel == .problems && print.product == .ceweSquare)
+    }
+
+    @Test func sizesTypedLongAgoAreLeftBehindByChoosingAgain() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), print = stage.desk
+        Self.stages.append(stage)
+        _ = await desk.makeTrip()
+        let typed = TemplateSizes(pages: 32, side: 206, height: 284, coverWidth: 430, coverHeight: 292, spine: 14, coverBleed: 12)
+        model.edit { $0.cover.product = PrintProduct.cewePortrait.id; return $0.setSizes(nil) }
+        #expect(print.format.isTyped)
+        print.setSizes(typed); #expect(model.year.cover.template == typed)
+        print.setSizes(nil)
+        #expect(print.format.lacksSizes(pages: 32) && abs(model.year.tall - 284.0 / 206) < 1e-9, "what cannot be right prints nothing and moves nothing")
+        print.choose(.cewePortrait)
+        #expect(!print.format.isTyped && model.year.cover.template == nil)
+    }
+
     @Test func anotherShapeIsOneStep() async throws {
         let desk = await Desk(), model = desk.model, stage = Stage(model: model), print = stage.desk
         Self.stages.append(stage)
@@ -213,6 +263,85 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         // Another book of the same printer.
         print.choose(.ceweXL); print.choose(.portrait)
         #expect(print.product == .cewePortrait)
+    }
+
+    @Test func goingBackToAVersionIsOneStep() async throws {
+        let desk = await Desk(), model = desk.model, trip = await desk.makeTrip()
+        func filled() async throws { model.fill(1); while model.isFilling(1) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) } }
+        #expect(!model.canKeepVersion, "nothing there yet")
+        try await filled()
+        #expect(model.versions.isEmpty, "the first pages replace nothing")
+        let old = model.year
+        model.keepVersion()
+        let version = try #require(model.versions.first)
+        #expect(version.pages == old.pages.count && version.name == nil && !version.isAutomatic)
+
+        try await filled()
+        #expect(model.versions.filter(\.isAutomatic).count == 1, "kept before the pages are made anew")
+        model.edit { $0.rename(to: "Alps"); return [] }
+        model.edit { $0.choose(.saal28x19) }
+        while model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.versions.filter(\.isAutomatic).count == 1, "one a day")
+        let bold = model.year
+
+        model.goBack(to: version)
+        #expect(model.year == old && model.books.map(\.name) == ["Trip"] && model.versions.count == 3 && model.versions[0].name != nil)
+        #expect(desk.store.load(year: trip, own: desk.store.ownBooks().books.first) == old)
+        model.undo()
+        #expect(model.year == bold && model.books.map(\.name) == ["Alps"])
+        #expect(desk.store.load(year: trip, own: desk.store.ownBooks().books.first) == bold)
+        model.redo()
+        #expect(model.year == old)
+
+        await model.open(2025); model.edit { $0.cover.title = "Year"; return [] }
+        #expect(model.versions.isEmpty, "a year has its own")
+        await model.open(trip)
+        #expect(model.year == old && model.canUndo, "no copy from before wins")
+    }
+
+    @Test func anotherShapeKeepsAVersion() async throws {
+        let desk = await Desk(), model = desk.model
+        _ = await desk.makeTrip()
+        model.edit { $0.choose(.saal28x19) }; model.edit { $0.choose(.saal28) }
+        #expect(model.versions.isEmpty, "without pages nothing can be lost")
+        model.fill(1)
+        while model.isFilling(1) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        let square = model.year
+        model.edit { $0.choose(.saal28x19) }
+        let version = try #require(model.versions.first)
+        #expect(version.isAutomatic && model.versions.count == 1)
+        model.goBack(to: version)
+        #expect(model.year == square)
+        model.rename(version, to: "Square"); model.delete(model.versions[0])
+        #expect(model.versions.map(\.name) == ["Square"])
+    }
+
+    @Test func aVersionMendsAFileThatCannotBeRead() async throws {
+        let desk = await Desk(), first = desk.model
+        first.fill(7)
+        while first.isFilling(7) || first.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        first.keepVersion()
+        let old = first.year
+        try Data("{broken".utf8).write(to: desk.folder.appending(path: "2025-07.json"))
+        let model = BookModel(library: desk.library, store: desk.store, layouter: Grid())
+        await model.start(); await model.open(2025)
+        #expect(model.year.unreadable == [.month(7)])
+        let version = try #require(model.versions.first)
+        model.goBack(to: version)
+        #expect(model.year == old && !model.canUndo, "undo could not write the broken file again")
+    }
+
+    @Test func aVersionKeptFromTheMenuIsShown() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), shelf = stage.shelf
+        Self.stages.append(stage)
+        model.fill(7)
+        while model.isFilling(7) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
+        shelf.keepVersion()
+        #expect(shelf.isOpen && shelf.showsVersions && shelf.versions.count == 1)
+        shelf.ask(toRename: shelf.versions[0]); shelf.newName = "Good"; shelf.renameVersion()
+        #expect(shelf.versions.map(\.name) == ["Good"])
+        shelf.showAll()
+        #expect(shelf.isOpen && !shelf.showsVersions)
     }
 }
 

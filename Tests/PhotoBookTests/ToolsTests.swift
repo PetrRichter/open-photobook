@@ -18,7 +18,8 @@ private final class NoLibrary: PhotoLibrary {
 /// The tools over a July of two pages, close to its spread, without a window.
 @MainActor private final class Desk {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), model: BookModel, stage: Stage, tools: Tools
-    init() async {
+    /// `isCalm`: with less motion, whatever this Mac is set to; GitHub's Macs ask for less, most others do not.
+    init(isCalm: Bool = false) async {
         model = BookModel(library: NoLibrary(), store: BookStore(folder: folder), layouter: TreeLayouter())
         await model.start()
         let photos: [Photo] = (0..<7).map { i in
@@ -31,6 +32,7 @@ private final class NoLibrary: PhotoLibrary {
         book.pages = [a, b]
         model.edit { $0.put(book); $0.cover.front = Cover.Picture(photos[0]); return [] }
         stage = Stage(model: model)
+        stage.isCalm = isCalm
         stage.view.setFrameSize(CGSize(width: 1440, height: 900))
         tools = Tools(model: model, stage: stage)
         tools.start()
@@ -139,6 +141,29 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.tools.tried == .layout(all[2]))
     }
 
+    @Test func whatIsTriedOnStaysWhenAPhotosSubjectIsFound() async throws {
+        let desk = await Desk(), tools = desk.tools, model = desk.model, all = LayoutTemplate.all(for: 4)
+        let subject = try #require(PhotoSubject(faces: [CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2)], salient: []))
+        tools.hover(.layout(all[2]), true); desk.settle()
+        let before = model.year
+        model.edit { $0.see([.page(before.pages[0].placed[1].photo): subject]); return [] }
+        desk.stage.refresh(); tools.follow()
+        #expect(model.year != before && tools.tried == .layout(all[2]) && tools.trial?.of == model.year)
+        #expect(tools.trial?.result.pages.first?.placed.contains { $0.subject == subject } == true)
+        model.edit { $0.cover.title = "Another"; return [] }
+        tools.follow()
+        #expect(tools.tried == nil, "a real change ends it")
+    }
+
+    @Test func aVeryWideLoosePhotoHasItsControlToo() async {
+        let desk = await Desk(), wide = Photo(id: "wide", width: 6000, height: 1500, date: .now)
+        desk.model.drop(wide, on: .loose(7)); desk.stage.refresh(); desk.settle()
+        desk.stage.select(desk.spot("wide").id, page: nil)
+        #expect(desk.tools.onScreen(desk.spot("wide").place.rect).height < 40)
+        guard case .photo(let photo) = desk.tools.subject else { Issue.record("no control"); return }
+        #expect(photo.photo.id == "wide")
+    }
+
     @Test func aCropIsOneStepAndEscapeLeavesNothing() async {
         let desk = await Desk(), tools = desk.tools, before = desk.model.year
         desk.stage.select(desk.spot("p2").id, page: desk.left)
@@ -152,6 +177,54 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.model.year == before)
         tools.zoomCrop(to: 2); desk.model.undo()
         #expect(tools.cropping == nil && desk.model.year == before, "Command-Z in a crop only ends it")
+    }
+
+    @Test func aPhotoIsLaidAcrossBothPagesTriedAndUndone() async {
+        let desk = await Desk(), tools = desk.tools, before = desk.model.year, left = desk.left, right = desk.right
+        #expect(!tools.canLayAcross, "a page of four photos does not say which")
+        desk.stage.select(desk.spot("p5").id, page: right)
+        #expect(tools.canLayAcross && !tools.isAcross)
+        func both() -> CGRect { desk.stage.page(left)!.place.rect.union(desk.stage.page(right)!.place.rect) }
+        func lies() -> Bool { let r = desk.spot("p5").place.rect, b = both(); return abs(r.minX - b.minX) < 0.01 && abs(r.width - b.width) < 0.01 && abs(r.height - b.height) < 0.01 }
+        tools.hover(.across(true), true); desk.settle()
+        #expect(desk.model.year == before && lies() && desk.spot("p1").place.opacity == 0 && desk.spot("p6").place.opacity == 0, "it shows itself, without the others")
+        tools.hover(.across(true), false); desk.settle()
+        #expect(!lies() && desk.spot("p1").place.opacity == 1)
+
+        tools.keep(.across(true)); desk.settle()
+        #expect(tools.isAcross && lies() && desk.model.year.page(left)?.placed.map(\.id) == ["p5"] && desk.model.loose[7]?.count == 6)
+        #expect(desk.stage.focused.photo?.photo == "p5" && desk.stage.focused.page == left)
+        #expect(desk.stage.page(left)!.words.isEmpty && tools.fields(of: left) == [.caption(left, "p5")] && tools.fields(of: right).isEmpty, "the title waits")
+        #expect(tools.isChosen(.across(true)) && !tools.isChosen(.layout(nil)))
+        // Words on the photo.
+        tools.type(.caption(left, "p5")); tools.typed("The whole lake"); desk.settle()
+        #expect(tools.line(.caption(left, "p5"))?.line.string == "The whole lake" && lies())
+        tools.typed(""); tools.endTyping()
+        // Another layout ends it, as the switch does.
+        tools.hover(.layout(LayoutTemplate.all(for: 1)[2]), true); desk.settle()
+        #expect(!lies() && desk.stage.page(left)!.words.count == 1)
+        tools.hover(.layout(LayoutTemplate.all(for: 1)[2]), false); desk.settle()
+        #expect(lies())
+        tools.keep(.across(false)); desk.settle()
+        #expect(!tools.isAcross && !lies() && desk.model.year.page(left)?.placed.map(\.id) == ["p5"])
+        desk.model.undo()
+        #expect(tools.isAcross)
+        while desk.model.year.isAcross(left), desk.model.canUndo { desk.model.undo() }
+        #expect(desk.model.year == before, "one step brought everything back")
+    }
+
+    @Test func theVisiblePartIsChosenOverBothPages() async {
+        let desk = await Desk(), tools = desk.tools
+        desk.stage.select(desk.spot("p2").id, page: desk.left)
+        tools.setAcross(true); desk.settle()
+        let made = desk.model.year, page = desk.stage.page(desk.left)!.place.rect
+        tools.zoomCrop(to: 1.5); tools.moveCrop(by: CGSize(width: 40, height: 0)); desk.settle()
+        let frame = tools.frame(of: tools.cropping!)!.rect, seen = tools.visiblePage!, wide = desk.stage.camera.zoom * page.width * 2
+        #expect(abs(seen.width - wide) < 0.01 && abs(frame.width / frame.height - 546.0 / 276) < 0.001, "the frame is as wide as both pages")
+        tools.endCrop(keep: true); desk.settle()
+        #expect(desk.model.year.page(desk.left)?.placed[0].focus?.zoom == 1.5 && tools.isAcross)
+        desk.model.undo()
+        #expect(desk.model.year == made)
     }
 
     @Test func aPhotoFromTheSideBarTakesThePlaceOfTheSelectedOne() async {
@@ -239,8 +312,8 @@ private final class NoLibrary: PhotoLibrary {
 }
 
 @MainActor @Suite struct FromTheTopAndTheKeyboard {
-    @Test func looksOpenOnThePageUnderTheEye() async {
-        let desk = await Desk()
+    @Test(arguments: [false, true]) func looksOpenOnThePageUnderTheEye(isCalm: Bool) async {
+        let desk = await Desk(isCalm: isCalm)
         desk.stage.select(nil, page: desk.right)
         desk.tools.showLooks()
         #expect(desk.tools.open == .colours && desk.tools.scope == .page && desk.stage.focused.page == desk.right)
@@ -249,6 +322,16 @@ private final class NoLibrary: PhotoLibrary {
         desk.stage.fly(to: .all); desk.settle()
         desk.tools.showLooks(); desk.settle()
         #expect(desk.tools.scope == .book && desk.stage.focused.isClose && desk.tools.page != nil)
+    }
+
+    @Test func withLessMotionTheStageKnowsAtOnceWhereItIs() async {
+        let desk = await Desk(isCalm: true), stage = desk.stage, july = desk.model.year.spreads.first { $0.month == 7 }!.id
+        stage.fly(to: .all)
+        #expect(stage.isHome && !stage.focused.isClose && !stage.isFlying)
+        stage.fly(to: .spread(july))
+        #expect(!stage.isHome && stage.focused.isClose && stage.focused.spread == july)
+        stage.refresh(); desk.settle()
+        #expect(!stage.isHome && stage.focused.isClose && stage.focused.spread == july, "a change of the book right after it does not lead back")
     }
 
     @Test func aPageMovesWithinItsMonth() async {
@@ -491,9 +574,9 @@ private final class NoLibrary: PhotoLibrary {
     @Test func theMenuKnowsWhatIsUnderTheHand() async {
         let desk = await Desk()
         let photo = desk.tools.menu(for: .photo(desk.spot("p1")))!
-        #expect(photo.items.map(\.title) == ["Replace…", "Choose Visible Part", "Add Caption", "Words on Photo", "Look Closer", "", "Take off the Page"])
+        #expect(photo.items.map(\.title) == ["Replace…", "Choose Visible Part", "Add Caption", "Words on Photo", "Lay across Both Pages", "Look Closer", "", "Take off the Page"])
         #expect(desk.stage.focused.photo == desk.spot("p1").id)
-        photo.performActionForItem(at: 6); desk.settle()
+        photo.performActionForItem(at: photo.items.firstIndex { $0.title == "Take off the Page" }!); desk.settle()
         #expect(desk.model.year.page(of: "p1") == nil && desk.model.canUndo)
         let page = desk.tools.menu(for: .page(desk.stage.page(desk.left)!))!
         #expect(page.items.first?.title == "Edit Title" && page.items.last?.title == "Remove Page")
@@ -575,5 +658,21 @@ extension HowManyOnThePage {
             let page = desk.stage.scene.pages.first { $0.id == desk.left }!, at = desk.stage.camera.toScreen(page.place.rect, desk.stage.size)
             #expect(CGRect(origin: .zero, size: desk.stage.size).contains(at.middle), "\(count): \(at)")
         }
+    }
+}
+
+@MainActor @Suite struct PageNumbersOnTheStage {
+    @Test func oneSwitchShowsThemOnBothPagesAndUndoTakesThemAway() async {
+        let desk = await Desk(), tools = desk.tools, before = desk.model.year
+        func words(_ id: UUID) -> [String] { desk.stage.page(id)?.words.compactMap { if case .text(let string, _, _, _, _) = $0 { string } else { nil } } ?? [] }
+        #expect(words(desk.left) == ["Lake"] && words(desk.right).isEmpty && tools.canHavePageNumbers && !tools.hasPageNumbers)
+        tools.hasPageNumbers = true; desk.settle()
+        #expect(words(desk.left) == ["Lake", "1"] && words(desk.right) == ["2"])
+        #expect(desk.model.year.months == before.months, "no photo has moved")
+        tools.hover(.look(.night), true); desk.settle()
+        #expect(words(desk.left) == ["Lake", "1"], "also on a page that is only tried on")
+        tools.hover(.look(.night), false)
+        desk.model.undo(); desk.stage.refresh(); desk.settle()
+        #expect(desk.model.year == before && !tools.hasPageNumbers && words(desk.left) == ["Lake"])
     }
 }

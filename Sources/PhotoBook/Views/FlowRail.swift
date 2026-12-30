@@ -70,7 +70,7 @@ final class RailMapView: NSView {
 
     static func name(_ stop: FlowPlacement.Stop) -> String {
         if stop.month == nil { return stop.name }
-        return stop.name + ", " + (stop.spread.map { String(localized: "Pages \($0.number * 2 - 1) and \($0.number * 2)") } ?? String(localized: "\(stop.photos) photos"))
+        return stop.name + ", " + (stop.spread.map { String(localized: "Pages \($0.leftNumber) and \($0.rightNumber)") } ?? String(localized: "\(stop.photos) photos"))
     }
 
     private func build(_ all: [FlowPlacement.Stop]) {
@@ -160,7 +160,7 @@ private struct RailPeek: View {
                 if let trip = stop.spread?.trip { Text(trip.components(separatedBy: " · ")[0]).foregroundStyle(.secondary).lineLimit(1) }
                 if stop.month != nil {
                     Spacer(minLength: 8)
-                    Text(stop.spread.map { "\($0.number * 2 - 1)–\($0.number * 2)" } ?? String(localized: "\(stop.photos) photos")).foregroundStyle(.secondary).monospacedDigit()
+                    Text(stop.spread.map { "\($0.leftNumber)–\($0.rightNumber)" } ?? String(localized: "\(stop.photos) photos")).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
             .font(.ui(size: 12, weight: .medium)).padding(.horizontal, 7).frame(width: stop.month == nil ? side : stop.spread == nil ? 180 : 2 * side, height: 26)

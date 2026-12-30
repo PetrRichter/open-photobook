@@ -50,6 +50,7 @@ import BookCore
         shelf.unfolded = [model.folders[0].id, july.id]
         shelf.pick(long); shelf.pick(short)
         await run.until("the photos are counted") { shelf.canMake }
+        print("chapters:", shelf.plan?.chapters.map(\.name) ?? [], "with \(shelf.plan?.photos ?? 0) photos")
         run.expect("two chapters", shelf.plan?.chapters.map(\.name) == [short.name, long.name] && shelf.plan?.photos ?? 0 > 30)
         type("Summer"); await run.wait(0.3)
         run.expect("the name can be typed at once", shelf.name == "Summer")
@@ -61,6 +62,7 @@ import BookCore
         run.expect("the pages have the album's name and days", model.year.pages[0].title == short.name && model.year.pages.contains { $0.title.hasSuffix("July") })
         await views("03-summer")
         stage.fly(to: .month(2)); await run.settle(); run.shot("04-chapter")
+        print("the title: \(stage.whereabouts), the whole book in the window: \(stage.isHome)")
         run.expect("the title says the chapter", stage.whereabouts.title == long.name); stage.fly(to: .all); await run.settle()
 
         // All books, at the left.
@@ -74,9 +76,9 @@ import BookCore
         model.edit { $0.cover.subtitle = "Two tours"; return [] }
         let summer = model.year
         stage.changeYear(2025); await opened("2025")
-        run.expect("the year is as it was", model.year == year && !model.canUndo); fits("the year")
+        run.expect("the year is as it was", model.year.isLike(year) && !model.canUndo); fits("the year")
         stage.changeYear(summer.year); await opened("Summer")
-        run.expect("so is the book, with its undo steps", model.year == summer && model.canUndo)
+        run.expect("so is the book, with its undo steps", model.year.isLike(summer) && model.canUndo)
         shelf.newName = "Alps"; shelf.rename(); await run.settle()
         run.expect("renamed with its cover", model.books.map(\.name) == ["Alps"] && stage.whereabouts.title == "Alps" && model.year.cover.title == "Alps")
         let alps = model.year
@@ -85,7 +87,16 @@ import BookCore
         shelf.delete(); await opened("2025")
         run.expect("the book is gone", !model.books.contains { $0.number == alps.year } && model.canBringBack?.name == "Alps"); run.shot("12-deleted")
         shelf.bringBack(); await opened("Alps")
-        run.expect("and back as it was", model.year == alps && model.canUndo && model.books.count == 1); run.shot("13-back")
+        run.expect("and back as it was", model.year.isLike(alps) && model.canUndo && model.books.count == 1); run.shot("13-back")
+
+        // A version, and back to it.
+        shelf.keepVersion(); await run.wait(0.8)
+        run.expect("the version is in the list", shelf.isOpen && shelf.showsVersions && shelf.versions.first?.pages == alps.pages.count)
+        await run.real("17-versions"); await run.dark(true); await run.real("17-versions-dark"); await run.dark(false)
+        let kept = shelf.versions[0]
+        shelf.close(); model.edit { $0.cover.subtitle = "Something bold"; return [] }; await run.settle()
+        shelf.goBack(to: kept); await run.until("the book is as it was") { model.year.isLike(alps) }; await run.settle()
+        run.expect("what was there is kept too", model.versions.count >= 2 && model.canUndo)
     }
     if part == "Dates" {
         // What the first window made is there when the app starts again.
@@ -93,6 +104,7 @@ import BookCore
         // By dates.
         shelf.open(); await run.wait(0.4); shelf.kind = .dates; shelf.from = day(7, 1); shelf.to = day(7, 24); await run.wait(0.1)
         await run.until("the days are counted") { shelf.canMake }; await run.wait(0.3)
+        print("chapters:", shelf.plan?.chapters.map(\.name) ?? [])
         run.expect("a chapter for each of 14 days", shelf.plan?.chapters.count == 14 && shelf.plan?.name == "1–24 July 2025"); await run.real("06-dates")
         shelf.make(); await opened("1–24 July 2025")
         run.shot("07-days-empty")

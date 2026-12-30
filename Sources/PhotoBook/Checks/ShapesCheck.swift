@@ -3,7 +3,7 @@ import AppKit
 import BookCore
 
 /// Run with ./check.sh Shapes: a landscape and a portrait book, chosen under the page counter, in all four views, in the hand, in the side
-/// bar, and back to square; the shapes of a new book, and the numbers a printer does not publish.
+/// bar, and back to square; the printers and sizes for a new book, and an older book for CEWE, whose sizes somebody has to type in.
 @MainActor func shapesCheck(_ run: CheckRun) async {
     let model = run.model, stage = run.stage
     let months = [7, 3]
@@ -14,39 +14,76 @@ import BookCore
     NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))  // so that SwiftUI names its controls
     run.keepSmallPictures()
     await run.dark(false)
-    if part == "New" { await sizes(run); await newBook(run) } else {
+    if part == "New" { await newBook(run) } else if part == "Sizes" { await sizes(run) } else {
         await shape(run, part == "Portrait" ? .saal21x28 : .saal28x19)
         model.undo(); await run.settle()
-        run.expect("one undo makes the book square again", model.year == square)
+        run.expect("one undo makes the book square again", model.year.isLike(square))
     }
     run.expect("no problem came up", model.problem == nil)
 }
 
-/// The sheet of a new book, also in the smallest window.
+/// The sheet of a new book with the printers and their sizes, also in the smallest window; the same for a book without pages, and in the print check.
 @MainActor private func newBook(_ run: CheckRun) async {
-    let shelf = run.stage.shelf, model = run.model
+    let shelf = run.stage.shelf, model = run.model, desk = run.stage.desk
+    // `real`: `shot` paints the light ground of these panels as ink, and the buttons on the stage over them.
+    func both(_ name: String) async { await run.real(name); await run.dark(true); await run.real(name + "-dark"); await run.dark(false) }
+    func resize(_ width: Double, _ height: Double) async { run.window?.setContentSize(CGSize(width: width, height: height)); await run.settle() }
     shelf.unfolded = Set(model.folders.prefix(1).map(\.id)); shelf.open(); await run.wait(0.5)
     if let first = model.folders.first?.albums.first { shelf.pick(first) }
     await run.until("the photos are counted") { shelf.canMake }
-    run.shot("new-1-book")
+    await run.real("new-1-book")
     await run.press(control: PrintProduct.Shape.landscape.name); await run.wait(0.2)
-    run.expect("the new book will be landscape", shelf.shape == .landscape)
-    run.shot("new-2-landscape"); await run.dark(true); run.shot("new-2-landscape-dark"); await run.dark(false)
-    run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.settle(); run.shot("new-3-small-window")
+    run.expect("the new book will be landscape, for a printer chosen later", shelf.shape == .landscape && shelf.size == nil)
+    await both("new-2-landscape")
+
+    await run.press(control: "Print With"); await run.wait(0.5)
+    run.expect("the printers are there", shelf.isChoosingSize && run.control("Decide Later") != nil && run.control("CEWE") != nil && run.control("Lulu") != nil)
+    await both("new-3-printers")
+    await run.press(control: "CEWE"); await run.wait(0.5); await both("new-4-cewe")
+    await resize(820, 560); await run.real("new-6-small-window"); await resize(1440, 900)
+    await run.press(control: "CEWE"); await run.wait(0.5); await run.press(control: "Bookfactory"); await run.wait(0.5); await run.real("new-5-bookfactory")
+    run.expect("another printer opens", run.control(PrintProduct.bookfactoryJumbo.called) != nil); await resize(820, 560)
+    shelf.showForm(); await run.wait(0.5); await run.real("new-7-small-window-form")
     run.expect("the button is in the window", run.control("Make Book").map { $0.maxY < run.stage.size.height - 8 } == true)
-    run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.settle()
+    await resize(1440, 900)
+    shelf.chooseSize(); await run.wait(0.5); await run.press(control: "CEWE"); await run.wait(0.5)
+    await run.press(control: PrintProduct.ceweLandscape.called); await run.wait(0.5)
+    run.expect("a click on a size chooses it and goes back to the form", shelf.size == .ceweLandscape && !shelf.isChoosingSize)
+    await both("new-8-chosen")
     shelf.make(); await run.until("the new book is open") { model.year.own != nil && !shelf.isOpen }; await run.settle()
-    run.expect("it is landscape", model.year.cover.format.product == .saal28x19 && !model.canUndo)
+    run.expect("it is CEWE's", model.year.cover.format.product == .ceweLandscape && !model.canUndo)
+
+    // Before the first page the size can be changed from the bar at the top.
+    await run.press(control: "Size and Printer"); await run.wait(0.5); run.expect("the list opens under it", desk.panel == .sizes); await both("new-9-without-pages")
+    desk.close(); await run.wait(0.3)
     for n in model.year.numbers.prefix(2) { model.fill(n) }
-    await run.until("it is filled", within: 45) { model.fills.isEmpty }; await run.settle(); run.shot("new-4-filled")
+    await run.until("it is filled", within: 45) { model.fills.isEmpty }; await run.settle(); run.shot("new-10-filled")
+    desk.toggle(); await run.wait(0.4); await run.press(control: "Print With"); await run.wait(0.5)
+    run.expect("from the print check the same list", desk.panel == .sizes); await both("new-11-print-check")
+    await resize(820, 560); await run.real("new-12-print-check-small-window"); await resize(1440, 900)
+    desk.pick(.whiteWallStorySquare); await run.settle(); await run.real("new-13-another-printer")
+    run.expect("the pages follow, and the check is back", desk.panel == .problems && model.year.tall == 1 && model.year.pages.allSatisfy { !$0.needsLayout })
 }
 
-/// A book whose sizes nobody publishes: a page that is not square has a sixth number.
+/// As a book for CEWE was made before the app knew its sizes.
+@MainActor func beginAsBefore(_ model: BookModel, _ product: PrintProduct) { model.edit { $0.cover.product = product.id; return $0.setSizes(nil) } }
+
+/// An older book, which still asks for its sizes: a page that is not square has a sixth number.
 @MainActor private func sizes(_ run: CheckRun) async {
     let model = run.model, desk = run.stage.desk
-    desk.choose(.cewePortrait); await run.settle()
+    // 32 pages, one of the numbers CEWE prints: it is only asked for sizes once that is right.
+    model.edit { new in
+        let rest = new.month(3).map { ($0.pages.count + 1) / 2 * 2 } ?? 0
+        new.edit(month: 7) { book in
+            while book.pages.count < 32 - rest { book.addPage(after: nil) }
+            book.pages = Array(book.pages.prefix(32 - rest))
+            for i in book.pages.indices where book.pages[i].placed.isEmpty { book.setText(book.pages[i].id, text: "A page for later") }
+        }
+        return []
+    }
+    beginAsBefore(model, .cewePortrait); await run.settle()
     await run.until("the sizes are asked for") { desk.problems.contains { $0.kind == .sizesNeeded } }
-    desk.toggle(); await run.wait(0.5); run.shot("sizes-1"); await run.dark(true); run.shot("sizes-1-dark"); await run.dark(false)
+    desk.toggle(); await run.wait(0.5); await run.real("sizes-1"); await run.dark(true); await run.real("sizes-1-dark"); await run.dark(false)
     func fields(_ view: NSView?) -> [NSTextField] { (view as? NSTextField).map { $0.isEditable ? [$0] : [] } ?? (view?.subviews.flatMap { fields($0) } ?? []) }
     // Made-up numbers of a likely size.
     let numbers = ["206", "284", "430", "292", "12", "14"], places = fields(run.window?.contentView).sorted { $0.convert($0.bounds, to: nil).minY > $1.convert($1.bounds, to: nil).minY }
@@ -54,9 +91,12 @@ import BookCore
     for (field, text) in zip(places, numbers) { run.window?.makeFirstResponder(field); (run.window?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0)); await run.wait(0.1) }
     await run.until("typed in, they are kept with the book", within: 3) { model.year.cover.template == TemplateSizes(pages: 32, side: 206, height: 284, coverWidth: 430, coverHeight: 292, spine: 14, coverBleed: 12) }
     await run.settle(); await run.until("all pages have the new height") { !model.isArranging && abs(model.year.tall - 284.0 / 206) < 1e-9 && model.year.pages.allSatisfy { !$0.needsLayout } }
-    run.shot("sizes-2-typed")
-    run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.settle(); run.shot("sizes-3-small-window")
+    await run.real("sizes-2-typed")
+    run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.settle(); await run.real("sizes-3-small-window")
     run.expect("the button is in the window", run.control("Save for Printing…").map { $0.maxY < run.stage.size.height } == true)
+    run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.settle()
+    await run.press(control: "Use the Sizes the App Knows"); await run.settle()
+    run.expect("with CEWE's own sizes there is nothing to type", !desk.format.isTyped && desk.canSave && abs(model.year.tall - 270.0 / 205) < 1e-9); await run.real("sizes-4-known")
     run.window?.setContentSize(CGSize(width: 1440, height: 900)); desk.close(); await run.settle()
 }
 
@@ -64,7 +104,8 @@ import BookCore
     let model = run.model, stage = run.stage, tools = stage.tools as! Tools, name = product.shape.rawValue, before = model.year
     func shot(_ what: String) { run.shot("\(name)-\(what)") }
     func dark(_ what: String) async { await run.dark(true); shot(what + "-dark"); await run.dark(false) }
-    let spreads = before.spreads.filter { $0.month == 7 }, some = spreads[3], aside = CGPoint(x: 330, y: 884)
+    guard let spreads = run.july(atLeast: 5) else { return }
+    let some = spreads[3], aside = CGPoint(x: 330, y: 884)
 
     stage.show(.canvas); stage.fly(to: .all); await run.settle()
     let desk = stage.desk

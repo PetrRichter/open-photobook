@@ -48,8 +48,8 @@ import BookCore
     await press("Replace"); await run.settle(); await run.wait(0.8); card("the side bar"); run.shot("09-choose")
     let before = model.year
     if let spare = run.control("Photo, not in the book") { run.realClick(spare.middle); await run.wait(0.2) }
-    if model.year == before, let other = tools.browser.photos.first(where: { model.year.page(of: $0.id) == nil }) { tools.use(other) }  // SwiftUI takes the tap only while the app is in front
-    if model.year == before { tools.removePhoto() }
+    if model.year.isLike(before), let other = tools.browser.photos.first(where: { model.year.page(of: $0.id) == nil }) { tools.use(other) }  // SwiftUI takes the tap only while the app is in front
+    if model.year.isLike(before) { tools.removePhoto() }
     await run.until("it notices the other photo", within: 3) { guide.isDone }
     await run.wait(0.3); run.shot("10-well-done")
     await at(.title); card("Text"); run.shot("11-title"); await run.dark(true); run.shot("11-title-dark"); await run.dark(false)

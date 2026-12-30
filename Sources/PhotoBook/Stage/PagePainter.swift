@@ -137,11 +137,11 @@ import IOSurface
     }
 
     /// A whole page as one picture, the same as on the stage and in the PDF: for page turners and small previews. `pixels` is its width.
-    nonisolated static func picture(of page: Page, pixels: Int, from library: PhotoLibrary) async -> IOSurface? {
+    nonisolated static func picture(of page: Page, number: PageNumber? = nil, pixels: Int, from library: PhotoLibrary) async -> IOSurface? {
         let k = Double(pixels) / PageSize.trim, high = Int((page.tall * k).rounded())
         var photos: [(CGImage, Placed, Double)] = []
         for (i, placed) in page.placed.enumerated() where placed.slot != .none {
-            let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.focus)
+            let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.shown)
             if let image = try? await library.image(placed.id, pixels: Int(max(whole.width, whole.height) * k)) { photos.append((image, placed, page.edge(of: i))) }
         }
         return drawnSurface(pixels, high, opaque: true) { context in
@@ -151,11 +151,11 @@ import IOSurface
             for (image, placed, edge) in photos {
                 if edge > 0 { context.fill(box(placed.slot.grown(edge))) }
                 context.saveGState(); context.clip(to: box(placed.slot))
-                context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.focus)))
+                context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.shown)))
                 context.restoreGState()
             }
             context.scaleBy(x: k * PageText.mmPerPoint, y: k * PageText.mmPerPoint)
-            draw(page.words, paper: page.appearance.paper, ink: page.appearance.ink, origin: page.trimmed, height: page.tall, context)
+            draw(page.words(with: number), paper: page.appearance.paper, ink: page.appearance.ink, origin: page.trimmed, height: page.tall, context)
         }
     }
 

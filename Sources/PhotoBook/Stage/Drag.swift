@@ -17,6 +17,8 @@ struct Drag {
     /// Off every page there is no place to show.
     var isLeavingItsPage: Bool { if case .loose = goal { true } else { false } }
     var preview: (pages: [Page], cover: YearBook?)?
+    /// What the photo shows, if that is known: it is cropped in the air as it will be on the page.
+    var subject: PhotoSubject?
 
     /// What a drop at this point of the space would do.
     @MainActor func target(at p: CGPoint, in scene: StageScene, _ model: BookModel) -> DropTarget? {
@@ -32,8 +34,13 @@ struct Drag {
     }
 
     func previewed(dropping goal: DropTarget) -> (pages: [Page], cover: YearBook?) {
-        if case .cover = goal { var after = base; after.drop(photo, on: goal); return ([], after) }
-        return (base.preview(dropping: photo, on: goal), nil)
+        if case .cover(let side) = goal {
+            var after = base
+            after.drop(photo, on: goal)
+            if let subject { after.see([.cover(side, photo): subject]) }
+            return ([], after)
+        }
+        return (base.preview(dropping: photo, on: goal).map { var page = $0; if let subject { page.see(subject, in: photo.id) }; return page }, nil)
     }
 
     /// Near the edge of the window the space moves along, in points per second.
@@ -52,14 +59,14 @@ struct Drag {
         var scene = scene
         if let after = preview.cover {
             guard let at = scene.pages.firstIndex(where: { $0.month == nil }) else { return scene }
-            let old = scene.pages[at].place, new = after.coverSpots(at: old.rect)
+            let old = scene.pages[at].place, new = after.coverSpots(at: old.rect, isFitted: true)
             scene.pages[at] = new.page
             scene.pages[at].place = old
             scene.photos.removeAll { if case .cover = $0.home { true } else { false } }
             scene.photos += new.photos.map { var photo = $0; photo.place.opacity = old.opacity; photo.place.depth = old.depth; return photo }
             return scene
         }
-        let changed = Dictionary(uniqueKeysWithValues: preview.pages.map { ($0.id, $0) })
+        let changed = base.shown(with: Dictionary(uniqueKeysWithValues: preview.pages.map { ($0.id, $0) }))
         // A photo keeps its name, wherever it goes.
         var names: [String: PhotoID] = [photo.id: id], old: [PhotoID: PhotoSpot] = [:]
         for spot in scene.photos {
@@ -70,7 +77,10 @@ struct Drag {
         for page in scene.pages {
             guard page.place.opacity > 0 || !leavesUnseen, let after = changed[page.id], let month = page.month else { continue }
             var unused = PhotoNames()
-            for spot in after.spots(at: page.place.rect, side: page.side, month: month, spread: page.spread, names: &unused).photos {
+            // Flow's card shows one page alone, and of a photo across both only that half.
+            let mine = page.place.rect, beside = scene.pages.first { $0.spread == page.spread && $0.id != page.id }?.place.rect
+            let isAlone = after.isAcross && beside.map { abs(abs($0.minX - mine.minX) - mine.width) > 1 || abs($0.minY - mine.minY) > 1 } ?? true
+            for spot in after.spots(at: page.place.rect, side: page.side, month: month, spread: page.spread, number: nil, isHalf: isAlone, names: &unused).photos {
                 guard let id = names[spot.photo.id] else { continue }
                 var place = spot.place
                 place.opacity = page.place.opacity; place.depth = page.place.depth; place.isInWindow = page.place.isInWindow

@@ -4,7 +4,8 @@ import SwiftUI
 /// The side bar at the right edge: four symbols, out of which photos, layouts, texts and colours unfold. The symbols stay where they are.
 struct Rail: View {
     static let edge = 12.0
-    static var width: Double { ui(62) }
+    /// As wide as the longest word under a symbol with its ground: "Disposition" in French, "Rozvržení", "Schließen".
+    static var width: Double { ui(68) }
     static var content: Double { ui(264) }
     /// What the folded bar needs beside the book.
     static var room: Double { width + edge }
@@ -82,6 +83,8 @@ private struct PageMenu: View {
                 Button("Move Back", systemImage: "arrow.left") { tools.movePage(-1) }.disabled(!tools.canMovePage(-1))
                 Button("Move Forward", systemImage: "arrow.right") { tools.movePage(1) }.disabled(!tools.canMovePage(1))
                 Button("Remove Page", systemImage: "trash") { tools.removePage() }.disabled(!tools.canRemovePage)
+                Divider()
+                Toggle("Page Numbers in the Whole Book", isOn: Bindable(tools).hasPageNumbers).disabled(!tools.canHavePageNumbers)
             } label: { NamedIcon("Page", "ellipsis").frame(height: ui(40)).contentShape(.rect) }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(tools.page == nil).help("Page").accessibilityLabel("Page")
         }
@@ -137,9 +140,11 @@ struct LayoutsTab: View {
         case .some: Missing("The design is chosen on the front.")
         case nil:
             if let page = tools.page {
-                HowMany(tools: tools, now: page.placed.count)
-                HStack(spacing: 4) { ForEach(Page.Border.allCases, id: \.self) { border($0) } }.padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
-                if page.placed.isEmpty { Missing("Put photos on this page, and their layouts are here.") } else {
+                // The right page of a photo across both is empty, and a border has nothing to go around.
+                if !tools.isAcross || !page.placed.isEmpty { HowMany(tools: tools, now: page.placed.count) }
+                if !tools.isAcross { HStack(spacing: 4) { ForEach(Page.Border.allCases, id: \.self) { border($0) } }.padding(3).background { Capsule().fill(.primary.opacity(0.05)) } }
+                if tools.isAcross || !page.placed.isEmpty { AcrossSwitch(tools: tools) }
+                if tools.isAcross, page.placed.isEmpty { Missing("A photo lies across both pages.") } else if page.placed.isEmpty { Missing("Put photos on this page, and their layouts are here.") } else {
                     PageGrid {
                         choice(.layout(nil), String(localized: "Automatic"), page).overlay(alignment: .topLeading) { Image(systemName: "sparkles").font(.ui(size: 10, weight: .bold)).foregroundStyle(.white).padding(4).background(.tint, in: .circle).padding(8).allowsHitTesting(false) }
                         ForEach(Array(LayoutTemplate.all(for: page.placed.count).enumerated()), id: \.element.id) { i, template in choice(.layout(template), String(localized: "Layout \(i + 1)"), page) }
@@ -158,6 +163,29 @@ struct LayoutsTab: View {
                 .frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Capsule().fill(.primary.opacity(0.1)) } }.contentShape(.capsule)
         }
         .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.help(border.name).accessibilityLabel(border.name).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// One photo over the left and the right page. It shows itself while the pointer is on the switch.
+private struct AcrossSwitch: View {
+    let tools: Tools
+    var body: some View {
+        let isOn = tools.isAcross, isPossible = tools.canLayAcross
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: Binding(get: { isOn }, set: { tools.keep(.across($0)) })) {
+                HStack(spacing: 8) {
+                    Image(systemName: "rectangle.split.2x1").font(.ui(size: 13)).foregroundStyle(.secondary)
+                    Text("Across Both Pages").font(.ui(size: 13)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.ui(size: 15)).foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                }
+                .padding(.horizontal, 11).padding(.vertical, 8).background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(0.06)) }.contentShape(.rect)
+            }
+            .toggleStyle(.button).buttonStyle(.plain).disabled(!isPossible).opacity(isPossible ? 1 : 0.5).onHover { if isPossible || !$0 { tools.hover(.across(!isOn), $0) } }
+            .help("The photo fills the left and the right page. The others go to the tray.").accessibilityLabel("Across Both Pages")
+            if !isPossible { Text("Select the photo for it first.").font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -196,7 +224,7 @@ struct ColoursTab: View {
             let tried = tools.outcome(.look(look), quickly: true)
             VStack(spacing: 2) {
                 ChoiceButton(tools: tools, choice: .look(look), name: look.name, corner: 4) {
-                    if tools.side == nil, let page = tried.pages.first(where: { $0.id == tools.stage.focused.page }) { SmallPage(tools, page, 104) }
+                    if tools.side == nil, let page = tried.pages.first(where: { $0.id == tools.stage.focused.page }).flatMap({ tools.model.year.shown(with: [$0.id: $0])[$0.id] }) { SmallPage(tools, page, 104) }
                     else if tools.side != nil, let cover = tried.cover { SmallPage(tools, cover, 104) }
                     else { Swatch(look: look, side: 104) }
                 }

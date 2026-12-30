@@ -28,7 +28,7 @@ import PDFKit
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
     stage.select(nil, page: left.id); tools.show(.text); await run.settle(); tools.choose(.notes); await run.wait(0.4); run.shot("01-none-yet")
     await run.press(control: "Add Note"); await run.settle(); run.shot("02-new")
-    run.expect("nothing is in the book before the first letter", model.year == before && tools.typing?.part == .notes)
+    run.expect("nothing is in the book before the first letter", model.year.isLike(before) && tools.typing?.part == .notes)
     await run.frames("typing a note") { await type("Lunch with a view, and nobody else around") }
     await run.settle(); run.shot("03-typed")
     run.press("\u{1b}"); await run.settle(); await run.wait(0.3); run.shot("04-selected")
@@ -86,8 +86,8 @@ import PDFKit
     await print(run, pages.map { page in var bare = page; bare.placed = []; return bare }, "25-print-notes", "26-screen-notes", isStrict: true)
 
     var steps = 0
-    while model.year != before, model.canUndo, steps < 30 { model.undo(); steps += 1 }
-    run.expect("everything undone in 9 steps, it took \(steps)", model.year == before && steps == 9)
+    while !model.year.isLike(before), model.canUndo, steps < 30 { model.undo(); steps += 1 }
+    run.expect("everything undone in 9 steps, it took \(steps)", model.year.isLike(before) && steps == 9)
     run.expect("no problem came up", model.problem == nil)
 }
 

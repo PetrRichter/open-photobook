@@ -8,9 +8,23 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   deleted or replaced book must leave `opened`, or the next save writes its files again.
 - A trip or any other book is a `YearBook` with `own`: its number (10,000 and up) stands where a year has its year, its chapters 1...n where
   a year has months. Ask `year.numbers`, `name(_:)` and `title`; never write `1...12` or a month's name in a view.
+- A version (`Versions.swift`) is a copy of the files in `Versions` in the book's home, each folder a small `BookStore`. Whatever lists or copies a book's files asks
+  `files(of:)`, which does not see versions; deleting a book of its own takes them along. `BookModel.edit` keeps one when the height of the pages changes,
+  a fill when the chapter had pages. Going back replaces the files, not only the parts that differ, so that it also mends a file that cannot be read.
 - Near-identical limits in `Draft.swift` were measured on real photos; the July 2025 car case is a test.
+- Favourites are no field of `Photo`: books would keep an old answer, and the same photo from the library and from a book would no longer be equal. `BookModel.favourites` holds
+  the ids, fresh from Apple Photos; `fill`, `setCount` and `laidOut` get them. A page that is laid out without them loses the larger place, so go through `BookModel.laidOut`.
+  The page comes first: a favourite gets a larger place only on a page that stays at least nine tenths as full as without the mark and, with all photos counted the same, costs
+  at most a fifth more; otherwise it just does not get smaller. Both numbers in `TreeLayouter` were chosen by looking at pages, so look again before changing one.
 - Only the App Store version sells (`Shop`, `Extras`; `-DSTORE`). Elsewhere `stage.shop` has no cashier and nothing is locked. Ask `shop.extras` only before
   something new is made; a book that is there must always open, change and print. `./check.sh Shop` has a stand-in for the App Store.
+
+## Where photos come from
+
+- `PhotoSource` stands before `ApplePhotos` and `FolderPhotos` and holds the person's choice; one place for all books. Everything keeps what it knows of photos by their ids,
+  so after the first photo was shown a change goes through `Workbench`, which starts book and stage anew. `FolderLibrary` is only the checks' stand-in.
+- A photo's id in a folder is its path from that folder on: never the whole path, or a moved folder loses every book. "Trips/" is the album of what lies beside the sub-folders of "Trips".
+- `FolderPhotos` looks at the folder again only in `albums()`, at every start. What it read lies in `PhotoBook/Folders` in the app's support folder; nothing is written into the person's folder.
 
 ## Pages
 
@@ -19,7 +33,21 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - `LayoutTemplate.all` is what someone can choose; automatic work (`best`, `PrintCheck`) only takes `plain`, where nothing overlaps. Books keep the ids: change
   or remove none. In a template a photo over another one has paper around it (`Page.edge(of:)`), which every view, the turner and the PDF draw themselves.
 - `Page.seat` puts a photo into its cell with its caption under it; `Placed.slot` is always the photo alone. Never set a slot past it.
+- `Placed.focus` and `Cover.Picture.focus` are only what a hand chose. Draw `Placed.shown`: without a choice it keeps the photo's `subject` in sight.
+  The subject is saved with the place, not with the `Photo`, and only for photos that an edit places or crops anew (`YearBook.unseen`): a book from
+  before must not get other crops by being opened. `BookModel.edit` fills it in, so nothing that builds pages has to.
+- Nobody waits for subjects: a fill took half as long again when each photo was also searched for faces, and `isArranging` must not count it, or no check comes to rest.
+  Automatic pages crop nothing, so a filled book asks for its cover only. `BookModel.look` looks at what is really cropped (`YearBook.cropped`), once no page waits for its
+  layout, two photos at a time; only the files for printing wait for it. Each batch changes `year` and saves once, so do not count on `year` staying equal while `isLooking`:
+  `year.isLike(before)` says whether a person changed anything, and is what tools, drags and checks have to ask.
 - How a text is set is `TextStyle` (nil: as the look says) and reaches the drawing as `Lettering`. `Page.words` and `Cover.items` are drawn over the photos.
+- Page numbers (`PageNumbers`) are a choice of the book (`Cover.pageNumbers`, like its printer) and no part of a page: whoever draws one calls `Page.words(with:)` with
+  `year.pageNumbers?[place]`. They stand in the 10 mm that every page with a border keeps free, so `photoArea` and `needsLayout` know nothing of them and no photo moves. Where something
+  covers that spot there is none. At printers with an empty first page our first is 2: name pages by `Spread.leftNumber` and `YearBook.firstNumber`, never by `number * 2 - 1`.
+- A photo across both pages (`Across.swift`): the book keeps only `Page.across`, the id of the photo on a left page, whose own place on that page stays worked out. Whether it lies
+  across says `laidAcross` alone: alone on a left page, an empty right page beside it. So no edit has to repair anything; a page that moved simply shows its photo again. `pages`,
+  `page(_:)` and `Spread.left` are what is edited, `shownPages`, `shownPage`, `Spread.shown` and `shown(with:)` what is drawn, printed and checked. Never put a shown page into the book: its title
+  and text are gone. Both shown pages hold the photo in a place 546 mm wide, so whatever draws one page draws its half by itself. The first crop goes beside the fold (`focus(besideFoldFor:)`).
 - Where a note lies on the page (`Page.notes`) is only what the hand wanted: `Page.drawn(_:)` keeps it where it is printed safely. Draw, measure and grip that one.
   A note in the hand or without a letter yet is `Tools.held`, not in the book.
 - Fonts for measuring and PDFs go through `Fonts`: asking macOS for them from many threads at once froze the app.
@@ -28,9 +56,22 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 
 - `Printers.swift` holds what the printers publish, as plain data; sources in `docs/research.md`. Never estimate a size or a spine: a product without
   published sizes has `side: nil`, and the app asks for `TemplateSizes`. Another paper or book needs its own table.
+- The app once had to ask for CEWE's sizes. Such a book keeps what was typed in, and an old Large one the height of its name (`Cover.knowsHeight` is nil), until a size is chosen
+  again: ask `cover.format`, never `product.side`, and choose only with `Cover.choose` or `YearBook.choose`.
+- `CoverTable` and `pageCounts` count as the printer does, `ownPages` and `TemplateSizes.pages` as the app does: two empty pages apart where a sheet is one page.
 - In the app every page is `PageSize.trim` wide and `CoverSheet` counts in the same mm, whatever is printed. Only `PrintPDF` makes files of the real
   size (`PrintFormat.scale`); compare points, dpi and real mm with it. A book without a `product` is Saal's 28x28.
+- Not every printer wants bleed on all four sides of a single page: CEWE and WhiteWall want none at the fold (`bleedsAtFold`). Then the finished page lies elsewhere on odd and even sheets,
+  so ask for the trim box of the one sheet, never `sheet.width - 2 * bleed`.
 - How high a page is follows the book's shape: `Page.tall` in mm, `YearBook.tall` as a part of the width; never write `width * side` or a square frame for a
   page. `Page.height` is nil in a square book, so its files stay as they were. Change the shape only with `YearBook.choose` or `setSizes`.
 - `Cover.items(on:)` decides where everything on the cover goes; the screen and the PDF both draw that list.
 - `PrintCheck` measures with the code that draws. A new way for a page or the cover to go wrong in print gets its `Kind` there.
+- A photo across both pages is drawn once on a sheet of two pages; on single pages each has its half, clipped at the trim or going on into the bleed at the fold (`bleedsAtFold`).
+  Which books lie flat is not in the product data, so the print check says nothing about it.
+- `PreflightTests` reads the written PDFs back and checks sizes, bleed, dpi, colour and fonts; a new product in `PrintProduct.all` is checked by itself.
+- A proof (`writeProof`) is drawn by the same code on the same sheets, only `Sheet.shown` is the trimmed part, so what is changed for print shows there too. It may be see-through
+  and must work without a printer's sizes.
+- Print files must stay free of transparency: CoreGraphics chooses the PDF version itself, and PDF 1.3 (CEWE's guide) has nothing see-through. So no alpha below 1,
+  no `setShadow`, soft mask or blend mode where a print file is drawn. The shadow of a note is mixed there with what it lies on: with paper in full colours (`Note.Drawn.shade`),
+  with a photo in its pixels before they become JPEG. The screen keeps its faint shapes, and both look the same: an outline or a shadow that stops at a photo does not.

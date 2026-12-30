@@ -103,14 +103,16 @@ import SwiftUI
         return knownSpreads!.spreads
     }
     @ObservationIgnored private var knownSpreads: (year: YearBook, spreads: [Spread])?
-    var reduceMotion: Bool { isCalm || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    /// Set by a check to try what people see who asked macOS for less motion.
-    @ObservationIgnored var isCalm = false
+    var reduceMotion: Bool { isCalm ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    /// Set by a check or a test to try what people see who asked macOS for less motion, or who did not; nil asks macOS.
+    @ObservationIgnored var isCalm: Bool?
     func wake() { view.wake() }
     /// A view changed something of its own: what it moves springs there, or, with `again`, goes straight there and is asked again in the next frame.
     func changed() { sceneIsOld = true; wake() }
     func again() { cameraMoved = true; goesOn = true; wake() }
     @ObservationIgnored private var goesOn = false
+    /// What is to be done where the camera is on its way to, asked in every frame until it is done; see `arrive`. Any other way taken meanwhile forgets it.
+    @ObservationIgnored var arrival: (time: Double, act: (Double) -> Bool)?
     func fade() { view.fade() }
     /// The view shows something else now: with springs, or at once for what follows a hand.
     func redraw(springing: Bool) { if springing { sceneIsOld = true } else { cameraMoved = true }; wake() }
@@ -140,7 +142,11 @@ import SwiftUI
         guard hasStarted else { return resized() }
         guard size.width > 1 else { return }
         taken = (model.year, model.loose)
-        if let old = drag?.base, old != model.year { drag?.base = model.year; drag?.preview = nil; drag?.goal = nil }
+        if let old = drag?.base, old != model.year {
+            drag?.base = model.year
+            // When only a photo's subject was found, a hand that holds still must not lose its goal.
+            if model.year.isLike(old), let now = drag, let goal = now.goal { drag?.preview = now.previewed(dropping: goal) } else { drag?.preview = nil; drag?.goal = nil }
+        }
         placement.bookChanged(on: self)
         _ = placement.play(0, stage: self)
         sceneIsOld = false
@@ -245,7 +251,7 @@ import SwiftUI
     // MARK: Going places
 
     func fly(to goal: Goal) {
-        goes += 1
+        goes += 1; arrival = nil
         view.finishOpening()
         if goal != .all, focused.photo != nil { focused.photo = nil }
         if placement.go(to: goal, stage: self) { return }
@@ -253,7 +259,12 @@ import SwiftUI
         stop()
         if kind == .live, let id = switch goal { case .all: spreads.first?.id; case .month(let month): spreads.first(where: { $0.month == month })?.id; case .spread(let id), .around(let id): id } { open(id) }
         if case .spread(let id) = goal { focused.spread = id }
-        if reduceMotion { fade(); camera = to; return }
+        if reduceMotion {
+            fade(); camera = to
+            // It is there already, and whoever asks before the next frame must hear so: the side bar would make its room around the place that was left.
+            if hasStarted { look() }
+            return
+        }
         flight = (Flight(from: camera, to: to, size: size), 0, kind != .canvas)
         flightGoal = goal
         idle = 1
@@ -330,7 +341,7 @@ import SwiftUI
     // MARK: Moving the camera by hand
 
     /// Everything that moves by itself stops as soon as a hand is on it.
-    func stop() { flight = nil; zooming = nil; speed = .zero; gliding = .zero }
+    func stop() { flight = nil; zooming = nil; speed = .zero; gliding = .zero; arrival = nil }
 
     func pan(by d: CGSize) {
         flight = nil; zooming = nil; gliding = .zero; idle = 0
@@ -401,6 +412,7 @@ import SwiftUI
         }
 
         look()
+        goOnArriving(dt)
         let plays = placement.play(dt, stage: self)
         if sceneIsOld || cameraMoved {
             let isNew = sceneIsOld, isHandheld = followsHand
@@ -414,7 +426,7 @@ import SwiftUI
             && camera.morph == before.morph && camera.rows == before.rows
         let flies = !isStill || flight != nil || zooming != nil || speed != .zero || gliding != .zero || idle < 0.2
         if flies || changesView, !isMoving { isMoving = true } else if !flies, !changesView, isMoving { isMoving = false }
-        return flies || plays || drag != nil || goesOn
+        return flies || plays || drag != nil || goesOn || arrival != nil
     }
 
     /// Finds out what is under the eye now.
@@ -474,7 +486,7 @@ import SwiftUI
             new.title = year.name(month)
             let spread = spreads.first { $0.id == focused.spread }
             if focused.isClose || kind != .canvas, let spread, spread.month == month {
-                new.detail = "\(spread.number * 2 - 1)–\(spread.number * 2)" + (spread.trip.map { "  ·  " + $0.components(separatedBy: " · ")[0] } ?? "")
+                new.detail = "\(spread.leftNumber)–\(spread.rightNumber)" + (spread.trip.map { "  ·  " + $0.components(separatedBy: " · ")[0] } ?? "")
             } else {
                 let count = year.month(month).map { yearPages([$0]).count } ?? 0
                 new.detail = count > 0 ? String(localized: "\(count) pages") : String(localized: "\(loose[month]?.count ?? 0) photos")
@@ -501,6 +513,7 @@ import SwiftUI
 
     private func sceneChanged() {
         sceneNumber += 1
+        view.voice.sceneChanged()
         let model = model, kind = kind
         let months = year.numbers.filter { model.isFilling($0) || (year.month($0)?.pages.isEmpty ?? true) && loose[$0] != nil && model.canFill($0) }
         let places = months.map { placement.makePages($0).at }
@@ -558,7 +571,7 @@ import SwiftUI
         select(nil, page: nil)
         stop()
         let photo = placement.pickedUp(photo, on: self)
-        drag = Drag(photo: photo.photo, id: photo.id, from: photo.home, base: model.year, point: point, start: scene, new: photo)
+        drag = Drag(photo: photo.photo, id: photo.id, from: photo.home, base: model.year, point: point, start: scene, new: photo, subject: model.subject(of: photo.photo.id))
         moveDrag(to: point)
     }
     func moveDrag(to point: CGPoint) {
@@ -597,5 +610,6 @@ import SwiftUI
         guard let id = focused.photo, let spot = scene.photos.first(where: { $0.id == id }), case .page(let page) = spot.home, let month = self.page(page)?.month else { return }
         select(nil, page: page)
         model.drop(spot.photo, on: .loose(month))
+        if model.year.page(of: spot.photo.id) == nil { say(String(localized: "In the tray")) }
     }
 }

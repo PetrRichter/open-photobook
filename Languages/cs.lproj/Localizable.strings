@@ -181,6 +181,9 @@
 "Move Back" = "Posunout zpět";
 "Move Forward" = "Posunout dál";
 "Remove Page" = "Odstranit stránku";
+"Page Numbers" = "Čísla stránek";
+"Page Numbers in the Whole Book" = "Čísla stránek v celé knize";
+"At the foot of every page, on the outer side" = "Dole na každé stránce, u vnějšího okraje";
 "Applies to" = "Platí pro";
 "The Cover" = "Obálka";
 "This Page" = "Tato stránka";
@@ -244,6 +247,7 @@
 "All of them are in the book" = "Všechny už jsou v knize";
 "Photo, on page %lld" = "Fotka, na straně %lld";
 "Photo, not in the book" = "Fotka, není v knize";
+"Favourite" = "Oblíbená";
 "Not in Book" = "Není v knize";
 "Show only photos that are not in the book" = "Ukázat jen fotky, které v knize nejsou";
 "Where the photos come from" = "Odkud fotky jsou";
@@ -254,12 +258,7 @@
 "Place in the book" = "Místo v knize";
 "Map of the book" = "Mapa knihy";
 "Photo, %@, page %lld" = "Fotka, %@, strana %lld";
-"Photo, %@, not in the book" = "Fotka, %@, není v knize";
-"Photo, %@, on the cover" = "Fotka, %@, na obálce";
 "Photo, %@, add to the open page" = "Fotka, %@, přidat na otevřenou stránku";
-"Photo %lld of %lld on page %lld" = "Fotka %lld z %lld na straně %lld";
-"Photo %lld of %lld on the cover" = "Fotka %lld z %lld na obálce";
-"Note on page %lld: %@" = "Poznámka na straně %lld: %@";
 
 /* Texts */
 "Title" = "Nadpis";
@@ -349,7 +348,8 @@
 
 /* Checking and saving for printing */
 "Save for Printing" = "Uložit pro tisk";
-"Save Anyway…" = "Přesto uložit…";
+"Save for Printing Anyway…" = "Přesto uložit pro tisk…";
+"To look at on a screen, not for printing" = "K prohlížení na obrazovce, ne pro tisk";
 "Stop saving" = "Zrušit ukládání";
 "Stop Saving" = "Zrušit ukládání";
 "Creates a folder with two files: all pages, and the cover." = "Vytvoří složku se dvěma soubory: všechny stránky a obálka.";
@@ -365,6 +365,12 @@
 "For %@: %lld to %lld pages" = "Pro %@: %lld až %lld stran";
 "For %@: %lld, %lld, %lld … to %lld pages" = "Pro %@: %lld, %lld, %lld … až %lld stran";
 "Print With" = "Tisk u";
+"Size and Printer" = "Velikost a tiskárna";
+"Decide Later" = "Rozhodnout později";
+"Only the shape for now. You can choose the printer at any time." = "Zatím jen formát. Tiskárnu si můžete vybrat kdykoli.";
+"The real page size, and below it the printer’s name for it" = "Skutečný rozměr stránky, pod ním název u tiskárny";
+"Switzerland only" = "Jen Švýcarsko";
+"%@ × %@ cm" = "%@ × %@ cm";
 "Shape of the Pages" = "Formát stránek";
 "Square" = "Čtverec";
 "Landscape" = "Na šířku";
@@ -382,11 +388,12 @@
 "The text is cut off" = "Text je uříznutý";
 "The cover text is too long" = "Text na obálce je příliš dlouhý";
 "This photo will look soft" = "Tato fotka bude neostrá";
+"A face is cut off" = "Obličej je oříznutý";
 "This page is empty" = "Tato stránka je prázdná";
 "The cover has no photo" = "Na obálce není fotka";
 "%@ prints books from %lld pages" = "%@ tiskne knihy od %lld stran";
 "%@ prints books up to %lld pages" = "%@ tiskne knihy do %lld stran";
-"This app makes %@ books in steps of %lld pages" = "Knihy pro %@ přibývají po %lld stranách";
+"%@ books go in steps of %lld pages" = "Knihy pro %@ přibývají po %lld stranách";
 "Fill in the five numbers above" = "Vyplňte pět čísel nahoře";
 "Fill in the six numbers above" = "Vyplňte šest čísel nahoře";
 "%@ pt here, %@ advises %@" = "Tady %@ b., %@ doporučuje %@";
@@ -398,13 +405,14 @@
 "Make Smaller" = "Zmenšit";
 "Shorten" = "Zkrátit";
 "Use First Photo" = "Použít první fotku";
+"Show Whole Face" = "Ukázat celý obličej";
 "Solved" = "Vyřešeno";
 "Next Problem" = "Další problém";
-"Two Files Are Ready" = "Dva soubory jsou připravené";
+"Two Files Are Ready" = "Soubory jsou připravené";
 "Choose at %@" = "Vyberte u %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Nahrajte tam oba soubory a před objednáním si je prohlédněte v náhledu %@.";
 "Show Files" = "Ukázat soubory";
-"Open %@’s Page" = "Otevřít web %@";
+"Open %@’s Page" = "Otevřít %@";
 "The page to upload both files to" = "Stránka, kam oba soubory nahrajete";
 "From %@’s Template" = "Ze šablony %@";
 "Get It" = "Získat";
@@ -417,7 +425,16 @@
 "Spine width" = "Šířka hřbetu";
 "%@ in millimetres" = "%@ v milimetrech";
 "These do not fit a book of %@. All in mm, and without bleed?" = "To neodpovídá knize %@. Je vše v mm a bez spadávky?";
+"Use the Sizes the App Knows" = "Použít známé rozměry";
+"The app knows %@’s sizes for standard paper by now. Your pages follow them, and nothing has to be typed." = "Aplikace už zná rozměry %@ pro standardní papír. Stránky se podle nich upraví a nemusíte nic vyplňovat.";
 "Choose %lld pages in %@’s Template Generator. InDesign shows the sizes under Document Setup; measure the spine on the cover." = "V generátoru šablon %2$@ zvolte počet stran %1$lld. InDesign ukazuje rozměry v Nastavení dokumentu; hřbet změřte na obálce.";
+"Save a Proof…" = "Uložit nátisk…";
+"Save a proof" = "Uložte nátisk";
+"One small PDF of the whole book, to look at on a screen and to send. It is not for printing." = "Jedno malé PDF celé knihy k prohlížení na obrazovce a k poslání. Není určené pro tisk.";
+"%@ proof" = "%@ nátisk";
+"The Proof Is Ready" = "Nátisk je připravený";
+"Send it to your family and let them leaf through it before you order. It is only for the screen, not for printing." = "Pošlete ho rodině a nechte ji v něm před objednáním zalistovat. Je jen pro obrazovku, ne pro tisk.";
+"Show File" = "Ukázat soubor";
 
 /* What the printers call their books */
 "CEWE PHOTOBOOK %@, hardcover, with the paper and the number of pages of your template" = "CEWE FOTOKNIHA %@, pevná vazba, s papírem a počtem stran podle vaší šablony";
@@ -425,9 +442,23 @@
 "XL Square" = "XL";
 "Large Landscape" = "Velká A4 panorama";
 "Large Portrait" = "Velká A4";
+"Small Landscape" = "Kompakt panorama";
+"XXL Landscape" = "XXL panorama";
+"XXL Portrait" = "XXL";
+"CEWE PHOTOBOOK %@, hardcover, digital printing on standard paper" = "CEWE FOTOKNIHA %@, pevná vazba, digitální tisk na standardním papíru";
+"The sizes come from CEWE’s template generator of 2023." = "Rozměry pocházejí z generátoru šablon CEWE z roku 2023.";
+"CEWE Switzerland may print at most %lld pages." = "CEWE Švýcarsko možná tiskne nejvýše %lld stran.";
 "hardcover %@, unpadded, photo cover, glossy, matte or silk photo paper" = "pevná vazba %@, bez vycpávky, fotoobálka, fotopapír lesklý, matný nebo hedvábný";
 "HighEnd print, padded and special covers differ." = "Tisk HighEnd, vycpané a speciální obálky mají jiné rozměry.";
 "The file has an empty page at the start and at the end, so your double pages stay together." = "Soubor má na začátku a na konci prázdnou stránku, aby vaše dvojstrany zůstaly pohromadě.";
+"hardcover %@, glued binding, paper Profibulk 1.1 with 170 g/m², “PDF mit 3mm Beschnitt”" = "pevná vazba %@, lepená, papír Profibulk 1.1 s 170 g/m², „PDF mit 3mm Beschnitt“";
+"Bookfactory delivers inside Switzerland only." = "Bookfactory doručuje jen ve Švýcarsku.";
+"It asks for PDF/X-4, and this app makes plain PDFs: see first whether the upload takes them." = "Vyžaduje PDF/X-4 a tato aplikace vytváří obyčejná PDF: nejdřív ověřte, zda je při nahrání přijme.";
+"Coffee Table Book %@, hardcover, silk-matt inkjet paper" = "Coffee Table Book %@, pevná vazba, hedvábně matný inkoustový papír";
+"WhiteWall recommends texts of 11 pt or larger." = "WhiteWall doporučuje texty od 11 b.";
+"It asks for PDF 1.4 or newer, and this app often makes PDF 1.3: see first whether the upload takes them." = "Vyžaduje PDF 1.4 nebo novější a tato aplikace často vytváří PDF 1.3: nejdřív ověřte, zda je při nahrání přijme.";
+"Photo Book, %@ %@, Hardcover Case Wrap, Premium Color, 80# Coated" = "Photo Book, %@ %@, Hardcover Case Wrap, Premium Color, 80# Coated";
+"Lulu’s paper is plainer than that of a photo book." = "Papír u Lulu je obyčejnější než ve fotoknize.";
 
 /* The extras of the App Store version */
 "All Extras" = "Všechny doplňky";
@@ -443,6 +474,26 @@
 "No earlier purchase was found for this Apple Account." = "Pro tento účet Apple nebyl nalezen žádný dřívější nákup.";
 "The App Store did not answer. (%@)" = "App Store neodpověděl. (%@)";
 "The extras cannot be bought right now." = "Doplňky teď nelze koupit.";
+
+/* Versions of a book */
+"Versions…" = "Verze…";
+"Versions" = "Verze";
+"Keep a Version" = "Uchovat verzi";
+"Keep This Version" = "Uchovat tuto verzi";
+"Go Back to This Version" = "Vrátit se k této verzi";
+"A version is your whole book as it is now. The app also keeps one by itself before large changes." = "Verze je celá vaše kniha, jak vypadá teď. Před velkými změnami uchová aplikace verzi i sama.";
+"No versions yet" = "Zatím žádné verze";
+"Kept automatically" = "Uchováno automaticky";
+"Before going back" = "Před návratem";
+"More about this version" = "Více o této verzi";
+"Rename Version" = "Přejmenovat verzi";
+"Delete This Version?" = "Smazat tuto verzi?";
+"The version goes to the Trash. Your book stays as it is." = "Verze se přesune do koše. Vaše kniha zůstane, jak je.";
+"This version cannot be read." = "Tuto verzi nelze přečíst.";
+"The version could not be kept. (%@)" = "Verzi se nepodařilo uchovat. (%@)";
+"The book could not go back to this version. It is as before. (%@)" = "Knihu se nepodařilo vrátit k této verzi. Zůstala, jak byla. (%@)";
+"The version could not be renamed. (%@)" = "Verzi se nepodařilo přejmenovat. (%@)";
+"The version could not be moved to the Trash. (%@)" = "Verzi se nepodařilo přesunout do koše. (%@)";
 
 /* When something goes wrong */
 "This cannot be read in the app’s folder and was left as it is: %@" = "Ve složce aplikace nelze přečíst, ponecháno beze změny: %@";
@@ -474,7 +525,7 @@
 "Only %lld more are left here. Add others from Photos." = "Tolik fotek tu ještě zbývá: %lld. Další najdete v části „Fotky“.";
 "Your Books" = "Vaše knihy";
 "Your books, and new ones" = "Vaše knihy i nové";
-"Years in Apple Photos" = "Roky v Apple Fotkách";
+"Years in Apple Photos" = "Roky v aplikaci Fotky";
 "Open one, and its book can be made." = "Otevřete některý a může vzniknout jeho kniha.";
 "Books that another copy of this app has saved" = "Knihy, které uložila jiná kopie této aplikace";
 "A trip, albums, any days" = "Výlet, alba, pár dní";
@@ -493,3 +544,71 @@
 "Book is for leafing through" = "Book je na listování";
 "Turn the pages, as it will be printed." = "Listujte knihou tak, jak se vytiskne.";
 "You start in Canvas. Stay in the one you like best:\nyou can change your book in all four." = "Začínáte v Canvasu. Zůstaňte tam, kde se vám líbí:\nknihu můžete měnit ve všech čtyřech.";
+
+/* Photos from a folder */
+"Photos From" = "Fotky odkud";
+"Apple Photos" = "Aplikace Fotky";
+"A Folder…" = "Ze složky…";
+"Use a Folder Instead…" = "Použít raději složku…";
+"Use Apple Photos" = "Použít aplikaci Fotky";
+"Choose a Folder…" = "Vybrat složku…";
+"Use Folder" = "Použít složku";
+"Choose the folder with your photos. It is only read, never changed. All your books take their photos from one place at a time: while it is this folder, those from Apple Photos or another folder are missing." = "Vyberte složku se svými fotkami. Bude se jen číst, nikdy se nezmění. Všechny vaše knihy berou fotky vždy z jednoho místa: dokud je to tato složka, chybí ty z aplikace Fotky nebo z jiné složky.";
+"Take All Photos from Apple Photos?" = "Brát všechny fotky z aplikace Fotky?";
+"All your books take their photos from one place at a time. Those from your folder are missing until you choose it again. Your books and your folder stay as they are." = "Všechny vaše knihy berou fotky vždy z jednoho místa. Ty z vaší složky budou chybět, dokud ji znovu nevyberete. Vaše knihy i složka zůstanou, jak jsou.";
+"Your folder\nis not there." = "Vaše složka\ntu není.";
+"“%@” cannot be opened. Connect its disk,\nor choose the folder again if it was moved:\nyour books find their photos in it." = "„%@“ nelze otevřít. Připojte její disk,\nnebo složku vyberte znovu, pokud byla přesunuta:\nvaše knihy v ní své fotky najdou.";
+"There are no photos in “%@”.\nAdd some, or choose another folder." = "Ve složce „%@“ nejsou žádné fotky.\nPřidejte nějaké, nebo vyberte jinou složku.";
+"There are no photos in your folder." = "Ve vaší složce nejsou žádné fotky.";
+"Years in your folder" = "Roky ve vaší složce";
+"Everything in your folder" = "Vše ve vaší složce";
+"Choose another photo from your folder" = "Vybrat jinou fotku z vaší složky";
+"A photo is not in your folder: %@" = "Fotka není ve vaší složce: %@";
+"A photo could not be read: %@" = "Fotku se nepodařilo přečíst: %@";
+
+/* VoiceOver and the keyboard */
+"Page %lld, left" = "Strana %lld, vlevo";
+"Page %lld, right" = "Strana %lld, vpravo";
+"Title: %@" = "Nadpis: %@";
+"Subtitle: %@" = "Podnadpis: %@";
+"Text: %@" = "Text: %@";
+"Caption: %@" = "Popisek: %@";
+"Note: %@" = "Poznámka: %@";
+"Text on the spine: %@" = "Text na hřbetu: %@";
+"Text on the back: %@" = "Text na zadní straně: %@";
+"In the tray" = "V odkladišti";
+"Too small for its place" = "Na své místo příliš malá";
+"Out of sight. Press to go there." = "Mimo okno. Stisknutím tam přejdete.";
+"The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Šipky fotku posouvají, plus a minus ji přibližují a oddalují, Return ji ponechá.";
+"Undone" = "Vráceno zpět";
+"Redone" = "Provedeno znovu";
+"Moved to page %lld" = "Přesunuto na stranu %lld";
+"Swapped with a photo on page %lld" = "Vyměněno s fotkou na straně %lld";
+"Now pages %lld and %lld" = "Teď strany %lld a %lld";
+"Now on the cover" = "Teď na obálce";
+"Taken off the cover" = "Odebráno z obálky";
+"Page added" = "Stránka přidána";
+"Page removed" = "Stránka odstraněna";
+"Move Photo to Page Before" = "Přesunout fotku na předchozí stránku";
+"Move Photo to Next Page" = "Přesunout fotku na další stránku";
+"Swap with Photo Before" = "Vyměnit s předchozí fotkou";
+"Swap with Next Photo" = "Vyměnit s další fotkou";
+"Put Photo on Cover" = "Dát fotku na obálku";
+"Move Double Page Back" = "Posunout dvojstranu zpět";
+"Move Double Page Forward" = "Posunout dvojstranu dál";
+
+/* One photo across a double page */
+"Across Both Pages" = "Přes obě stránky";
+"Across both pages" = "Přes obě stránky dvojstrany";
+"Lay across Both Pages" = "Položit přes obě stránky";
+"Put Back on One Page" = "Vrátit na jednu stránku";
+"Now across both pages" = "Teď leží přes obě stránky";
+"On one page again" = "Zase na jedné stránce";
+"A photo lies across both pages" = "Přes obě stránky leží fotka";
+"A photo lies across both pages." = "Přes obě stránky leží fotka.";
+"A photo lies across both pages. The title and the text wait until it is on one page again." = "Přes obě stránky leží fotka. Nadpis a text počkají, až bude zase na jedné stránce.";
+"The photo fills the left and the right page. The others go to the tray." = "Fotka vyplní levou i pravou stránku. Ostatní se přesunou do odkladiště.";
+"Select the photo for it first." = "Nejdřív pro to vyberte fotku.";
+"A face lies in the fold" = "Obličej leží v ohybu";
+"The main thing lies in the fold" = "To hlavní leží v ohybu";
+"Move off the Fold" = "Posunout mimo ohyb";
