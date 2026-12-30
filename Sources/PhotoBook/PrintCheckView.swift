@@ -28,8 +28,8 @@ import UniformTypeIdentifiers
         self.stage = stage
         watch { [unowned self] in _ = (model.year, model.offered, model.current) } then: { [unowned self] in check() }
         watch { [unowned stage] in _ = (stage.focused, stage.kind) } then: { [unowned self] in place() }
-        watch { [unowned self] in _ = model.saved } then: { [unowned self] in if !model.saved.isEmpty { close(); open(.saved) } }
-        watch { [unowned self] in _ = model.proof } then: { [unowned self] in if model.proof != nil { close(); open(.proof) } }
+        watch { [unowned self] in _ = model.saved } then: { [unowned self] in tell(.saved) }
+        watch { [unowned self] in _ = model.proof } then: { [unowned self] in tell(.proof) }
         check()
     }
     private func watch(_ read: @escaping () -> Void, then changed: @escaping () -> Void) {
@@ -64,8 +64,24 @@ import UniformTypeIdentifiers
     /// All printers and sizes. For a book without pages it is reached from the bar at the top.
     func toggleSizes() { if panel == .sizes { close() } else { open(.sizes) } }
     func showProblems() { open(.problems) }
-    private func open(_ new: Panel) { going?.cancel(); note = nil; place(); selected = nil; withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.22)) { panel = new } }
-    func close() { withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.18)) { panel = nil } }
+    /// One panel at a time: the side bar stands at the same edge, and the bookshelf would lie over this one.
+    private func open(_ new: Panel) { stage.tools?.finish(); (stage.tools as? Tools)?.show(nil); stage.shelf.close(); going?.cancel(); note = nil; place(); selected = nil; withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.22)) { panel = new } }
+    func close() { if panel != nil { withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.18)) { panel = nil } } }
+    /// The files are there. The panel takes the keys, so whoever is in the middle of something hears of it afterwards.
+    private func tell(_ new: Panel) {
+        guard isThere(new) else { return }
+        if !isElsewhere { return open(new) }
+        Task { [weak self] in
+            while let self, self.isElsewhere, self.isThere(new) { try? await Task.sleep(for: .seconds(0.5)) }
+            if let self, self.isThere(new) { self.open(new) }
+        }
+    }
+    private func isThere(_ new: Panel) -> Bool { switch new { case .saved: !model.saved.isEmpty; case .proof: model.proof != nil; case .problems, .sizes: true } }
+    private var isElsewhere: Bool {
+        if stage.bookWaits || stage.drag != nil { return true }
+        guard let tools = stage.tools as? Tools else { return false }
+        return tools.typing != nil || tools.cropping != nil || tools.grasp != nil
+    }
     /// Escape: closes the list, or takes the note away. False when there was neither.
     func back() -> Bool {
         if panel != nil { close(); return true }
@@ -420,8 +436,8 @@ struct PrintPanel: View {
                 }
                 .onExitCommand { desk.close() }
                 .onAppear { hasKeys = true }
-                // Not at once: without animation this comes in the middle of SwiftUI's update, and the window would stay as it is.
-                .onDisappear { Task { stage.view.window?.makeFirstResponder(stage.view) } }
+                .onDisappear { stage.takeKeysBack() }
+                .onChange(of: stage.shop.isOpen) { if !stage.shop.isOpen { hasKeys = true } }
                 .accessibilityElement(children: .contain).accessibilityLabel("Check for Printing")
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 18).padding(.top, max(58, ui(TopBar.height) + 18))
                 .transition(stage.reduceMotion ? .opacity : .scale(scale: 0.94, anchor: UnitPoint(x: 0.9, y: 0.08)).combined(with: .opacity))

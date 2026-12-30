@@ -35,13 +35,13 @@ extension Tools {
     func startCrop() {
         guard cropping == nil, let id = stage.focused.photo, let spot = stage.scene.photos.first(where: { $0.id == id }), let seat = seat(of: spot) else { return }
         stopTrying(); endTyping()
-        cropping = Cropping(photo: id, home: spot.home, placed: seat, start: seat.focus)
+        cropping = Cropping(photo: id, home: spot.home, book: model.year.year, placed: seat, start: seat.focus)
         stage.toolsChanged(); hands.place()
     }
     func endCrop(keep: Bool) {
         guard let done = cropping else { return }
         cropping = nil
-        if keep, done.placed.focus != done.start, let focus = done.placed.focus {
+        if keep, done.book == model.year.year, done.placed.focus != done.start, let focus = done.placed.focus {
             change { year in
                 switch done.home {
                 case .page(let page): year.edit(monthOf: page) { $0.setFocus(done.photo.photo, focus) }

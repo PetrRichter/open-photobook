@@ -549,6 +549,177 @@ private final class NoLibrary: PhotoLibrary {
     }
 }
 
+/// Whoever is typing, cropping or choosing does it to what is in front, and to nothing else.
+@Suite(.serialized) @MainActor struct WhoGetsTheCommand {
+    private func key(_ desk: Desk, _ text: String, _ code: UInt16) {
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)
+        desk.stage.view.keyDown(with: event!)
+    }
+    /// More pages after the two of July.
+    private func add(_ count: Int, to desk: Desk) {
+        desk.model.edit { year in
+            year.edit(month: 7) { book in
+                for i in 0..<count {
+                    var page = Page(photos: [Photo(id: "more\(i)", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_750_100_000 + Double(i)))])
+                    page.fitAtOnce()
+                    book.pages.append(page)
+                }
+            }
+            return []
+        }
+        desk.stage.refresh(); desk.settle()
+    }
+    private func july(_ photo: Photo, of year: Int) -> MonthBook {
+        var book = MonthBook(year: year, month: 7), page = Page(photos: [photo])
+        page.fitAtOnce()
+        book.pages = [page]
+        return book
+    }
+    private func opened(_ number: Int, in desk: Desk) async {
+        for _ in 0..<500 where desk.model.year.year != number { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(desk.model.year.year == number)
+        desk.stage.refresh(); desk.settle(); desk.tools.follow()
+    }
+
+    @Test func aCropOfTheCoverStaysInItsBook() async {
+        let desk = await Desk(), model = desk.model, tools = desk.tools, first = model.year.year, other = first - 1
+        let photo = Photo(id: "other", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_700_000_000))
+        await model.open(other)
+        model.edit { $0.put(self.july(photo, of: other)); $0.cover.front = Cover.Picture(photo); return [] }
+        await model.open(first)
+        desk.stage.refresh(); desk.settle()
+        desk.stage.fly(to: .spread(model.year.spreads[0].id)); desk.settle()
+        let cover = desk.stage.scene.photos.first { $0.home == .cover(.front) }
+        desk.stage.select(cover?.id, page: tools.coverID)
+        tools.zoomCrop(to: 2)
+        #expect(tools.cropping != nil)
+        desk.stage.changeYear(other)
+        #expect(tools.cropping == nil && desk.stage.focused.photo == nil)
+        await opened(other, in: desk)
+        #expect(model.year.cover.front?.focus?.zoom != 2, "the book that opens is as it was")
+        await model.open(first)
+        #expect(model.year.cover.front?.focus?.zoom == 2, "and the crop is kept where it was made")
+    }
+
+    @Test func aTitleBeingTypedDoesNotGoOnInAnotherBook() async {
+        let desk = await Desk(), first = desk.model.year.year
+        await desk.model.open(first - 1)
+        desk.model.edit { $0.put(self.july(Photo(id: "other", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_700_000_000)), of: first - 1)); return [] }
+        await desk.model.open(first)
+        desk.stage.refresh(); desk.settle()
+        desk.stage.show(.book); desk.settle()
+        desk.stage.fly(to: .all); desk.settle()
+        desk.tools.type(.coverTitle); desk.tools.typed("Mine")
+        desk.stage.changeYear(first - 1)
+        #expect(desk.tools.typing == nil)
+        await opened(first - 1, in: desk)
+        desk.tools.typed("Not here")
+        #expect(desk.tools.typing == nil && desk.model.year.cover.title != "Mine" && desk.model.year.cover.title != "Not here")
+        await desk.model.open(first)
+        #expect(desk.model.year.cover.title == "Mine")
+    }
+
+    @Test func behindTheShelfThePagesAreSafe() async {
+        let desk = await Desk(), stage = desk.stage, before = desk.model.year
+        stage.select(desk.spot("p1").id, page: desk.left)
+        stage.shelf.toggle()
+        #expect(stage.shelf.isOpen && stage.bookWaits)
+        key(desk, "\u{7f}", 51); key(desk, "\r", 36); key(desk, String(UnicodeScalar(NSRightArrowFunctionKey)!), 124)
+        #expect(desk.model.year == before && desk.tools.cropping == nil && stage.focused.photo == desk.spot("p1").id)
+        key(desk, "\u{1b}", 53)
+        #expect(!stage.shelf.isOpen && !stage.bookWaits && stage.focused.photo == desk.spot("p1").id, "Escape closes the shelf and nothing else")
+        key(desk, "\u{7f}", 51)
+        #expect(desk.model.year.page(of: "p1") == nil, "now the key is the book's again")
+    }
+
+    @Test(arguments: [ViewKind.book, .live]) func typingEndsWhenItsPageIsTurnedAway(kind: ViewKind) async {
+        let desk = await Desk(), tools = desk.tools, title = Field.title(desk.left)
+        add(2, to: desk)
+        desk.stage.show(kind); desk.settle()
+        tools.type(title); desk.settle(); tools.follow()
+        #expect(tools.typing == title, "while its page is open it goes on")
+        desk.stage.step(1); desk.settle(); tools.follow()
+        #expect(tools.typing == nil && desk.model.year.page(desk.left)?.title == "Lake")
+    }
+
+    @Test(arguments: [false, true]) func thePageLeftBehindIsNotSelected(isCalm: Bool) async {
+        let desk = await Desk(isCalm: isCalm), stage = desk.stage
+        add(2, to: desk)
+        let july = desk.model.year.spreads.filter { $0.month == 7 }
+        #expect(july.count == 2)
+        stage.fly(to: .spread(july[0].id)); desk.settle()
+        stage.select(nil, page: desk.left)
+        stage.step(1)
+        #expect(stage.focused.page == nil)
+        desk.settle()
+        #expect(stage.focused.spread == july[1].id && stage.focused.page == nil)
+
+        // By hand, without letting go.
+        stage.fly(to: .spread(july[0].id)); desk.settle()
+        stage.select(nil, page: desk.left); desk.settle()
+        #expect(stage.focused.page == desk.left)
+        let from = stage.page(july[0].left?.id)!.place.rect.middle, to = stage.page(july[1].left?.id)!.place.rect.middle, zoom = stage.camera.zoom
+        stage.pan(by: CGSize(width: (from.x - to.x) * zoom, height: (from.y - to.y) * zoom)); desk.settle()
+        #expect(stage.focused.spread == july[1].id && stage.focused.page == nil)
+    }
+
+    @Test func inFlowThePageScrolledAwayIsNotSelected() async {
+        let desk = await Desk(), stage = desk.stage, tools = desk.tools
+        add(10, to: desk)
+        stage.show(.flow); desk.settle()
+        let july = desk.model.year.spreads.filter { $0.month == 7 }
+        stage.fly(to: .spread(july[0].id)); desk.settle(); tools.follow()
+        stage.select(nil, page: desk.left); desk.settle(); tools.follow()
+        #expect(stage.focused.page == desk.left, "it stays while it is in sight")
+        stage.fly(to: .spread(july[5].id))
+        for _ in 0..<5 { stage.view.step(1 / 60) }
+        #expect(stage.isMoving); tools.follow()
+        desk.settle(); tools.follow()
+        #expect(!stage.isMoving && stage.focused.page == nil)
+    }
+
+    @Test func thereIsOnePanelAtATime() async {
+        let desk = await Desk(), stage = desk.stage, tools = desk.tools
+        tools.show(.photos); stage.desk.toggle()
+        #expect(tools.open == nil && stage.desk.panel == .problems)
+        tools.show(.colours)
+        #expect(tools.open == .colours && stage.desk.panel == nil)
+        tools.show(nil); stage.desk.toggle(); stage.shelf.toggle()
+        #expect(stage.shelf.isOpen && stage.desk.panel == nil)
+        stage.desk.toggle()
+        #expect(!stage.shelf.isOpen && stage.desk.panel == .problems)
+        stage.intro.open()
+        #expect(stage.intro.scene == .first && stage.desk.panel == nil)
+    }
+
+    @Test func commandDeleteInAFieldLeavesThePage() async {
+        let desk = await Desk(), stage = desk.stage, tools = desk.tools, menu = ToolCommands(model: desk.model, stage: stage)
+        #expect(menu.canRemovePage(tools), "the page is selected")
+        stage.desk.toggle()
+        #expect(!menu.canRemovePage(tools), "it may be typed into the sizes")
+        stage.desk.close(); stage.shelf.open()
+        #expect(!menu.canRemovePage(tools), "and into the name of a new book")
+        stage.shelf.close(); tools.type(.title(desk.left))
+        #expect(!menu.canRemovePage(tools))
+        tools.endTyping()
+        #expect(menu.canRemovePage(tools))
+    }
+
+    @Test func onlyEscapeThrowsACropAway() async {
+        let desk = await Desk(), tools = desk.tools
+        func zoom() -> Double? { desk.model.year.page(desk.left)?.placed.first { $0.id == "p2" }?.focus?.zoom }
+        tools.show(.layouts); desk.settle()
+        desk.stage.select(desk.spot("p2").id, page: desk.left)
+        tools.zoomCrop(to: 2); desk.stage.back()
+        #expect(tools.open == nil && tools.cropping == nil && zoom() == 2)
+        desk.settle()
+        tools.zoomCrop(to: 3); key(desk, "\u{1b}", 53)
+        #expect(tools.cropping == nil && zoom() == 2)
+        tools.zoomCrop(to: 3); tools.keep(.layout(LayoutTemplate.all(for: 4)[2]))
+        #expect(tools.cropping == nil && zoom() == 3, "another layout ends the crop before the frame changes")
+    }
+}
+
 @Suite(.serialized) @MainActor struct FamiliarFromPhotos {
     private func key(_ desk: Desk, _ text: String, _ code: UInt16 = 0, _ flags: NSEvent.ModifierFlags = []) {
         desk.stage.view.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!)

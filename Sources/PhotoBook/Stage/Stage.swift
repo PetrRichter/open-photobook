@@ -11,6 +11,8 @@ import SwiftUI
     func key(_ event: NSEvent) -> Bool
     /// One step back was theirs.
     func back() -> Bool
+    /// Something else comes now: what is typed or cropped is kept, and ends.
+    func finish()
 }
 
 /// The one place where the year is shown. It holds the camera and what the user looks at, asks the current `Placement` where things
@@ -47,6 +49,18 @@ import SwiftUI
     @ObservationIgnored private(set) lazy var guide = Guide(self)
     /// Set once by the tools.
     var tools: StageTools?
+    /// The intro, the bookshelf, a question about a book or the offer lies over the book: no key and no command reaches it meanwhile. The
+    /// print panel is none of them, it stands beside a book that can be worked on.
+    var bookWaits: Bool { intro.scene != nil || shelf.isOpen || shelf.isAsking || shop.isOpen }
+    func closePanels() { shop.close(); shelf.close(); desk.close() }
+    /// A panel is gone: the book has the keys again, unless another panel or a text has taken them by then.
+    /// Not at once: without animation this is asked for in the middle of SwiftUI's update, and the window would stay as it is.
+    func takeKeysBack() {
+        Task {
+            if desk.panel != nil || shop.isOpen || shelf.hasForm || (tools as? Tools)?.typing != nil { return }
+            view.window?.makeFirstResponder(view)
+        }
+    }
     /// The camera moves, or everything glides to another view: controls at the things themselves wait until it is over.
     private(set) var isMoving = false
     /// Counts scenes that differ by more than the camera, so that controls can follow.
@@ -298,14 +312,15 @@ import SwiftUI
         guard let at = all.firstIndex(where: { $0.id == focused.spread }) else { return fly(to: .spread(all[0].id)) }
         let next = kind == .canvas && !focused.isClose ? at : min(max(at + step, 0), all.count - 1)
         focused.photo = nil
+        if all[next].id != focused.spread { focused.page = nil }
         if kind == .book || kind == .live { focused.spread = all[next].id; sceneIsOld = true; updateWhereabouts(); wake() } else { fly(to: .spread(all[next].id)) }
     }
     func back() {
         if drag != nil { return cancelDrag() }
         if placement.isCarrying { return placement.putDown(isDropped: false, stage: self) }
         if shop.isOpen { return shop.close() }
-        if desk.back() { return }
         if shelf.isOpen { return shelf.close() }
+        if desk.back() { return }
         if intro.closeHint() || tools?.back() == true { return }
         if focused.photo != nil || focused.page != nil && focused.isClose && kind != .canvas { return select(nil, page: nil) }
         placement.back(stage: self)
@@ -451,7 +466,11 @@ import SwiftUI
             // A page the camera is on its way to is selected already.
             let isAwaited = flight != nil && page(focused.page).map { flightGoal == .spread($0.spread) } ?? false
             if !eye.isClose { if !isAwaited { new.page = nil }; if kind == .canvas { new.photo = nil } }
-            if new.spread != focused.spread, new.photo != nil, focused.isClose, kind == .canvas { new.photo = nil }
+            if new.spread != focused.spread, focused.isClose, kind == .canvas {
+                new.photo = nil
+                // The commands work on the selected page, so it is never one that was left behind.
+                if !isAwaited, page(new.page)?.spread != new.spread { new.page = nil }
+            }
         }
         // A spread that is pressed stays up until it is clear what the hand wants.
         new.hoveredSpread = isHeld && !cameraMoved && !placement.isCarrying ? focused.hoveredSpread : pointsAt.flatMap { placement.spread(at: camera.toSpace($0, size), camera: camera) }
@@ -511,7 +530,17 @@ import SwiftUI
 
     /// Opens another year, or a book of its own, which takes the place of this one.
     func changeYear(_ number: Int) { change { await self.model.open(number) } }
-    func change(_ work: @escaping () async -> Void) { Task { fade(); lastSpread = nil; await work(); fly(to: .all) } }
+    func change(_ work: @escaping () async -> Void) {
+        // It belongs to the book that closes; later it would go into the one that opens.
+        tools?.finish()
+        select(nil, page: nil)
+        Task {
+            fade(); lastSpread = nil
+            await work()
+            tools?.finish()  // begun while the other book was still being read
+            fly(to: .all)
+        }
+    }
 
     // MARK: Finding things
 

@@ -32,7 +32,14 @@ import SwiftUI
     func lookAgain() async { if !isOpen, scene != nil { await model.start() } }
 
     /// From the Help menu.
-    func open() { if scene == nil { stage.guide.leave(); isOnViews = false; isOpen = true } }
+    func open() {
+        guard scene == nil else { return }
+        stage.guide.leave()
+        // Nothing stays open behind it, and Return is for the intro alone.
+        stage.tools?.finish(); stage.closePanels()
+        stage.view.window?.makeFirstResponder(stage.view)
+        isOnViews = false; isOpen = true
+    }
     /// The one button of each scene. The one of the views leads to the question for the photos, which macOS asks only once.
     func goOn() {
         switch scene {

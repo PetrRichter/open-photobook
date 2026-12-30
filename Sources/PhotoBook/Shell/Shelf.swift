@@ -10,6 +10,8 @@ import SwiftUI
     private(set) var isOpen = false
     /// The form for a new book, in place of all books.
     private(set) var isNew = false
+    /// The form is open, whose name field has the keys.
+    var hasForm: Bool { isOpen && isNew && !isChoosingSize }
     /// The versions of the open book, in place of all books.
     private(set) var showsVersions = false
     var name = ""
@@ -33,21 +35,25 @@ import SwiftUI
     var isRenaming = false
     var isDeleting = false
     var newName = ""
+    /// One of the questions is open. From the File menu they come without the shelf.
+    var isAsking: Bool { isRenaming || isDeleting || isReplacing }
 
     init(_ stage: Stage) { self.stage = stage; model = stage.model }
 
     func open() {
         guard stage.shop.extras.allowsBook(beside: model.books.count) else { return stage.shop.offer { self.open() } }
         if !isOpen || !isNew { plan = nil }  // photos may have come since
-        if model.canChange { move { isNew = true; isChoosingSize = false; showsVersions = false; isOpen = true } }
+        if model.canChange { makeWay(); move { isNew = true; isChoosingSize = false; showsVersions = false; isOpen = true } }
     }
     /// All books, at the left; again, and it folds away.
     func toggle() {
         if isOpen { return close() }
-        if model.canChange { started = model.started; move { isNew = false; showsVersions = false; isOpen = true } }
+        if model.canChange { makeWay(); started = model.started; move { isNew = false; showsVersions = false; isOpen = true } }
     }
     func showAll() { started = model.started; move { isNew = false; showsVersions = false } }
-    func close() { move { isOpen = false } }
+    func close() { if isOpen { move { isOpen = false } } }
+    /// One panel at a time, and nothing half done in the book behind it.
+    private func makeWay() { stage.tools?.finish(); stage.desk.close() }
     private func move(_ change: () -> Void) { withAnimation(stage.reduceMotion ? nil : Rail.spring, change) }
 
     // MARK: All books
@@ -66,7 +72,7 @@ import SwiftUI
     func ask(toRename book: OwnBook) { onceOpen(book.number) { self.newName = book.name; self.isRenaming = true } }
     func ask(toDelete book: OwnBook) { onceOpen(book.number) { self.isDeleting = self.model.canDelete } }
     private func onceOpen(_ number: Int, _ act: @escaping () -> Void) {
-        if model.year.year == number { act() } else { stage.change { await self.model.open(number); if self.model.year.year == number { act() } } }
+        if model.year.year == number { stage.tools?.finish(); act() } else { stage.change { await self.model.open(number); if self.model.year.year == number { act() } } }
     }
 
     /// Covers and albums are larger here than in the side bar.
@@ -107,9 +113,9 @@ import SwiftUI
     var isDeletingVersion = false
 
     func showVersions(of number: Int) { onceOpen(number) { self.showVersions() } }
-    private func showVersions() { versions = model.versions; move { isNew = false; showsVersions = true; isOpen = true } }
+    private func showVersions() { makeWay(); versions = model.versions; move { isNew = false; showsVersions = true; isOpen = true } }
     /// The list shows it, wherever this was asked for.
-    func keepVersion() { model.keepVersion(); showVersions() }
+    func keepVersion() { stage.tools?.finish(); model.keepVersion(); showVersions() }
     func goBack(to version: BookVersion) { close(); stage.change { self.model.goBack(to: version) } }
     func ask(toRename version: BookVersion) { asked = version; newName = version.name ?? ""; isRenamingVersion = true }
     func ask(toDelete version: BookVersion) { asked = version; isDeletingVersion = true }

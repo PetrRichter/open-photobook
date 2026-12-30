@@ -410,6 +410,11 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     run.expect("\(name): a text that does not fit says so", tools.isCut(.text(plain.id)))
     tools.endTyping(); await run.settle()
     await undo(run, "\(name): title, size and text", to: clean, steps: 3)
+    if kind != .flow {  // there several double pages are open at once
+        tools.type(.title(plain.id)); await run.settle(); stage.step(model.year.spreads.last?.id == spread.id ? -1 : 1); await run.settle()
+        run.expect("\(name): the typing ends when its page is turned away", tools.typing == nil && run.window?.firstResponder === stage.view)
+        stage.fly(to: .spread(spread.id)); await run.settle()
+    }
     tools.show(nil); await run.settle()
     stage.select(nil, page: nil)
 }

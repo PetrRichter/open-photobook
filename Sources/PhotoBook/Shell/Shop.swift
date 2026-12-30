@@ -46,7 +46,7 @@ enum Purchase { case bought, cancelled, waiting }
         self.wanted = wanted; note = nil; isOpen = true
         if price == nil { Task { await look() } }
     }
-    func close() { isOpen = false; wanted = nil; note = nil }
+    func close() { if isOpen { isOpen = false }; wanted = nil; note = nil }
     private func goOn() {
         let next = wanted
         if isOpen { close() }
@@ -115,8 +115,7 @@ struct ShopPanel: View {
                 .focusable().focusEffectDisabled().focused($hasKeys)
                 .onExitCommand { shop.close() }
                 .onAppear { hasKeys = true }
-                // Not at once, as in `PrintPanel`.
-                .onDisappear { Task { stage.view.window?.makeFirstResponder(stage.view) } }
+                .onDisappear { stage.takeKeysBack() }
                 .accessibilityElement(children: .contain).accessibilityLabel("All Extras").accessibilityAddTraits(.isModal)
                 .transition(stage.reduceMotion ? .opacity : .scale(scale: 0.95).combined(with: .opacity))
             }
