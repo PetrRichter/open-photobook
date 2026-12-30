@@ -1,7 +1,7 @@
 import BookCore
 import SwiftUI
 
-/// The side bar at the right edge: four symbols, out of which photos, layouts, texts and colours unfold. The symbols stay where they are.
+/// The side bar at the right edge: four symbols, out of which photos, layouts, texts and looks unfold. The symbols stay where they are.
 struct Rail: View {
     static let edge = 12.0
     /// As wide as the longest word under a symbol with its ground, "Disposition" in French, and a little air at both sides.

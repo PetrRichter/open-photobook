@@ -194,6 +194,7 @@ private struct BrowserPhoto: View {
                 isHovered = isOver
                 if isOver { tools.browser.pointed = photo.id } else if tools.browser.pointed == photo.id { tools.browser.pointed = nil }
             }
+            .onDisappear { if tools.browser.pointed == photo.id { tools.browser.pointed = nil } }  // no pointer leaves what is gone
             .gesture(DragGesture(minimumDistance: 5, coordinateSpace: .named("stage")).onChanged { drag in
                 if !isHeld { isHeld = true; tools.pickUp(photo, at: drag.location) }
                 tools.stage.moveDrag(to: drag.location)
