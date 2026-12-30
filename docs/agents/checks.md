@@ -6,7 +6,8 @@
   Tools, Trips, Shapes and Guide open several windows in turn; `PART=Replace|Layouts|Across|Texts|Numbers|Canvas|Flow|Words|Cover`, `PART=Albums|Dates|Year|Others`,
   `PART=Landscape|Portrait|New|Sizes` or `PART=Tour|Others|Familiar` picks one.
   `PB_LANG=de|cs|fr|it|es ./check.sh Languages` (`PART=Views|Panels|Guide|Shop`, up to 240 s each) shows every place with words, normal and in the smallest window; look at the pictures in
-  `.build/shots/Languages-<language>`. At GitHub a commit with `[languages]` in its message runs it in all five and keeps `shots-languages-<language>`.
+  `.build/shots/Languages-<language>`. The app then also has the country's dates, numbers and order of printers (`-AppleLocale`); without `PB_LANG` those of the Mac. `PB_LARGE=1` adds
+  "Larger Text and Buttons" and `-large` to the folder. At GitHub a commit with `[languages]` in its message runs it in all five, German and French also large, and keeps `shots-languages-<language>`.
   Intro plays someone's first time; run it with few photos, a full year and an empty folder as `PB_DEMO`. Every other check starts with the intro seen.
   Gallery is for whoever touches `TreeLayouter`: 840 automatic pages (1 to 12 photos, three shapes of paper, mixes of photo shapes, with words, with a favourite) as
   tinted rectangles on sheets, `gallery-square-07.png` with 7 photos each, from 13 on with the shapes of the photos in `PB_DEMO`, and every place in `gallery.txt`. Run it before,
@@ -20,26 +21,33 @@
   `PB_COVER` (part of a file name) picks the cover photo, `PB_SPREAD` the open double page of July,
   `PB_PAGES` the photos on it (`a.jpeg,b.jpeg/c.jpeg`).
 - `./make-app.sh store` builds the App Store version into `.build/store`: in Apple's sandbox, with an id and books of its own. `SANDBOX=1 ./check.sh <Name>` runs a
-  check in the same sandbox.
+  check in the same sandbox; its photos have to lie beside this folder. At GitHub every test run builds the store version, and `[checks]` runs Print in the sandbox.
+- What no check can try, because it needs a person, their photos or a dialog: before an upload to the App Store choose a folder in the store build, quit, start again, and the photos
+  are still there; and once with Apple Photos (`ApplePhotos`), whose library no test may touch.
 
 ## At GitHub, without a Mac
 
 The same checks run on a virtual Mac there (`.github/workflows/checks.yml`): for a push whose last commit message holds `[checks]`, or by hand (Actions, Window checks,
 Run workflow). `[baseline]` in the message also runs them on `main`, to tell what a change broke from what was broken before.
 
-- **Reading a run.** The job summary lists for each check how many lines are true, every `false` line, and `the app crashed` or `stopped after`: whatever came after those two was
-  never looked at. Every line is meant to be true there, so a `false` is a finding. The pictures and the whole logs are in the artifact `shots-<group>`, kept for 14 days.
+- **Reading a run.** A group is red when one of its checks has a `false` line, crashed or was stopped (`check.sh` ends with an error), but never for the code of `main`.
+  The job summary lists for each check how many lines are true, every `false` line, and `the app crashed` or `stopped after`: whatever came after those two was never looked at. Every
+  line is meant to be true there, so a `false` is a finding: mend the app or the check, never leave a line that is false now and then. The pictures and the whole logs are in the
+  artifact `shots-<group>`, kept for 14 days.
 - **Painted pictures.** `.github/demo-photos.swift` paints a year; its comments say what the checks need from it: a July of some 100 photos and 17 pages, three trips, 14 days with
   photos up to the 24th. Change it together with a check that needs something else. Painted pictures have no faces, no favourites and no places of their own, nothing of Apple Photos
   is there, and how the app chooses among them (twins, the opening photo) says nothing about real photos.
+  A check that needs a face tells the book of one with `see`.
 - **`PB_SLOW=1`** is set there: frame times and other times are printed as `not judged here`, and `until` waits four times as long. Judge times on a real Mac. `PB_LIMIT=600` gives each
   window ten minutes.
 - The screen there has 1024 x 768 points at one pixel each. The checks still get their 1440 x 900: `CheckRun.freeWindow` keeps macOS from making the window as low as the screen, and
   the lower part lies outside. The first line of every check says the sizes.
+- `./test.sh` starts all tests at once, and most want the main actor: there a test that takes a moment by itself can take 90 s. So count turns on the main actor in place of seconds
+  (`YearChangeTests.isAsked`), and give a `timeLimit` of five minutes, not one.
 - The app is not in front there, so clicks and drags in SwiftUI lists are left out; the log says so.
 
-Writing a check that holds on any Mac and with any photos: take positions from the scene (`stage.rect(of:)`, `stage.view.frame(ofPin:)`, `control`), wait for a state with `until` or
-`expectSoon`, give a time to `quick` and not to `expect`, and ask `run.july(atLeast:)` before `july[4]`: an index too far ends the app without a word.
+Writing a check that holds on any Mac and with any photos: take positions from the scene (`stage.rect(of:)`, `stage.view.frame(ofPin:)`, `control`), wait for a state with `until` or `expectSoon`,
+keep whatever is dragged 64 points clear of the window's edges (there Canvas moves along under it, `Drag.push`), give a time to `quick` and not to `expect`, and ask `run.july(atLeast:)` before `july[4]`: an index too far ends the app without a word.
 Let every step start at a place of its own (`from` in `BookCheck`), or one that goes wrong makes all after it wrong as well.
 What only shows for a while is held until it was looked at, as `SuggestCheck` holds the model's answer; a picture alone can take a second at GitHub.
 Compare a remembered book with `model.year.isLike(before)`, never with `==`: what a photo shows is found out in the background and written into the book.

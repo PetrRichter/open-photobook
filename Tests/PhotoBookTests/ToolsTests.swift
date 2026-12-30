@@ -974,10 +974,11 @@ private final class NoLibrary: PhotoLibrary {
         for choice in [Choice.layout(LayoutTemplate.all(for: 4)[3]), .count(2), .count(4)] {
             desk.tools.keep(choice)
             for _ in 0..<200 where desk.model.isArranging { try? await Task.sleep(for: .milliseconds(10)) }
+            #expect(!desk.model.isArranging)
             states.append(desk.model.year)
         }
-        for state in states.dropLast().reversed() { desk.model.undo(); #expect(desk.model.year.months == state.months || desk.model.year.page(desk.left)?.placed.map(\.id) == state.page(desk.left)?.placed.map(\.id)) }
-        #expect(desk.model.year == before && !desk.model.canUndo || desk.model.year == before)
+        for state in states.dropLast().reversed() { desk.model.undo(); #expect(desk.model.year.isLike(state)) }
+        #expect(desk.model.year == before)
     }
 }
 

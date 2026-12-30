@@ -48,7 +48,8 @@ import UniformTypeIdentifiers
     private func check() {
         isOld = true
         guard checking == nil else { return }
-        checking = Task {
+        checking = Task { [stage] in
+            defer { withExtendedLifetime(stage) {} }  // it may be replaced meanwhile, see `Workbench`
             while isOld {
                 isOld = false
                 let year = model.year, offered = model.offered, current = model.current, ids = year.photoIDs, region = Locale.current.region?.identifier

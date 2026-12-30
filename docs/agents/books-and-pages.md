@@ -25,6 +25,8 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   at most a fifth more; otherwise it just does not get smaller. Both numbers in `TreeLayouter` were chosen by looking at pages, so look again before changing one.
 - Only the App Store version sells (`Shop`, `Extras`; `-DSTORE`). Elsewhere `stage.shop` has no cashier and nothing is locked. Ask `shop.extras` only before
   something new is made; a book that is there must always open, change and print. `./check.sh Shop` has a stand-in for the App Store.
+- `FrozenTests` holds a saved book with every optional field, and all words and layout ids that saved books contain. A new field, look, font or layout is added there; what stands
+  there is never changed to make a test pass.
 
 ## Where photos come from
 

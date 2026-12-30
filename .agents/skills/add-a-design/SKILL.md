@@ -28,6 +28,8 @@ The compiler points to every `switch` that lacks it. All views, the turning page
 
 Ids are made from the plan, so changing a plan changes its id: add a new line rather than edit one. `plain` is what the app takes by itself; add there only what never covers a photo.
 
+Whatever is new is added to the lists in `Tests/BookCoreTests/FrozenTests.swift` and `FrozenLayouts.swift`, which make sure that later versions still know it. Never change what stands there.
+
 ## Done when
 
 `./test.sh` passes; `./check.sh Tools` with `PART=Layouts` or `PART=Texts` is `true` throughout; and you have looked at the new design on a page with 1, 3 and 6 photos, upright and wide ones

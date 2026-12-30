@@ -128,10 +128,12 @@ private struct InRows: PageLayouter {
     print("from", here.rect, "to", block.rect)
     await run.drag(from: spot(a.id), to: room.middle)
     // As a hand looks for it: at the edges behind which it still lies, until it is there. August may be in another line of the wall.
+    // The whole page has to be clear of the edges: at a corner near one the window would move on under the pointer.
     await run.until("the window moves along", within: 8) {
-        guard let at = stage.scene.pages.first(where: { $0.id == august.id }).map({ stage.camera.toScreen($0.place.rect, stage.size).middle }) else { return false }
-        if room.contains(at) { return true }
-        stage.view.pressMove(to: CGPoint(x: at.x < room.minX ? 4 : at.x > room.maxX ? stage.size.width - 4 : at.x, y: at.y < room.minY ? 4 : at.y > room.maxY ? stage.size.height - 4 : at.y), time: CACurrentMediaTime())
+        guard let at = stage.scene.pages.first(where: { $0.id == august.id }).map({ stage.camera.toScreen($0.place.rect, stage.size) }) else { return false }
+        if room.contains(at) { stage.view.pressMove(to: at.middle, time: CACurrentMediaTime()); return true }
+        let x = at.minX < room.minX ? 4 : at.maxX > room.maxX ? stage.size.width - 4 : at.midX, y = at.minY < room.minY ? 4 : at.maxY > room.maxY ? stage.size.height - 4 : at.midY
+        stage.view.pressMove(to: CGPoint(x: x, y: y), time: CACurrentMediaTime())
         return false
     }
     run.expect("only the camera moved", stage.camera.zoom == start.zoom && model.year.isLike(year))

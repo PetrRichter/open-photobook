@@ -1,7 +1,8 @@
 # The app plays itself in a real window on a Mac at GitHub, with painted pictures in place of photos, and keeps the pictures it takes.
 # It takes long, so it runs only when asked: by hand (Actions, Window checks, Run workflow), or for a push whose last commit message
 # holds [checks]. With [baseline] the same checks also run on main, to tell what a change broke from what never worked on these Macs.
-# [languages] shows every place with words in each language, side by side; alone it runs nothing else.
+# [languages] shows every place with words in each language, side by side, in two of them also with larger text; alone it runs nothing else.
+# A run is red when a check has a false line, crashed or was stopped; only what runs on main's code never makes it red.
 name: Window checks
 on:
   push:
@@ -22,13 +23,15 @@ jobs:
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          LIST='{"group":"views","checks":"Stage Hands Canvas Flow Live Book Gallery","code":""},{"group":"tools","checks":"Tools Notes Suggest Print","code":""},{"group":"books","checks":"Trips Shapes Intro Shop Guide","code":""}'
+          LIST='{"group":"views","checks":"Stage Hands Canvas Flow Live Book Gallery","code":""},{"group":"tools","checks":"Tools Notes Suggest Print","code":""},{"group":"books","checks":"Trips Shapes Intro Shop Guide","code":""},{"group":"sandbox","checks":"Print","code":"","sandbox":"1"}'
           case "$MESSAGE" in *"[baseline]"*)
             LIST="$LIST"',{"group":"views-main","checks":"Stage Hands Canvas Flow Live Book","code":"main"},{"group":"tools-main","checks":"Tools Notes Suggest Print","code":"main"},{"group":"books-main","checks":"Trips Shapes Intro Shop Guide","code":"main"}';;
           esac
           case "$MESSAGE" in *"[languages]"*)
             case "$MESSAGE" in *"[checks]"*|*"[baseline]"*) ;; *) LIST="";; esac
-            for CODE in de cs fr it es; do LIST="${LIST:+$LIST,}{\"group\":\"languages-$CODE\",\"checks\":\"Languages\",\"code\":\"\",\"language\":\"$CODE\"}"; done;;
+            for CODE in de cs fr it es; do LIST="${LIST:+$LIST,}{\"group\":\"languages-$CODE\",\"checks\":\"Languages\",\"code\":\"\",\"language\":\"$CODE\"}"; done
+            # Long words, once more with "Larger Text and Buttons".
+            for CODE in de fr; do LIST="$LIST,{\"group\":\"languages-$CODE-large\",\"checks\":\"Languages\",\"code\":\"\",\"language\":\"$CODE\",\"large\":\"1\"}"; done;;
           esac
           echo "matrix={\"include\":[$LIST]}" >> "$GITHUB_OUTPUT"
 
@@ -56,24 +59,34 @@ jobs:
       - name: Paint a year of pictures
         run: |
           swiftc -O .github/demo-photos.swift -o "$RUNNER_TEMP/demo-photos"
-          "$RUNNER_TEMP/demo-photos" "$RUNNER_TEMP/demo"
+          # Beside the checkout: an app in Apple's sandbox may open nothing else, see make-app.sh.
+          "$RUNNER_TEMP/demo-photos" "$(cd .. && pwd -P)/demo"
       - name: Build the app that checks itself
+        env:
+          SANDBOX: ${{ matrix.sandbox }}
         run: ./make-app.sh check
       - name: ./check.sh ${{ matrix.checks }}
+        # With pipefail, or `tee` would hide what check.sh says.
+        shell: bash
         env:
           PB_LANG: ${{ matrix.language }}
+          PB_LARGE: ${{ matrix.large }}
+          SANDBOX: ${{ matrix.sandbox }}
+          IS_MAIN: ${{ matrix.code }}
         run: |
-          [ -n "$PB_LANG" ] || unset PB_LANG
+          FAILED=""
           # GitHub's Macs are set to reduce motion; the checks want to see things fly.
           defaults write com.apple.universalaccess reduceMotion -bool false || true
           for CHECK in ${{ matrix.checks }}; do
             echo "::group::$CHECK"
             # This Mac is a virtual one: every window gets ten minutes, and how long something takes is told but not judged.
-            PB_LIMIT=600 PB_SLOW=1 PB_DEMO="$RUNNER_TEMP/demo" BUILT=1 ./check.sh $CHECK 2>&1 | tee "$RUNNER_TEMP/$CHECK.log" || true
+            PB_LIMIT=600 PB_SLOW=1 PB_DEMO="$(cd .. && pwd -P)/demo" BUILT=1 ./check.sh $CHECK 2>&1 | tee "$RUNNER_TEMP/$CHECK.log" || FAILED="$FAILED $CHECK"
             echo "::endgroup::"
             # What a check found wrong. Checks of main from before PB_SLOW still judge frame times, which mean nothing here.
             { echo "### $CHECK: $(grep -c ": true$" "$RUNNER_TEMP/$CHECK.log" || true) lines are true"; grep -E ": false$|stopped after|Fatal|crashed|was covered" "$RUNNER_TEMP/$CHECK.log" | grep -v "stays under" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
           done
+          # What main gets wrong is there to compare with, and no fault of this commit.
+          [ -z "$FAILED" ] || [ -n "$IS_MAIN" ] || { echo "failed:$FAILED"; exit 1; }
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v4

@@ -53,18 +53,18 @@ private final class Free: Cashier {
         suggester.towns = Places(URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Places/places.bin").standardized)
         suggester.write = { _ in ["Up on the mountain", "The two of us"] }
     }
-    func thought() async { while suggester.isThinking { try? await Task.sleep(for: .milliseconds(5)) } }
+    func thought() async { while !Task.isCancelled, suggester.isThinking { try? await Task.sleep(for: .milliseconds(5)) } }
     deinit { try? FileManager.default.removeItem(at: folder) }
 }
 
-@MainActor @Suite(.serialized) struct Suggesting {
+@MainActor @Suite(.serialized, .timeLimit(.minutes(5))) struct Suggesting {
     @Test func aPlainOneFirstThenTheModelsThenOthersUntilThereAreNoMore() async {
         let desk = await Desk(), suggester = desk.suggester, before = desk.model.year
         suggester.suggest(.title(desk.left)); #expect(suggester.isThinking && suggester.offers.isEmpty)
         await desk.thought()
         #expect(suggester.offers == ["Zermatt, July 2025", "Up on the mountain", "The two of us"])
         var all = suggester.offers
-        while !suggester.isAtEnd, all.count < 30 { suggester.suggest(.title(desk.left)); await desk.thought(); all += suggester.offers }
+        while !Task.isCancelled, !suggester.isAtEnd, all.count < 30 { suggester.suggest(.title(desk.left)); await desk.thought(); all += suggester.offers }
         #expect(all.contains("A day in Zermatt") && Set(all).count == all.count && suggester.isAtEnd)
         #expect(desk.model.year == before, "nothing is written without a click")
     }
