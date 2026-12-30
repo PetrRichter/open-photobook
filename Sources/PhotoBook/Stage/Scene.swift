@@ -157,8 +157,14 @@ struct Pin: Identifiable {
     var staysInDrag = false
     /// Clicks go through to the stage.
     var isTouchable = true
+    /// How far one at the `end` may reach over the right edge of its place, where there is something of its own beside it.
+    var room: Anchor?
     /// Called with true while there is only room for an icon.
     let view: (_ isSmall: Bool) -> AnyView
+    /// With fewer words, for those at the `end`: all of them have the same form, or some would look like another control.
+    var short: (() -> AnyView)?
+    enum Form { case whole, short, icon }
+    func view(_ form: Form) -> AnyView { form == .short ? short?() ?? view(true) : view(form == .icon) }
 }
 
 /// Decides where things are, and adds the view's own gestures. `scene` is pure: the same input gives the same answer.
@@ -356,6 +362,19 @@ extension YearBook {
             photos = [PhotoSpot(id: PhotoNames.cover(.front, placed.id), photo: placed.photo, home: .cover(.front), place: Place(rect: inner), crop: crop)]
         }
         return (PageSpot(id: id, side: .front, paper: cover.look.paper, ink: cover.look.ink, words: Array(words), width: front.width, month: nil, spread: id, place: Place(rect: rect)), photos)
+    }
+}
+
+extension Spread {
+    /// The time between this photo and the nearest one on these pages.
+    func gap(to photo: Photo) -> TimeInterval {
+        [left, right].compactMap { $0 }.flatMap(\.placed).map { abs($0.photo.date.timeIntervalSince(photo.date)) }.min() ?? .infinity
+    }
+    /// The ids of the photos taken closest to those on these pages, at most `count`.
+    func nearest(_ count: Int, of photos: [Photo]) -> Set<String> {
+        if photos.count <= count { return Set(photos.map(\.id)) }
+        let gaps = photos.map { (id: $0.id, gap: gap(to: $0)) }
+        return Set(gaps.sorted { ($0.gap, $0.id) < ($1.gap, $1.id) }.prefix(count).map(\.id))
     }
 }
 

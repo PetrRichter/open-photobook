@@ -27,6 +27,7 @@
 "Month" = "Monat";
 "Chapter" = "Kapitel";
 "Year" = "Jahr";
+"All" = "Alles";
 "Photo" = "Foto";
 "Photos" = "Fotos";
 "Page %lld" = "Seite %lld";
@@ -227,7 +228,7 @@
 "Words" = "Text";
 "Words on Photo" = "Text auf dem Foto";
 "%lld in Tray" = "%lld in der Ablage";
-"Loose Photos" = "Lose Fotos";
+"Photos that are on no page. They are not printed." = "Fotos, die auf keiner Seite sind. Sie werden nicht gedruckt.";
 "Loose photo" = "Loses Foto";
 "Loose photos, %lld" = "Lose Fotos, %lld";
 
@@ -259,6 +260,7 @@
 "Previous pages" = "Vorherige Seiten";
 "Next pages" = "Nächste Seiten";
 "Year, photos or pages" = "Jahr, Fotos oder Seiten";
+"All, photos or pages" = "Alles, Fotos oder Seiten";
 "Place in the book" = "Stelle im Buch";
 "Map of the book" = "Übersicht des Buchs";
 "Photo, %@, page %lld" = "Foto, %@, Seite %lld";

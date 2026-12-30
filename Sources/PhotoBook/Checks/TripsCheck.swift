@@ -112,7 +112,8 @@ import BookCore
         await views("08-days")
         shelf.open(); shelf.from = day(7, 18); shelf.to = day(7, 18); await run.wait(0.1)
         await run.until("the day is counted") { shelf.canMake }
-        shelf.make(); await opened("18 July 2025"); run.shot("09-one-chapter-empty"); await fillAll(within: 15); await views("10-one-chapter")
+        shelf.make(); await opened("18 July 2025"); run.shot("09-one-chapter-empty")
+        run.expect("“Make pages” has its words beside a short chapter", stage.view.pins.contains { $0.pin.id == "make 1" && $0.form == .whole && !$0.host.isHidden }); await fillAll(within: 15); await views("10-one-chapter")
     }
     if part == "Others" {
         // Another copy of the app with the same year, one more year and a book.
@@ -158,7 +159,9 @@ import BookCore
         await run.wait(0.3)  // a covered window lays its buttons out a moment later
         run.expect("the buttons stand at their months after a flight", model.loose.keys.allSatisfy { month in
             guard let button = stage.view.frame(ofPin: "make \(month)"), let room = stage.rect(of: .own("month \(month)")) else { return false }
-            return abs(button.maxX - room.maxX) <= 1 && abs(button.midY - room.midY) <= 1
+            // At the right end of its place, or, wider than that, from its beginning into the gap to the next month.
+            let isInside = abs(button.maxX - room.maxX) <= 1, isOver = button.maxX > room.maxX && abs(button.minX - room.minX + 8) <= 1
+            return (isInside || isOver) && abs(button.midY - room.midY) <= 1
         })
         stage.fly(to: .month(6)); await run.wait(0.25); run.shot("11a-flying"); stage.fly(to: .all); await run.settle()
         model.fill(3); await run.until("March is filled", within: 25) { model.fills.isEmpty }; await run.settle(); run.shot("12-march-by-date")

@@ -118,6 +118,11 @@ final class RailMapView: NSView {
 
 struct FlowRail: View {
     let rail: RailMapView
+    /// What stands between the preview and the window's edge: the scrubber, and the side bar when it is there.
+    private var beside: Double {
+        guard let tools = rail.stage?.tools as? Tools, tools.hasRail else { return 42 }
+        return Rail.trailing(.flow) + Rail.width + (tools.open == nil ? 0 : Rail.content) + 8
+    }
 
     var body: some View {
         GeometryReader { window in
@@ -129,7 +134,7 @@ struct FlowRail: View {
                     .transition(.opacity)
                 if let stop = rail.shown.stop {
                     RailPeek(stop: stop, pictures: rail.shown.pictures, tall: tall)
-                        .frame(height: high).padding(.trailing, 42)
+                        .frame(height: high).padding(.trailing, beside)
                         .offset(y: clamp(top + rail.shown.y - high / 2, 60, window.size.height - high - 70)).frame(maxWidth: .infinity, alignment: .trailing)
                         .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .trailing))).allowsHitTesting(false)
                 }

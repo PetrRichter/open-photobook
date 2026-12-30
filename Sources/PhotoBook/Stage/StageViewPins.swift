@@ -9,11 +9,13 @@ extension StageView {
     func setPins(_ new: [Pin]) {
         var old = Dictionary(pins.map { ($0.pin.id, $0) }) { a, _ in a }
         pins = new.map { pin in
-            if let known = old.removeValue(forKey: pin.id) { known.host.show(pin.view(known.isSmall)); return (pin, known.host, known.isSmall) }
-            let host = PinHost(rootView: pin.view(false))
+            if let known = old.removeValue(forKey: pin.id) { known.host.show(pin.view(known.form)); return (pin, known.host, known.form) }
+            let host = PinHost(rootView: pin.view(.whole))
+            // Counted in, the title bar would push some of them half its height down.
+            host.safeAreaRegions = []
             host.isHidden = true; host.isTouchable = pin.isTouchable
             addSubview(host)
-            return (pin, host, false)
+            return (pin, host, .whole)
         }
         for gone in old.values { gone.host.removeFromSuperview() }
         placePins()
@@ -22,12 +24,16 @@ extension StageView {
     /// While the camera flies only the layers move: a new frame makes AppKit lay out the window, up to 6 ms each time.
     func placePins(flies: Bool = false) {
         guard let stage else { return }
+        let seen = bounds.insetBy(dx: -60, dy: -60)
+        let places = pins.map { pin, _, _ -> CGRect? in
+            guard scatter == nil, stage.showsPins || pin.staysInDrag, let r = stage.rect(of: pin.anchor), r.intersects(seen) else { return nil }
+            return r
+        }
+        let forms = self.forms(at: places, stage)
         for i in pins.indices {
-            let (pin, host, isSmall) = pins[i]
-            guard scatter == nil, stage.showsPins || pin.staysInDrag, let r = stage.rect(of: pin.anchor), r.intersects(bounds.insetBy(dx: -60, dy: -60)) else { if !host.isHidden { host.isHidden = true }; continue }
-            if !isSmall { host.wide = host.size.width }
-            let small = pin.side == .middle && r.width < max(170, host.wide) || pin.side == .end && r.width < max(100, host.wide - 8)
-            if small != isSmall { host.show(pin.view(small)); pins[i].isSmall = small }
+            let (pin, host, form) = pins[i]
+            guard let r = places[i] else { if !host.isHidden { host.isHidden = true }; continue }
+            if forms[i] != form { host.show(pin.view(forms[i])); pins[i].form = forms[i] }
             let size = host.size
             let at: CGPoint = switch pin.side {
             case .middle: CGPoint(x: r.midX - size.width / 2, y: r.midY - size.height / 2)
@@ -55,12 +61,44 @@ extension StageView {
         }
     }
 
+    /// With how many words each control stands there. Those at the end of a name speak alike: as soon as one of them has no room for all its words, all say less.
+    private func forms(at places: [CGRect?], _ stage: Stage) -> [Pin.Form] {
+        for (pin, host, form) in pins {
+            if host.scale != ui(1) {  // larger words, or the first time
+                host.scale = ui(1); host.narrow = 0
+                if form != .whole { host.show(pin.view(.whole)); host.wide = host.size.width; host.show(pin.view(form)) }
+            }
+            if form == .whole { host.wide = host.size.width }
+        }
+        func free(_ i: Int) -> Double? {
+            guard pins[i].pin.side == .end, let r = places[i] else { return nil }
+            let end = pins[i].pin.room.flatMap { stage.rect(of: $0) }?.maxX ?? r.maxX
+            return max(end, r.maxX) - r.minX + 8  // it may begin a little before its place, see `placePins`
+        }
+        let isTight = pins.indices.contains { i in free(i).map { $0 < pins[i].host.wide } ?? false }
+        return pins.indices.map { i in
+            let (pin, host, form) = pins[i]
+            guard let r = places[i] else { return form }
+            if pin.side == .middle { return r.width < max(170, host.wide) ? .icon : .whole }
+            guard isTight, let room = free(i) else { return .whole }
+            if host.narrow == 0, let short = pin.short {
+                host.show(short()); host.narrow = host.size.width
+                host.show(pin.view(form))
+            }
+            return host.narrow > 0 && host.narrow <= room ? .short : .icon
+        }
+    }
+
     /// Measuring a SwiftUI view for every frame is too slow, so it is only done when its size may have changed.
     final class PinHost: NSHostingView<AnyView> {
         private var known: CGSize?
         var isTouchable = true
         /// How wide it is with its words, which differ in every language.
         var wide = 0.0
+        /// The same with fewer words; 0 until it was needed.
+        var narrow = 0.0
+        /// How large the app's words were when it was measured.
+        var scale = 0.0
         override func hitTest(_ point: NSPoint) -> NSView? { isTouchable ? super.hitTest(point) : nil }
         var size: CGSize { if let known { return known }; let new = fittingSize; known = new; return new }
         func show(_ view: AnyView) { rootView = view; known = nil }

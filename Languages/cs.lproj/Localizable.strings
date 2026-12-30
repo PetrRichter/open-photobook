@@ -27,6 +27,7 @@
 "Month" = "Měsíc";
 "Chapter" = "Kapitola";
 "Year" = "Rok";
+"All" = "Vše";
 "Photo" = "Fotka";
 "Photos" = "Fotky";
 "Page %lld" = "Strana %lld";
@@ -227,7 +228,7 @@
 "Words" = "Text";
 "Words on Photo" = "Text na fotce";
 "%lld in Tray" = "V odkladišti: %lld";
-"Loose Photos" = "Volné fotky";
+"Photos that are on no page. They are not printed." = "Fotky, které nejsou na žádné stránce. Nevytisknou se.";
 "Loose photo" = "Volná fotka";
 "Loose photos, %lld" = "Volné fotky, %lld";
 
@@ -259,6 +260,7 @@
 "Previous pages" = "Předchozí stránky";
 "Next pages" = "Další stránky";
 "Year, photos or pages" = "Rok, fotky nebo stránky";
+"All, photos or pages" = "Vše, fotky nebo stránky";
 "Place in the book" = "Místo v knize";
 "Map of the book" = "Mapa knihy";
 "Photo, %@, page %lld" = "Fotka, %@, strana %lld";

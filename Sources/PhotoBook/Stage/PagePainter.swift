@@ -97,7 +97,7 @@ import IOSurface
         let ink = dark ? NSColor(srgbRed: 0.96, green: 0.96, blue: 0.97, alpha: 1) : NSColor(srgbRed: 0.114, green: 0.114, blue: 0.122, alpha: 1)
         let all = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: size, weight: .init(weight)), .foregroundColor: ink, .kern: size * -0.018])
         if !detail.isEmpty {
-            all.append(NSAttributedString(string: "  " + detail, attributes: [.font: NSFont.systemFont(ofSize: size * 0.46, weight: .regular), .foregroundColor: ink.withAlphaComponent(0.55)]))
+            all.append(NSAttributedString(string: "  " + detail, attributes: [.font: NSFont.systemFont(ofSize: size * 0.46, weight: .regular), .foregroundColor: ink.withAlphaComponent(0.9)]))
         }
         return all
     }

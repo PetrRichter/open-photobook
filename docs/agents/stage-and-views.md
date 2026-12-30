@@ -43,7 +43,12 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 
 ## Single views
 
-- The Canvas wall (`WallShape`) gives a month without pages the room its pages will need, so filling moves no other month.
+- The Canvas wall (`WallShape`) gives a month without pages the room its pages will need, so filling moves no other month. In a month with pages only as many loose photos
+  count as a usual fill leaves, or a shortened book gets tiny.
+- What stands beside a month's name there shares one line: the name, its detail and "Make pages". `CanvasPlacement.detail` drops the detail first, a pin at the `end` may then reach up to
+  its `room`, and all of them change to their `short` form together. New words in that line need a look at the small windows in all languages.
+- Under the open pages lie at most `mostInTray` loose photos, those nearest in time, and never on the next double page; `TrayRest` leads to the others.
+- Flow puts a loose photo under the double page nearest in time, but one that was just taken off stays under its old pages while they are in sight (`noteTakenOff`).
 - Flow's `camera.morph` is -1 for the wall, 0 for the rows, 1 for the pages, and 1 to 2 for the straight way from pages to the wall (2 is
   the same picture as -1). `camera.rows` moves rows or wall only on the way and is 0 at rest; go through `FlowPlacement.moved`,
   `setMorph` or `morph(to:)`, never set `morph` alone.

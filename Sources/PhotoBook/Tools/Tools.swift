@@ -130,6 +130,12 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         if new != nil { selectSomething() }
         stage.makeRoom(new == nil ? 0 : Rail.openRoom(in: stage))
     }
+    /// All photos of the open chapter that are on no page, in the side bar.
+    func showLoose() {
+        if let month = stage.month { browser.choose(.chapter(month)) }
+        browser.onlyNew = true
+        if open != .photos { show(.photos) }
+    }
     /// While the side bar is open there is always a page it works on.
     private func selectSomething() {
         guard open != nil, stage.focused.isClose, stage.focused.page == nil, stage.focused.photo == nil, stage.drag == nil else { return }

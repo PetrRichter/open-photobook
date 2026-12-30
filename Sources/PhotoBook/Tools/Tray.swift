@@ -1,3 +1,4 @@
+import AppKit
 import BookCore
 import SwiftUI
 
@@ -29,7 +30,7 @@ struct LooseTray: View {
                     .padding(.leading, 12).padding(.trailing, 15).frame(height: ui(46)).contentShape(.capsule)
                 }
                 .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
-                .accessibilityLabel("Loose photos, \(photos.count)").accessibilityAddTraits(tools.isTrayOpen ? .isSelected : []).help("Loose Photos")
+                .accessibilityLabel("Loose photos, \(photos.count)").accessibilityAddTraits(tools.isTrayOpen ? .isSelected : []).help("Photos that are on no page. They are not printed.")
             }
             .padding(.trailing, 18).padding(.bottom, 20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
@@ -38,7 +39,8 @@ struct LooseTray: View {
     private func row(_ photos: [Photo], _ stage: Stage) -> some View {
         // On one line with the bar in the middle, so that it never lies on the page.
         let height = 36.0, width = photos.map { height * $0.aspect + 6 }.reduce(12, +), room = max(stage.size.width / 2 - 310, 100)
-        return ScrollView(.horizontal) {
+        let isLong = width + 12 > room, bar = isLong && NSScroller.preferredScrollerStyle == .legacy ? 15.0 : 0  // one that takes room of its own
+        let row = ScrollView(.horizontal) {
             LazyHStack(spacing: 6) {
                 ForEach(photos) { photo in
                     SmallPhoto(tools: tools, photo: photo, width: height * photo.aspect, height: height).heart(tools.model.favourites.contains(photo.id)).clipShape(.rect(cornerRadius: 5))
@@ -53,7 +55,14 @@ struct LooseTray: View {
             }
             .padding(.horizontal, 9)
         }
-        .scrollIndicators(.never).frame(width: min(width + 12, room), height: 46)
+        .scrollIndicators(isLong ? .automatic : .never).frame(width: min(width + 12, room), height: 46 + bar)
+        // A long row opens at the photos taken with those on the open pages.
+        return ScrollViewReader { scroll in
+            row.onChange(of: stage.focused.spread, initial: true) {
+                let spread = stage.year.spreads.first { $0.id == stage.focused.spread }
+                if isLong, let near = spread?.nearest(1, of: photos).first { scroll.scrollTo(near, anchor: .center) }
+            }
+        }
         .glassEffect(.regular, in: .rect(cornerRadius: 14)).clipShape(.rect(cornerRadius: 14))
     }
 }
