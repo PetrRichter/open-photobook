@@ -175,7 +175,7 @@ private struct Column: PageLayouter {
         }
         let model = BookModel(library: PhotoSource(library, settings: settings, memory: folder), store: BookStore(folder: folder.appending(path: "Here")), layouter: Column())
         await model.start()
-        let found = model.books(in: there)
+        let found = model.books(in: there).books
         #expect(model.bring(found.filter { $0.number == 2021 }) == 2021 && model.problem == nil)
         #expect(model.bring(found.filter { $0.number == 2020 }) == 2020 && model.problem != nil)
     }

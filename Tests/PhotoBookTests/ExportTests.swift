@@ -59,7 +59,7 @@ private final class PrintLibrary: PhotoLibrary, @unchecked Sendable {
     }
     private func size(_ page: PDFPage) -> [Double] {
         let box = page.bounds(for: .mediaBox)
-        return [Double(box.width), Double(box.height)].map { ($0 * 25.4 / 72 * 10).rounded() / 10 }
+        return [Double(box.width), Double(box.height)].map { (points: Double) -> Double in let mm = points * 25.4 / 72; return (mm * 10).rounded() / 10 }
     }
     private func words(_ page: PDFPage) -> String { (page.string ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     /// All digits in order. No title here has any, so they are the page numbers.
