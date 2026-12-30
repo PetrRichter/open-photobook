@@ -1,3 +1,4 @@
+import AppKit
 import BookCore
 import CoreGraphics
 import Foundation
@@ -122,6 +123,20 @@ private final class NoPhotos: PhotoLibrary {
         tour.stage.show(.book); tour.settle()
         #expect(tour.guide.step == .book)
         tour.guide.leave()
+        #expect(!tour.guide.isOn)
+    }
+
+    @Test func aHiddenGuideLeavesEscapeToThePanel() async {
+        let tour = await Tour(), stage = tour.stage
+        func escape() { stage.view.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!) }
+        stage.shelf.toggle()
+        tour.guide.start(); tour.settle()
+        #expect(tour.guide.isInSight && !stage.shelf.isOpen, "what covers it is closed")
+        stage.desk.toggle()
+        #expect(tour.guide.isOn && !tour.guide.isInSight)
+        escape()
+        #expect(stage.desk.panel == nil && tour.guide.isInSight)
+        escape()
         #expect(!tour.guide.isOn)
     }
 

@@ -47,7 +47,7 @@ private struct AllBooks: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     grid {
-                        NewCard(side: Self.side) { shelf.open() }
+                        NewCard(side: Self.side) { shelf.open() }.disabled(!model.canChange)
                         ForEach(model.books) { card($0.number, $0) }
                         ForEach(years.filter(shelf.started.contains), id: \.self) { card($0, nil) }
                     }
@@ -65,8 +65,8 @@ private struct AllBooks: View {
             }
             .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity)
             HStack(spacing: 8) {
-                Button("Bring In Books…") { shelf.bringIn() }.help("Books that another copy of this app has saved")
-                if let gone = model.canBringBack { Button("Bring Back “\(gone.name)”") { shelf.bringBack() }.lineLimit(1) }
+                Button("Bring In Books…") { shelf.bringIn() }.disabled(!model.canChange).help("Books that another copy of this app has saved")
+                if let gone = model.canBringBack { Button("Bring Back “\(gone.name)”") { shelf.bringBack() }.lineLimit(1).disabled(!model.canChange) }
                 Spacer(minLength: 0)
             }
             .buttonStyle(PanelButton(isProminent: false, height: 30)).padding(.horizontal, 16).padding(.vertical, 12)
@@ -124,7 +124,7 @@ private struct BookCard: View {
                 }
                 .frame(width: side, height: side, alignment: .bottom).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityLabel(name).accessibilityValue(detail(glance, isOpen)).accessibilityAddTraits(isOpen ? .isSelected : [])
+            .buttonStyle(.plain).disabled(!canOpen).accessibilityLabel(name).accessibilityValue(detail(glance, isOpen)).accessibilityAddTraits(isOpen ? .isSelected : [])
             HStack(spacing: 2) {
                 BookWords(title: Text(name), detail: detail(glance, isOpen)).accessibilityHidden(true)
                 Spacer(minLength: 0)
@@ -141,11 +141,13 @@ private struct BookCard: View {
     }
     /// A year that only waits in Apple Photos has nothing to say yet.
     private var hasMore: Bool { own != nil || stage.shelf.started.contains(number) }
+    /// While pages are made or files are written the open book stays open.
+    private var canOpen: Bool { model.canChange || model.year.year == number }
     @ViewBuilder private var actions: some View {
-        Button("Versions…") { stage.shelf.showVersions(of: number) }
+        Button("Versions…") { stage.shelf.showVersions(of: number) }.disabled(!canOpen)
         if let own {
-            Button("Rename…") { stage.shelf.ask(toRename: own) }
-            Button("Delete…") { stage.shelf.ask(toDelete: own) }.disabled((model.years ?? []).count + model.books.count < 2)
+            Button("Rename…") { stage.shelf.ask(toRename: own) }.disabled(!canOpen)
+            Button("Delete…") { stage.shelf.ask(toDelete: own) }.disabled(!model.canChange || (model.years ?? []).count + model.books.count < 2)
         }
     }
     private func detail(_ glance: BookModel.Glance?, _ isOpen: Bool) -> Text {
@@ -327,8 +329,8 @@ private struct NewBook: View {
         .padding(.leading, 20).padding(.trailing, 16).padding(.top, 14).padding(.bottom, 18)
         .task(id: shelf.choice) { await shelf.count() }
         .onAppear { hasKeys = true }
-        // Not at once, as in `PrintPanel`.
-        .onDisappear { Task { stage.view.window?.makeFirstResponder(stage.view) } }
+        .onDisappear { stage.takeKeysBack() }
+        .onChange(of: stage.shop.isOpen) { if !stage.shop.isOpen { hasKeys = true } }
         .accessibilityElement(children: .contain).accessibilityLabel("New Book")
     }
 

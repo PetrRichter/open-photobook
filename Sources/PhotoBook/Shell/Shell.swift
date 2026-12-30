@@ -22,7 +22,8 @@ struct Shell: View {
                     .animation(Rail.spring, value: stage.inset)
                     .ignoresSafeArea()
                     PrintPanel(model: model, stage: stage).ignoresSafeArea()
-                    Bookshelf(model: model, stage: stage).ignoresSafeArea()
+                    // Out of the window with the intro: closed just before it, the form for a new book was once left standing there.
+                    if intro.scene == nil { Bookshelf(model: model, stage: stage).ignoresSafeArea().transition(.identity) }
                     ShopPanel(stage: stage).ignoresSafeArea()
                     GuideLayer(stage: stage)
                 }

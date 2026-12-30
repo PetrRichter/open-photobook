@@ -103,8 +103,12 @@ import BookCore
     shelf.kind = .dates; shelf.from = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 3))!; shelf.to = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 24))!
     await run.wait(0.3); await run.until("the days are counted") { shelf.canMake }; run.shot("\(size)-new-dates"); print("name:", shelf.plan?.name ?? "")
     shelf.kind = .albums; shelf.close(); await run.settle()
+    let form = String(localized: "Make Book")
+    await run.expectSoon("the closed form is gone") { run.control(form) == nil }
     // The intro, and what stands there without photos.
     stage.intro.open(); await run.wait(1.2); run.shot("\(size)-intro"); run.press("\r", code: 36); await run.wait(0.9); run.shot("\(size)-intro-views"); run.press("\r", code: 36); await run.wait(0.3); await run.until("the opening is over") { !stage.view.isOpening }; await run.settle()
+    run.expect("the form has not come back with the book", !shelf.isOpen && run.control(form) == nil)
+    await run.real("\(size)-after-intro")
 }
 
 @MainActor private func guide(_ run: CheckRun, _ size: String) async {

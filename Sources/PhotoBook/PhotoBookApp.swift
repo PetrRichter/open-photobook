@@ -91,12 +91,15 @@ struct BookCommands: Commands {
     let bench: Workbench
     private var model: BookModel { bench.model }
     private var stage: Stage { bench.stage }
+    /// The intro or the offer lies over everything. The bookshelf's own commands go on while it is open.
+    private var isCovered: Bool { stage.intro.scene != nil || stage.shop.isOpen }
+    private var isPrintable: Bool { !model.year.pages.isEmpty || !model.year.unreadable.isEmpty }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Book…") { stage.shelf.open() }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil)
-            Button("Your Books") { stage.shelf.toggle() }.keyboardShortcut("o").disabled(!model.canChange || model.years == nil || stage.intro.scene != nil)
-            Button("Bring In Books…") { stage.shelf.bringIn() }.disabled(!model.canChange || model.years == nil || stage.intro.scene != nil)
+            Button("New Book…") { stage.shelf.open() }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil || isCovered)
+            Button("Your Books") { stage.shelf.toggle() }.keyboardShortcut("o").disabled(!model.canChange || model.years == nil || isCovered)
+            Button("Bring In Books…") { stage.shelf.bringIn() }.disabled(!model.canChange || model.years == nil || isCovered)
             Divider()
             Menu("Photos From") {
                 Toggle("Apple Photos", isOn: Binding(get: { model.photoFolder == nil }, set: { _ in bench.takeApplePhotos() }))
@@ -105,30 +108,37 @@ struct BookCommands: Commands {
                     if let folder = model.photoFolder { Text(verbatim: folder.lastPathComponent) }
                 }
             }
-            .disabled(!bench.canChange)
+            .disabled(!bench.canChange || stage.shop.isOpen)
         }
         CommandGroup(after: .appInfo) {
             if stage.shop.isSelling { Button("All Extras…") { stage.shop.offer() }.disabled(model.years == nil || stage.intro.scene != nil) }
         }
         CommandGroup(replacing: .saveItem) {
-            Button("Keep a Version") { stage.shelf.keepVersion() }.disabled(!model.canKeepVersion || stage.intro.scene != nil)
+            Button("Keep a Version") { stage.shelf.keepVersion() }.disabled(!model.canKeepVersion || isCovered)
+            Button("Versions…") { stage.shelf.showVersions(of: model.year.year) }.disabled(!model.canChange || model.years == nil || isCovered)
             Divider()
-            Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(model.year.pages.isEmpty && model.year.unreadable.isEmpty)
-            Button("Save for Printing…") { stage.desk.save() }.keyboardShortcut("p").disabled(!model.canExport)
-            Button("Save a Proof…") { stage.desk.saveProof() }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(!model.canExport)
+            if let own = model.year.own {
+                Button("Rename…") { stage.shelf.ask(toRename: own) }.disabled(!model.canChange || isCovered)
+                Button("Delete…") { stage.shelf.ask(toDelete: own) }.disabled(!model.canDelete || isCovered)
+                Divider()
+            }
+            Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(!isPrintable || isCovered)
+            Button("Save for Printing…") { stage.desk.save() }.keyboardShortcut("p").disabled(!model.canExport || isCovered)
+            Button("Save a Proof…") { stage.desk.saveProof() }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(!model.canExport || isCovered)
         }
         CommandGroup(replacing: .undoRedo) {
-            Button("Undo") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo || stage.shelf.isOpen)
-            Button("Redo") { model.redo() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo || stage.shelf.isOpen)
+            Button("Undo") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo || stage.bookWaits)
+            Button("Redo") { model.redo() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo || stage.bookWaits)
         }
         CommandGroup(before: .toolbar) {
             ForEach(ViewKind.allCases) { kind in
-                Button { stage.show(kind) } label: { Text(kind.name); Text(kind.words) }.keyboardShortcut(KeyEquivalent(Character(String(kind.rawValue + 1)))).disabled(stage.kind == kind)
+                Toggle(isOn: Binding(get: { stage.kind == kind }, set: { _ in stage.show(kind) })) { Text(kind.name); Text(kind.words) }
+                    .keyboardShortcut(KeyEquivalent(Character(String(kind.rawValue + 1)))).disabled(stage.bookWaits)
             }
             Divider()
-            Button("Zoom In") { stage.zoomStep(0.5) }.keyboardShortcut("+")
-            Button("Zoom Out") { stage.zoomStep(-0.5) }.keyboardShortcut("-")
-            Button("Whole Book") { stage.fly(to: .all) }.keyboardShortcut("0")
+            Button("Zoom In") { stage.zoomStep(0.5) }.keyboardShortcut("+").disabled(stage.bookWaits)
+            Button("Zoom Out") { stage.zoomStep(-0.5) }.keyboardShortcut("-").disabled(stage.bookWaits)
+            Button("Whole Book") { stage.fly(to: .all) }.keyboardShortcut("0").disabled(stage.bookWaits)
             Divider()
             Toggle("Larger Text and Buttons", isOn: Bindable(Reading.shared).isLarge)
             Divider()
@@ -143,7 +153,7 @@ struct BookCommands: Commands {
             Button("Place Names by GeoNames (CC BY 4.0)") { stage.desk.open(URL(string: "https://www.geonames.org")!) }
             Button("Privacy") { stage.desk.open(URL(string: "https://open-photobook.com/privacy.html")!) }
         }
-        CommandMenu(model.year.own == nil ? "Month" : "Chapter") {
+        CommandMenu(model.year.own == nil ? "Month" : "Chapter") { Group {
             let month = stage.month
             if let month {
                 let isFilled = model.year.month(month)?.pages.isEmpty == false
@@ -153,6 +163,6 @@ struct BookCommands: Commands {
             }
             let empty = model.year.numbers.filter { model.year.month($0)?.pages.isEmpty ?? true && model.canFill($0) }
             Button(model.year.own == nil ? "Make Pages for All Empty Months" : "Make Pages for All Empty Chapters") { empty.forEach(model.fill) }.disabled(empty.isEmpty)
-        }
+        }.disabled(stage.bookWaits) }
     }
 }

@@ -70,7 +70,7 @@ import BookCore
         run.expect("the new book has its pages, the year waits", shelf.glances[model.year.year]?.book.pages.isEmpty == false && shelf.glances[2024]?.photos.count == 9 && shelf.started.isDisjoint(with: model.years ?? []))
         await run.real("05-shelf"); await run.dark(true); await run.real("05-shelf-dark"); await run.dark(false)
         run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.wait(0.6); await run.real("05-shelf-small"); run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.wait(0.4)
-        stage.back(); run.expect("Escape folds it away", !shelf.isOpen); await run.settle()
+        run.press("\u{1b}", code: 53); run.expect("Escape folds it away", !shelf.isOpen); await run.settle()
 
         // Back to the year and here again, changed on both sides.
         model.edit { $0.cover.subtitle = "Two tours"; return [] }

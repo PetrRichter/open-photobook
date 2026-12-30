@@ -15,7 +15,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   from `Thing` (what Vision sees) or from the short list of words that claim nothing. Loosen it only by adding words there. Tests never ask the real model. All languages but English and German always come from facts:
   a new one needs its scenes (`others` in `Things.swift`), seasons, spans and the words `at` and `and` in `Suggest.swift`.
 - Towns come from `Places/places.bin` (GeoNames, made by `Places/make-places.sh`), never from a network or `CLGeocoder`. Coordinates are read when needed and never saved in books.
-- Do not move the keyboard focus right in `onDisappear`: without animation the whole SwiftUI window then stops updating. Use a `Task`.
+- Do not move the keyboard focus right in `onDisappear`: without animation the whole SwiftUI window then stops updating. `Stage.takeKeysBack` waits for it.
 
 ## Words and sizes
 

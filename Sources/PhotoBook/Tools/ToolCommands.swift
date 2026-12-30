@@ -6,12 +6,10 @@ struct ToolCommands: Commands {
     let model: BookModel, stage: Stage
 
     var body: some Commands {
-        CommandMenu("Page") {
+        CommandMenu("Page") { Group {
             if let tools = stage.tools as? Tools {
                 let page = stage.focused.isClose ? tools.page : nil, isCover = stage.focused.isClose && tools.side != nil, isAny = page != nil || isCover
-                ForEach(tools.fields(of: isAny ? stage.focused.page : nil).filter { $0.part != .captions && $0.part != .notes }, id: \.self) { field in
-                    Button(field.edit) { tools.type(field) }.keyboardShortcut("t", modifiers: field == tools.fields(of: stage.focused.page).first ? .command : [.command, .shift])
-                }
+                words(tools, on: isAny ? stage.focused.page : nil)
                 Button("Edit Caption of Photo") { if let field = tools.caption { tools.type(field) } }.keyboardShortcut("k", modifiers: [.command, .shift]).disabled(!isAny || tools.caption == nil)
                 Button("Add Note") { tools.addNote() }.keyboardShortcut("n", modifiers: [.command, .option]).disabled(page == nil)
                 Button("Words on Photo") { tools.addWordsOnPhoto() }.keyboardShortcut("t", modifiers: [.command, .option]).disabled(page == nil || stage.focused.photo == nil)
@@ -54,11 +52,29 @@ struct ToolCommands: Commands {
                 Button("Move Page Back") { tools.movePage(-1) }.keyboardShortcut("[").disabled(page == nil || !tools.canMovePage(-1))
                 Button("Move Page Forward") { tools.movePage(1) }.keyboardShortcut("]").disabled(page == nil || !tools.canMovePage(1))
                 movesOfSpread(tools)
-                Button("Remove Page") { tools.removePage() }.keyboardShortcut(.delete).disabled(page == nil || !tools.canRemovePage || tools.typing != nil || stage.focused.photo != nil)  // in a text, Command-Delete deletes a line
+                Button("Remove Page") { tools.removePage() }.keyboardShortcut(.delete).disabled(page == nil || !canRemovePage(tools))
                 Divider()
                 Toggle("Page Numbers in the Whole Book", isOn: Bindable(tools).hasPageNumbers).disabled(!tools.canHavePageNumbers)
             }
+        }.disabled(stage.bookWaits) }
+    }
+
+    /// Title and text. They stay in the menu when there is nothing to type in, like everything else.
+    @ViewBuilder private func words(_ tools: Tools, on page: UUID?) -> some View {
+        let fields = tools.fields(of: page).filter { $0.part != .captions && $0.part != .notes }
+        if fields.isEmpty {
+            Button("Edit Title") {}.keyboardShortcut("t").disabled(true)
+            Button("Edit Text") {}.keyboardShortcut("t", modifiers: [.command, .shift]).disabled(true)
         }
+        ForEach(fields, id: \.self) { field in
+            Button(field.edit) { tools.type(field) }.keyboardShortcut("t", modifiers: field == fields.first ? .command : [.command, .shift])
+        }
+    }
+    /// The menu gets Command-Delete before anything else does. In a text, also in a field of the print panel, it deletes a line, and a selected
+    /// photo or note goes alone.
+    private func canRemovePage(_ tools: Tools) -> Bool {
+        if tools.typing != nil || tools.note != nil || stage.focused.photo != nil || stage.desk.panel != nil { return false }
+        return tools.canRemovePage
     }
 
     private func choice(_ tools: Tools, _ choice: Choice, _ name: String) -> some View {

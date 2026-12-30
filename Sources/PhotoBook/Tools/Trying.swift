@@ -78,7 +78,7 @@ extension Tools {
 
     func hover(_ choice: Choice, _ isOver: Bool) {
         if isOver {
-            guard !stage.isMoving else { return }
+            guard !stage.isMoving, cropping == nil else { return }
             tried = choice; trial = (outcome(choice), model.year)
         } else if tried == choice { tried = nil; trial = nil } else { return }
         stage.toolsChanged(); if note != nil { hands.place() }
@@ -94,6 +94,7 @@ extension Tools {
             stopTrying()
             return stage.shop.offer { if self.stage.focused.page == page { self.keep(choice) } }
         }
+        endCrop(keep: true)  // its frame may get another shape
         if case .across(let isOn) = choice { tried = nil; trial = nil; return setAcross(isOn) }
         let new = outcome(choice)
         if case .noteKind(_, let kind) = choice { newKind = kind }

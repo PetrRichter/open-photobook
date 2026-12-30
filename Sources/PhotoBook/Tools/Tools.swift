@@ -123,6 +123,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     func show(_ tab: Tab?) {
         let new = tab == open ? nil : tab
         guard new != open else { return }
+        if new != nil { stage.desk.close() }  // it stands at the same edge
         stopTrying(); endCrop(keep: true)
         if new != .text { endTyping() } else if typing == nil, stage.focused.photo != nil, side == nil, page != nil { part = .captions }
         open = new
@@ -137,10 +138,11 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         let page = pages.first { $0.id == lastPage } ?? pages.first { !(model.year.page($0.id)?.placed.isEmpty ?? true) } ?? pages.first
         if let page { stage.select(nil, page: page.id) }
     }
-    /// Escape and the Back button fold the side bar before anything else.
+    func finish() { stopTrying(); endTyping(); endCrop(keep: true) }
+    /// Escape and the Back button fold the side bar before anything else. A crop is only thrown away by Escape itself, see `key`.
     func back() -> Bool {
         if open == nil { return false }
-        endTyping(); endCrop(keep: false)
+        endTyping(); endCrop(keep: true)
         if browser.isChoosing { withAnimation(Rail.spring) { browser.isChoosing = false } } else { show(nil) }
         return true
     }
@@ -162,6 +164,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     func follow() {
         guard hands != nil else { return }
         if closer != nil, closer != stage.focused.photo { closer = nil; stage.toolsChanged() }
+        letGoOfWhatIsGone()
         if stage.isMoving { stopTrying() } else if let tried, let of = trial?.of, of != model.year {
             // Only a photo's subject was found meanwhile: what is tried on stays, now with it.
             if model.year.isLike(of) { trial = (outcome(tried), model.year); stage.toolsChanged() } else { stopTrying() }
@@ -172,10 +175,27 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
             if typing == now { endTyping() }
             note = nil; grasp = nil; held = nil
         }
-        if let typing { if stage.focused.isClose, spot(of: typing) != nil { hands.take(string(typing)) } else { endTyping() } }
+        // In Book and Live a page that was turned away is still in the scene, unseen.
+        if let typing { if stage.focused.isClose, let spot = spot(of: typing), isOpen(spot) { hands.take(string(typing)) } else { endTyping() } }
         if let page = stage.focused.page { lastPage = page }
         if open != nil, !stage.isMoving { if stage.focused.isClose { selectSomething() } else { show(nil) } }
         hands.place()
+    }
+
+    @ObservationIgnored private var wasMoving = false
+    @ObservationIgnored private var restedInset = 0.0
+    /// Flow scrolls on with a page selected. Once it rests and the page is out of sight, no key or command should still work on it.
+    /// Only then: Tab may select a photo that is not in the window yet, and the side bar moves the book by itself.
+    private func letGoOfWhatIsGone() {
+        let hasLanded = wasMoving && !stage.isMoving, isSameRoom = stage.inset == restedInset
+        wasMoving = stage.isMoving
+        if !stage.isMoving { restedInset = stage.inset }
+        guard hasLanded, isSameRoom, stage.kind == .flow, typing == nil, cropping == nil, closer == nil, stage.drag == nil else { return }
+        let rect: CGRect?
+        if let id = stage.focused.photo { rect = stage.scene.photos.first { $0.id == id }?.place.rect }
+        else if let id = stage.focused.page { rect = stage.page(id)?.place.rect } else { return }
+        if let rect, isInSight(rect) { return }
+        stage.select(nil, page: nil)
     }
 
     // MARK: Small pictures

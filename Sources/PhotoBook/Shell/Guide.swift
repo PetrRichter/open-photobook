@@ -42,6 +42,8 @@ import SwiftUI
     var isOn: Bool { step != nil }
     /// A panel needs the window for itself.
     var isCovered: Bool { stage.desk.panel != nil || stage.shelf.isOpen || stage.shop.isOpen || stage.intro.scene != nil }
+    /// The card is there to be seen, so Escape is meant for it. The offer waits until the whole Canvas is open.
+    var isInSight: Bool { !isCovered && (isOn || isOffering && stage.kind == .canvas && !stage.focused.isClose) }
     /// The pages are being made.
     var isWaiting: Bool { step == .pages && !isDone && !model.fills.isEmpty }
     var number: Int { (step ?? first).rawValue - first.rawValue + 1 }
@@ -65,6 +67,7 @@ import SwiftUI
     }
     func start() {
         guard canStart else { return }
+        stage.closePanels()
         UserDefaults.standard.set(true, forKey: Self.offered)
         month = nil; spread = nil
         first = model.year.pages.isEmpty ? .pages : .canvas
@@ -159,7 +162,7 @@ import SwiftUI
         let step = step
         Task {
             try? await Task.sleep(for: .seconds(3))
-            while self.step == step, isDone, stage.drag != nil || tools?.typing != nil || tools?.cropping != nil { try? await Task.sleep(for: .seconds(0.5)) }
+            while self.step == step, isDone, stage.drag != nil || tools?.typing != nil || tools?.cropping != nil || isCovered { try? await Task.sleep(for: .seconds(0.5)) }
             if self.step == step, isDone { next() }
         }
     }
@@ -299,7 +302,7 @@ struct GuideLayer: View {
     @AccessibilityFocusState private var isRead: Bool
 
     var body: some View {
-        let guide = stage.guide, isShown = guide.isOn && !guide.isCovered, offers = guide.isOffering && !guide.isCovered && stage.kind == .canvas && !stage.focused.isClose
+        let guide = stage.guide, isShown = guide.isOn && guide.isInSight, offers = !guide.isOn && guide.isInSight
         ZStack(alignment: .topLeading) {
             Color.clear.allowsHitTesting(false)
             if isShown, let thing = guide.thing, !stage.isMoving, !guide.isDone {

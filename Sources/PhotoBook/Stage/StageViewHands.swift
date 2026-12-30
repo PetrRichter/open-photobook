@@ -94,7 +94,13 @@ extension StageView {
 
     override func keyDown(with event: NSEvent) {
         guard let stage else { return }
-        if stage.intro.scene != nil { return stage.intro.key(event) }
+        let isTab = event.keyCode == 48
+        if stage.intro.scene != nil { if isTab { super.keyDown(with: event) } else { stage.intro.key(event) }; return }
+        // The bookshelf and the offer lie over the book. When nothing in them has the keys, they still are not meant for the pages below.
+        if stage.bookWaits {
+            if event.keyCode == 53 { stage.back() } else if isTab { super.keyDown(with: event) }
+            return
+        }
         if stage.drag != nil || stage.placement.isCarrying {  // what Escape puts back is let go of
             if event.keyCode == 53 { press = nil; stage.isHeld = false }
         } else if stage.tools?.key(event) == true || stage.placement.skip(nil, stage: stage) { return }
@@ -105,7 +111,7 @@ extension StageView {
         case .carriageReturn, .enter: if stage.desk.press() {} else if let id = stage.focused.spread { stage.fly(to: .spread(id)) }
         default:
             switch event.charactersIgnoringModifiers {
-            case "\u{1b}": if !stage.guide.leave() { stage.back() }
+            case "\u{1b}": if !(stage.guide.isInSight && stage.guide.leave()) { stage.back() }
             case "+", "=": stage.zoomStep(0.35)
             case "-": stage.zoomStep(-0.35)
             case "0": stage.fly(to: .all)

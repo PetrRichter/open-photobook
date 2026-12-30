@@ -93,6 +93,7 @@ final class BookPlacement: Placement {
     func open(_ place: Int, _ stage: Stage) {
         let all = spreads(stage.year), to = clamp(place, 0...(all.count > 1 ? all.count : 0))
         isAtBack = to == all.count
+        if isAtBack { (stage.tools as? Tools)?.endTyping() }  // the last pages stay the open ones, under the back
         stage.open(all[min(to, all.count - 1)].id)
     }
     func back(stage: Stage) {
@@ -225,7 +226,7 @@ struct CoverButton: View {
     var body: some View {
         if let cover = stage.model.year.spreads.first?.id, stage.focused.spread == cover {
             let isOn = stage.focused.page != nil || stage.focused.photo != nil
-            Button { stage.select(nil, page: isOn ? nil : cover) } label: {
+            Button { if isOn { stage.tools?.finish() }; stage.select(nil, page: isOn ? nil : cover) } label: {
                 Label(isOn ? "Done" : "Edit Cover", systemImage: isOn ? "checkmark" : "pencil").font(.ui(size: 13, weight: .medium)).padding(.horizontal, ui(15)).frame(height: ui(46)).contentShape(.capsule)
             }
             .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
