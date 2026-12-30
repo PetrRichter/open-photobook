@@ -243,7 +243,9 @@ struct StripTests {
                 let shape = BookPlacement.shape(size, year, pages: 60)
                 let open = CGRect(x: shape.middle.x - shape.side, y: shape.middle.y - shape.high / 2, width: 2 * shape.side, height: shape.high)
                 #expect(CGRect(x: 40, y: 56, width: size.width - 80, height: size.height - 56 - 132).contains(open), "\(size) \(open)")
-                #expect(shape.high == shape.high.rounded() && abs(shape.high - shape.side * year.tall) < 0.1 && abs(open.minY - open.minY.rounded()) < 1e-9 && open.contains(shape.cover.insetBy(dx: 1, dy: 1)))
+                #expect(shape.high == shape.high.rounded() && abs(open.minY - open.minY.rounded()) < 1e-9 && open.contains(shape.cover.insetBy(dx: 1, dy: 1)))
+                // Pages of 280 x 188 mm meet a whole height only every 70 points of width; the best of twelve widths is never more than 1/7 point away from one.
+                #expect(abs(shape.high - shape.side * year.tall) < 0.15, "\(product.id) \(size) \(shape.side) \(shape.high)")
                 // The turner's picture of the cover and the stage's have the same size, in whole points: also a screen that is no Retina one shows no step between them.
                 let cover = BookPlacement.shape(size, year, pages: 0).cover, flat = BookPlacement().scene(year, loose: [:], camera: Camera(), size: size, focus: Focused(spread: year.spreads[0].id)).pages[0].place.rect
                 #expect(cover.width == cover.width.rounded() && cover.height == cover.height.rounded() && flat == cover, "\(product.id) \(size) \(flat) \(cover)")
