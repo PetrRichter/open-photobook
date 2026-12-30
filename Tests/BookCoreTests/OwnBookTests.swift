@@ -138,6 +138,42 @@ private func open(_ own: OwnBook) -> YearBook { YearBook(cover: Cover(year: own.
         #expect(found.unreadable == ["Book 12346", "Book 12347"])
     }
 
+    /// What a later version of the app writes is left alone, instead of losing what this one does not know.
+    @Test func aFileOfALaterVersionIsNotRead() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var page = MonthBook(year: 2025, month: 7); page.pages = [Page(photos: [shot("a", day(2025, 7, 14))])]
+        try store.save(page); try store.save(Cover(year: 2025)); try store.save(trip(2))
+        func stamp(_ name: String, _ format: Int) throws {
+            let url = folder.appending(path: name)
+            var file = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+            #expect(file["format"] == nil || format > 1, "this app writes no number")
+            file["format"] = format
+            try JSONSerialization.data(withJSONObject: file).write(to: url)
+        }
+        let names = ["2025-07.json", "2025 cover.json", "Book 12345/book.json"]
+        for name in names { try stamp(name, 1) }
+        #expect(store.load(year: 2025).unreadable.isEmpty && store.load(year: 2025).pages.count == 2 && store.ownBooks().books == [trip(2)])
+        for name in names { try stamp(name, 2) }
+        #expect(store.load(year: 2025).unreadable == [.month(7), .cover])
+        #expect(store.ownBooks().books.isEmpty && store.ownBooks().unreadable == ["Book 12345"])
+    }
+
+    @Test func aBookThatWasNeverWrittenIsNoBook() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder.appending(path: "Book 31877"), withIntermediateDirectories: true)
+        #expect(store.ownBooks().books.isEmpty && store.ownBooks().unreadable.isEmpty)
+        try store.save(Cover(year: 31_877, name: "Alps"))
+        #expect(store.ownBooks().unreadable == ["Alps (Book 31877)"], "with a cover there was one")
+    }
+
+    @Test func onlyWhatIsThereCountsAsBefore() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(!store.hasPrevious(year: 2025, month: 7) && !store.isLocked)
+        try store.savePrevious(MonthBook(year: 2025, month: 7))
+        #expect(store.hasPrevious(year: 2025, month: 7) && !store.hasPrevious(year: 2025, month: 8) && !store.isLocked)
+        #expect(BookStore(folder: folder.appending(path: "2025-07 before last fill.json")).isLocked, "something is there, but no folder to look into")
+    }
+
     @Test func aDeletedBookComesBackWithAllItsFiles() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let own = trip(2)
@@ -201,6 +237,56 @@ private func open(_ own: OwnBook) -> YearBook { YearBook(cover: Cover(year: own.
         #expect(here.load(year: 2024).pages.flatMap(\.placed).map(\.id) == ["other"])
         let gone = files(trash)
         #expect(Set(gone.values) == Set(mine.filter { $0.key.hasPrefix("2025") }.values) && gone.count == 2)
+    }
+
+    /// Chosen in the Trash: the folder of a deleted book itself, and the one with a book that was replaced.
+    @Test func booksComeBackFromTheTrash() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let own = trip(2)
+        try there.save(own); try there.save(month(own.number, 1, "theirs"))
+        try here.save(own); try here.save(month(own.number, 1, "mine"))
+        let found = here.books(in: there.folder)
+        #expect(found.map(\.state) == [.differs] && found[0].here?.pages == 2 && found[0].there?.pages == 2)
+        try here.bring(found[0])
+        func shown() -> [String] { here.load(year: own.number, own: own).pages.flatMap(\.placed).map(\.id) }
+        #expect(shown() == ["theirs"])
+        #expect(here.versions(of: own.number).map(\.name) == ["Before bringing in"], "one click leads back")
+        let replaced = trash.appending(path: try #require(try FileManager.default.contentsOfDirectory(atPath: trash.path).first))
+        let old = try #require(here.books(in: replaced).first)
+        #expect(old.number == own.number && old.state == .differs)
+        try here.bring(old)
+        #expect(shown() == ["mine"])
+
+        _ = try here.delete(own.number)
+        #expect(here.ownBooks().books.isEmpty)
+        let deleted = try #require(here.books(in: trash.appending(path: "Book 12345")).first)
+        #expect(deleted.name == own.name && deleted.state == .new)
+        try here.bring(deleted)
+        #expect(shown() == ["mine"] && here.versions(of: own.number).count == 2)
+    }
+
+    @Test func damagedBooksAreNamed() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try there.save(trip(2)); try Data("{broken".utf8).write(to: there.folder.appending(path: "Book 12345/book.json"))
+        let found = here.look(in: there.folder)
+        #expect(found.books.isEmpty && found.unreadable == ["Book 12345"])
+        #expect(here.look(in: there.folder.appending(path: "Book 12345")).unreadable == ["Book 12345"])
+        try there.save(month(2025, 7, "a"))
+        #expect(here.look(in: there.folder).books.map(\.name) == ["2025"] && here.look(in: there.folder).unreadable == ["Book 12345"])
+    }
+
+    /// The order of the names in a file changes from one save to the next, and a month that was undone away is saved empty.
+    @Test func howAFileIsWrittenMakesNoDifference() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try there.save(month(2025, 7, "a"))
+        try here.bring(here.books(in: there.folder)[0])
+        let file = here.folder.appending(path: "2025-07.json")
+        let same = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
+        try JSONSerialization.data(withJSONObject: same, options: .prettyPrinted).write(to: file)
+        try here.save(MonthBook(year: 2025, month: 9))
+        #expect(here.books(in: there.folder).map(\.state) == [.same])
+        try here.save(month(2025, 9, "b"))
+        #expect(here.books(in: there.folder).map(\.state) == [.differs])
     }
 
     @Test func withoutATrashNothingChanges() throws {
