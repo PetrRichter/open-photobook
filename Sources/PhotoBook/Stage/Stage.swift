@@ -35,6 +35,8 @@ import SwiftUI
     var isQuiet = false
     /// The pointer rests on this view's button, which then says what the view is for.
     var pointedView: ViewKind?
+    /// How wide the view switch is, with the view's own controls beside it: the tray ends before it.
+    var barWidth = 0.0
     /// The photo that is being dragged.
     @ObservationIgnored var drag: Drag?
     /// The print check.
@@ -317,8 +319,8 @@ import SwiftUI
         wake()
     }
     /// Another spread is under the eye, for views where it does not follow from the camera.
-    func open(_ spread: UUID) {
-        focused.spread = spread; focused.photo = nil; focused.page = nil
+    func open(_ spread: UUID, isAtBack: Bool = false) {
+        focused.spread = spread; focused.photo = nil; focused.page = nil; focused.isAtBack = isAtBack
         lastSpread = spread
         sceneIsOld = true
         updateWhereabouts(); wake()
@@ -518,6 +520,7 @@ import SwiftUI
     }
     /// The month the camera is over.
     private func month(at camera: Camera) -> Int? {
+        if focused.isAtBack { return nil }
         if kind == .flow {  // the month whose name was last above the middle
             return scene.labels.last { if case .month = $0.goal { $0.place.rect.minY < camera.y } else { false } }.flatMap { if case .month(let month) = $0.goal { month } else { nil } }
         }
@@ -544,7 +547,7 @@ import SwiftUI
                 new.detail = count > 0 ? String(localized: "\(count) pages") : String(localized: "\(left) photos")
                 if count > 0, left > 0 { new.detail += "  ·  " + String(localized: "\(left) in Tray") }
             }
-        } else if !showsYear, focused.isClose || kind != .canvas { new.title = String(localized: "Cover") }
+        } else if !showsYear, focused.isClose || kind != .canvas { new.title = focused.isAtBack ? String(localized: "Back of the cover") : String(localized: "Cover") }
         if new != whereabouts { whereabouts = new }
     }
 

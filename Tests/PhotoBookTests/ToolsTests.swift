@@ -328,6 +328,38 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.tools.scope == .book && desk.stage.focused.isClose && desk.tools.page != nil)
     }
 
+    /// Behind the last page the book is closed: what lies under its back must not be changed unseen.
+    @Test(arguments: [false, true]) func atTheBackNothingWorksOnTheLastPages(isCalm: Bool) async {
+        let desk = await Desk(isCalm: isCalm), stage = desk.stage, tools = desk.tools, before = desk.model.year
+        stage.show(.book); desk.settle()
+        stage.fly(to: .spread(before.spreads.last!.id)); desk.settle()
+        stage.select(nil, page: desk.right); tools.show(.colours); desk.settle()
+        let page = stage.rect(of: .page(desk.right))!
+        #expect(stage.hit(page.middle) != nil && stage.month == 7 && !stage.focused.isAtBack)
+        stage.step(1); desk.settle(); tools.follow(); desk.settle()
+        #expect(stage.focused.isAtBack && stage.month == nil && stage.whereabouts.detail.isEmpty)
+        #expect(tools.open == nil && !tools.hasRail && stage.inset == 0 && tools.openSpread == nil)
+        for x in stride(from: 20.0, to: 1440, by: 60) { for y in stride(from: 70.0, to: 760, by: 60) { #expect(stage.hit(CGPoint(x: x, y: y)) == nil, "\(x) \(y)") } }
+        tools.show(.layouts); #expect(tools.open == nil)
+        #expect(tools.menu(for: stage.hit(page.middle)) == nil)
+        stage.step(-1); desk.settle()
+        #expect(!stage.focused.isAtBack && stage.hit(page.middle) != nil && stage.month == 7 && desk.model.year == before)
+    }
+
+    @Test func fromTheBackOneGetsToEditIt() async {
+        for looks in [false, true] {
+            let desk = await Desk(), stage = desk.stage, tools = desk.tools
+            stage.show(.book); desk.settle()
+            stage.fly(to: .spread(desk.model.year.spreads.last!.id)); desk.settle(); stage.step(1); desk.settle()
+            if looks { tools.showLooks() } else { tools.editBack() }
+            desk.settle(); tools.follow(); desk.settle()
+            #expect(!stage.focused.isAtBack && tools.isCoverOpen && tools.side == .back && stage.page(Tools.backID) != nil)
+            #expect(tools.open == (looks ? .colours : nil))
+            tools.show(nil); stage.select(nil, page: nil); tools.follow(); desk.settle()
+            #expect(!tools.isCoverOpen && stage.page(Tools.backID) == nil, "with nothing selected the closed book stands there again")
+        }
+    }
+
     @Test func withLessMotionTheStageKnowsAtOnceWhereItIs() async {
         let desk = await Desk(isCalm: true), stage = desk.stage, july = desk.model.year.spreads.first { $0.month == 7 }!.id
         stage.fly(to: .all)

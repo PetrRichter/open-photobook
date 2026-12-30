@@ -32,7 +32,7 @@ struct ToolsLayer: View {
                     .id(field).transition(grown(from: CGPoint(x: line.midX, y: line.midY), isCalm))
             case .page, nil: EmptyView()
             }
-            if stage.kind.hasTray { LooseTray(tools: tools).padding(.trailing, stage.inset) }
+            if stage.kind.hasTray { LooseTray(tools: tools).padding(.trailing, stage.inset).opacity(stage.isQuiet ? 0 : 1) }
             if tools.hasRail { Rail(tools: tools).opacity(stage.isQuiet ? 0 : 1).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
         }
         .coordinateSpace(.named("stage"))

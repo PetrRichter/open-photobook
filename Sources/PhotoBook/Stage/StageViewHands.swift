@@ -13,10 +13,14 @@ extension StageView {
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
     }
     // A check's window ignores the mouse, but macOS still reports where the pointer is.
-    override func mouseMoved(with event: NSEvent) { if window?.ignoresMouseEvents != true { point(to: isCovered(at: event.locationInWindow) ? nil : point(event)) } }
+    override func mouseMoved(with event: NSEvent) {
+        if window?.ignoresMouseEvents == true { return }
+        isOnControl = isCovered(at: event.locationInWindow)
+        point(to: isOnControl ? nil : point(event))
+    }
     /// Under a control nothing rises.
     func isCovered(at p: CGPoint) -> Bool { window?.contentView?.hitTest(p) !== self }
-    override func mouseExited(with event: NSEvent) { if window?.ignoresMouseEvents != true { point(to: nil) } }
+    override func mouseExited(with event: NSEvent) { if window?.ignoresMouseEvents != true { isOnControl = false; point(to: nil) } }
     func point(to p: CGPoint?) { pointer = p; stage?.pointerMoved(inside: p != nil) }
 
     override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(self); pressDown(at: point(event), time: event.timestamp, clicks: event.clickCount) }
@@ -39,6 +43,8 @@ extension StageView {
         let d = CGSize(width: p.x - now.last.x, height: p.y - now.last.y)
         if !now.isDragging {
             guard hypot(p.x - now.at.x, p.y - now.at.y) > 4 else { return }
+            // Just after a page was turned its photos are not there to be taken yet. The hand is asked again as it goes on, so that the drag is not lost.
+            if stage.kind == .book, case .photo = now.hit, !stage.placement.canDrag(stage.camera, size: stage.size) { now.last = p; now.time = time; press = now; return }
             now.isDragging = true
             if stage.placement.pickUp(now.hit, at: now.at, stage: stage) {} else if case .photo(let photo) = now.hit, stage.placement.canDrag(stage.camera, size: stage.size) { stage.pickUp(photo, at: p) }
         }
@@ -60,6 +66,7 @@ extension StageView {
         if stage.drag != nil { return stage.drop() }
         if stage.placement.isCarrying { return stage.placement.putDown(isDropped: true, stage: stage) }
         if !now.isDragging {
+            if hypot(p.x - now.at.x, p.y - now.at.y) > 4 { return stage.wake() }  // meant as a drag
             if stage.tools?.click(now.hit, at: p, count: clicks) == true {}
             else if clicks == 2 { stage.placement.doubleClick(now.hit, stage: stage) } else { stage.placement.click(now.hit, stage: stage) }
             return stage.wake()

@@ -456,11 +456,14 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
 @MainActor private func tray(_ run: CheckRun, _ tools: Tools) async {
     let model = run.model, stage = run.stage, before = model.year
     stage.show(.book); stage.fly(to: .spread(model.year.spreads.first { $0.month == 7 }!.id)); await run.settle()
+    // On the controls, or everything but the book would leave.
+    stage.view.point(to: CGPoint(x: 330, y: 884)); await run.wait(0.3)
     run.shot("Book-40-pile"); tools.isTrayOpen = true; await run.wait(0.8); run.shot("Book-41-tray")
     if let photo = model.loose[7]?.first {
         tools.putOnPage(photo); await run.settle()
         run.expect("a loose photo from the tray is on the page", model.year.page(of: photo.id) != nil)
         run.shot("Book-42-photo")
+        run.expect("the open tray ends before the view switch", stage.barWidth > 100 && run.control("Loose photo").map { $0.minX >= (stage.size.width + stage.barWidth) / 2 } == true)
         await undo(run, "the tray", to: before)
         await run.wait(0.5)
         // By hand, from the tray onto the right page.

@@ -167,6 +167,7 @@ import BookCore
     }
     stage.step(1); for i in 1...3 { await run.wait(0.22); shot("22-opening-\(i)") }; await rest()
     book.open(model.year.spreads.count, stage); await run.wait(2.2); stage.view.point(to: aside); await run.settle(); shot("23-back")
+    run.expect("at the back nothing of the last pages is left to touch", stage.focused.isAtBack && !tools.hasRail && stage.hit(CGPoint(x: turner.shape.cover.maxX + 40, y: turner.shape.middle.y)) == nil)
     stage.show(.canvas); stage.fly(to: .all); await run.settle()
 }
 #endif

@@ -24,6 +24,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
   be stepped evenly for videos. Only the cross-fade for reduced motion is an exception.
 - A layer over the stage must take the size it is offered. One that asks for the stage's size makes the window grow.
 - SwiftUI glass that changes size costs 5 to 10 ms a frame. Do not animate it while the camera flies.
+- Words of a cover are cut to its paper (`PagePainter.texts`) and fill their picture to the last pixel, or a line of the photo shows at the edge on a screen that is no Retina one.
+- The controls of Book leave when the pointer rests, but not under a pointer that is on one (`StageView.isOnControl`), nor with VoiceOver, Switch Control or the keys on a control.
 
 ## Who gets a key or a command
 
@@ -71,4 +73,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 - The Metal layer appears in `CheckRun.shot` because `StageView.picture` hands the turners' layers to `CARenderer` beside `world`; it
   shows what was presented last. To step the stage by itself, for a video, set `BookTurner.waits`, or frames may be left out: the
   turner asks macOS for pictures in the background and never lets the window wait for one.
+- The closed back is `Focused.isAtBack`: the spread under the eye is still the last one, but nobody sees it. What works on "the open pages" asks for both; the scene hides them
+  like the neighbours, `Stage.month` is nil and there is no side bar. The back is edited on the opened cover (`Tools.editBack`).
+- A held arrow key asks for pages faster than they turn: `Leaves.go` puts one fan in place of the leaves that have not started. Whether a leaf is drawn small is settled when it is laid.
+- A page's edge can be taken while another leaf still falls: `BookPlacement.press` lifts it as soon as it can. The same for a photo (`StageView.pressMove` asks `canDrag` again).
 - `LeavesTests` and `PageTurnerLeaves.swift` hold the whole logic of turning, in page sides, without Metal.

@@ -134,6 +134,8 @@ struct Focused: Equatable {
     /// The spread fills the window, so its tools fit.
     var isClose = false
     var hoveredSpread: UUID?
+    /// Book is turned past its last page: closed, with the back up. `spread` is still the last one, but nobody sees it.
+    var isAtBack = false
 }
 
 /// `around` shows a spread among its neighbours; that is where a view with more overview arrives.

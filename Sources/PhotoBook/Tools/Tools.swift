@@ -116,13 +116,13 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
 
     // MARK: The side bar
 
-    /// Beside the open pages, and as long as it is unfolded.
-    var hasRail: Bool { _ = stage.sceneNumber; return open != nil || stage.focused.isClose && (stage.focused.page != nil || stage.focused.photo != nil || stage.kind != .flow || !stage.isHome) }
+    /// Beside the open pages, and as long as it is unfolded. The back of the closed book has no pages to work on.
+    var hasRail: Bool { _ = stage.sceneNumber; return open != nil || stage.focused.isClose && !stage.focused.isAtBack && (stage.focused.page != nil || stage.focused.photo != nil || stage.kind != .flow || !stage.isHome) }
 
     /// Unfolds this part of the side bar; nil folds it, and so does the part that is open already.
     func show(_ tab: Tab?) {
         let new = tab == open ? nil : tab
-        guard new != open else { return }
+        guard new != open, new == nil || !stage.focused.isAtBack else { return }
         if new != nil { stage.desk.close() }  // it stands at the same edge
         stopTrying(); endCrop(keep: true)
         if new != .text { endTyping() } else if typing == nil, stage.focused.photo != nil, side == nil, page != nil { part = .captions }
@@ -157,6 +157,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     func showLooks() {
         endTyping(); endCrop(keep: true)
         if open == .colours { return show(nil) }
+        if stage.focused.isAtBack { return editBack { [weak self] in self?.scope = .page; self?.show(.colours) } }
         let spreads = model.year.spreads, isFar = !stage.focused.isClose, chosen = stage.focused.page
         guard let spread = spreads.first(where: { $0.id == stage.focused.spread }) ?? spreads.first(where: { $0.month != nil }) else { return }
         if (stage.placement as? FlowPlacement)?.openPages(stage) == true || isFar { stage.fly(to: .spread(spread.id)) }
@@ -176,7 +177,10 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
             if model.year.isLike(of) { trial = (outcome(tried), model.year); stage.toolsChanged() } else { stopTrying() }
         }
         if let cropping, stage.focused.photo != cropping.photo || !stage.focused.isClose { endCrop(keep: true) }
-        if isCoverOpen, stage.focused.spread != coverID || !stage.focused.isClose { isCoverOpen = false; stage.toolsChanged() }
+        // In Book the closed book stands there again as soon as nothing of the cover is selected.
+        let isPutAway = stage.kind == .book && open == nil && stage.drag == nil && stage.focused.page == nil && stage.focused.photo == nil
+        if isCoverOpen, stage.focused.spread != coverID || !stage.focused.isClose || isPutAway { isCoverOpen = false; stage.toolsChanged() }
+        if open != nil, stage.focused.isAtBack { show(nil) }
         if let now = note, self.note(now) == nil || !stage.focused.isClose || stage.focused.photo != nil || stage.focused.page != now.page {
             if typing == now { endTyping() }
             note = nil; grasp = nil; held = nil

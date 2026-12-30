@@ -93,8 +93,8 @@ extension Tools {
         }
     }
 
-    /// The open double page; far away in Canvas there is none.
-    var openSpread: UUID? { stage.focused.isClose || stage.kind != .canvas ? stage.focused.spread : nil }
+    /// The open double page; far away in Canvas there is none, nor behind the closed back.
+    var openSpread: UUID? { stage.focused.isAtBack ? nil : stage.focused.isClose || stage.kind != .canvas ? stage.focused.spread : nil }
     private func spread(beside id: UUID, _ step: Int) -> UUID? {
         let all = model.year.spreads
         guard let month = all.first(where: { $0.id == id })?.month, !model.isFilling(month) else { return nil }

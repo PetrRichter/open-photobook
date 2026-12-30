@@ -87,9 +87,10 @@ struct LiveFrame: Equatable {
 
     /// The left page. When the grid takes the whole width, the book becomes a small one in the corner.
     var page: CGRect {
-        let rest = max(size.width - split - Rail.room + 38, 10), t = smooth((share - 0.74) / 0.2), small = min(300, size.width * 0.3)
+        let rest = max(size.width - split - Rail.room + 28, 10), t = smooth((share - 0.74) / 0.2), small = min(300, size.width * 0.3)
         let large = max(120, min((rest - 76) / 2, (size.height - 276) / tall)), side = mix(large, small / 2, t)
-        let x = min(mix(split + rest / 2, size.width - small / 2 - 26, t), size.width - side - 16)
+        // In the middle of the rest, but where that is narrow rather towards the edge than over the grid.
+        let x = min(mix(split + max(rest / 2, side + 3), size.width - small / 2 - 26, t), size.width - side - 16)
         let y = mix((size.height - 66) / 2 + 2, size.height - small * tall / 4 - 108, t)
         return CGRect(x: x - side, y: y - side * tall / 2, width: side, height: side * tall)
     }

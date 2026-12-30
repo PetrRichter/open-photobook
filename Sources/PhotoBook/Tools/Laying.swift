@@ -95,6 +95,14 @@ extension Tools {
         stage.select(nil, page: coverID)
         stage.toolsChanged()
     }
+    /// From the back of the closed book, where nothing can be changed, to the cover laid open with the back selected.
+    func editBack(then act: @escaping () -> Void = {}) {
+        guard let cover = model.year.spreads.first?.id else { return }
+        stage.arrive(at: cover) { [weak self] in
+            self?.openCover(true); self?.select(.back)
+            act()
+        }
+    }
 }
 
 extension StageScene {
