@@ -37,6 +37,30 @@
       <key>other</key><string>%lld foto</string>
     </dict>
   </dict>
+  <key>%lld photos were moved in your folder and found again.</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld foto è stata spostata nella tua cartella e ritrovata.</string>
+      <key>many</key><string>%lld di foto sono state spostate nella tua cartella e ritrovate.</string>
+      <key>other</key><string>%lld foto sono state spostate nella tua cartella e ritrovate.</string>
+    </dict>
+  </dict>
+  <key>%lld photos were cropped or turned since their pages were made. These pages are arranged anew: please look at them. Undo brings the old ones back.</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld foto è stata ritagliata o ruotata da quando è stata creata la sua pagina. Questa pagina è stata ridisposta: dalle un’occhiata. Annulla ripristina quella di prima.</string>
+      <key>many</key><string>%lld di foto sono state ritagliate o ruotate da quando sono state create le loro pagine. Queste pagine sono state ridisposte: dai loro un’occhiata. Annulla ripristina quelle di prima.</string>
+      <key>other</key><string>%lld foto sono state ritagliate o ruotate da quando sono state create le loro pagine. Queste pagine sono state ridisposte: dai loro un’occhiata. Annulla ripristina quelle di prima.</string>
+    </dict>
+  </dict>
   <key>%lld more pages needed</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

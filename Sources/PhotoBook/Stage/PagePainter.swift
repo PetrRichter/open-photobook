@@ -137,14 +137,21 @@ import IOSurface
     }
 
     /// A whole page as one picture, the same as on the stage and in the PDF: for page turners and small previews. `pixels` is its width.
-    nonisolated static func picture(of page: Page, number: PageNumber? = nil, pixels: Int, from library: PhotoLibrary) async -> IOSurface? {
+    nonisolated static func picture(of page: Page, number: PageNumber? = nil, pixels: Int, from library: PhotoLibrary) async -> IOSurface? { await drawn(page, number: number, pixels: pixels, from: library).picture }
+    /// The best there is of a photo; what lies on this Mac when iCloud does not answer.
+    nonisolated static func photo(_ id: String, pixels: Int, from library: PhotoLibrary) async -> CGImage? {
+        if let image = try? await library.image(id, pixels: pixels) { return image }
+        return await library.quick(id, pixels: pixels)
+    }
+    /// The same, and whether all of its photos are there.
+    nonisolated static func drawn(_ page: Page, number: PageNumber?, pixels: Int, from library: PhotoLibrary) async -> (picture: IOSurface?, isWhole: Bool) {
         let k = Double(pixels) / PageSize.trim, high = Int((page.tall * k).rounded())
-        var photos: [(CGImage, Placed, Double)] = []
+        var photos: [(CGImage, Placed, Double)] = [], isWhole = true
         for (i, placed) in page.placed.enumerated() where placed.slot != .none {
             let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.shown)
-            if let image = try? await library.image(placed.id, pixels: Int(max(whole.width, whole.height) * k)) { photos.append((image, placed, page.edge(of: i))) }
+            if let image = await photo(placed.id, pixels: Int(max(whole.width, whole.height) * k), from: library) { photos.append((image, placed, page.edge(of: i))) } else { isWhole = false }
         }
-        return drawnSurface(pixels, high, opaque: true) { context in
+        let picture = drawnSurface(pixels, high, opaque: true) { context in
             context.setFillColor(.ink(page.appearance.paper)); context.fill(CGRect(x: 0, y: 0, width: pixels, height: high))
             context.interpolationQuality = .high
             func box(_ s: Slot) -> CGRect { CGRect(x: s.x * k, y: (page.tall - s.y - s.height) * k, width: s.width * k, height: s.height * k) }
@@ -157,6 +164,7 @@ import IOSurface
             context.scaleBy(x: k * PageText.mmPerPoint, y: k * PageText.mmPerPoint)
             draw(page.words(with: number), paper: page.appearance.paper, ink: page.appearance.ink, origin: page.trimmed, height: page.tall, context)
         }
+        return (picture, isWhole)
     }
 
     // MARK: Shadow and fold

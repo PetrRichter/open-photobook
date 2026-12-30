@@ -180,6 +180,8 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
 
     // MARK: Small pictures
 
+    /// These photos were edited in Apple Photos.
+    func forget(_ photos: Set<String>) { for id in photos { thumbs[id] = nil; wanted.remove(id) } }
     private var thumbs: [String: CGImage] = [:]
     @ObservationIgnored private var wanted: Set<String> = []
     /// A small picture for the controls; the grey page shows until it is there.

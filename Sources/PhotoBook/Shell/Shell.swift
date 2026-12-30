@@ -28,7 +28,7 @@ struct Shell: View {
                 }
                 .opacity(intro.scene == nil ? 1 : 0).accessibilityHidden(intro.scene != nil)
                 .transition(.opacity)
-            } else if intro.scene == nil { ProgressView().controlSize(.small) }
+            } else if intro.scene == nil { Waiting(model: model) }
             if let scene = intro.scene { IntroView(scene: scene, stage: stage).ignoresSafeArea().transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.15)))) }
         }
         .animation(.smooth(duration: 0.4), value: model.years)
@@ -39,10 +39,30 @@ struct Shell: View {
         .task { await stage.shop.look() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.saveAgain()  // somebody may have made room on the disk meanwhile
-            Task { await intro.lookAgain() }
+            Task { if intro.scene != nil { await intro.lookAgain() } else { await stage.lookAgain() } }
         }
         .shelfQuestions(model, stage.shelf)
         .alert("Open Photobook", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {} message: { Text(model.problem ?? "") }
+    }
+}
+
+/// Before the first book is there. The first look at a large folder takes minutes, and says how far it is.
+private struct Waiting: View {
+    let model: BookModel
+    @State private var look: FolderPhotos.Look?
+
+    var body: some View {
+        ProgressView().controlSize(.small)
+            .overlay(alignment: .top) {
+                if let look {
+                    Group { if let all = look.all { Text("Looking at your folder… \(look.done) of \(all)") } else { Text("Looking at your folder…") } }
+                        .font(.ui(size: 13)).monospacedDigit().foregroundStyle(.secondary).fixedSize().padding(.top, ui(34))
+                }
+            }
+            .task {
+                try? await Task.sleep(for: .seconds(1))
+                while !Task.isCancelled { look = model.looking; try? await Task.sleep(for: .milliseconds(250)) }
+            }
     }
 }
 

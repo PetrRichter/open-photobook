@@ -31,7 +31,16 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - `PhotoSource` stands before `ApplePhotos` and `FolderPhotos` and holds the person's choice; one place for all books. Everything keeps what it knows of photos by their ids,
   so after the first photo was shown a change goes through `Workbench`, which starts book and stage anew. `FolderLibrary` is only the checks' stand-in.
 - A photo's id in a folder is its path from that folder on: never the whole path, or a moved folder loses every book. "Trips/" is the album of what lies beside the sub-folders of "Trips".
-- `FolderPhotos` looks at the folder again only in `albums()`, at every start. What it read lies in `PhotoBook/Folders` in the app's support folder; nothing is written into the person's folder.
+- `PhotoLibrary` has no default answers: `PhotoSource` once forgot to pass the favourites on, and the default said "none" in the real app only, which no check sees. A new question
+  goes into every library, the tests' stand-ins too.
+- `FolderPhotos` looks at the folder again only in `albums()`; until that look is done, and while the disk is away, the last one answers. What it read lies in `PhotoBook/Folders` in the app's
+  support folder; nothing is written into the person's folder. When `Entry` gets another meaning, `Memory.now` goes up. A photo's date is what the camera's clock showed, taken as this Mac's time.
+- Whoever comes back to the app gets what is new (`Stage.lookAgain`, `BookModel.refresh`): albums, years, photos, edited pictures. Whatever keeps photos or pictures by itself has to
+  follow `BookModel.arrivals` or get a `forget`.
+- `BookModel.lookUp` compares the open book with the library when it opens, on coming back and before a file is saved. Photos moved inside the folder get their new ids in the undo steps too
+  (`YearHistory.move`), so that is no step itself. One that was cropped or turned (`YearBook.reshape`) is one step, told, with a version from before; undone, it stays so until the book is opened again.
+  A book with other sizes in the same shape stays as it is: `BookModel.current` has the real ones for the print check. Photos the library does not know (`gone`) stay in the file, but out of the tray.
+- Draw a picture with `Photo.aspect(in:)`, never with `photo.aspect` alone: it may be a newer one of another shape.
 
 ## Pages
 

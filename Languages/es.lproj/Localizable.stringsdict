@@ -37,6 +37,30 @@
       <key>other</key><string>%lld fotos</string>
     </dict>
   </dict>
+  <key>%lld photos were moved in your folder and found again.</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld foto se movió en tu carpeta y se ha vuelto a encontrar.</string>
+      <key>many</key><string>%lld de fotos se movieron en tu carpeta y se han vuelto a encontrar.</string>
+      <key>other</key><string>%lld fotos se movieron en tu carpeta y se han vuelto a encontrar.</string>
+    </dict>
+  </dict>
+  <key>%lld photos were cropped or turned since their pages were made. These pages are arranged anew: please look at them. Undo brings the old ones back.</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld foto se recortó o giró desde que se hizo su página. Esta página se ha vuelto a ordenar: échale un vistazo. Deshacer recupera la anterior.</string>
+      <key>many</key><string>%lld de fotos se recortaron o giraron desde que se hicieron sus páginas. Estas páginas se han vuelto a ordenar: échales un vistazo. Deshacer recupera las anteriores.</string>
+      <key>other</key><string>%lld fotos se recortaron o giraron desde que se hicieron sus páginas. Estas páginas se han vuelto a ordenar: échales un vistazo. Deshacer recupera las anteriores.</string>
+    </dict>
+  </dict>
   <key>%lld more pages needed</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

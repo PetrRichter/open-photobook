@@ -1,6 +1,7 @@
 import AppKit
 import BookCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The open year, or book of its own: its book, its photos, undo, saving, and everything that takes a while.
 @MainActor @Observable final class BookModel {
@@ -31,6 +32,12 @@ import SwiftUI
     private(set) var loose: [Int: [Photo]] = [:]
     /// The ids of the favourites in Apple Photos. Never saved in a book: they are read anew whenever a book is opened, photos are listed or pages are made.
     private(set) var favourites: Set<String> = []
+    /// The photos of the open book as the library has them now: one that was cropped there since has fewer pixels than the book remembers. Empty until they were looked up.
+    private(set) var current: [String: Photo] = [:]
+    /// Ids of photos in the open book that the library does not know any more. They stay in the book's files, for it may come back, but not in sight in a tray.
+    private(set) var gone: Set<String> = []
+    /// Counts what came from the library while the app ran, so that lists of photos know they are out of date.
+    private(set) var arrivals = 0
     private var history = YearHistory()
     /// Stays filled when saving fails, so the next change tries again.
     private var unsaved: Set<YearPart> = []
@@ -59,8 +66,8 @@ import SwiftUI
     /// The last proof.
     private(set) var proof: URL?
     var problem: String?
-    /// More news than one at once: the first is not lost under the second.
-    func tell(_ news: String) { problem = problem.map { "\($0)\n\n\(news)" } ?? news }
+    /// More news than one at once: the first is not lost under the second, and none is said twice.
+    func tell(_ news: String) { problem = problem.map { $0 == news ? $0 : "\($0)\n\n\(news)" } ?? news }
 
     init(library: PhotoLibrary, store: BookStore, layouter: PageLayouter) {
         self.library = library; self.store = store; self.layouter = layouter
@@ -71,6 +78,8 @@ import SwiftUI
 
     /// The folder all photos come from; nil when they come from Apple Photos.
     var photoFolder: URL? { (library as? PhotoSource)?.folder }
+    /// How far the look at that folder has come, while there is one.
+    var looking: FolderPhotos.Look? { (library as? PhotoSource)?.looking }
     var hasSavedBooks: Bool { let own = store.ownBooks(); return store.isLocked || !store.saved().isEmpty || !store.covers().isEmpty || !own.books.isEmpty || !own.unreadable.isEmpty }
     /// Nothing to show: no photos, and no book.
     var isEmpty: Bool { years == [] && books.isEmpty && year.pages.isEmpty }
@@ -84,15 +93,8 @@ import SwiftUI
         access = await library.authorize()
         guard access == true else { return }
         folders = await library.albums()
-        albums = [:]
-        for folder in folders where folder.isFolder {
-            guard let year = Int(folder.name.trimmingCharacters(in: .whitespaces)), (1900...2200).contains(year) else { continue }
-            for child in folder.children ?? [] {
-                if let month = monthNumber(child.name) { albums[year, default: [:]][month, default: []] += child.albums }
-            }
-        }
-        let saved = Set(store.saved().map(\.year) + store.covers()), own = store.ownBooks()
-        let known = saved.union(albums.keys).union(await library.years()).sorted(by: >)
+        albums = Self.months(in: folders)
+        let known = await knownYears(), own = store.ownBooks()
         books = own.books
         let all = known + books.map(\.number)
         if let first = all.first { years = nil; await open(all.first { $0 == UserDefaults.standard.integer(forKey: "year") } ?? first) }
@@ -100,6 +102,18 @@ import SwiftUI
         if store.isLocked { tell(String(localized: "Your books cannot be opened. They were not changed. Check who may read this folder: \(store.folder.path)")) }
         if !own.unreadable.isEmpty { tell(String(localized: "This cannot be read in the app’s folder and was left as it is: \(own.unreadable.formatted())")) }
     }
+    /// Folders named after a year, and in them those named after a month.
+    private static func months(in folders: [Album]) -> [Int: [Int: [Album]]] {
+        var albums: [Int: [Int: [Album]]] = [:]
+        for folder in folders where folder.isFolder {
+            guard let year = Int(folder.name.trimmingCharacters(in: .whitespaces)), (1900...2200).contains(year) else { continue }
+            for child in folder.children ?? [] {
+                if let month = monthNumber(child.name) { albums[year, default: [:]][month, default: []] += child.albums }
+            }
+        }
+        return albums
+    }
+    private func knownYears() async -> [Int] { Set(albums.keys).union(store.saved().map(\.year) + store.covers()).union(await library.years()).sorted(by: >) }
 
     func open(_ number: Int) async {
         guard fills.isEmpty, exporting == nil, !isOpen(number) else { return }
@@ -107,11 +121,7 @@ import SwiftUI
         let read = opened[number] == nil ? await Task.detached { store.load(year: number, own: own) }.value : nil
         await readFavourites()
         // Everything first, so the year appears as a whole.
-        var photos: [Int: [Photo]] = [:]
-        for month in YearBook.numbers(of: own) {
-            let all = await self.photos(of: month, in: number).flatMap(\.photos)
-            if !all.isEmpty { photos[month] = Dictionary(all.map { ($0.id, $0) }) { a, _ in a }.values.sorted { ($0.date, $0.id) < ($1.date, $1.id) } }
-        }
+        let photos = await photos(of: number)
         // The year that closes could be changed until this moment; pages being made belong to it, so then it stays open.
         // The year that opens may have been opened and changed meanwhile too, so what is known of it counts, not what was read. A book may
         // have been deleted meanwhile.
@@ -119,13 +129,23 @@ import SwiftUI
         if years != nil { opened[year.year] = (year, history, unsaved) }
         opened[number] = nil
         stopLooking()
-        offered = photos
+        offered = photos; current = [:]; gone = []; taken = []; reshaped = []
         year = next.year; history = next.history; unsaved = next.unsaved
         previous = [:]; isRestyling = false
         sortLoose()
         UserDefaults.standard.set(number, forKey: "year")
         if !year.unreadable.isEmpty { tell(damage(year.unreadable)) }
         arrange(Set(year.pages.filter(\.needsLayout).map(\.id)))
+        await lookUp()
+    }
+    /// What the library offers for each month or chapter of a book.
+    private func photos(of number: Int) async -> [Int: [Photo]] {
+        var photos: [Int: [Photo]] = [:]
+        for month in YearBook.numbers(of: books.first { $0.number == number }) {
+            let all = await self.photos(of: month, in: number).flatMap(\.photos)
+            if !all.isEmpty { photos[month] = Dictionary(all.map { ($0.id, $0) }) { a, _ in a }.values.sorted { ($0.date, $0.id) < ($1.date, $1.id) } }
+        }
+        return photos
     }
 
     /// What is damaged, that the rest is not, and the way to mend it.
@@ -172,13 +192,126 @@ import SwiftUI
         var shown: Set<String> = []
         for month in year.numbers {
             let book = year.month(month)
-            var photos = book?.aside ?? []
+            var photos = (book?.aside ?? []).filter { !gone.contains($0.id) }
             if book?.pages.isEmpty ?? true { photos += (offered[month] ?? []).filter { !used.contains($0.id) } }
             // Albums of a book may share photos; the first one that has no pages yet shows them.
             if year.own != nil { photos.removeAll { !shown.insert($0.id).inserted } }
             if !photos.isEmpty { new[month] = photos.sorted { ($0.date, $0.id) < ($1.date, $1.id) } }
         }
         if new != loose { loose = new }
+    }
+
+    // MARK: What has changed in the library
+
+    @ObservationIgnored private var isRefreshing = false
+    /// When the library was last asked, and how long it took to answer.
+    @ObservationIgnored private var refreshed = (at: Date.distantPast, took: 0.0)
+
+    /// Takes over new albums, years and photos, and what became of those in the open book. For the moment somebody comes back to the app. Returns the ids of photos
+    /// that look different now.
+    func refresh() async -> Set<String> {
+        // A large folder on a slow disk is not gone through at every click on the app.
+        guard canChange, years != nil, !isStarting, !isRefreshing, refreshed.took < 1 || Date.now.timeIntervalSince(refreshed.at) > 10 * refreshed.took else { return [] }
+        isRefreshing = true
+        let start = Date.now
+        defer { isRefreshing = false; refreshed = (.now, Date.now.timeIntervalSince(start)) }
+        guard await isFolderThere() else { return [] }
+        let folders = await library.albums()
+        if folders != self.folders { self.folders = folders; albums = Self.months(in: folders); arrivals += 1 }
+        // The open one stays, also when its last photo has gone.
+        let known = Set(await knownYears()).union(year.own == nil ? [year.year] : []).sorted(by: >)
+        if known != years { years = known; arrivals += 1 }
+        await readFavourites()
+        await offerAgain()
+        await lookUp()
+        let edited = await library.edited()
+        // What was found out about them was in the old picture.
+        for id in edited { subjects[id] = nil }
+        if !edited.isEmpty { arrivals += 1 }
+        return edited
+    }
+    private func offerAgain() async {
+        let number = year.year, photos = await photos(of: number)
+        guard number == year.year, canChange, photos != offered else { return }
+        offered = photos; arrivals += 1
+        sortLoose()
+    }
+
+    @ObservationIgnored private var isAway = false
+    /// Always true for Apple Photos.
+    private func isFolderThere() async -> Bool {
+        guard photoFolder != nil else { return true }
+        let isThere = await library.authorize()
+        if !Task.isCancelled { isAway = !isThere }  // who was called off got no answer
+        return isThere
+    }
+    private var awayText: String { String(localized: "Your folder “\(photoFolder?.lastPathComponent ?? "")” cannot be reached. Connect its disk; your book is safe.") }
+    @ObservationIgnored private var askedForFolder = Date.distantPast
+    /// A picture did not come. When that is because the whole folder is not there, says so, once until it is back.
+    func missedPicture() {
+        guard photoFolder != nil, !isAway, Date.now.timeIntervalSince(askedForFolder) > 10 else { return }
+        askedForFolder = .now
+        Task { if !(await isFolderThere()) { tell(awayText) } }
+    }
+
+    /// Shapes that this book has taken over since it was opened. Who undoes that keeps the old ones.
+    @ObservationIgnored private var taken: Set<Photo> = []
+    /// Of these the book itself may still tell where the faces were in the old picture.
+    @ObservationIgnored private var reshaped: Set<String> = []
+
+    /// Compares the photos of the open book with the library. Those that moved within the person's folder are found again, and where one was cropped or turned
+    /// its page is arranged anew; both are told, with a version of the book from before. True when pages have changed.
+    @discardableResult private func lookUp() async -> Bool {
+        let number = year.year, held = year.held
+        guard !held.isEmpty, let found = await library.find(held), number == year.year, fills.isEmpty else { return false }
+        // When not one is there, it is the library that is another one.
+        let missing = found.isEmpty ? [] : Set(held.map(\.id)).subtracting(found.keys)
+        if missing != gone { gone = missing; arrivals += 1 }
+        current = Dictionary(found.values.map { ($0.id, $0) }) { a, _ in a }
+        let moved = found.filter { $0.key != $0.value.id }.mapValues(\.id), albums = movedAlbums(moved)
+        if !moved.isEmpty || !albums.isEmpty {
+            keepByItself()
+            history.move(moved, albums: albums)
+            var new = year
+            new.move(moved, albums: albums)
+            unsaved.formUnion(new.changes(since: year))
+            year = new
+            save()
+            if !moved.isEmpty { tell(String(localized: "\(moved.count) photos were moved in your folder and found again.")) }
+            if !albums.isEmpty { await offerAgain() }
+            guard number == year.year, fills.isEmpty else { return false }
+        }
+        sortLoose()
+
+        var shapes: [String: Photo] = [:]
+        for photo in year.held { if let now = current[photo.id], !now.isShaped(like: photo), !taken.contains(now) { shapes[photo.id] = now } }
+        if shapes.isEmpty { return false }
+        taken.formUnion(shapes.values)
+        for id in shapes.keys { subjects[id] = nil; reshaped.insert(id) }
+        // In the tray nothing was arranged with them, so there is nothing to look at.
+        let arranged = Set(year.pages.flatMap(\.placed).map(\.photo.id) + [year.cover.front, year.cover.back].compactMap { $0?.photo.id })
+        let count = shapes.keys.filter(arranged.contains).count
+        if count > 0 { keepByItself() }
+        edit { $0.reshape(shapes) }
+        if count == 0 { return false }
+        tell(String(localized: "\(count) photos were cropped or turned since their pages were made. These pages are arranged anew: please look at them. Undo brings the old ones back."))
+        return true
+    }
+    /// The albums of the open book that are at another place in the person's folder now: where their photos were found or, for one whose chapter has no pages
+    /// yet, the only one with its name.
+    private func movedAlbums(_ photos: [String: String]) -> [String: String] {
+        guard photoFolder != nil, let own = year.own else { return [:] }
+        let there = Set(folders.flatMap(\.albums).map(\.id))
+        func bare(_ album: String) -> String { album.hasSuffix("/") ? String(album.dropLast()) : album }
+        func home(_ photo: String) -> String { (photo as NSString).deletingLastPathComponent }
+        var moved: [String: String] = [:]
+        for album in Set(own.chapters.compactMap(\.album)) where !there.contains(where: { bare($0) == bare(album) }) {
+            let homes = Set(photos.filter { home($0.key) == bare(album) }.values.map(home))
+            let name = (bare(album) as NSString).lastPathComponent
+            let found = homes.isEmpty ? there.filter { !name.isEmpty && (bare($0) as NSString).lastPathComponent == name } : there.filter { homes.contains(bare($0)) }
+            if homes.count < 2, found.count == 1, let new = found.first { moved[album] = new }
+        }
+        return moved
     }
 
     // MARK: The shelf
@@ -266,10 +399,17 @@ import SwiftUI
         forget(here)
         books = store.ownBooks().books
         years = Set(years ?? []).union(here.filter { !OwnBook.numbers.contains($0) }).sorted(by: >)
+        // Apple's ids are no file names.
+        if library is PhotoSource, photoFolder == nil {
+            let photos = here.flatMap { number in store.load(year: number, own: books.first { $0.number == number }).held }
+            func isFile(_ photo: Photo) -> Bool { UTType(filenameExtension: (photo.id as NSString).pathExtension)?.conforms(to: .image) == true }
+            if photos.contains(where: isFile) { tell(String(localized: "These books take their photos from a folder. Choose it under File, Photos From.")) }
+        }
         guard here.contains(year.year) else { return here.first }
-        history = YearHistory(); unsaved = []
+        history = YearHistory(); unsaved = []; taken = []; reshaped = []
         year = store.load(year: year.year, own: books.first { $0.number == year.year })
         arrange(Set(year.pages.filter(\.needsLayout).map(\.id)))
+        Task { await lookUp() }
         return year.year
     }
     /// Their files were replaced: an old copy would write itself over them.
@@ -303,6 +443,7 @@ import SwiftUI
         if old.unreadable.isEmpty && new.unreadable.isEmpty { history.record(old, new) } else { history = YearHistory() }
         year = new
         arrange(Set(year.pages.filter(\.needsLayout).map(\.id)))
+        Task { await lookUp() }  // its photos may have moved since
     }
     func rename(_ version: BookVersion, to name: String) {
         do { try store.rename(version, of: year.year, to: name) } catch { problem = String(localized: "The version could not be renamed. (\(error.localizedDescription))") }
@@ -437,7 +578,7 @@ import SwiftUI
     /// Enough to find a face in.
     nonisolated static let lookPixels = 400
 
-    func subject(of photoID: String) -> PhotoSubject? { if let known = subjects[photoID] { known } else { year.subject(of: photoID) } }
+    func subject(of photoID: String) -> PhotoSubject? { if let known = subjects[photoID] { known } else { reshaped.contains(photoID) ? nil : year.subject(of: photoID) } }
     private func known(_ seats: Set<YearBook.Seat>) -> [YearBook.Seat: PhotoSubject] {
         var found: [YearBook.Seat: PhotoSubject] = [:]
         for seat in seats { if let subject = subject(of: seat.photo.id) { found[seat] = subject } }
@@ -523,6 +664,7 @@ import SwiftUI
     }
 
     private func makePages(_ month: Int) async throws {
+        guard await isFolderThere() else { throw LibraryError(errorDescription: awayText) }  // or nothing could be looked at, and all near-identical photos would be in
         fills[month]?.text = String(localized: "Looking…")  // no longer than "Make pages": it stands in the same room beside the month's name
         let sources = await photos(of: month, in: year.year)
         await readFavourites()
@@ -613,6 +755,7 @@ import SwiftUI
                 try store.savePrevious(now)
             }
             edit { $0.put(old) }
+            Task { await lookUp() }  // its photos may have moved or changed since
         } catch { problem = String(localized: "The pages from before could not be brought back. Your pages are as they were. (\(error.localizedDescription))") }
     }
 
@@ -649,6 +792,9 @@ import SwiftUI
         exporting = 0
         exportWork = Task {
             do {
+                guard await isFolderThere() else { throw LibraryError(errorDescription: awayText) }
+                // Pages that are arranged anew now have not been seen by anybody: the message says so, and the next time they are saved.
+                if await lookUp() { exporting = nil; return }
                 while isLooking { try await Task.sleep(for: .milliseconds(50)) }  // only at photos this book crops; or its files would be cropped in another way than its pages soon after
                 try await arrangeAll()  // an error here names the real reason
                 try await files(year) { [library] photo, pixels in try await library.image(photo.id, pixels: pixels) }

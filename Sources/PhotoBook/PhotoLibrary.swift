@@ -36,16 +36,20 @@ protocol PhotoLibrary: AnyObject, Sendable {
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)?
     /// The ids of all photos marked as a favourite.
     func favourites() async -> Set<String>
+    /// These photos of a book as they are now, by the ids asked for. One that was found again at another place has another id than that. Those that are gone
+    /// are missing; nil when nothing can be said, because the place itself cannot be reached.
+    func find(_ photos: [Photo]) async -> [String: Photo]?
+    /// The ids of photos that look different by now than when they were last listed or found. Each change is told once.
+    func edited() async -> Set<String>
 }
-extension PhotoLibrary {
-    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
-    func favourites() async -> Set<String> { [] }
-}
+// No default answers here: `PhotoSource` stands before the real libraries, and what it forgot to pass on would be answered by the default without a word.
 
 final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
     /// Looking a photo up by its id is slow, so every photo that was listed once is remembered.
     private let lock = NSLock()
     private var known: [String: PHAsset] = [:]
+    /// Edited in Apple Photos while the app ran.
+    private var changed: Set<String> = []
     private func asset(_ id: String) -> PHAsset? {
         if let asset = lock.withLock({ known[id] }) { return asset }
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { return nil }
@@ -68,13 +72,19 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
             }
             return list
         }
-        return walk(PHCollectionList.fetchTopLevelUserCollections(with: nil))
+        // The favourites are no album of the person's own, but stand first in Apple Photos too.
+        let loved = PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: .smartAlbumFavorites, options: nil).firstObject.flatMap { album -> Album? in
+            PHAsset.fetchAssets(in: album, options: images()).count > 0 ? Album(id: album.localIdentifier, name: album.localizedTitle ?? String(localized: "Untitled"), children: nil) : nil
+        }
+        return [loved].compactMap { $0 } + walk(PHCollectionList.fetchTopLevelUserCollections(with: nil))
     }
 
-    private func images(from: Date? = nil, to: Date? = nil) -> PHFetchOptions {
-        let options = PHFetchOptions(), isImage = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
-        options.predicate = isImage
-        if let from, let to { options.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [isImage, NSPredicate(format: "creationDate >= %@ AND creationDate < %@", from as NSDate, to as NSDate)]) }
+    private func images(from: Date? = nil, to: Date? = nil, withScreenshots: Bool = true) -> PHFetchOptions {
+        let options = PHFetchOptions()
+        var all = [NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)]
+        if !withScreenshots { all.append(NSPredicate(format: "NOT ((mediaSubtypes & %d) != 0)", PHAssetMediaSubtype.photoScreenshot.rawValue)) }
+        if let from, let to { all.append(NSPredicate(format: "creationDate >= %@ AND creationDate < %@", from as NSDate, to as NSDate)) }
+        options.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: all)
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
         return options
     }
@@ -84,13 +94,14 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
     }
 
     func years() async -> [Int] {
-        let calendar = Calendar(identifier: .gregorian), all = PHAsset.fetchAssets(with: images())
+        // Without screenshots, as `photos(from:to:)`: or a year of nothing else would open as an empty book.
+        let calendar = Calendar(identifier: .gregorian), all = PHAsset.fetchAssets(with: images(withScreenshots: false))
         // Photos without a date come first or last, depending on macOS.
         guard let first = (0..<all.count).lazy.compactMap({ all.object(at: $0).creationDate }).first,
               let last = (0..<all.count).reversed().lazy.compactMap({ all.object(at: $0).creationDate }).first else { return [] }
         return (calendar.component(.year, from: first)...calendar.component(.year, from: max(first, last))).filter { year in
             guard let time = yearSpan(year) else { return false }
-            return PHAsset.fetchAssets(with: images(from: time.start, to: time.end)).count > 0
+            return PHAsset.fetchAssets(with: images(from: time.start, to: time.end, withScreenshots: false)).count > 0
         }
     }
 
@@ -124,9 +135,21 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
             found[id] = asset
             photos.append(Photo(id: id, width: asset.pixelWidth, height: asset.pixelHeight, date: asset.creationDate ?? .distantPast))
         }
-        lock.withLock { known.merge(found) { $1 } }
+        lock.withLock {
+            // An asset stays as it was when it was fetched, so an older one tells what was edited since.
+            for (id, asset) in found { if let old = known[id], old.modificationDate != asset.modificationDate { changed.insert(id) } }
+            known.merge(found) { $1 }
+        }
         return photos
     }
+
+    func find(_ photos: [Photo]) async -> [String: Photo]? {
+        let options = PHFetchOptions()
+        options.includeAssetSourceTypes = [.typeUserLibrary, .typeCloudShared, .typeiTunesSynced]  // an album may hold any of them
+        let now = list(PHAsset.fetchAssets(withLocalIdentifiers: photos.map(\.id), options: options)) { _ in true }
+        return Dictionary(now.map { ($0.id, $0) }) { a, _ in a }
+    }
+    func edited() async -> Set<String> { lock.withLock { defer { changed = [] }; return changed } }
 
     func image(_ id: String, pixels: Int) async throws -> CGImage {
         guard let asset = asset(id) else { throw LibraryError(errorDescription: String(localized: "A photo is no longer in Apple Photos.")) }
@@ -134,8 +157,9 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
         options.deliveryMode = .highQualityFormat  // exactly one answer
         options.resizeMode = pixels > 1600 ? .exact : .fast
         options.isNetworkAccessAllowed = true
-        let (image, reason) = await request(asset, pixels, options)
-        if let image { return image }
+        // With an error, or marked as a stand-in, it is not the photo itself: small enough to be printed blurred without anybody noticing.
+        let (image, reason, isStandIn) = await request(asset, pixels, options)
+        if let image, reason == nil, !isStandIn { return image }
         let why = reason ?? String(localized: "it may still be in iCloud")
         throw LibraryError(errorDescription: asset.creationDate.map { String(localized: "A photo from \($0.formatted()) could not be loaded: \(why)") } ?? String(localized: "A photo without a date could not be loaded: \(why)"))
     }
@@ -146,20 +170,21 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
         options.deliveryMode = .fastFormat  // exactly one answer, never from iCloud
         options.resizeMode = .fast
         options.isNetworkAccessAllowed = false
-        return await request(asset, pixels, options).0
+        return await request(asset, pixels, options).image
     }
 
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { asset(id)?.location.map { ($0.coordinate.latitude, $0.coordinate.longitude) } }
 
-    private func request(_ asset: PHAsset, _ pixels: Int, _ options: PHImageRequestOptions) async -> (CGImage?, String?) {
+    private func request(_ asset: PHAsset, _ pixels: Int, _ options: PHImageRequestOptions) async -> (image: CGImage?, reason: String?, isStandIn: Bool) {
         let running = Running()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { done in
                 let number = PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: pixels, height: pixels), contentMode: .aspectFit, options: options) { image, info in
                     guard running.finish() else { return }
-                    done.resume(returning: (image?.cgImage(forProposedRect: nil, context: nil, hints: nil), (info?[PHImageErrorKey] as? Error)?.localizedDescription))
+                    let isStandIn = info?[PHImageResultIsDegradedKey] as? Bool ?? false
+                    done.resume(returning: (image?.cgImage(forProposedRect: nil, context: nil, hints: nil), (info?[PHImageErrorKey] as? Error)?.localizedDescription, isStandIn))
                 }
-                running.start(number) { if running.finish() { done.resume(returning: (nil, String(localized: "it was cancelled"))) } }
+                running.start(number) { if running.finish() { done.resume(returning: (nil, String(localized: "it was cancelled"), false)) } }
             }
         } onCancel: { running.cancel() }
     }
@@ -239,6 +264,18 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
     }
 
     func quick(_ id: String, pixels: Int) async -> CGImage? { try? await image(id, pixels: pixels) }
+
+    func favourites() async -> Set<String> { [] }
+    /// As large as their files say, which are read only once.
+    private var sized: [String: Photo]?
+    func find(_ photos: [Photo]) async -> [String: Photo]? {
+        let real: [String: Photo] = if let sized { sized } else { Dictionary(await self.photos(in: nil).map { ($0.id, $0) }) { a, _ in a } }
+        sized = real
+        var found: [String: Photo] = [:]
+        for photo in photos { if let now = real[String(photo.id.prefix { $0 != "#" })] { found[photo.id] = Photo(id: photo.id, width: now.width, height: now.height, date: photo.date) } }
+        return found
+    }
+    func edited() async -> Set<String> { [] }
 
     /// Invented, never the ones in the files: ten days each in one of these towns.
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? {

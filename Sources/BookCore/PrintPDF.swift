@@ -177,15 +177,21 @@ private struct Sheet {
 
     /// The shadows of `notes` go into the photo's own pixels.
     func draw(_ photo: Photo, focus: Focus?, in slot: Slot, under notes: [Note.Drawn] = [], _ pdf: CGContext) async throws {
-        let expected = slot.covered(byAspect: photo.aspect, focus: focus)
-        let pixels = Int((max(expected.width, expected.height) / 25.4 * dpi * scale).rounded(.up))
+        func needed(_ aspect: Double) -> Int {
+            let whole = slot.covered(byAspect: aspect, focus: focus)
+            return Int((max(whole.width, whole.height) / 25.4 * dpi * scale).rounded(.up))
+        }
         let near = notes.filter { $0.kind != .plain && $0.reach.touches(slot) }
         let shade: (CGContext) -> Void = { c in
             let whole = rect(slot.covered(byAspect: Double(c.width) / Double(c.height), focus: focus))
             c.scaleBy(x: Double(c.width) / whole.width, y: Double(c.height) / whole.height); c.translateBy(x: -whole.minX, y: -whole.minY)
             for note in near { note.shadow(origin: shown, height: shown.height, c) }
         }
-        let picture = try printReady(try await image(photo, pixels), longSide: pixels, quality: quality, over: near.isEmpty ? nil : shade)
+        var found = try await image(photo, needed(photo.aspect))
+        // Turned since the page was made, it needs more pixels to fill the same place.
+        let pixels = needed(photo.aspect(in: found.width, found.height))
+        if pixels > needed(photo.aspect) { found = try await image(photo, pixels) }
+        let picture = try printReady(found, longSide: pixels, quality: quality, over: near.isEmpty ? nil : shade)
         pdf.saveGState()
         pdf.clip(to: rect(slot))
         // The picture's own shape counts: it may have been cropped in Apple Photos since the page was made.

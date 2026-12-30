@@ -285,6 +285,8 @@ private struct NewBook: View {
     let model: BookModel, stage: Stage
     @FocusState private var hasKeys: Bool
 
+    private struct Asked: Equatable { let choice: BookShelf.Choice, looks: Int }
+
     var body: some View {
         @Bindable var shelf = stage.shelf
         VStack(alignment: .leading, spacing: 14) {
@@ -325,7 +327,7 @@ private struct NewBook: View {
                 .buttonStyle(PanelButton(isProminent: true, height: 40)).disabled(!shelf.canMake)
         }
         .padding(.leading, 20).padding(.trailing, 16).padding(.top, 14).padding(.bottom, 18)
-        .task(id: shelf.choice) { await shelf.count() }
+        .task(id: Asked(choice: shelf.choice, looks: shelf.looks)) { await shelf.count() }
         .onAppear { hasKeys = true }
         // Not at once, as in `PrintPanel`.
         .onDisappear { Task { stage.view.window?.makeFirstResponder(stage.view) } }
@@ -408,6 +410,6 @@ private struct AlbumRow: View {
             .accessibilityLabel(album.name).accessibilityValue(face.map { Text("\($0.count) photos") } ?? Text(verbatim: "")).accessibilityAddTraits(hasAll ? .isSelected : [])
         }
         .buttonStyle(.plain).padding(.leading, Double(depth) * 16)
-        .task { await shelf.look(into: album) }
+        .task(id: shelf.looks) { await shelf.look(into: album) }
     }
 }

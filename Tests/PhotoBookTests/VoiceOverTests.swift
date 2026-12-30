@@ -13,6 +13,10 @@ private final class NoLibrary: PhotoLibrary {
     func years() async -> [Int] { [] }
     func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
     func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
+    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
+    func favourites() async -> Set<String> { [] }
+    func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
+    func edited() async -> Set<String> { [] }
 }
 
 /// A July of three double pages and a photo in the tray, without a window. The photos' ids would be heard if they got into a name.
