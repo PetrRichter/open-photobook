@@ -53,7 +53,7 @@
 "Zoom Out" = "Verkleinern";
 "Whole Book" = "Ganzes Buch";
 "Larger Text and Buttons" = "Größere Schrift und Tasten";
-"Show Me How It Works" = "Zeig mir, wie es geht";
+"Show Me How It Works" = "Rundgang zeigen";
 "Show the Intro Again" = "Einführung nochmals zeigen";
 "Open Photobook Help" = "Open Photobook-Hilfe";
 "Ask a Question or Report a Problem" = "Frage stellen oder Problem melden";
@@ -76,7 +76,7 @@
 "Replace" = "Ersetzen";
 "Keep Mine" = "Meine behalten";
 "“%@”" = "„%@“";
-"%@ here and in the folder are not the same. If you replace yours, it goes to the Trash. All other books are brought in either way." = "Hier und im Ordner nicht gleich: %@. Wenn du deine Version ersetzt, kommt sie in den Papierkorb. Alle anderen Bücher werden in jedem Fall übernommen.";
+"%@ here and in the folder are not the same. If you replace yours, it goes to the Trash. All other books are brought in either way." = "Hier und im Ordner nicht gleich: %@. Beim Ersetzen kommt das, was du hier hast, in den Papierkorb. Alle anderen Bücher werden in jedem Fall übernommen.";
 "There are no books of Open Photobook in this folder. They lie in a folder called PhotoBook." = "In diesem Ordner sind keine Bücher von Open Photobook. Sie liegen in einem Ordner namens PhotoBook.";
 "These books are all here already." = "Diese Bücher sind alle schon hier.";
 "Choose the folder with your books. The books stay there; Open Photobook copies them." = "Wähle den Ordner mit deinen Büchern. Die Bücher bleiben dort, Open Photobook kopiert sie.";
@@ -102,7 +102,7 @@
 "Choose your photos" = "Fotos wählen";
 "A year, a trip, an album or a few days." = "Ein Jahr, eine Reise, ein Album oder ein paar Tage.";
 "Make the pages" = "Seiten erstellen";
-"One click arranges them." = "Ein Klick ordnet sie an.";
+"One click arranges them." = "Ein Klick ordnet deine Fotos an.";
 "Change what you like" = "Ändern, was du willst";
 "A short guide shows you how, with your own book." = "Ein kurzer Rundgang zeigt es dir an deinem eigenen Buch.";
 "Save for printing" = "Für den Druck sichern";
@@ -342,7 +342,7 @@
 "Click to put it on the page" = "Klicke, um es auf die Seite zu setzen";
 "These were all for now." = "Das waren vorerst alle.";
 "Ideas from the place, the date and what is in the photos. Nothing leaves this Mac." = "Ideen aus dem Ort, dem Datum und dem, was auf den Fotos ist. Nichts verlässt diesen Mac.";
-"Add Place" = "Ort hinzufügen";
+"Add Place" = "Mit Ort";
 "There is no place to add" = "Es gibt keinen Ort zum Hinzufügen";
 "Add “%@”, the town nearest to where the photo was taken" = "„%@“ hinzufügen, den Ort, der dem Foto am nächsten liegt";
 
@@ -361,7 +361,7 @@
 "Ready to Print" = "Bereit zum Drucken";
 "%lld to fix, %lld worth a look" = "%lld zu beheben, %lld zum Ansehen";
 "Must Fix" = "Muss behoben werden";
-"Worth a Look" = "Besser ansehen";
+"Worth a Look" = "Solltest du ansehen";
 "For %@: %lld to %lld pages" = "Für %@: %lld bis %lld Seiten";
 "For %@: %lld, %lld, %lld … to %lld pages" = "Für %@: %lld, %lld, %lld … bis %lld Seiten";
 "Print With" = "Drucken bei";
@@ -478,19 +478,19 @@
 /* Versions of a book */
 "Versions…" = "Fassungen …";
 "Versions" = "Fassungen";
-"Keep a Version" = "Fassung behalten";
-"Keep This Version" = "Diese Fassung behalten";
+"Keep a Version" = "Fassung sichern";
+"Keep This Version" = "Diese Fassung sichern";
 "Go Back to This Version" = "Zu dieser Fassung zurückkehren";
-"A version is your whole book as it is now. The app also keeps one by itself before large changes." = "Eine Fassung ist dein ganzes Buch, wie es jetzt ist. Vor großen Änderungen behält die App auch von selbst eine.";
+"A version is your whole book as it is now. The app also keeps one by itself before large changes." = "Eine Fassung ist dein ganzes Buch, wie es jetzt ist. Vor großen Änderungen sichert die App auch von selbst eine.";
 "No versions yet" = "Noch keine Fassungen";
-"Kept automatically" = "Automatisch behalten";
+"Kept automatically" = "Automatisch gesichert";
 "Before going back" = "Vor dem Zurückkehren";
 "More about this version" = "Mehr zu dieser Fassung";
 "Rename Version" = "Fassung umbenennen";
 "Delete This Version?" = "Diese Fassung löschen?";
 "The version goes to the Trash. Your book stays as it is." = "Die Fassung kommt in den Papierkorb. Dein Buch bleibt, wie es ist.";
 "This version cannot be read." = "Diese Fassung ist nicht lesbar.";
-"The version could not be kept. (%@)" = "Die Fassung konnte nicht behalten werden. (%@)";
+"The version could not be kept. (%@)" = "Die Fassung konnte nicht gesichert werden. (%@)";
 "The book could not go back to this version. It is as before. (%@)" = "Das Buch konnte nicht zu dieser Fassung zurückkehren. Es ist wie vorher. (%@)";
 "The version could not be renamed. (%@)" = "Die Fassung konnte nicht umbenannt werden. (%@)";
 "The version could not be moved to the Trash. (%@)" = "Die Fassung konnte nicht in den Papierkorb gelegt werden. (%@)";
@@ -526,7 +526,7 @@
 "Your Books" = "Deine Bücher";
 "Your books, and new ones" = "Deine Bücher, und neue";
 "Years in Apple Photos" = "Jahre in Apple Fotos";
-"Open one, and its book can be made." = "Öffne eines, und sein Buch kann entstehen.";
+"Open one, and its book can be made." = "Öffne ein Jahr, um ein Buch daraus zu machen.";
 "Books that another copy of this app has saved" = "Bücher, die eine andere Kopie dieser App gesichert hat";
 "A trip, albums, any days" = "Reise, Alben, Zeitraum";
 "More about “%@”" = "Mehr zu „%@“";
@@ -548,7 +548,7 @@
 /* Photos from a folder */
 "Photos From" = "Fotos aus";
 "Apple Photos" = "Apple Fotos";
-"A Folder…" = "Einem Ordner …";
+"A Folder…" = "Ordner …";
 "Use a Folder Instead…" = "Stattdessen einen Ordner nehmen …";
 "Use Apple Photos" = "Apple Fotos nehmen";
 "Choose a Folder…" = "Ordner wählen …";
@@ -579,7 +579,7 @@
 "In the tray" = "In der Ablage";
 "Too small for its place" = "Zu klein für seinen Platz";
 "Out of sight. Press to go there." = "Nicht im Fenster. Drücken, um hinzugehen.";
-"The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Die Pfeiltasten verschieben das Foto, Plus und Minus zoomen, der Zeilenschalter behält es.";
+"The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Die Pfeiltasten verschieben das Foto, Plus und Minus zoomen, die Eingabetaste übernimmt den Ausschnitt.";
 "Undone" = "Widerrufen";
 "Redone" = "Wiederholt";
 "Moved to page %lld" = "Jetzt auf Seite %lld";

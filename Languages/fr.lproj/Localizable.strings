@@ -53,7 +53,7 @@
 "Zoom Out" = "Zoom arrière";
 "Whole Book" = "Livre entier";
 "Larger Text and Buttons" = "Texte et boutons plus grands";
-"Show Me How It Works" = "Me montrer comment ça marche";
+"Show Me How It Works" = "Afficher la visite guidée";
 "Show the Intro Again" = "Revoir l’introduction";
 "Open Photobook Help" = "Aide Open Photobook";
 "Ask a Question or Report a Problem" = "Poser une question ou signaler un problème";
@@ -76,7 +76,7 @@
 "Replace" = "Remplacer";
 "Keep Mine" = "Garder les miens";
 "“%@”" = "« %@ »";
-"%@ here and in the folder are not the same. If you replace yours, it goes to the Trash. All other books are brought in either way." = "Différences entre ici et le dossier : %@. Si vous remplacez votre version, elle va dans la Corbeille. Tous les autres livres sont importés dans tous les cas.";
+"%@ here and in the folder are not the same. If you replace yours, it goes to the Trash. All other books are brought in either way." = "Livres différents ici et dans le dossier : %@. Si vous remplacez les vôtres, ils vont dans la Corbeille. Tous les autres livres sont importés dans tous les cas.";
 "There are no books of Open Photobook in this folder. They lie in a folder called PhotoBook." = "Il n’y a pas de livres Open Photobook dans ce dossier. Ils se trouvent dans un dossier nommé PhotoBook.";
 "These books are all here already." = "Tous ces livres sont déjà ici.";
 "Choose the folder with your books. The books stay there; Open Photobook copies them." = "Choisissez le dossier contenant vos livres. Ils y restent, Open Photobook les copie.";
@@ -137,14 +137,14 @@
 "Click “Make pages” beside %@, and its photos are arranged for you." = "À côté de « %@ », cliquez sur « Créer les pages » : les photos sont disposées pour vous.";
 "Canvas shows everything at once. Click a month to go closer." = "Canvas montre tout à la fois. Cliquez sur un mois pour vous approcher.";
 "Canvas shows everything at once. Click a chapter to go closer." = "Canvas montre tout à la fois. Cliquez sur un chapitre pour vous approcher.";
-"Click two pages to open them. “Back”, at the top left, leads out again." = "Cliquez sur deux pages pour les ouvrir. « Retour », en haut à gauche, les referme.";
+"Click two pages to open them. “Back”, at the top left, leads out again." = "Cliquez sur une double page pour l’ouvrir. « Retour », en haut à gauche, la referme.";
 "“Undo”, at the top right, takes it back." = "« Annuler », en haut à droite, revient en arrière.";
-"Drag the photo in its frame. Press Return when it looks right." = "Faites glisser la photo dans son cadre. Appuyez sur Retour quand elle vous convient.";
+"Drag the photo in its frame. Press Return when it looks right." = "Faites glisser la photo dans son cadre. Appuyez sur la touche Retour quand elle vous convient.";
 "Click the photo you would rather have." = "Cliquez sur la photo que vous préférez.";
 "Click “Replace”, or drag the photo onto another one." = "Cliquez sur « Remplacer », ou faites glisser la photo sur une autre.";
 "Click any photo on these two pages." = "Cliquez sur n’importe quelle photo de ces deux pages.";
 "Pages can have a title, a text, and words under each photo." = "Une page peut avoir un titre, un texte et une légende sous chaque photo.";
-"Type a few words, then press Return." = "Tapez quelques mots, puis appuyez sur Retour.";
+"Type a few words, then press Return." = "Tapez quelques mots, puis appuyez sur la touche Retour.";
 "Type what you like, then click beside the pages." = "Tapez ce que vous voulez, puis cliquez à côté des pages.";
 "Click “Add Title” in the side bar, then type." = "Dans la barre latérale, cliquez sur « Ajouter un titre », puis tapez.";
 "Click the words in the side bar, then type." = "Dans la barre latérale, cliquez sur le texte, puis tapez.";
@@ -165,8 +165,8 @@
 "Next Layout" = "Disposition suivante";
 "Previous Layout" = "Disposition précédente";
 "Close the Cover" = "Fermer la couverture";
-"Spine and Back" = "Dos et quatrième";
-"Show Spine and Back" = "Voir le dos et la quatrième";
+"Spine and Back" = "Dos et arrière";
+"Show Spine and Back" = "Voir le dos et l’arrière";
 "Open the Cover" = "Ouvrir la couverture";
 "Open the book" = "Ouvrir le livre";
 "Open These Pages" = "Ouvrir ces pages";
@@ -187,7 +187,7 @@
 "Applies to" = "S’applique à";
 "The Cover" = "La couverture";
 "This Page" = "Cette page";
-"All of %@" = "Tout %@";
+"All of %@" = "Tout : %@";
 "Put photos on this page, and their layouts are here." = "Placez des photos sur cette page : leurs dispositions apparaîtront ici.";
 "Click a page." = "Cliquez sur une page.";
 "Border" = "Marge";
@@ -268,16 +268,16 @@
 "Note" = "Note";
 "Notes" = "Notes";
 "Spine" = "Dos";
-"Back of the Book" = "Quatrième";
+"Back of the Book" = "Arrière";
 "Text on the Spine" = "Texte du dos";
-"Text on the Back" = "Texte de quatrième";
+"Text on the Back" = "Texte à l’arrière";
 "Add Title" = "Ajouter un titre";
 "Add Text" = "Ajouter un texte";
 "Add Caption" = "Ajouter une légende";
 "Add Note" = "Ajouter une note";
 "Add Subtitle" = "Ajouter un sous-titre";
 "Add Text on the Spine" = "Ajouter un texte au dos";
-"Add Text on the Back" = "Ajouter un texte de quatrième";
+"Add Text on the Back" = "Ajouter un texte à l’arrière";
 "Edit Title" = "Modifier le titre";
 "Edit Text" = "Modifier le texte";
 "Edit Caption" = "Modifier la légende";
@@ -285,7 +285,7 @@
 "Edit Note" = "Modifier la note";
 "Edit Subtitle" = "Modifier le sous-titre";
 "Edit Text on the Spine" = "Modifier le texte du dos";
-"Edit Text on the Back" = "Modifier le texte de quatrième";
+"Edit Text on the Back" = "Modifier le texte à l’arrière";
 "Edit" = "Modifier";
 "Change the words" = "Modifier le texte";
 "Style" = "Police";
@@ -309,8 +309,8 @@
 "Left" = "Gauche";
 "Centred" = "Centré";
 "Right" = "Droite";
-"Above" = "Dessus";
-"Below" = "Dessous";
+"Above" = "Au-dessus";
+"Below" = "En dessous";
 "On Photos" = "Sur les photos";
 "Above the Photos" = "Au-dessus des photos";
 "Under the Photos" = "Sous les photos";
@@ -348,7 +348,7 @@
 
 /* Checking and saving for printing */
 "Save for Printing" = "Enregistrer pour l’impression";
-"Save for Printing Anyway…" = "Préparer quand même l’impression…";
+"Save for Printing Anyway…" = "Enregistrer quand même…";
 "To look at on a screen, not for printing" = "À regarder à l’écran, pas pour l’impression";
 "Stop saving" = "Arrêter l’enregistrement";
 "Stop Saving" = "Arrêter l’enregistrement";
@@ -356,7 +356,7 @@
 "%@ for printing" = "%@ pour l’impression";
 "%@ pages.pdf" = "%@ pages.pdf";
 "%@ cover.pdf" = "%@ couverture.pdf";
-"%lld of %lld pages" = "%lld pages sur %lld";
+"%lld of %lld pages" = "%lld sur %lld pages";
 "Ready to print" = "Prêt à imprimer";
 "Ready to Print" = "Prêt à imprimer";
 "%lld to fix, %lld worth a look" = "%lld à corriger, %lld à regarder";
@@ -575,14 +575,14 @@
 "Caption: %@" = "Légende : %@";
 "Note: %@" = "Note : %@";
 "Text on the spine: %@" = "Texte du dos : %@";
-"Text on the back: %@" = "Texte de quatrième : %@";
+"Text on the back: %@" = "Texte à l’arrière : %@";
 "In the tray" = "En réserve";
 "Too small for its place" = "Trop petite pour sa place";
 "Out of sight. Press to go there." = "Hors de vue. Appuyez pour y aller.";
-"The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Les flèches déplacent la photo, plus et moins changent le zoom, Retour valide.";
+"The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Les flèches déplacent la photo, plus et moins changent le zoom, la touche Retour valide.";
 "Undone" = "Annulé";
 "Redone" = "Rétabli";
-"Moved to page %lld" = "Déplacé vers la page %lld";
+"Moved to page %lld" = "Déplacée vers la page %lld";
 "Swapped with a photo on page %lld" = "Échangée avec une photo de la page %lld";
 "Now pages %lld and %lld" = "Maintenant pages %lld et %lld";
 "Now on the cover" = "Maintenant sur la couverture";

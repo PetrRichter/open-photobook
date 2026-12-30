@@ -20,7 +20,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 ## Words and sizes
 
 - Words: English in the code is the key, `Languages/{de,cs,fr,it,es}.lproj` hold German (du), Czech (vy), French (vous), Italian (tu) and Spanish (tú), with the words of `GLOSSARY.md`; what counts something goes into the
-  `.stringsdict` of all of them. French has a hard space (U+00A0) before `: ; ! ?` and inside « ». Whole sentences only, nothing glued; a month or chapter name stands after a colon or in quotes, so that no case ending is wrong.
+  `.stringsdict` of all of them. French has a hard space (U+00A0) before `: ; ! ?` and inside « », Czech one after the prepositions k, s, v, z, o and u, so that none ends a line. Whole sentences only, nothing glued; a month or chapter name stands after a colon or in quotes, so that no case ending is wrong.
   A helper that shows words takes `LocalizedStringKey` or `LocalizedStringResource`; a plain `String` stays English and no test notices. Never compare a shown word in code.
   The narrowest place is the side bar's row of symbols ("Layouts", "Design", …): a word has 54 points at 10 pt, about eleven letters, and what is wider is cut off.
   Checks find controls by English names, so they run in English unless `PB_LANG` says otherwise.

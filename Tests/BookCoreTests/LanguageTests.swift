@@ -53,9 +53,11 @@ import Testing
         #expect(try needed(1, "fr") == "Il manque 1 page" && needed(6, "fr") == "Il manque 6 pages" && book(1, 80, "fr") == "1 chapitre, 80 photos")
     }
     @Test func frenchSentences() throws {
-        let words = try bundle("fr"), name = "Juillet"
+        let words = try bundle("fr"), name = "Juillet", page = 1, least = 26
         #expect(String(localized: "Delete “\(name)”?", bundle: words) == "Supprimer «\u{A0}Juillet\u{A0}»\u{A0}?")
         #expect(String(localized: "Make pages for \(name)", bundle: words) == "Créer les pages\u{A0}: Juillet", "a name stands after a colon")
+        #expect(String(localized: "All of \(name)", bundle: words) == "Tout\u{A0}: Juillet")
+        #expect(String(localized: "\(page) of \(least) pages", bundle: words) == "1 sur 26 pages", "the noun belongs to the second number")
     }
     @Test func italianCounts() throws {
         #expect(try [0, 1, 2, 24].map { try book($0, 3, "it") } == ["0 capitoli, 3 foto", "1 capitolo, 3 foto", "2 capitoli, 3 foto", "24 capitoli, 3 foto"])
@@ -63,9 +65,11 @@ import Testing
         #expect(try needed(1, "it") == "Manca 1 pagina" && needed(6, "it") == "Mancano 6 pagine")
     }
     @Test func italianSentences() throws {
-        let words = try bundle("it"), name = "Luglio"
+        let words = try bundle("it"), name = "Luglio", page = 1, least = 26
         #expect(String(localized: "Delete “\(name)”?", bundle: words) == "Eliminare “Luglio”?")
         #expect(String(localized: "Make pages for \(name)", bundle: words) == "Crea pagine: Luglio")
+        #expect(String(localized: "All of \(name)", bundle: words) == "Tutto: Luglio")
+        #expect(String(localized: "\(page) of \(least) pages", bundle: words) == "1 su 26 pagine", "the noun belongs to the second number")
     }
     @Test func spanishCounts() throws {
         #expect(try [0, 1, 2, 24].map { try photos($0, "es") } == ["0 fotos", "1 foto", "2 fotos", "24 fotos"])
@@ -76,5 +80,6 @@ import Testing
         let words = try bundle("es"), name = "Julio"
         #expect(String(localized: "Delete “\(name)”?", bundle: words) == "¿Eliminar “Julio”?")
         #expect(String(localized: "Make pages for \(name)", bundle: words) == "Crear páginas: Julio")
+        #expect(String(localized: "All of \(name)", bundle: words) == "Todo: Julio")
     }
 }

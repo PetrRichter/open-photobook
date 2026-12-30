@@ -53,7 +53,7 @@
 "Zoom Out" = "Riduci";
 "Whole Book" = "Libro intero";
 "Larger Text and Buttons" = "Testo e pulsanti più grandi";
-"Show Me How It Works" = "Mostrami come funziona";
+"Show Me How It Works" = "Mostra la visita guidata";
 "Show the Intro Again" = "Mostra di nuovo l’introduzione";
 "Open Photobook Help" = "Aiuto Open Photobook";
 "Ask a Question or Report a Problem" = "Fai una domanda o segnala un problema";
@@ -76,7 +76,7 @@
 "Replace" = "Sostituisci";
 "Keep Mine" = "Mantieni i miei";
 "“%@”" = "“%@”";
-"%@ here and in the folder are not the same. If you replace yours, it goes to the Trash. All other books are brought in either way." = "Differenze tra qui e la cartella: %@. Se sostituisci la tua versione, va nel Cestino. Tutti gli altri libri vengono importati in ogni caso.";
+"%@ here and in the folder are not the same. If you replace yours, it goes to the Trash. All other books are brought in either way." = "Libri diversi qui e nella cartella: %@. Se sostituisci i tuoi, vanno nel Cestino. Tutti gli altri libri vengono importati in ogni caso.";
 "There are no books of Open Photobook in this folder. They lie in a folder called PhotoBook." = "In questa cartella non ci sono libri di Open Photobook. Si trovano in una cartella di nome PhotoBook.";
 "These books are all here already." = "Questi libri sono già tutti qui.";
 "Choose the folder with your books. The books stay there; Open Photobook copies them." = "Scegli la cartella con i tuoi libri. I libri restano lì, Open Photobook li copia.";
@@ -187,7 +187,7 @@
 "Applies to" = "Si applica a";
 "The Cover" = "La copertina";
 "This Page" = "Questa pagina";
-"All of %@" = "Tutto %@";
+"All of %@" = "Tutto: %@";
 "Put photos on this page, and their layouts are here." = "Metti delle foto su questa pagina e qui trovi i loro layout.";
 "Click a page." = "Fai clic su una pagina.";
 "Border" = "Margine";
@@ -232,7 +232,7 @@
 "This Year" = "Quest’anno";
 "By Date" = "Per data";
 "All Photos" = "Tutte le foto";
-"All of “%@”" = "Tutto “%@”";
+"All of “%@”" = "Tutto da “%@”";
 "Photos from" = "Foto da";
 "Photos from %@" = "Foto da: %@";
 "Choose an album, a month or a year" = "Scegli un album, un mese o un anno";
@@ -356,7 +356,7 @@
 "%@ for printing" = "%@ per la stampa";
 "%@ pages.pdf" = "%@ pagine.pdf";
 "%@ cover.pdf" = "%@ copertina.pdf";
-"%lld of %lld pages" = "%lld pagine su %lld";
+"%lld of %lld pages" = "%lld su %lld pagine";
 "Ready to print" = "Pronto per la stampa";
 "Ready to Print" = "Pronto per la stampa";
 "%lld to fix, %lld worth a look" = "%lld da correggere, %lld da guardare";
@@ -507,7 +507,7 @@
 "The pages for %@ could not be made. (%@)" = "Impossibile creare le pagine: %@. (%@)";
 "Untitled" = "Senza titolo";
 "A photo is no longer in Apple Photos." = "Una foto non è più nell’app Foto.";
-"A photo from %@ could not be loaded: %@" = "Impossibile caricare una foto del %@: %@";
+"A photo from %@ could not be loaded: %@" = "Impossibile caricare una foto (%@): %@";
 "A photo without a date could not be loaded: %@" = "Impossibile caricare una foto senza data: %@";
 "it was cancelled" = "operazione annullata";
 "it may still be in iCloud" = "forse è ancora in iCloud";
