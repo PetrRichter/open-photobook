@@ -86,7 +86,9 @@ extension StageView {
             body.isVisible = true
             if wasHidden { layer.isHidden = false; body.picture = nil; body.size = -1; body.arriving = 0; if isOpening { stand(body) } }
             let w = max(v[2], 0), h = max(v[3], 0)
-            let aspect = body.spot.photo.aspect
+            // It may have been cropped or turned since its page was made: then the picture's own shape counts, as in print.
+            var aspect: Double { body.picture?.aspect(of: body.spot.photo) ?? body.spot.photo.aspect }
+            var part: CGRect { w > 0 && h > 0 ? Crop(x: v[8], y: v[9], zoom: max(v[10], 1)).part(of: aspect, in: CGSize(width: w, height: h)) : CGRect(x: 0, y: 0, width: 1, height: 1) }
             if !body.isPlaced { place() }
             func place() {
                 body.isPlaced = !body.isMoving
@@ -106,7 +108,7 @@ extension StageView {
                     edge.isHidden = false; edge.backgroundColor = .ink(paper); edge.opacity = layer.opacity; edge.zPosition = z - 0.01
                     edge.bounds = layer.bounds.insetBy(dx: -v[15], dy: -v[15]); edge.position = layer.position; edge.setAffineTransform(layer.affineTransform())
                 } else if let edge = body.edge { edge.removeFromSuperlayer(); body.edge = nil }
-                layer.contentsRect = w > 0 && h > 0 ? Crop(x: v[8], y: v[9], zoom: max(v[10], 1)).part(of: aspect, in: CGSize(width: w, height: h)) : CGRect(x: 0, y: 0, width: 1, height: 1)
+                layer.contentsRect = part
                 if let tile = body.tile {
                     tile.bounds = layer.bounds; tile.position = layer.position; tile.setAffineTransform(layer.affineTransform()); tile.cornerRadius = layer.cornerRadius
                     tile.opacity = Float(clamp(v[5], 0, 1)); tile.zPosition = body.depth * 10 + 1.998
@@ -123,14 +125,19 @@ extension StageView {
                 } else if !body.shadow.isHidden { body.shadow.isHidden = true }
             }
             // The picture.
-            let across = max(w, h * aspect) * max(v[10], 1), size = Pictures.size(for: max(across, across / aspect) * pixels)
+            func wanted() -> Int {
+                let real = aspect, across = max(w, h * real) * max(v[10], 1)
+                return Pictures.size(for: max(across, across / real) * pixels, aspect: real)
+            }
+            let size = wanted()
             if size != body.size || picturesChanged || body.picture == nil {
                 let best = pictures.best(body.spot.photo.id, size)
                 body.size = size
                 if let best, best.surface !== body.picture?.surface {
                     if body.picture == nil, !wasHidden, body.tile == nil { body.arriving = 1; layer.opacity = 0; isMoving = true }
                     body.picture = best
-                    layer.contents = best.surface; layer.backgroundColor = nil
+                    layer.contents = best.surface; layer.contentsRect = part; layer.backgroundColor = nil
+                    body.size = wanted()  // of another shape it needs other pixels
                 } else if best == nil { layer.contents = nil; layer.backgroundColor = CGColor(gray: 0.5, alpha: 0.16) }
             }
             if collects { wish(body) }

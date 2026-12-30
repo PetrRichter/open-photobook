@@ -560,6 +560,10 @@
 "“%@” cannot be opened. Connect its disk,\nor choose the folder again if it was moved:\nyour books find their photos in it." = "„%@“ nelze otevřít. Připojte její disk,\nnebo složku vyberte znovu, pokud byla přesunuta:\nvaše knihy v ní své fotky najdou.";
 "There are no photos in “%@”.\nAdd some, or choose another folder." = "Ve složce „%@“ nejsou žádné fotky.\nPřidejte nějaké, nebo vyberte jinou složku.";
 "There are no photos in your folder." = "Ve vaší složce nejsou žádné fotky.";
+"Your folder “%@” cannot be reached. Connect its disk; your book is safe." = "Vaše složka „%@“ není dostupná. Připojte její disk, vaše kniha je v bezpečí.";
+"These books take their photos from a folder. Choose it under File, Photos From." = "Tyto knihy berou fotky ze složky. Vyberte ji v nabídce „Soubor“, „Fotky odkud“.";
+"Looking at your folder…" = "Prohlíží se vaše složka…";
+"Looking at your folder… %lld of %lld" = "Prohlíží se vaše složka… %lld z %lld";
 "Years in your folder" = "Roky ve vaší složce";
 "Everything in your folder" = "Vše ve vaší složce";
 "Choose another photo from your folder" = "Vybrat jinou fotku z vaší složky";

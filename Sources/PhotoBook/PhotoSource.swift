@@ -19,6 +19,10 @@ import Observation
         let found = Self.find(settings, memory)
         place = found.place; library = found.library
     }
+    /// For a test: stands before this library as if it were the chosen place.
+    init(_ library: PhotoLibrary, place: Place = .applePhotos, settings: UserDefaults, memory: URL) {
+        self.settings = settings; self.memory = memory; self.place = place; self.library = library
+    }
 
     var folder: URL? { if case .folder(let url) = place { url } else { nil } }
 
@@ -53,8 +57,8 @@ import Observation
         if isOld, let new = bookmark(folder) { settings.set(new, forKey: mark) }
         return (.folder(folder), FolderPhotos(folder, memory: memory, isScoped: isScoped))
     }
-    private func findAgain() {
-        let found = Self.find(settings, memory)
+    private func findAgain() { take(Self.find(settings, memory)) }
+    private func take(_ found: (place: Place, library: PhotoLibrary)) {
         lock.withLock { library = found.library }
         if place != found.place { place = found.place }
     }
@@ -94,8 +98,11 @@ import Observation
     func authorize() async -> Bool {
         if await now.authorize() { return true }
         guard folder != nil else { return false }
-        await MainActor.run { findAgain() }  // the disk may be back, or the folder has another name
-        return await now.authorize()
+        // The folder may have another name by now. Until it is there, the old one stays, with all it knows.
+        let found = Self.find(settings, memory)
+        guard found.place != .applePhotos, await found.library.authorize() else { return false }
+        await MainActor.run { take(found) }
+        return true
     }
     func albums() async -> [Album] { await now.albums() }
     func photos(in album: String?) async -> [Photo] { await now.photos(in: album) }
@@ -104,4 +111,10 @@ import Observation
     func image(_ id: String, pixels: Int) async throws -> CGImage { try await now.image(id, pixels: pixels) }
     func quick(_ id: String, pixels: Int) async -> CGImage? { await now.quick(id, pixels: pixels) }
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { await now.coordinates(id) }
+    func favourites() async -> Set<String> { await now.favourites() }
+    func find(_ photos: [Photo]) async -> [String: Photo]? { await now.find(photos) }
+    func edited() async -> Set<String> { await now.edited() }
+
+    /// How far the look at a folder has come; nil when there is none under way.
+    var looking: FolderPhotos.Look? { (now as? FolderPhotos)?.looking }
 }

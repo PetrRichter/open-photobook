@@ -26,7 +26,7 @@ import UniformTypeIdentifiers
 
     init(_ stage: Stage) {
         self.stage = stage
-        watch { [unowned self] in _ = (model.year, model.offered) } then: { [unowned self] in check() }
+        watch { [unowned self] in _ = (model.year, model.offered, model.current) } then: { [unowned self] in check() }
         watch { [unowned stage] in _ = (stage.focused, stage.kind) } then: { [unowned self] in place() }
         watch { [unowned self] in _ = model.saved } then: { [unowned self] in if !model.saved.isEmpty { close(); open(.saved) } }
         watch { [unowned self] in _ = model.proof } then: { [unowned self] in if model.proof != nil { close(); open(.proof) } }
@@ -43,9 +43,10 @@ import UniformTypeIdentifiers
         checking = Task {
             while isOld {
                 isOld = false
-                let year = model.year, offered = model.offered
+                let year = model.year, offered = model.offered, current = model.current
                 let found = await Task.detached(priority: .utility) {
-                    PrintCheck.problems(in: year, known: Dictionary(offered.values.joined().map { ($0.id, $0) }) { a, _ in a })
+                    // Those of the book first: some came from other albums or months, and are offered nowhere here.
+                    PrintCheck.problems(in: year, known: current.merging(offered.values.joined().map { ($0.id, $0) }) { a, _ in a })
                 }.value
                 if found != problems { problems = found }
                 if let id = note?.problem.id {

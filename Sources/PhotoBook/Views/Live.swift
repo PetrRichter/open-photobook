@@ -38,6 +38,8 @@ final class LivePlacement: Placement {
     /// The book in a form that is quick to arrange, with pages one unit wide.
     private struct Book {
         let year: YearBook, loose: [Int: [Photo]], spreads: [Spread]
+        /// What the library offered may be more than what is loose: it also shows in the grid.
+        let arrivals: Int
         var leaves: [(page: PageSpot, photos: [PhotoSpot])] = []
         var pages: [String: Where] = [:]
         var names: [String: PhotoID] = [:], aside: [(id: PhotoID, photo: Photo, month: Int)] = []
@@ -51,8 +53,9 @@ final class LivePlacement: Placement {
     private var version = 0
 
     private func book(_ year: YearBook, _ loose: [Int: [Photo]]) -> Book {
-        if let book, book.year == year, book.loose == loose { return book }
-        var new = Book(year: year, loose: loose, spreads: year.spreads), names = PhotoNames()
+        let arrivals = stage?.model.arrivals ?? 0
+        if let book, book.year == year, book.loose == loose, book.arrivals == arrivals { return book }
+        var new = Book(year: year, loose: loose, spreads: year.spreads, arrivals: arrivals), names = PhotoNames()
         let unit = CGRect(x: 0, y: 0, width: 1, height: year.tall), byMonth = Dictionary(grouping: new.spreads, by: { $0.month ?? 0 })
         let cover = year.coverSpots(at: unit), numbers = year.pageNumbers
         new.leaves.append((cover.page, cover.photos))

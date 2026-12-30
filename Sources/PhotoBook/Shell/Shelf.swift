@@ -84,8 +84,16 @@ import SwiftUI
     }
     /// The first photo of an album, and how many it has.
     private(set) var faces: [String: (first: Photo?, count: Int)] = [:]
+    /// Counts how often photos and albums came while the app was open. Until they are looked up again, what was known shows.
+    private(set) var looks = 0
+    @ObservationIgnored private var seen: [String: Int] = [:]
+    func lookAgain(_ edited: Set<String>) {
+        looks += 1; plan = nil
+        for id in edited { pictures[id] = nil; wanted.remove(id) }
+    }
     func look(into album: Album) async {
-        guard faces[album.id] == nil, let first = album.albums.first else { return }
+        guard seen[album.id] != looks, let first = album.albums.first else { return }
+        seen[album.id] = looks
         let photos = await model.library.photos(in: first.id)
         faces[album.id] = (photos.first, photos.count)
     }

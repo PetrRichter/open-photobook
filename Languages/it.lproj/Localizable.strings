@@ -560,6 +560,10 @@
 "“%@” cannot be opened. Connect its disk,\nor choose the folder again if it was moved:\nyour books find their photos in it." = "Impossibile aprire “%@”. Collega il suo disco,\no scegli di nuovo la cartella se è stata spostata:\ni tuoi libri vi ritrovano le loro foto.";
 "There are no photos in “%@”.\nAdd some, or choose another folder." = "In “%@” non ci sono foto.\nAggiungine, o scegli un’altra cartella.";
 "There are no photos in your folder." = "Nella tua cartella non ci sono foto.";
+"Your folder “%@” cannot be reached. Connect its disk; your book is safe." = "La tua cartella “%@” non è raggiungibile. Collega il suo disco: il tuo libro è al sicuro.";
+"These books take their photos from a folder. Choose it under File, Photos From." = "Questi libri prendono le foto da una cartella. Sceglila in “File”, “Foto da”.";
+"Looking at your folder…" = "Lettura della tua cartella…";
+"Looking at your folder… %lld of %lld" = "Lettura della tua cartella… %lld di %lld";
 "Years in your folder" = "Anni nella tua cartella";
 "Everything in your folder" = "Tutto nella tua cartella";
 "Choose another photo from your folder" = "Scegli un’altra foto dalla tua cartella";

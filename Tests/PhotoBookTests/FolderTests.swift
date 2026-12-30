@@ -16,7 +16,7 @@ private final class Pile {
 
     func library(_ root: URL? = nil) -> FolderPhotos { FolderPhotos(root ?? self.root, memory: memory) }
 
-    func add(_ path: String, _ width: Int = 40, _ height: Int = 30, taken: String? = nil, offset: String? = nil, orientation: Int = 1, gps: [CFString: Any]? = nil, type: UTType = .jpeg) throws {
+    func add(_ path: String, _ width: Int = 40, _ height: Int = 30, taken: String? = nil, offset: String? = nil, comment: String? = nil, orientation: Int = 1, gps: [CFString: Any]? = nil, type: UTType = .jpeg) throws {
         let url = root.appending(path: path)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
@@ -25,6 +25,7 @@ private final class Pile {
         var facts: [CFString: Any] = [kCGImagePropertyOrientation: orientation], exif: [CFString: Any] = [:]
         if let taken { exif[kCGImagePropertyExifDateTimeOriginal] = taken }
         if let offset { exif[kCGImagePropertyExifOffsetTimeOriginal] = offset }
+        if let comment { exif[kCGImagePropertyExifUserComment] = comment }
         if !exif.isEmpty { facts[kCGImagePropertyExifDictionary] = exif }
         if let gps { facts[kCGImagePropertyGPSDictionary] = gps }
         CGImageDestinationAddImage(file, image, facts as CFDictionary)
@@ -91,8 +92,7 @@ struct FolderTests {
         #expect(photos["plain.jpg"]?.date == day(2025, 7, 3, 14, 5))
         #expect(photos["plain.jpg"].map { [$0.width, $0.height] } == [40, 30])
         #expect(photos["turned.jpg"].map { [$0.width, $0.height] } == [30, 40])
-        let there = try Date("2025-07-05T05:05:00Z", strategy: .iso8601)
-        #expect(photos["abroad.jpg"]?.date == there)
+        #expect(photos["abroad.jpg"]?.date == day(2025, 7, 5, 14, 5), "the day it was there, not here")
         #expect(abs(photos["undated.jpg"]?.date.timeIntervalSince(made) ?? 99) < 1)
         let place = await library.coordinates("abroad.jpg")
         #expect(abs((place?.latitude ?? 0) + 33.5) < 0.001 && abs((place?.longitude ?? 0) - 151.25) < 0.001)
@@ -104,11 +104,180 @@ struct FolderTests {
     }
 
     @Test func aCameraWithoutAClockHasNoDate() throws {
-        let west = try Date("2025-07-03T04:30:00Z", strategy: .iso8601)
-        #expect(FolderPhotos.date("0000:00:00 00:00:00", offset: nil) == nil)
-        #expect(FolderPhotos.date("    :  :     :  :  ", offset: nil) == nil)
-        #expect(FolderPhotos.date("2025:07:03 14:05:00", offset: "   :  ") == day(2025, 7, 3, 14, 5))
-        #expect(FolderPhotos.date("2025:07:03 01:00:00", offset: "-03:30") == west)
+        #expect(FolderPhotos.clock("0000:00:00 00:00:00") == nil)
+        #expect(FolderPhotos.clock("    :  :     :  :  ") == nil)
+        #expect(FolderPhotos.clock("2025:07:03 14:05:09") == [2025, 7, 3, 14, 5, 9])
+        #expect(FolderPhotos.date([2025, 7, 3, 14, 5, 0]) == day(2025, 7, 3, 14, 5))
+        #expect(FolderPhotos.date([]) == nil)
+        // What is remembered is no moment, so half an hour after midnight stays there wherever the Mac goes.
+        for zone in ["Europe/Zurich", "America/New_York"] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: zone))
+            let date = try #require(FolderPhotos.date([2025, 7, 3, 0, 30, 0], calendar))
+            #expect(calendar.component(.day, from: date) == 3 && calendar.component(.hour, from: date) == 0)
+        }
+    }
+
+    @Test func aRawFileBesideItsPictureIsTheSamePhoto() async throws {
+        let pile = try Pile()
+        defer { pile.remove() }
+        try pile.add("Trip/IMG_1.JPG", taken: "2025:07:01 10:00:00"); try pile.add("Trip/img_1.dng", 60, 40, taken: "2025:07:01 10:00:00")
+        try pile.add("Trip/IMG_2.dng", taken: "2025:07:01 11:00:00"); try pile.add("Other/IMG_1.dng", taken: "2025:07:01 12:00:00")
+        let library = pile.library()
+        #expect(await library.photos(in: nil).map(\.id) == ["Trip/IMG_1.JPG", "Trip/IMG_2.dng", "Other/IMG_1.dng"])
+        // A book from before may hold it.
+        let old = Photo(id: "Trip/img_1.dng", width: 60, height: 40, date: day(2025, 7, 1, 10))
+        #expect(await library.find([old]) == [old.id: old])
+        _ = try await library.image(old.id, pixels: 20)
+    }
+
+    @Test func screenshotsAreOnlyInTheirAlbum() async throws {
+        let pile = try Pile()
+        defer { pile.remove() }
+        try pile.add("Phone/chat.jpg", taken: "2024:07:01 10:00:00", comment: "Screenshot"); try pile.add("Phone/lake.jpg", taken: "2025:07:01 11:00:00", comment: "Nice")
+        let library = pile.library()
+        #expect(await library.photos(in: "Phone").map(\.id) == ["Phone/chat.jpg", "Phone/lake.jpg"])
+        #expect(await library.photos(from: day(2024, 1, 1), to: day(2026, 1, 1)).map(\.id) == ["Phone/lake.jpg"])
+        #expect(await library.years() == [2025])
+    }
+
+    /// The first versions remembered moments, and nothing of screenshots.
+    @Test func whatAnOlderVersionRememberedIsReadAnew() async throws {
+        struct Old: Codable { let size: Int, changed: Date, width, height: Int, taken: Date? }
+        let pile = try Pile()
+        defer { pile.remove() }
+        try pile.add("a.jpg", taken: "2025:07:01 10:00:00")
+        let library = pile.library(), facts = try FileManager.default.attributesOfItem(atPath: pile.root.appending(path: "a.jpg").path)
+        let size = try #require(facts[.size] as? Int), changed = try #require(facts[.modificationDate] as? Date)
+        try FileManager.default.createDirectory(at: pile.memory, withIntermediateDirectories: true)
+        try PropertyListEncoder().encode(["a.jpg": Old(size: size, changed: changed, width: 40, height: 30, taken: nil)]).write(to: library.memoryFile)
+        #expect(await library.photos(in: nil).map(\.date) == [day(2025, 7, 1, 10)] && library.opened == 1)
+    }
+
+    @Test func whileTheDiskIsAwayWhatWasThereStays() async throws {
+        let pile = try Pile(), away = pile.home.appending(path: "Away")
+        defer { pile.remove() }
+        try pile.add("In/a.jpg", taken: "2025:07:01 10:00:00")
+        let library = pile.library(), albums = await library.albums(), photos = await library.photos(in: nil)
+        try FileManager.default.moveItem(at: pile.root, to: away)
+        #expect(await library.albums() == albums)
+        #expect(await library.photos(in: nil) == photos)
+        #expect(await library.find(photos) == nil, "nobody can say")
+        // One that started without its disk finds the photos once it is there.
+        let late = pile.library()
+        #expect(await late.photos(in: nil).isEmpty)
+        try FileManager.default.moveItem(at: away, to: pile.root)
+        #expect(await late.photos(in: nil) == photos && late.looking == nil)
+    }
+
+    @Test func aMovedPhotoIsFoundAgainWhenThereIsOnlyOne() async throws {
+        let pile = try Pile()
+        defer { pile.remove() }
+        try pile.add("Rome/a.jpg", taken: "2025:07:01 10:00:00"); try pile.add("Rome/b.jpg", taken: "2025:07:01 11:00:00"); try pile.add("Rome/c.jpg", taken: "2025:07:01 12:00:00")
+        let before = await pile.library().photos(in: nil), files = FileManager.default
+        try files.moveItem(at: pile.root.appending(path: "Rome"), to: pile.root.appending(path: "Italy"))
+        try pile.add("Copies/b.jpg", taken: "2025:07:01 11:00:00")  // now nobody knows which
+        try pile.add("Italy/c.jpg", 50, 50, taken: "2025:07:01 12:00:00")  // another photo under this name
+        let library = pile.library()
+        #expect(await library.find(before)?.mapValues(\.id) == ["Rome/a.jpg": "Italy/a.jpg"])
+        // A book from before took the time of another zone for the date.
+        let shifted = Photo(id: "Rome/a.jpg", width: 40, height: 30, date: before[0].date + 7 * 3600)
+        #expect(await library.find([shifted])?[shifted.id]?.id == "Italy/a.jpg")
+        let other = Photo(id: "Rome/a.jpg", width: 40, height: 30, date: before[0].date + 7 * 3600 + 100)
+        #expect(await library.find([other])?.isEmpty == true)
+        // What the book holds already is not the same photo once more.
+        let copy = Photo(id: "Italy/a.jpg", width: 40, height: 30, date: before[0].date)
+        #expect(await library.find([shifted, copy])?.keys.sorted() == ["Italy/a.jpg"])
+    }
+
+    @Test func aFileThatWasReplacedIsToldOnce() async throws {
+        let pile = try Pile()
+        defer { pile.remove() }
+        try pile.add("a.jpg", 40, 30, taken: "2025:07:01 10:00:00"); try pile.add("b.jpg", taken: "2025:07:02 10:00:00")
+        let library = pile.library()
+        _ = await library.albums()
+        #expect(await library.edited().isEmpty)
+        try pile.add("a.jpg", 30, 40, taken: "2025:07:01 10:00:00")
+        try FileManager.default.setAttributes([.modificationDate: Date.now + 60], ofItemAtPath: pile.root.appending(path: "a.jpg").path)
+        _ = await library.albums()
+        #expect(await library.edited() == ["a.jpg"])
+        #expect(await library.edited().isEmpty)
+    }
+
+    /// Somebody tidies up in the Finder between two sessions.
+    @MainActor @Test func aBookFindsItsPhotosAfterItsFolderGotAnotherName() async throws {
+        let pile = try Pile(), name = UUID().uuidString, settings = try #require(UserDefaults(suiteName: name))
+        defer { settings.removePersistentDomain(forName: name); pile.remove() }
+        for i in 1...3 { try pile.add("Rome/\(i).jpg", taken: "2025:07:0\(i) 10:00:00"); try pile.add("Lake/\(i)l.jpg", taken: "2025:08:0\(i) 10:00:00") }
+        let store = BookStore(folder: pile.home.appending(path: "Books")) { try FileManager.default.removeItem(at: $0) }
+        func model() -> BookModel { BookModel(library: PhotoSource(pile.library(), place: .folder(pile.root), settings: settings, memory: pile.memory), store: store, layouter: Grid()) }
+        let first = model()
+        await first.start()
+        let number = try #require(first.make("Italy", [OwnBook.Chapter(name: "Rome", album: "Rome"), OwnBook.Chapter(name: "Lake", album: "Lake")]))
+        await first.open(number)
+        let photos = try #require(first.offered[1])
+        var book = MonthBook(year: number, month: 1)
+        book.pages = [Page(photos: Array(photos[..<2]))]; book.aside = [photos[2]]
+        first.edit { $0.put(book) }
+        try await first.arrangeAll()
+        let before = first.year, files = FileManager.default
+
+        try files.createDirectory(at: pile.root.appending(path: "Trips"), withIntermediateDirectories: true)
+        try files.moveItem(at: pile.root.appending(path: "Rome"), to: pile.root.appending(path: "Trips/Roma"))
+        try files.moveItem(at: pile.root.appending(path: "Lake"), to: pile.root.appending(path: "Trips/Lake"))
+        let second = model()
+        await second.start()
+        await second.open(number)
+        #expect(second.year.pages.flatMap(\.placed).map(\.id) == ["Trips/Roma/1.jpg", "Trips/Roma/2.jpg"] && second.loose[1]?.map(\.id) == ["Trips/Roma/3.jpg"])
+        #expect(second.year.pages.flatMap(\.placed).map(\.slot) == before.pages.flatMap(\.placed).map(\.slot), "nothing moves on the page")
+        #expect(second.year.own?.chapters.map(\.album) == ["Trips/Roma", "Trips/Lake"])
+        #expect(second.offered[2]?.count == 3 && second.canFill(2), "a chapter without pages has its album again")
+        #expect(second.problem != nil && !second.canUndo && second.versions.count == 1)
+        let own = try #require(store.ownBooks().books.first)
+        #expect(own.chapters.map(\.album) == ["Trips/Roma", "Trips/Lake"] && store.load(year: number, own: own).pages == second.year.pages)
+    }
+
+    /// The same while the app runs, with a step to undo from before.
+    @MainActor @Test func anUndoDoesNotBringBackTheOldPlaces() async throws {
+        let pile = try Pile(), name = UUID().uuidString, settings = try #require(UserDefaults(suiteName: name))
+        defer { settings.removePersistentDomain(forName: name); pile.remove() }
+        try pile.add("Rome/1.jpg", taken: "2025:07:01 10:00:00")
+        let source = PhotoSource(pile.library(), place: .folder(pile.root), settings: settings, memory: pile.memory)
+        let model = BookModel(library: source, store: BookStore(folder: pile.home.appending(path: "Books")) { try FileManager.default.removeItem(at: $0) }, layouter: Grid())
+        await model.start()
+        var book = MonthBook(year: 2025, month: 7)
+        book.pages = [Page(photos: try #require(model.offered[7]))]
+        model.edit { $0.put(book) }
+        try await model.arrangeAll()
+        model.edit { $0.cover.title = "Rome"; return [] }
+        try FileManager.default.moveItem(at: pile.root.appending(path: "Rome"), to: pile.root.appending(path: "Roma"))
+        #expect(await model.refresh().isEmpty)
+        #expect(model.year.held.map(\.id) == ["Roma/1.jpg"] && model.year.cover.title == "Rome")
+        model.undo()
+        #expect(model.year.held.map(\.id) == ["Roma/1.jpg"] && model.year.cover.title == "2025")
+        model.redo()
+        #expect(model.year.held.map(\.id) == ["Roma/1.jpg"] && model.year.cover.title == "Rome")
+    }
+
+    @MainActor @Test func withoutItsDiskNoPagesAreMadeAndNothingIsSavedForPrinting() async throws {
+        let pile = try Pile(), name = UUID().uuidString, settings = try #require(UserDefaults(suiteName: name))
+        defer { settings.removePersistentDomain(forName: name); pile.remove() }
+        try pile.add("July/1.jpg", taken: "2025:07:01 10:00:00")
+        PhotoSource.remember(.folder(pile.root), in: settings)
+        settings.removeObject(forKey: PhotoSource.mark)
+        let model = BookModel(library: PhotoSource(settings: settings, memory: pile.memory), store: BookStore(folder: pile.home.appending(path: "Books")) { try FileManager.default.removeItem(at: $0) }, layouter: Grid())
+        await model.start()
+        let away = pile.home.appending(path: "Away")
+        try FileManager.default.moveItem(at: pile.root, to: away)
+        model.fill(7)
+        for _ in 0..<500 where model.isFilling(7) { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.year.pages.isEmpty && model.problem?.contains("My Photos") == true)
+        #expect(await model.refresh().isEmpty && model.offered[7]?.count == 1, "what was known stays")
+        try FileManager.default.moveItem(at: away, to: pile.root)
+        model.problem = nil
+        model.fill(7)
+        for _ in 0..<500 where model.isFilling(7) { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!model.year.pages.isEmpty && model.problem == nil)
     }
 
     @Test func whatWasReadIsRemembered() async throws {

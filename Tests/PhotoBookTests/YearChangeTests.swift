@@ -21,6 +21,9 @@ private final class SlowLibrary: PhotoLibrary, @unchecked Sendable {
     func favourites() async -> Set<String> { loved }
     func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
     func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
+    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
+    func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
+    func edited() async -> Set<String> { [] }
 }
 
 @MainActor @Test func aChangeMadeWhileAnotherYearOpensIsKept() async {

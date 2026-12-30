@@ -84,6 +84,7 @@ import SwiftUI
         self.model = model
         pictures = Pictures(library: model.library)
         view = StageView(pictures: pictures)
+        pictures.missed = { [weak model] in model?.missedPicture() }
         taken = (model.year, model.loose)
         for kind in ViewKind.allCases { placements[kind] = kind.makePlacement() }
         view.stage = self
@@ -123,7 +124,7 @@ import SwiftUI
     var pointsAt: CGPoint? { hovering && drag == nil && !isHeld && zooming == nil && flight == nil ? view.pointer : nil }
 
     private func watch() {
-        withObservationTracking { _ = model.years; _ = model.year; _ = model.loose; _ = model.fills.count } onChange: { [weak self] in
+        withObservationTracking { _ = model.years; _ = model.year; _ = model.loose; _ = model.arrivals; _ = model.fills.count } onChange: { [weak self] in
             Task { @MainActor in self?.watch(); self?.refresh() }
         }
     }
@@ -134,6 +135,19 @@ import SwiftUI
     @ObservationIgnored private var changesView = false
     /// Nothing moves any more.
     func rested() { changesView = false; if isMoving { isMoving = false } }
+
+    /// Somebody comes back to the app, perhaps from Apple Photos or the Finder, with other photos and albums than before.
+    func lookAgain() async {
+        guard intro.scene == nil else { return }
+        let before = model.arrivals, edited = await model.refresh()
+        if model.arrivals != before { shelf.lookAgain(edited) }
+        if edited.isEmpty { return }
+        pictures.forget(edited)
+        (tools as? Tools)?.forget(edited)
+        for turner in view.turners { (turner as? BookTurner)?.small?.forget(edited) }
+        view.picturesChanged = true
+        wake()
+    }
 
     // MARK: The book changed
 

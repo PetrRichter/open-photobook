@@ -27,6 +27,10 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
     func years() async -> [Int] { [2023, 2025] }
     func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
     func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
+    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
+    func favourites() async -> Set<String> { [] }
+    func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
+    func edited() async -> Set<String> { [] }
 }
 
 @MainActor private final class Desk {

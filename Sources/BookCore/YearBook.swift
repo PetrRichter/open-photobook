@@ -410,6 +410,12 @@ public struct YearHistory: Sendable {
     /// The next letter starts a new step.
     public mutating func endTyping() { typing = nil }
 
+    /// The photos lie somewhere else now, also those of the books an undo brings back.
+    public mutating func move(_ photos: [String: String], albums: [String: String] = [:]) {
+        for i in undoSteps.indices { undoSteps[i].year.move(photos, albums: albums) }
+        for i in redoSteps.indices { redoSteps[i].year.move(photos, albums: albums) }
+    }
+
     /// Returns what has to be saved, and arranged where a page `needsLayout`; empty when there was nothing to undo.
     @discardableResult
     public mutating func undo(_ year: inout YearBook) -> Set<YearPart> { typing = nil; return Self.step(&year, from: &undoSteps, to: &redoSteps) }

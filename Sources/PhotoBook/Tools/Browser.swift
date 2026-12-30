@@ -60,8 +60,8 @@ import SwiftUI
     }
 
     func load() async {
-        let place = place, year = model.year, offered = model.offered
-        func inBook(_ number: Int) -> [Photo] { (offered[number] ?? []) + (year.month(number).map { $0.pages.flatMap(\.placed).map(\.photo) + $0.aside } ?? []) }
+        let place = place, year = model.year, offered = model.offered, gone = model.gone
+        func inBook(_ number: Int) -> [Photo] { (offered[number] ?? []) + (year.month(number).map { $0.pages.flatMap(\.placed).map(\.photo) + $0.aside.filter { !gone.contains($0.id) } } ?? []) }
         isLoading = true
         await model.readFavourites()
         var found: [Photo] = []
@@ -111,10 +111,10 @@ struct PhotosTab: View {
             .frame(maxHeight: .infinity).clipped()
             Text(hint).font(.ui(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(2).frame(maxWidth: .infinity)
         }
-        .task(id: Asked(place: browser.place, book: year.year)) { await browser.load() }
+        .task(id: Asked(place: browser.place, book: year.year, arrivals: tools.model.arrivals)) { await browser.load() }
         .onChange(of: year.year) { browser.bookChanged() }
     }
-    private struct Asked: Equatable { let place: Browser.Place, book: Int }
+    private struct Asked: Equatable { let place: Browser.Place, book, arrivals: Int }
     private var hint: LocalizedStringKey {
         if browser.isChoosing { return tools.model.photoFolder == nil ? "Everything in Apple Photos" : "Everything in your folder" }
         if tools.side == .spine { return "The spine has no photo" }

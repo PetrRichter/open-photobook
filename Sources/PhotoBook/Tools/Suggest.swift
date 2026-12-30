@@ -76,6 +76,8 @@ extension Cover {
     }
     private func known(_ field: Field, looking: Bool) async -> PageFacts {
         let library = tools.model.library, towns = towns, known = seen
+        // Photos from a folder have the time of the camera's clock, which says by itself whether it was morning.
+        let hasMoments = tools.model.photoFolder == nil
         let photos = photos(of: field)
         let all = await withTaskGroup(of: (Int, PhotoFacts, [String]).self) { group in
             for (i, photo) in photos.enumerated() {
@@ -83,7 +85,7 @@ extension Cover {
                     let spot = await library.coordinates(photo.id), town = spot.flatMap { towns?.nearest(latitude: $0.latitude, longitude: $0.longitude) }
                     var things = known[photo.id] ?? []
                     if looking, known[photo.id] == nil, !Task.isCancelled, let image = await library.quick(photo.id, pixels: 600) { things = (try? await thingsSeen(in: image)) ?? [] }
-                    return (i, PhotoFacts(date: photo.date, place: town, latitude: spot?.latitude, longitude: spot?.longitude, seen: things), things)
+                    return (i, PhotoFacts(date: photo.date, place: town, latitude: spot?.latitude, longitude: hasMoments ? spot?.longitude : nil, seen: things), things)
                 }
             }
             var all: [(Int, PhotoFacts, [String])] = []
