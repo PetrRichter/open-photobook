@@ -45,7 +45,7 @@ import QuartzCore
 
     /// The best picture so far for this size: that size or, while it is missing, the nearest one, larger ones first.
     func best(_ id: String, _ size: Int) -> Picture? {
-        if let old = stale[id] { return old }
+        if let old = stale[id] { if has(id, size) { stale[id] = nil } else { return old } }
         guard let all = kept[id] else { return nil }
         clock += 1
         for i in Array(size..<Self.sizes.count) + (0..<size).reversed() {

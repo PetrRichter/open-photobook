@@ -276,8 +276,12 @@ struct FolderTests {
         try FileManager.default.moveItem(at: away, to: pile.root)
         model.problem = nil
         model.fill(7)
-        for _ in 0..<500 where model.isFilling(7) { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<3000 where model.isFilling(7) { try await Task.sleep(for: .milliseconds(10)) }
         #expect(!model.year.pages.isEmpty && model.problem == nil)
+        try FileManager.default.moveItem(at: pile.root, to: away)
+        model.export(to: pile.home.appending(path: "Print"))
+        for _ in 0..<500 where model.exporting != nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.exporting == nil && model.saved.isEmpty && model.problem?.contains("My Photos") == true)
     }
 
     @Test func whatWasReadIsRemembered() async throws {

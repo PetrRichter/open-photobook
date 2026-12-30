@@ -96,6 +96,28 @@ private struct Column: PageLayouter {
         #expect(model.year.pages.first?.placed == before.pages[0].placed && model.current["p0"]?.width == 300)
     }
 
+    /// Nobody has seen the pages as they would be printed now.
+    @Test func savingForPrintingStopsWhenAPhotoWasTurnedMeanwhile() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = try await made()
+        library.set("p0", 300, 400)
+        model.export(to: folder.appending(path: "Print"))
+        for _ in 0..<500 where model.exporting != nil { try await Task.sleep(for: .milliseconds(10)) }
+        let page = try #require(model.year.pages.first)
+        #expect(model.exporting == nil && model.saved.isEmpty && model.problem != nil && page.placed[0].photo.aspect < 1)
+    }
+
+    /// Nothing was arranged with a photo in the tray, so nobody has to look at pages again.
+    @Test func aPhotoTurnedInTheTrayIsNoNews() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let before = try await made().year
+        library.set("p2", 300, 400)
+        let model = model()
+        await model.start()
+        #expect(model.loose[7]?.first?.aspect == 0.75 && model.year.pages == before.pages)
+        #expect(model.problem == nil && model.versions.isEmpty)
+    }
+
     /// Only fewer pixels, or one more: that is for the print check, and no reason to touch the book.
     @Test func aBookThatStillFitsOpensUnchanged() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -126,6 +148,7 @@ private struct Column: PageLayouter {
         library.all["trip"] = trip.filter { $0.id != "p2" }
         let model = model()
         await model.start()
+        #expect(model.arrivals > 0, "the side bar has to know")
         #expect(model.gone == ["p2"] && model.loose[7]?.map(\.id) == ["p3"] && model.year == before, "it stays in the book's file")
         library.all["trip"] = trip
         _ = await model.refresh()
@@ -199,6 +222,18 @@ private final class Darkroom: PhotoLibrary, @unchecked Sendable {
         library.isSlow = false
         await rest(pictures)
         #expect(pictures.has("a", 2) && pictures.best("a", 2)?.aspect(of: photo) == 0.75, "turned")
+    }
+
+    /// The view may have moved away before the size that was wished for came.
+    @Test func theOldPictureGoesAsSoonAsANewOneIsLargeEnough() async throws {
+        let library = Darkroom(), pictures = Pictures(library: library)
+        pictures.wish([.init(photo: photo, size: 2, distance: 0)])
+        await rest(pictures)
+        library.shape = (30, 40)
+        pictures.forget(["a"])
+        pictures.wish([.init(photo: photo, size: 5, distance: 0)])
+        for _ in 0..<500 where !pictures.has("a", 1) { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(pictures.best("a", 1)?.aspect(of: photo) == 0.75)
     }
 
     @Test func onlyVeryLongPhotosGetTheLargestPictures() {

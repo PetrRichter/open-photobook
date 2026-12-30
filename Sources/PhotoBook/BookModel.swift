@@ -228,8 +228,9 @@ import UniformTypeIdentifiers
     /// Always true for Apple Photos.
     private func isFolderThere() async -> Bool {
         guard photoFolder != nil else { return true }
-        isAway = !(await library.authorize())
-        return !isAway
+        let isThere = await library.authorize()
+        if !Task.isCancelled { isAway = !isThere }  // who was called off got no answer
+        return isThere
     }
     private var awayText: String { String(localized: "Your folder “\(photoFolder?.lastPathComponent ?? "")” cannot be reached. Connect its disk; your book is safe.") }
     @ObservationIgnored private var askedForFolder = Date.distantPast
@@ -251,7 +252,8 @@ import UniformTypeIdentifiers
         let number = year.year, held = year.held
         guard !held.isEmpty, let found = await library.find(held), number == year.year, fills.isEmpty else { return false }
         // When not one is there, it is the library that is another one.
-        gone = found.isEmpty ? [] : Set(held.map(\.id)).subtracting(found.keys)
+        let missing = found.isEmpty ? [] : Set(held.map(\.id)).subtracting(found.keys)
+        if missing != gone { gone = missing; arrivals += 1 }
         current = Dictionary(found.values.map { ($0.id, $0) }) { a, _ in a }
         let moved = found.filter { $0.key != $0.value.id }.mapValues(\.id), albums = movedAlbums(moved)
         if !moved.isEmpty || !albums.isEmpty {
@@ -273,9 +275,13 @@ import UniformTypeIdentifiers
         if shapes.isEmpty { return false }
         taken.formUnion(shapes.values)
         for id in shapes.keys { subjects[id] = nil; reshaped.insert(id) }
-        keepByItself()
+        // In the tray nothing was arranged with them, so there is nothing to look at.
+        let arranged = Set(year.pages.flatMap(\.placed).map(\.photo.id) + [year.cover.front, year.cover.back].compactMap { $0?.photo.id })
+        let count = shapes.keys.filter(arranged.contains).count
+        if count > 0 { keepByItself() }
         edit { $0.reshape(shapes) }
-        tell(String(localized: "\(shapes.count) photos were cropped or turned since their pages were made. These pages are arranged anew: please look at them. Undo brings the old ones back."))
+        if count == 0 { return false }
+        tell(String(localized: "\(count) photos were cropped or turned since their pages were made. These pages are arranged anew: please look at them. Undo brings the old ones back."))
         return true
     }
     /// The albums of the open book that are at another place in the person's folder now: where their photos were found or, for one whose chapter has no pages
@@ -382,7 +388,7 @@ import UniformTypeIdentifiers
             if photos.contains(where: isFile) { tell(String(localized: "These books take their photos from a folder. Choose it under File, Photos From.")) }
         }
         guard here.contains(year.year) else { return here.first }
-        history = YearHistory(); unsaved = []
+        history = YearHistory(); unsaved = []; taken = []; reshaped = []
         year = store.load(year: year.year, own: books.first { $0.number == year.year })
         arrange(Set(year.pages.filter(\.needsLayout).map(\.id)))
         Task { await lookUp() }
