@@ -72,8 +72,8 @@ struct ToolCommands: Commands {
     }
     /// The menu gets Command-Delete before anything else does. In a text, also in a field of the print panel, it deletes a line, and a selected
     /// photo or note goes alone.
-    private func canRemovePage(_ tools: Tools) -> Bool {
-        if tools.typing != nil || tools.note != nil || stage.focused.photo != nil || stage.desk.panel != nil { return false }
+    func canRemovePage(_ tools: Tools) -> Bool {
+        if stage.bookWaits || tools.typing != nil || tools.note != nil || stage.focused.photo != nil || stage.desk.panel != nil { return false }
         return tools.canRemovePage
     }
 

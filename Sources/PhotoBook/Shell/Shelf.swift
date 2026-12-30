@@ -35,6 +35,8 @@ import SwiftUI
     var isRenaming = false
     var isDeleting = false
     var newName = ""
+    /// One of the questions is open. From the File menu they come without the shelf.
+    var isAsking: Bool { isRenaming || isDeleting || isReplacing }
 
     init(_ stage: Stage) { self.stage = stage; model = stage.model }
 
@@ -70,7 +72,7 @@ import SwiftUI
     func ask(toRename book: OwnBook) { onceOpen(book.number) { self.newName = book.name; self.isRenaming = true } }
     func ask(toDelete book: OwnBook) { onceOpen(book.number) { self.isDeleting = self.model.canDelete } }
     private func onceOpen(_ number: Int, _ act: @escaping () -> Void) {
-        if model.year.year == number { act() } else { stage.change { await self.model.open(number); if self.model.year.year == number { act() } } }
+        if model.year.year == number { stage.tools?.finish(); act() } else { stage.change { await self.model.open(number); if self.model.year.year == number { act() } } }
     }
 
     /// Covers and albums are larger here than in the side bar.

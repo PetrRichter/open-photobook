@@ -27,7 +27,7 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 
 ## Who gets a key or a command
 
-- `Stage.bookWaits`: the intro, the bookshelf or the offer lies over the book. `StageView.keyDown` and the menus Page, Month, View and Undo ask it; a new command that works on the
+- `Stage.bookWaits`: the intro, the bookshelf, a question about a book or the offer lies over the book. `StageView.keyDown` and the menus Page, Month, View and Undo ask it; a new command that works on the
   book does too. The print panel is not among them: the book beside it can be worked on, and only Command-Delete is left to its number fields.
 - One panel at a time: each `open` closes the others. What opens or takes the book away calls `StageTools.finish` first, which keeps the typed text and the crop. Only Escape in a crop throws it away.
 - A panel that closes calls `Stage.takeKeysBack`; one that takes the keys has to be asked for there, or the keys go to the book behind it.

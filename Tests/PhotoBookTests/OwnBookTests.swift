@@ -155,6 +155,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
 
     @Test func theSheetMakesABook() async {
         let desk = await Desk(), model = desk.model, stage = Stage(model: model), shelf = stage.shelf
+        Self.stages.append(stage)
         shelf.open()
         await shelf.count()
         #expect(shelf.isOpen && !shelf.canMake)
@@ -342,6 +343,18 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         #expect(shelf.versions.map(\.name) == ["Good"])
         shelf.showAll()
         #expect(shelf.isOpen && !shelf.showsVersions)
+    }
+
+    @Test func aQuestionFromTheMenuKeepsCommandsOffThePages() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), shelf = stage.shelf
+        Self.stages.append(stage)
+        _ = await desk.makeTrip()
+        #expect(!stage.bookWaits)
+        let trip = try #require(model.year.own)
+        shelf.ask(toRename: trip)
+        #expect(shelf.isRenaming && !shelf.isOpen && stage.bookWaits, "Command-Delete is for the name")
+        shelf.isRenaming = false
+        #expect(!stage.bookWaits)
     }
 }
 

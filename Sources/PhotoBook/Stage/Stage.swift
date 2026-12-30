@@ -49,9 +49,9 @@ import SwiftUI
     @ObservationIgnored private(set) lazy var guide = Guide(self)
     /// Set once by the tools.
     var tools: StageTools?
-    /// The intro, the bookshelf or the offer lies over the book: no key and no command reaches it meanwhile. The print panel is none of
-    /// them, it stands beside a book that can be worked on.
-    var bookWaits: Bool { intro.scene != nil || shelf.isOpen || shop.isOpen }
+    /// The intro, the bookshelf, a question about a book or the offer lies over the book: no key and no command reaches it meanwhile. The
+    /// print panel is none of them, it stands beside a book that can be worked on.
+    var bookWaits: Bool { intro.scene != nil || shelf.isOpen || shelf.isAsking || shop.isOpen }
     func closePanels() { shop.close(); shelf.close(); desk.close() }
     /// A panel is gone: the book has the keys again, unless another panel or a text has taken them by then.
     /// Not at once: without animation this is asked for in the middle of SwiftUI's update, and the window would stay as it is.

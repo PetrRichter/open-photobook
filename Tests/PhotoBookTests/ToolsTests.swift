@@ -600,7 +600,7 @@ private final class NoLibrary: PhotoLibrary {
     @Test func aTitleBeingTypedDoesNotGoOnInAnotherBook() async {
         let desk = await Desk(), first = desk.model.year.year
         await desk.model.open(first - 1)
-        desk.model.edit { $0.put(self.july(Photo(id: "other", width: 4000, height: 3000, date: .distantPast), of: first - 1)); return [] }
+        desk.model.edit { $0.put(self.july(Photo(id: "other", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_700_000_000)), of: first - 1)); return [] }
         await desk.model.open(first)
         desk.stage.refresh(); desk.settle()
         desk.stage.show(.book); desk.settle()
@@ -686,6 +686,19 @@ private final class NoLibrary: PhotoLibrary {
         #expect(!stage.shelf.isOpen && stage.desk.panel == .problems)
         stage.intro.open()
         #expect(stage.intro.scene == .first && stage.desk.panel == nil)
+    }
+
+    @Test func commandDeleteInAFieldLeavesThePage() async {
+        let desk = await Desk(), stage = desk.stage, tools = desk.tools, menu = ToolCommands(model: desk.model, stage: stage)
+        #expect(menu.canRemovePage(tools), "the page is selected")
+        stage.desk.toggle()
+        #expect(!menu.canRemovePage(tools), "it may be typed into the sizes")
+        stage.desk.close(); stage.shelf.open()
+        #expect(!menu.canRemovePage(tools), "and into the name of a new book")
+        stage.shelf.close(); tools.type(.title(desk.left))
+        #expect(!menu.canRemovePage(tools))
+        tools.endTyping()
+        #expect(menu.canRemovePage(tools))
     }
 
     @Test func onlyEscapeThrowsACropAway() async {
