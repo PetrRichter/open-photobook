@@ -53,7 +53,15 @@ import IOSurface
     /// Title, text and captions of a page in one picture; each note has its own.
     static func texts(of page: PageSpot) -> (text: Text, area: Slot)? {
         let texts = page.words.filter { if case .note = $0 { false } else { true } }
-        return area(of: texts).map { (.words(texts, paper: page.paper, ink: page.ink, area: $0), $0) }
+        guard var area = area(of: texts) else { return nil }
+        if page.side == .front, page.place.rect.width > 0 {
+            // The white of a cover's title goes to the very edge: its picture ends there too, on a whole point like the paper. A little further, and the photo
+            // under it would show in the last pixel.
+            let high = (page.place.rect.height / page.place.rect.width * page.width * 1000).rounded() / 1000, x = max(area.x, 0), y = max(area.y, 0)
+            area = Slot(x: x, y: y, width: min(area.x + area.width, page.width) - x, height: min(area.y + area.height, high) - y)
+            if area.width <= 0 || area.height <= 0 { return nil }
+        }
+        return (.words(texts, paper: page.paper, ink: page.ink, area: area), area)
     }
     /// The same picture wherever the note lies: it counts from the note's middle.
     static func text(of note: Note.Drawn) -> (text: Text, area: Slot) {
@@ -108,7 +116,8 @@ import IOSurface
             let w = Int((area.width * scale).rounded(.up)), h = Int((area.height * scale).rounded(.up))
             guard w > 0, h > 0, w < 9000, h < 9000 else { return nil }
             return drawnSurface(w, h, opaque: false) { context in
-                context.scaleBy(x: scale * PageText.mmPerPoint, y: scale * PageText.mmPerPoint)
+                // Whole pixels, filled to the last: the layer is exactly as large as the area.
+                context.scaleBy(x: Double(w) / area.width * PageText.mmPerPoint, y: Double(h) / area.height * PageText.mmPerPoint)
                 draw(words, paper: paper, ink: ink, origin: area, height: area.height, context)
             }
         case .label:
