@@ -372,7 +372,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         for name in ["Morning", "Evening"] { nameFirstPage(name, model); try await fill(1, model) }
         let kept = model.versions
         try #require(kept.count == 2)
-        #expect(kept.allSatisfy(\.isAutomatic))
+        #expect(kept.allSatisfy { $0.isAutomatic })
         model.goBack(to: kept[0])
         #expect(model.year.month(1)?.pages.first?.title == "Evening")
         #expect(try desk.store.previous(year: trip, month: 1) != nil)
