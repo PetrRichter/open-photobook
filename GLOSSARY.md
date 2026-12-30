@@ -23,7 +23,7 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Title / Text:** the heading and the longer words of a page. A page has at most one of each. *(Titel, Text · nadpis, text · titre, texte · titolo, testo · título, texto)*
 - **Caption:** words under a photo. They go where the photo goes. *(Bildtext · popisek · légende · didascalia · pie de foto)*
 - **Note:** words laid anywhere on a page, also over a photo: plain, a paper note or a speech bubble. Not a caption: it belongs to the page. *(Notiz (Notizzettel, Sprechblase) · poznámka (papírek, bublina) · note (papier, bulle) · nota (foglietto, fumetto) · nota (papel, bocadillo))*
-- **Page numbers:** at the foot of every page, on the outer side; one switch for the whole book. *(Seitenzahlen · čísla stránek · numéros de page · numeri di pagina · números de página)*
+- **Page numbers:** at the foot of the pages, on the outer side, where no photo or text covers them; one switch for the whole book. *(Seitenzahlen · čísla stránek · numéros de page · numeri di pagina · números de página)*
 - **Your folder:** a folder of photos that all books take their photos from, in place of Apple Photos. Its sub-folders are the albums. *(Dein Ordner · vaše složka · votre dossier · la tua cartella · tu carpeta)*
 - **Place:** the name of the nearest town to where a photo was taken, found on the Mac itself. *(Ort · místo · lieu · luogo · lugar)*
 - **Suggest:** the app proposes a title or a caption when asked. It never writes by itself. *(Vorschlagen · Navrhnout · Suggérer · Suggerisci · Sugerir)*

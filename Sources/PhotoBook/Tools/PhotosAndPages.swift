@@ -141,6 +141,12 @@ extension Tools {
         get { model.year.pageNumbers != nil }
         set { if newValue != hasPageNumbers { endTyping(); change { $0.setPageNumbers(newValue); return [] } } }
     }
+    /// The book has numbers, but on the selected page something lies where its number would stand.
+    var isPageNumberCovered: Bool {
+        guard let numbers = model.year.pageNumbers, let id = page?.id, let shown = model.year.shownPage(id), let at = model.year.pages.firstIndex(where: { $0.id == id }) else { return false }
+        let words = shown.words
+        return !(shown.placed.isEmpty && words.isEmpty) && shown.words(with: numbers[at]).count == words.count
+    }
     var canHavePageNumbers: Bool { !model.year.pages.isEmpty && !model.year.unreadable.contains(.cover) }
     func removePage() {
         guard let id = stage.focused.page, canRemovePage else { return }

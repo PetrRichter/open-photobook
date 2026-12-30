@@ -75,6 +75,27 @@ import Testing
         #expect(wordy.tooLong(on: sheet) == [.back, .spine])
     }
 
+    /// The slider of a text goes only over sizes that the cover really draws.
+    @Test(arguments: [PrintProduct.saal28, .saal19]) func everySizeThatIsOfferedIsDrawn(product: PrintProduct) {
+        var cover = Cover(year: 2026)
+        cover.choose(product); cover.title = "Our year by the lakes"; cover.subtitle = "Anna & friends"; cover.text = "Twelve months and one very wet tent."
+        let sheet = CoverSheet(pages: 40, cover.format)
+        func drawn(_ words: Cover.Words, _ size: Double) -> Double {
+            var new = cover
+            let style = TextStyle(size: size)
+            switch words { case .title: new.titleStyle = style; case .subtitle: new.subtitleStyle = style; case .spine: new.spineStyle = style; case .back: new.textStyle = style }
+            return new.size(of: words, on: sheet)
+        }
+        for words in Cover.Words.allCases {
+            let sizes = cover.sizes(of: words, on: sheet, upTo: 72)
+            #expect(sizes.contains(cover.size(of: words, on: sheet)), "\(words)")
+            #expect(drawn(words, sizes.lowerBound) == sizes.lowerBound && drawn(words, 1) == sizes.lowerBound, "\(words)")
+            #expect(drawn(words, 72) <= sizes.upperBound, "\(words)")
+            if sizes.upperBound - sizes.lowerBound > 1.001 { #expect(drawn(words, sizes.upperBound) == sizes.upperBound, "\(words)") }
+        }
+        if product == .saal28 { #expect(cover.sizes(of: .spine, on: sheet, upTo: 28).upperBound < 24, "a thin spine has no room for the usual size") }
+    }
+
     @Test func theCoverFileShowsFrontSpineAndBackInTheirPlaces() async throws {
         defer { try? FileManager.default.removeItem(at: url) }
         var cover = Cover(year: 2026)

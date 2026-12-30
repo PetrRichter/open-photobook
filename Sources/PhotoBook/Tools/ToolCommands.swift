@@ -14,6 +14,8 @@ struct ToolCommands: Commands {
                 Button("Add Note") { tools.addNote() }.keyboardShortcut("n", modifiers: [.command, .option]).disabled(page == nil)
                 Button("Add Note on Photo") { tools.addWordsOnPhoto() }.keyboardShortcut("t", modifiers: [.command, .option]).disabled(page == nil || stage.focused.photo == nil)
                 Button("Duplicate Note") { tools.duplicateNote() }.keyboardShortcut("d").disabled(tools.note == nil)
+                Button("Move Note to Page Before") { tools.moveNote(toPage: -1) }.disabled(!tools.canMoveNote(toPage: -1))
+                Button("Move Note to Next Page") { tools.moveNote(toPage: 1) }.disabled(!tools.canMoveNote(toPage: 1))
                 Button("Suggest Words") { if tools.open != .text { tools.show(.text) }; if let field = tools.field { tools.suggester.suggest(field) } }.disabled(!isAny || tools.field == .spine)
                 Button("Font, Size and Colour") { if tools.open != .text { tools.show(.text) } }.disabled(!isAny)
                 Menu("Layout") {
@@ -28,7 +30,7 @@ struct ToolCommands: Commands {
                 Toggle("Across Both Pages", isOn: Binding(get: { tools.isAcross }, set: { tools.setAcross($0) })).disabled(page == nil || !tools.canLayAcross)
                 Menu("Border") { ForEach(Page.Border.allCases, id: \.self) { choice(tools, .border($0), $0.name) } }.disabled(page == nil)
                 Menu("Look") { ForEach(Look.allCases, id: \.self) { choice(tools, .look($0), $0.name) } }.disabled(!isAny)
-                Picker("Border and Look Apply To", selection: Bindable(tools).scope) {
+                Picker("Changes Apply To", selection: Bindable(tools).scope) {
                     Text(isCover ? "Cover" : "Page").tag(Tools.Scope.page)
                     if !isCover { Text(model.year.own == nil ? "Month" : "Chapter").tag(Tools.Scope.month) }
                     Text("Whole Book").tag(Tools.Scope.book)

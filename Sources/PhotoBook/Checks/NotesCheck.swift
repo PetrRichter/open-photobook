@@ -88,6 +88,20 @@ import PDFKit
     var steps = 0
     while !model.year.isLike(before), model.canUndo, steps < 30 { model.undo(); steps += 1 }
     run.expect("everything undone in 9 steps, it took \(steps)", model.year.isLike(before) && steps == 9)
+
+    // Over the fold with the hand, back by the menu, and once more by Copy and Paste.
+    stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
+    stage.select(nil, page: left.id); tools.addNote(); await run.settle(); await type("Over there"); tools.endTyping(); await run.settle()
+    await pull(from: at(shown().middle, left.id), to: at(.init(x: 80, y: 90), right.id), "a note over the fold", "27-over-the-fold")
+    run.shot("28-other-page")
+    run.expect("the note is on the other page, and only there", model.year.page(left.id)?.notes == nil && model.year.page(right.id)?.notes?.count == 1 && tools.note?.page == right.id)
+    tools.moveNote(toPage: -1); await run.settle()
+    run.expect("the menu moves it back", model.year.page(left.id)?.notes?.count == 1 && model.year.page(right.id)?.notes == nil && tools.note?.page == left.id)
+    stage.view.copy(nil as Any?); tools.select(note: nil); stage.select(nil, page: right.id); await run.wait(0.2); stage.view.paste(nil); await run.settle(); run.shot("29-pasted")
+    run.expect("the same note is on both pages", model.year.page(right.id)?.notes?.map(\.text) == ["Over there"] && model.year.page(left.id)?.notes?.count == 1)
+    steps = 0
+    while !model.year.isLike(before), model.canUndo, steps < 30 { model.undo(); steps += 1 }
+    run.expect("undone in 4 steps, it took \(steps)", model.year.isLike(before) && steps == 4)
     run.expect("no problem came up", model.problem == nil)
 }
 

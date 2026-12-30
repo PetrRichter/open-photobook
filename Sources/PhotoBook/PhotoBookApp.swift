@@ -54,7 +54,7 @@ struct PhotoBookApp: App {
 
     var body: some SwiftUI.Scene {
         Window("Open Photobook", id: "main") {
-            Shell(model: bench.model, stage: bench.stage).id(ObjectIdentifier(bench.stage)).frame(minWidth: 820, minHeight: 560)
+            Shell(model: bench.model, stage: bench.stage).id(ObjectIdentifier(bench.stage)).modifier(LeastWindow())
                 .modifier(StaysOpen(model: bench.model))
             #if CHECKS
                 .overlay(alignment: .top) { CaptionView() }

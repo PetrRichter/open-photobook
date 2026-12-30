@@ -252,12 +252,14 @@ private extension Cover {
     }
 }
 
-private extension Page {
+extension Page {
     /// The title leaves no room for what is below it: photos get at least 40 mm, a text needs a line.
-    var titleIsCut: Bool {
+    public var titleIsCut: Bool {
         !title.isEmpty && PageSize.margin + titleArea.height + (placed.isEmpty ? 0 : 45) + (text.isEmpty ? 0 : 10) > tall - PageSize.margin
     }
+}
 
+private extension Page {
     /// This page with the photo small enough to be sharp: zoomed in less, or else in a smaller place of the ready-made layout that crops
     /// the photos least, or with a wider border. No other photo gets soft by it. nil when nothing helps.
     /// `photo` is already as large as in print, the others are not: `scale` is for them.

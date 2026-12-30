@@ -38,7 +38,11 @@ extension Tools {
             return Outcome(pages: new.page(page.id).map { [settled($0, asking: !quickly)] } ?? [])
         case .border(let border): return Outcome(pages: all { $0.border = border })
         case .text(let field, let change):
-            if field.page != nil { return Outcome(pages: all { $0.set(field, change) }) }
+            if field.page != nil {
+                // The large titles that open a month stay larger than the others: a size is for titles of the same kind.
+                let style: Page.Style? = if case .size = change, field.part == .title { page?.style } else { nil }
+                return Outcome(pages: all { if style == nil || $0.style == style { $0.set(field, change) } })
+            }
             cover.set(field, change)
         case .noteKind(let field, let kind):
             guard var note = note(field), var page = field.page.flatMap({ year.page($0) }) else { return Outcome() }
@@ -46,11 +50,17 @@ extension Tools {
             // Its first line stays in the middle of where it was.
             note.x += (self.note(field)!.width - note.width) / 2
             note.kind = kind
+            // White was for the photo under the words; on light paper nobody could read it.
+            if kind != .plain, note.style?.colour == .white { note.style?.colour = nil; if note.style == TextStyle() { note.style = nil } }
             page.lay(note)
             return Outcome(pages: [page])
         case .words(let field, let words):
             if let id = field.page { return Outcome(pages: year.page(id).map { var page = $0; if let held, held.page == id { page.lay(held.note) }; page.write(words, in: field); return [settled(page, asking: !quickly)] } ?? []) }
-            cover.write(words, in: field)
+            if field == .coverTitle {
+                var new = year
+                new.setCoverTitle(words, spineBefore: year.spineFollowsTitle ? year.cover.spine : nil)
+                cover = new.cover
+            } else { cover.write(words, in: field) }
         case .titlePlace(let place): return Outcome(pages: all { $0.titlePlace = place == .above ? nil : place })
         case .look(let look):
             cover.look = look

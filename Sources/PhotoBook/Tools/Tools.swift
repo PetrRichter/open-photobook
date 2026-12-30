@@ -17,7 +17,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     @ObservationIgnored private(set) var hands: Hands!
 
     /// The open part of the side bar; nil while it is only a row of symbols.
-    var open: Tab?
+    var open: Tab? { didSet { if choseBook, open != .colours { scope = .page } } }  // a click on a text opens its part without `show`
     /// Photos from everywhere in Apple Photos, for the side bar.
     @ObservationIgnored private(set) lazy var browser = Browser(self)
     /// Proposes words when asked.
@@ -26,14 +26,18 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     @ObservationIgnored private var lastPage: UUID?
     /// The text the side bar sets while none is typed.
     var part = Field.Part.title
-    var scope = Scope.page { didSet { isScopeFromAfar = false; stopTrying() } }
-    /// The looks were opened from far away, which chose the whole book; nobody else did.
-    @ObservationIgnored private var isScopeFromAfar = false
+    var scope = Scope.page { didSet { choseBook = false; stopTrying() } }
+    /// `showLooks` has set the scope to the whole book by itself: only for the looks, not for what is opened after them.
+    @ObservationIgnored private var choseBook = false
     var tried: Choice?
     @ObservationIgnored var trial: (result: Outcome, of: YearBook)?
     var cropping: Cropping?
     var typing: Field?
     @ObservationIgnored var typingNumber = 0
+    /// The caption typed last: while no photo is selected the side bar stays with it.
+    var lastCaption: Field?
+    /// The spine as it was when the typing of the cover's title began, if the two go together.
+    @ObservationIgnored var spineBefore: String?
     /// The selected note, also while it is typed.
     var note: Field?
     /// The note in the hand, or one that waits for its first letter: laid over the scene, not in the book.
@@ -43,6 +47,8 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     @ObservationIgnored var growsUp: UUID?
     /// The next one is made like the last one.
     @ObservationIgnored var newKind = Note.Kind.paper
+    /// What Copy or Cut has taken, for Paste.
+    var copiedNote: Note?
     /// Back and spine lie beside the front.
     var isCoverOpen = false
     var isTrayOpen = false
@@ -135,7 +141,6 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         guard new != open, new == nil || !stage.focused.isAtBack else { return }
         if new != nil { stage.desk.close() }  // it stands at the same edge
         stopTrying(); endCrop(keep: true)
-        if isScopeFromAfar, new != .colours { scope = .page }
         if new != .text { endTyping() } else if typing == nil, stage.focused.photo != nil, side == nil, page != nil { part = .captions }
         open = new
         if new != nil { selectSomething() }
@@ -190,8 +195,9 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         let spreads = model.year.spreads, isFar = !stage.focused.isClose, chosen = stage.focused.page
         guard let spread = spreads.first(where: { $0.id == stage.focused.spread }) ?? spreads.first(where: { $0.month != nil }) else { return }
         if (stage.placement as? FlowPlacement)?.openPages(stage) == true || isFar { stage.fly(to: .spread(spread.id)) }
+        let isWanted = scope == .book && !choseBook  // by hand, before
         scope = isFar || stage.kind == .flow && stage.isHome ? .book : .page  // the top of Flow is the cover, with the whole year under it
-        isScopeFromAfar = scope == .book
+        choseBook = scope == .book && !isWanted
         let isOnIt = chosen != nil && (chosen == spread.left?.id || chosen == spread.right?.id || side != nil)
         stage.select(nil, page: isOnIt ? chosen : spread.month == nil ? coverID : spread.left?.id ?? spread.right?.id)
         show(.colours)

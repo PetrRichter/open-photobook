@@ -99,6 +99,11 @@ extension StageView {
         return (stage.tools as? Tools)?.menu(for: stage.hit(point(event)))
     }
 
+    // Edit > Cut, Copy and Paste, for the selected note. While words are typed the text view in `Hands` answers.
+    @objc func copy(_ sender: Any?) { (stage?.tools as? Tools)?.copyNote() }
+    @objc func cut(_ sender: Any?) { (stage?.tools as? Tools)?.cutNote() }
+    @objc func paste(_ sender: Any?) { (stage?.tools as? Tools)?.pasteNote() }
+
     override func keyDown(with event: NSEvent) {
         guard let stage else { return }
         let isTab = event.keyCode == 48
@@ -124,6 +129,17 @@ extension StageView {
             case "0": stage.fly(to: .all)
             default: super.keyDown(with: event)
             }
+        }
+    }
+}
+
+extension StageView: NSUserInterfaceValidations {
+    func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        let tools = stage?.tools as? Tools
+        switch item.action {
+        case #selector(copy(_:)), #selector(cut(_:)): return tools?.canCopyNote == true
+        case #selector(paste(_:)): return tools?.canPasteNote == true
+        default: return true
         }
     }
 }

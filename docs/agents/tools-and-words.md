@@ -8,6 +8,13 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   (use, crop, remove, move), `Typing.swift`, `Clicks.swift` (and keys), and what `Notes.swift`, `Texts.swift`, `ByKey.swift` and others add for their own part.
 - What is tried on, cropped or typed first lies over the scene (`Tools.laid`, in `Tools/Laying.swift`); the book gets it in one `BookModel.edit`. The page
   itself draws typed text, `Hands` only adds the cursor: do not lay a text field over it, it would never stand exactly the same.
+- What is typed in one go is one undo step: `Strokes` says where a new one begins, `Hands` raises `typingNumber` for it, and the history joins what has the same number. `Tools.typed` by
+  itself never begins one.
+- macOS draws its red lines in a text view nobody sees, so `Hands` asks `NSSpellChecker` and `Ink` draws the dots. The answer comes from another process, a moment later; without a window
+  (tests) nobody asks.
+- A note in the hand can be on another page than in the book: `Grasp.field` is where it is now, `Grasp.home` where the book has it, and `laid` leaves it out there. `letGo` moves it in one step.
+- `Tools.scope` is for border, look, texts and the title's place. `showLooks` may set it to the whole book by itself (`choseBook`); then it ends with the looks.
+- A cover text's stored size is a wish. What the slider and the number show comes from `Cover.size(of:on:)` and `sizes(of:on:upTo:)`, and the number is always as printed (`printedPoints`).
 - The side bar (`Tools/Rail.swift`) takes its room with `Stage.makeRoom`: `stage.size` is the window without it, `stage.window` all of it. A placement
   that fills the window needs `window`, everything about the book `size`. Bar and book move with the same spring (`Rail.spring`, `StageView.springs[4]`).
 - Nobody chooses the whole book unseen: `showLooks` from far away sets `scope`, and the next part of the side bar sets it back unless the person chose it. In Layouts the scope belongs to the border alone.
@@ -30,7 +37,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   The narrowest place is the side bar's row of symbols ("Layouts", "Design", "Spine", …): a word has 54 points at 10 pt, about eleven letters, and what is wider is cut off.
   Checks find controls by English names, so they run in English unless `PB_LANG` says otherwise.
 - Heights and widths of the app's own controls go through `ui(_:)`, like fonts through `Font.ui`, or the words outgrow them with "Larger Text and Buttons".
-  `PB_LARGE=1` starts any check that way. A button that is only a symbol gets its name under it: `NamedIcon`, `ToolButton(word:)`; a cross that closes, plain arrows and text alignment need none.
+  `PB_LARGE=1` starts any check that way; the smallest window is 900 instead of 820 points wide then (`Reading.leastWidth`). A button that is only a symbol gets its name under it: `NamedIcon`, `ToolButton(word:)`; a cross that closes, plain arrows and text alignment need none.
 - The bookshelf (`Shell/Bookshelf.swift`, state in `Shell/Shelf.swift`) is where books are opened, made, renamed and thrown away, and their versions kept. It looks at closed books through
   `BookModel.glance`, which loads them without opening them.
 - `SizeChooser` is the one list of printers and sizes: in the form for a new book (`BookShelf.isChoosingSize`) and in the print panel (`PrintDesk.Panel.sizes`), which a book without pages

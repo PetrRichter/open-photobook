@@ -14,7 +14,7 @@ extension Page {
 }
 extension Cover {
     mutating func write(_ words: String, in field: Field) {
-        switch field { case .coverTitle: title = words; case .subtitle: subtitle = words; case .spine: spine = words; case .back: text = words; default: break }
+        switch field { case .subtitle: subtitle = words; case .spine: spine = words; case .back: text = words; default: break }
     }
 }
 
@@ -171,7 +171,7 @@ struct SuggestBar: View {
                 if isOpen { ToolButton("Close Suggestions", "xmark") { suggester.stop() } }
             }
             .frame(height: ui(32))
-            if isOpen { ScrollView { offers(suggester).padding(1) }.scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity).transition(.opacity) }
+            if isOpen { offers(suggester).padding(1).transition(.opacity) }  // the side bar scrolls all of it
         }
         .animation(.snappy(duration: 0.22), value: isOpen).animation(.snappy(duration: 0.22), value: suggester.offers)
         .task(id: [field: suggester.photos(of: field).map(\.id)]) { await suggester.findPlace(for: field) }
