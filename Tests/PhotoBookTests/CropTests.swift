@@ -11,6 +11,8 @@ private final class StuckLibrary: PhotoLibrary, @unchecked Sendable {
     /// The photos in which something was looked for, and how many at a time.
     var looks: (photos: [String], most: Int) { lock.withLock { (asked, most) } }
     func goOn() { lock.withLock { stuck = false } }
+    /// What faces are looked for in; without it no picture can be had.
+    var picture: CGImage?
 
     func authorize() async -> Bool { true }
     func albums() async -> [Album] { [Album(id: "2025", name: "2025", children: [Album(id: "7", name: "7-July", children: [Album(id: "trip", name: "Trip", children: nil)])])] }
@@ -24,6 +26,7 @@ private final class StuckLibrary: PhotoLibrary, @unchecked Sendable {
             lock.withLock { asked.append(id); now += 1; most = max(most, now) }
             repeat { try? await Task.sleep(for: .milliseconds(10)) } while !Task.isCancelled && lock.withLock { stuck }
             lock.withLock { now -= 1 }
+            if let picture { return picture }
         }
         throw LibraryError(errorDescription: "none")
     }
@@ -64,5 +67,32 @@ private final class StuckLibrary: PhotoLibrary, @unchecked Sendable {
         #expect(model.year == before, "nothing was found, so nothing changed")
         model.undo()
         #expect(model.year == filled, "and it was no step of its own")
+    }
+
+    /// The whole way: a face is found, the cover crops around it and is saved so, and no undo step knows of it.
+    @Test func whatIsFoundGoesIntoTheBookAndIsNoStep() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), library = StuckLibrary(), store = BookStore(folder: folder)
+        defer { library.goOn(); try? FileManager.default.removeItem(at: folder) }
+        let context = CGContext(data: nil, width: 40, height: 30, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        library.picture = try #require(context?.makeImage())
+        let model = BookModel(library: library, store: store, layouter: TreeLayouter()), face = PhotoSubject(x: 0, y: 0.3, width: 0.1, height: 0.2, hasFaces: true)
+        model.finds = { $0.width == 40 ? face : nil }
+        await model.start()
+        model.fill(7)
+        #expect(await until { !library.looks.photos.isEmpty && !model.isArranging })
+        func shown() -> Focus? { model.year.cover.placed(.front, on: model.year.sheet)?.shown }
+        let title = model.year.cover.title
+        #expect(model.year.cover.front != nil && shown() == nil, "until then its middle")
+        model.edit { $0.cover.title = "By hand"; return [] }
+
+        library.goOn()
+        #expect(await until { !model.isLooking })
+        #expect(model.year.cover.front?.subject == face && shown()?.x == 0, "the crop goes to the face at the left edge")
+        #expect(model.year.cover.title == "By hand" && model.canUndo && !model.canRedo)
+        #expect(store.load(year: 2025) == model.year, "it is saved")
+        model.undo()
+        #expect(model.year.cover.title == title, "one undo takes back what the person did last")
+        #expect(model.year.cover.front?.subject == face && shown()?.x == 0, "and what was found stays")
+        #expect(store.load(year: 2025) == model.year)
     }
 }

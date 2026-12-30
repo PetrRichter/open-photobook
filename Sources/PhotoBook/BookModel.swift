@@ -386,6 +386,8 @@ import SwiftUI
     @ObservationIgnored private var wanted: Set<YearBook.Seat> = []
     /// Nobody waits for this but the files for printing: until then a photo is cropped around its middle.
     @ObservationIgnored private(set) var isLooking = false
+    /// Finds what matters in a photo; a test has its own answer.
+    @ObservationIgnored var finds: @Sendable (CGImage) async -> PhotoSubject? = { await PhotoSubject.of($0) }
     /// Enough to find a face in.
     nonisolated static let lookPixels = 400
 
@@ -402,7 +404,7 @@ import SwiftUI
         wanted.formUnion(seats.filter { !subjects.keys.contains($0.photo.id) && subject(of: $0.photo.id) == nil })
         if isLooking || wanted.isEmpty { return }
         isLooking = true
-        let library = library
+        let library = library, finds = finds
         Task(priority: .utility) {
             while !wanted.isEmpty {
                 repeat { try? await Task.sleep(for: .milliseconds(300)) } while isArranging || !fills.isEmpty
@@ -414,7 +416,7 @@ import SwiftUI
                         guard let photo = rest.next() else { return }
                         group.addTask(priority: .utility) {
                             guard let image = await Self.image(for: photo, from: library, pixels: Self.lookPixels) else { return nil }
-                            return (photo.id, await PhotoSubject.of(image))
+                            return (photo.id, await finds(image))
                         }
                     }
                     for _ in 0..<2 { next() }

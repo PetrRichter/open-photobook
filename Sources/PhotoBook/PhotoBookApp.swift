@@ -58,9 +58,13 @@ struct PhotoBookApp: App {
     private(set) var model: BookModel
     private(set) var stage: Stage
     private var isChanging = false
+    private let settings: UserDefaults
+    private let makeModel: @MainActor () -> BookModel
 
-    init() {
-        let model = PhotoBookApp.makeModel()
+    /// Where the choice of photos is kept, and what opens the books with it; a test has its own.
+    init(settings: UserDefaults = .standard, makeModel: @escaping @MainActor () -> BookModel = { PhotoBookApp.makeModel() }) {
+        self.settings = settings; self.makeModel = makeModel
+        let model = makeModel()
         self.model = model
         stage = Stage(model: model, cashier: PhotoBookApp.makeCashier())
     }
@@ -69,7 +73,7 @@ struct PhotoBookApp: App {
     func takeFolder() { if let folder = PhotoSource.askForFolder(model.photoFolder) { take(.folder(folder)) } }
     func takeApplePhotos() { if model.photoFolder != nil, model.years == nil || model.isEmpty || PhotoSource.confirmApplePhotos() { take(.applePhotos) } }
 
-    private func take(_ place: PhotoSource.Place) {
+    func take(_ place: PhotoSource.Place) {
         guard canChange, !stage.intro.take(place) else { return }
         isChanging = true
         Task {
@@ -79,8 +83,8 @@ struct PhotoBookApp: App {
             while model.isArranging { try? await Task.sleep(for: .milliseconds(50)) }
             guard model.canChange, model.saveAll() else { return }
             model.stopLooking()
-            PhotoSource.remember(place, in: .standard)
-            let new = PhotoBookApp.makeModel()
+            PhotoSource.remember(place, in: settings)
+            let new = makeModel()
             model = new
             stage = Stage(model: new, cashier: PhotoBookApp.makeCashier())
         }

@@ -20,7 +20,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
     /// The next listing waits until `isHeld` is false again.
     var isHeld = false, holdsNext = false
     func photos(in album: String?) async -> [Photo] {
-        if holdsNext { holdsNext = false; isHeld = true; while isHeld { try? await Task.sleep(for: .milliseconds(5)) } }
+        if holdsNext { holdsNext = false; isHeld = true; while !Task.isCancelled, isHeld { try? await Task.sleep(for: .milliseconds(5)) } }
         return album.map { photos[$0] ?? [] } ?? photos.values.flatMap { $0 }
     }
     func photos(from: Date, to: Date) async -> [Photo] { photos.values.flatMap { $0 }.filter { $0.date >= from && $0.date < to } }
@@ -46,7 +46,8 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
     }
 }
 
-@MainActor @Suite(.serialized) struct OwnBooksInTheApp {
+/// A wait that never ends stops here, not when the whole run is given up.
+@MainActor @Suite(.serialized, .timeLimit(.minutes(1))) struct OwnBooksInTheApp {
     @Test func booksFromAnotherFolderAppearAtOnce() async throws {
         let desk = await Desk(), model = desk.model, other = await Desk(), trip = await other.makeTrip()
         other.model.edit { $0.cover.subtitle = "Theirs"; return [] }
@@ -75,7 +76,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         #expect(model.loose.mapValues { $0.map(\.id) } == [3: ["n1"], 5: ["n2", "n3"]])
         #expect(model.canFill(5) && !model.canFill(4))
         model.fill(5)
-        while model.isFilling(5) { try? await Task.sleep(for: .milliseconds(5)) }
+        while !Task.isCancelled, model.isFilling(5) { try? await Task.sleep(for: .milliseconds(5)) }
         #expect(model.year.month(5)?.pages.first?.title == "May 2023" && model.year.pages.flatMap(\.placed).count == 2)
     }
 
@@ -84,10 +85,10 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         #expect(model.year.title == "Trip" && model.year.cover.title == "Trip" && model.books.map(\.number) == [number] && model.years == [2025, 2023])
         #expect(model.loose.mapValues { $0.map(\.id) } == [1: ["l1", "l2", "both"], 2: ["s1"]], "a photo two albums share is there once")
         model.fill(2)
-        while model.isFilling(2) { try? await Task.sleep(for: .milliseconds(5)) }
+        while !Task.isCancelled, model.isFilling(2) { try? await Task.sleep(for: .milliseconds(5)) }
         #expect(model.loose[1]?.map(\.id) == ["l1", "l2"], "and goes to the chapter that is filled first")
         model.fill(1)
-        while model.isFilling(1) || model.isArranging { try? await Task.sleep(for: .milliseconds(5)) }
+        while !Task.isCancelled, model.isFilling(1) || model.isArranging { try? await Task.sleep(for: .milliseconds(5)) }
         #expect(Set(model.year.pages.flatMap(\.placed).map(\.id)) == ["l1", "l2", "both", "s1"])
         #expect(desk.store.load(year: number, own: model.year.own) == model.year)
         #expect(desk.store.saved().isEmpty, "no year was touched")
@@ -143,7 +144,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         let number = try #require(model.make("Trip", [OwnBook.Chapter(name: "Lake", album: "lake")]))
         desk.library.holdsNext = true
         let second = Task { await model.open(number) }
-        while !desk.library.isHeld { try? await Task.sleep(for: .milliseconds(5)) }
+        while !Task.isCancelled, !desk.library.isHeld { try? await Task.sleep(for: .milliseconds(5)) }
         await model.open(number)
         await model.delete()
         desk.library.isHeld = false
@@ -168,7 +169,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         await shelf.count()
         #expect(shelf.plan?.name == "1 March – 31 May 2023" && shelf.plan?.photos == 3, "whole days, in whichever order they are given")
         shelf.make()
-        while model.year.own == nil { try? await Task.sleep(for: .milliseconds(5)) }
+        while !Task.isCancelled, model.year.own == nil { try? await Task.sleep(for: .milliseconds(5)) }
         #expect(model.year.title == "1 March – 31 May 2023" && model.loose.count == 3 && !shelf.isOpen)
     }
 
