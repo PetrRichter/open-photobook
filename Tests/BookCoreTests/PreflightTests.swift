@@ -230,8 +230,18 @@ import Testing
             try work.run(); work.waitUntilExit()
             return work.terminationStatus == 0
         }
-        try #require(try hdiutil(["create", "-size", "20m", "-fs", "HFS+", "-volname", "Photobook test", image.path]))
-        try #require(try hdiutil(["attach", image.path, "-nobrowse", "-mountpoint", disk.path]))
+        /// macOS now and then calls a new disk image busy.
+        func succeeds(_ words: [String]) async throws -> Bool {
+            for _ in 0..<5 {
+                if try hdiutil(words) { return true }
+                try await Task.sleep(for: .seconds(2))
+            }
+            return false
+        }
+        let isMade = try await succeeds(["create", "-ov", "-size", "20m", "-fs", "HFS+", "-volname", "Photobook test", image.path])
+        try #require(isMade)
+        let isMounted = try await succeeds(["attach", image.path, "-nobrowse", "-mountpoint", disk.path])
+        try #require(isMounted)
         defer { _ = try? hdiutil(["detach", disk.path, "-force"]) }
         let goal = disk.appending(path: "pages.pdf"), other = disk.appending(path: "cover.pdf")
         for count in [1, 2] {

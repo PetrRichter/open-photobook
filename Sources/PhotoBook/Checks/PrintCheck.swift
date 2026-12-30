@@ -138,6 +138,7 @@ import BookCore
     run.press("\r"); await run.settle()
     run.expect("the text on the back fits", !has(.coverTextIsCut(.back)) && model.year.cover.text.hasSuffix("…")); run.shot("11e-back-solved")
     run.press("\u{1b}", code: 53); tools?.openCover(false); await run.settle()
+    run.expect("a face under the title is found", wide == nil || has(.faceUnderTitle))
     if has(.faceUnderTitle) {
         await go(.faceUnderTitle, .canvas, "11f-face-under-the-title")
         run.press("\r"); await run.settle()

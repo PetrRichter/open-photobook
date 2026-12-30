@@ -23,7 +23,8 @@ import UniformTypeIdentifiers
     @ObservationIgnored private var isOld = false
     /// The photos of the book that are no longer there, and those that were asked for. The library is asked again when somebody opens the list, saves, or comes back
     /// to the app: perhaps from Apple Photos, where a photo was deleted.
-    @ObservationIgnored private var gone: Set<String> = [], asked: Set<String> = []
+    @ObservationIgnored private var gone: Set<String> = []
+    @ObservationIgnored private var asked: Set<String> = []
     @ObservationIgnored private unowned let stage: Stage
     private var model: BookModel { stage.model }
 
