@@ -68,7 +68,7 @@ import PDFKit
     // Words on a photo, from the photo itself.
     if let photo = stage.scene.photos.filter({ $0.home == .page(right.id) }).max(by: { $0.place.rect.height < $1.place.rect.height }) {
         stage.select(photo.id, page: right.id); await run.wait(0.5); run.shot("15-photo")
-        await run.press(control: "Words on Photo"); await run.settle(); run.shot("16-words-empty"); await type("Above the clouds"); await run.settle(); run.shot("17-words-on-photo"); tools.endTyping()
+        await run.press(control: "Add Note on Photo"); await run.settle(); run.shot("16-words-empty"); await type("Above the clouds"); await run.settle(); run.shot("17-words-on-photo"); tools.endTyping()
         run.expect("the words are on the page", model.year.page(right.id)?.notes?.count == 2)
     }
     tools.show(.text); await run.settle(); await run.wait(0.4); run.shot("18-side-bar"); await run.dark(true); run.shot("19-side-bar-dark"); await run.dark(false)

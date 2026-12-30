@@ -208,7 +208,7 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.pages.map(\.id).suffix(2) == [ids[5], ids[4]])
         desk.model.undo(); desk.stage.refresh(); desk.settle()
         desk.act("Next Layout", on: element(.page(ids[0])))
-        #expect(desk.model.year.page(ids[0])?.template == LayoutTemplate.all(for: 4)[1].id && desk.stage.view.voice.said == "Layout 2")
+        #expect(desk.model.year.page(ids[0])?.template == LayoutTemplate.all(for: 4)[1].id && desk.stage.view.voice.said?.hasPrefix("Layout 2, ") == true, "with where its largest photo lies")
         desk.model.undo(); #expect(desk.model.year == before)
     }
 

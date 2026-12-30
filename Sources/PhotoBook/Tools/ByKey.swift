@@ -6,7 +6,7 @@ import Foundation
 extension Tools {
     /// The selected photo and its page, unless it is loose or on the cover.
     private var photoOnPage: (photo: Photo, page: UUID)? { selectedPhoto.flatMap { spot in spot.home.page.map { (photo: spot.photo, page: $0) } } }
-    private func number(of page: UUID) -> Int? { model.year.pages.firstIndex { $0.id == page }.map { $0 + model.year.firstNumber } }
+    func number(of page: UUID) -> Int? { model.year.pages.firstIndex { $0.id == page }.map { $0 + model.year.firstNumber } }
     /// Says where this page is now.
     func sayMoved(to page: UUID) { if let number = number(of: page) { stage.say(String(localized: "Moved to page \(number)")) } }
 
@@ -63,7 +63,7 @@ extension Tools {
         guard let page, !page.placed.isEmpty else { return }
         let all: [LayoutTemplate?] = [nil] + LayoutTemplate.all(for: page.placed.count), now = all.firstIndex { $0?.id == page.template } ?? 0, next = (now + step + all.count) % all.count
         keep(.layout(all[next]))
-        stage.say(next == 0 ? String(localized: "Automatic") : String(localized: "Layout \(next)"))
+        stage.say(all[next].map { [String(localized: "Layout \(next)"), $0.words].joined(separator: ", ") } ?? String(localized: "Automatic"))
     }
 
     // Across both pages
@@ -110,5 +110,21 @@ extension Tools {
         change { $0.moveSpread(id, to: other); return [] }
         if stage.focused.spread != id { stage.fly(to: .spread(id)) }
         if let now = model.year.spreads.first(where: { $0.id == id }) { stage.say(String(localized: "Now pages \(now.leftNumber) and \(now.rightNumber)")) }
+    }
+}
+
+extension LayoutTemplate {
+    /// What it looks like, for whoever cannot see it: where the largest photo lies.
+    var words: String {
+        let all = slots(in: Slot(x: 0, y: 0, width: 100, height: 100), gap: 0).sorted { $0.width * $0.height > $1.width * $1.height }
+        func size(_ slot: Slot) -> Double { slot.width * slot.height }
+        guard let large = all.first, let small = all.last else { return "" }
+        if all.count > 1, size(large) < size(small) * 1.25 { return String(localized: "All about the same size") }
+        if all.count > 1, size(large) < size(all[1]) * 1.25 { return String(localized: "Several large photos") }
+        if large.width > 95, large.height > 95 { return String(localized: "Largest photo fills the page") }
+        let x = large.x + large.width / 2 - 50, y = large.y + large.height / 2 - 50
+        if max(abs(x), abs(y)) < 5 { return String(localized: "Largest photo in the middle") }
+        if abs(x) >= abs(y) { return x < 0 ? String(localized: "Largest photo at the left") : String(localized: "Largest photo at the right") }
+        return y < 0 ? String(localized: "Largest photo at the top") : String(localized: "Largest photo at the bottom")
     }
 }

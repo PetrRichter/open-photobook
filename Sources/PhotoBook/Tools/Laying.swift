@@ -120,13 +120,29 @@ extension StageScene {
             placed[old.id] = Dictionary(new.photos.map { ($0.photo.id, $0) }) { a, _ in a }
             if page.isAcross { beside[old.id] = old.spread; if old.side == .left { across[old.spread] = placed[old.id] } }
         }
+        var there: Set<String> = []  // on some page already
         for i in photos.indices {
             guard case .page(let page) = photos[i].home else { continue }
+            there.insert(photos[i].photo.id)
             // It may come from the right page, and the others of both pages go to the tray.
             let spread = beside[page]
-            guard let new = (spread.flatMap { across[$0] } ?? placed[page])?[photos[i].photo.id] else { if spread != nil { photos[i].place.opacity = 0 }; continue }
+            guard let new = (spread.flatMap { across[$0] } ?? placed[page])?[photos[i].photo.id] else { if placed[page] != nil { photos[i].place.opacity = 0 }; continue }
             photos[i].place.rect = new.place.rect
             photos[i].crop = new.crop
+            photos[i].edge = new.edge
+        }
+        // Photos that would join a page come from where they lie loose, or appear on it. What a view holds back while a month fills itself is in the book already.
+        for page in pages {
+            let joining = (placed[page.id] ?? [:]).values.filter { !there.contains($0.photo.id) }.sorted { $0.photo.id < $1.photo.id }
+            if joining.isEmpty { continue }
+            let known = Set(year.page(page.id)?.placed.map(\.id) ?? [])
+            for new in joining where !known.contains(new.photo.id) {
+                let at = photos.firstIndex { $0.photo.id == new.photo.id && $0.home.isLoose && !$0.id.isInGrid }
+                var place = page.place
+                place.rect = new.place.rect
+                let spot = PhotoSpot(id: at.map { photos[$0].id } ?? PhotoID(photo: new.photo.id), photo: new.photo, home: new.home, place: place, crop: new.crop, edge: new.edge)
+                if let at { photos[at] = spot } else if !photos.contains(where: { $0.id == spot.id }) { photos.append(spot) }
+            }
         }
     }
 }

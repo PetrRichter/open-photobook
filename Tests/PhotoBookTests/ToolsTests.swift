@@ -137,6 +137,37 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.model.year == before)
     }
 
+    /// The page as it is tried on looks like the page as it is kept: which photo lies on top, and the paper around it.
+    @Test func photosOverEachOtherAreTriedOnWithTheirPaper() async {
+        let desk = await Desk(), tools = desk.tools, all = LayoutTemplate.all(for: 4)
+        let piled = all.first { $0.id.hasPrefix("p(") }!, plain = all[0]
+        func edges() -> [String: PhotoSpot.Edge] {
+            let here = desk.stage.scene.photos.filter { $0.home == .page(desk.left) }
+            return Dictionary(uniqueKeysWithValues: here.compactMap { spot in spot.edge.map { (spot.photo.id, $0) } })
+        }
+        #expect(edges().isEmpty)
+        tools.hover(.layout(piled), true); desk.settle()
+        let tried = edges()
+        #expect(!tried.isEmpty)
+        tools.hover(.layout(piled), false); tools.keep(.layout(piled)); desk.settle()
+        #expect(edges() == tried)
+        tools.hover(.layout(plain), true); desk.settle()
+        #expect(edges().isEmpty, "and a plain layout has none of it")
+    }
+
+    @Test func theSideBarShowsWhichPageItWorksOn() async {
+        let desk = await Desk(), tools = desk.tools, line = desk.stage.view.selection
+        #expect(tools.markedPage == nil && line.isHidden, "not while the side bar is folded")
+        tools.show(.layouts); desk.settle()
+        #expect(tools.markedPage == desk.left && !line.isHidden && abs(line.position.x - desk.stage.page(desk.left)!.place.rect.midX) < 0.1)
+        desk.stage.select(nil, page: desk.right); desk.settle()
+        #expect(tools.markedPage == desk.right && abs(line.position.x - desk.stage.page(desk.right)!.place.rect.midX) < 0.1)
+        desk.stage.select(desk.spot("p5").id, page: desk.right); desk.settle()
+        #expect(tools.markedPage == nil && abs(line.position.x - desk.spot("p5").place.rect.midX) < 0.1, "a photo has its own frame")
+        desk.stage.select(nil, page: desk.right); tools.show(nil); desk.settle()
+        #expect(tools.markedPage == nil && line.isHidden)
+    }
+
     @Test func leavingOneChoiceForTheNextKeepsTheNext() async {
         let desk = await Desk(), all = LayoutTemplate.all(for: 4)
         desk.tools.hover(.layout(all[1]), true)
@@ -358,6 +389,43 @@ private final class NoLibrary: PhotoLibrary {
             tools.show(nil); stage.select(nil, page: nil); tools.follow(); desk.settle()
             #expect(!tools.isCoverOpen && stage.page(Tools.backID) == nil, "with nothing selected the closed book stands there again")
         }
+    }
+
+    @Test func theWholeBookIsForgottenWhereNobodyChoseIt() async {
+        let desk = await Desk(isCalm: true), tools = desk.tools
+        func looksFromAfar() { desk.stage.fly(to: .all); desk.settle(); tools.showLooks(); desk.settle() }
+        looksFromAfar()
+        #expect(tools.scope == .book)
+        tools.show(.layouts)
+        #expect(tools.open == .layouts && tools.scope == .page, "or the next border would be for all pages")
+        tools.show(nil); desk.settle(); looksFromAfar()
+        tools.show(nil)
+        #expect(tools.scope == .page)
+        desk.settle(); looksFromAfar()
+        tools.scope = .book  // chosen by hand
+        tools.show(.layouts)
+        #expect(tools.scope == .book)
+    }
+
+    @Test func thePageMenuFindsAPageByItself() async {
+        let desk = await Desk(), tools = desk.tools, count = desk.model.year.month(7)!.pages.count
+        desk.stage.select(nil, page: desk.right); tools.follow()
+        desk.stage.select(nil, page: nil)
+        #expect(tools.page == nil && tools.pageAtHand == desk.right && tools.canMovePage(-1) && tools.canRemove(tools.pageAtHand))
+        tools.atHand { tools.addPage() }
+        #expect(desk.model.year.month(7)!.pages.count == count + 1)
+        desk.stage.fly(to: .all); desk.settle()
+        #expect(tools.pageAtHand == nil, "far away none is meant")
+    }
+
+    @Test func theCoverHasItsWordsBeforeItIsSelected() async {
+        let desk = await Desk(), tools = desk.tools
+        #expect(!tools.isAtCover)
+        desk.stage.fly(to: .spread(desk.model.year.spreads[0].id)); desk.settle()
+        desk.stage.select(nil, page: nil)
+        #expect(tools.side == nil && tools.isAtCover)
+        desk.stage.select(nil, page: tools.coverID)
+        #expect(tools.side == .front && tools.isAtCover)
     }
 
     @Test func withLessMotionTheStageKnowsAtOnceWhereItIs() async {
@@ -781,7 +849,7 @@ private final class NoLibrary: PhotoLibrary {
     @Test func theMenuKnowsWhatIsUnderTheHand() async {
         let desk = await Desk()
         let photo = desk.tools.menu(for: .photo(desk.spot("p1")))!
-        #expect(photo.items.map(\.title) == ["Replace…", "Choose Visible Part", "Add Caption", "Words on Photo", "Lay across Both Pages", "Look Closer", "", "Take off the Page"])
+        #expect(photo.items.map(\.title) == ["Replace…", "Choose Visible Part", "Add Caption", "Add Note on Photo", "Lay across Both Pages", "Look Closer", "", "Take off the Page"])
         #expect(desk.stage.focused.photo == desk.spot("p1").id)
         photo.performActionForItem(at: photo.items.firstIndex { $0.title == "Take off the Page" }!); desk.settle()
         #expect(desk.model.year.page(of: "p1") == nil && desk.model.canUndo)
@@ -840,6 +908,26 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.model.year.page(desk.left)!.placed.count == 4 && desk.model.loose[7] == nil, "they come back from the tray")
         desk.model.undo(); desk.model.undo()
         #expect(desk.model.year == before)
+    }
+
+    /// What a number shows is what a click makes of the page: photos that would leave are gone, photos that would join are there.
+    @Test(arguments: ViewKind.allCases) func whileANumberIsTriedThePageHasThatMany(kind: ViewKind) async {
+        let desk = await Desk(), left = desk.left
+        desk.stage.show(kind); desk.settle(); desk.stage.select(nil, page: left)
+        func here() -> [PhotoSpot] { desk.stage.scene.photos.filter { $0.home == .page(left) && $0.place.opacity > 0.5 } }
+        func areOnThePage() -> Bool { let page = desk.stage.page(left)!.place.rect.insetBy(dx: -1, dy: -1); return here().allSatisfy { page.contains($0.place.rect) } }
+        desk.tools.hover(.count(2), true); desk.settle()
+        #expect(here().count == 2 && areOnThePage())
+        desk.tools.hover(.count(2), false); desk.settle()
+        #expect(here().count == 4)
+
+        desk.tools.keep(.count(2)); desk.settle()
+        let loose = Set(desk.model.loose[7]!.map(\.id))
+        desk.tools.hover(.count(4), true); desk.settle()
+        #expect(here().count == 4 && areOnThePage() && loose.isSubset(of: here().map(\.photo.id)))
+        #expect(Set(desk.stage.scene.photos.map(\.id)).count == desk.stage.scene.photos.count, "none is there twice")
+        desk.tools.hover(.count(4), false); desk.settle()
+        #expect(here().count == 2)
     }
 
     /// Each number is one step of its own, also right after other steps on the same page.
@@ -909,5 +997,73 @@ extension HowManyOnThePage {
         tools.hover(.look(.night), false)
         desk.model.undo(); desk.stage.refresh(); desk.settle()
         #expect(desk.model.year == before && !tools.hasPageNumbers && words(desk.left) == ["Lake"])
+    }
+}
+
+/// Counts how many small pictures are asked for at the same time.
+private actor Loads {
+    private(set) var now = 0, most = 0, asked: [String] = []
+    func begin(_ id: String) { now += 1; most = max(most, now); asked.append(id) }
+    func end() { now -= 1 }
+}
+private final class SlowLibrary: PhotoLibrary {
+    let loads = Loads()
+    func authorize() async -> Bool { true }
+    func albums() async -> [Album] { [] }
+    func photos(in album: String?) async -> [Photo] { [] }
+    func photos(from: Date, to: Date) async -> [Photo] { [] }
+    func years() async -> [Int] { [] }
+    func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
+    func quick(_ id: String, pixels: Int) async -> CGImage? {
+        await loads.begin(id)
+        try? await Task.sleep(for: .milliseconds(2))
+        await loads.end()
+        let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        return context?.makeImage()
+    }
+}
+
+@MainActor @Suite struct PhotosInTheSideBar {
+    @Test func aFewAreLoadedAtOnceAndWhatWasScrolledPastIsLeftOut() async throws {
+        let library = SlowLibrary(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = BookModel(library: library, store: BookStore(folder: folder), layouter: TreeLayouter())
+        let stage = Stage(model: model), tools = Tools(model: model, stage: stage)
+        let photos = (0..<300).map { Photo(id: "p\($0)", width: 400, height: 300, date: .now) }
+        for photo in photos { _ = tools.thumb(photo) }
+        for _ in 0..<1000 {
+            if tools.thumb(photos[299]) != nil, tools.thumb(photos[250]) != nil { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(tools.thumb(photos[299]) != nil && tools.thumb(photos[250]) != nil, "the last ones are what is in sight")
+        let most = await library.loads.most, asked = await library.loads.asked
+        #expect(most <= 6 && asked.count < 80 && !asked.contains("p100"))
+        #expect(asked.firstIndex(of: "p299")! < asked.firstIndex(of: "p250")!, "the newest first")
+    }
+
+    @Test func thePageOnAPhotoIsThePrintedOne() async throws {
+        let desk = await Desk()
+        #expect(desk.model.year.pageNumbersOfPhotos["p0"] == desk.model.year.spreads.first { $0.month == 7 }!.leftNumber)
+        // This printer binds an empty page at the start.
+        let product = try #require(PrintProduct.all.first { $0.emptyPages > 0 })
+        desk.model.edit { $0.setPageNumbers(true); return $0.choose(product) }
+        let year = desk.model.year, spread = year.spreads.first { $0.month == 7 }!
+        #expect(year.firstNumber == 2)
+        #expect(year.pageNumbersOfPhotos["p0"] == spread.leftNumber && year.pageNumbersOfPhotos["p5"] == spread.rightNumber)
+    }
+
+    @Test func aPageWithoutABorderSaysWhyPaperIsLeft() async throws {
+        var page = Page(photos: [Photo(id: "a", width: 4000, height: 3000, date: .now)]), square = Page(photos: [Photo(id: "b", width: 3000, height: 3000, date: .now)])
+        page.border = .none; square.border = .none
+        page = try await page.laidOut(by: TreeLayouter()); square = try await square.laidOut(by: TreeLayouter())
+        #expect(page.leavesPaperFree && !square.leavesPaperFree, "a square photo fills a square page")
+        page.template = LayoutTemplate.all(for: 1)[0].id; page.fitAtOnce()
+        #expect(!page.leavesPaperFree, "a chosen layout is left alone")
+    }
+
+    @Test func layoutsAreToldApartByWords() {
+        #expect(LayoutTemplate.all(for: 1)[0].words == "Largest photo fills the page")
+        #expect(LayoutTemplate.all(for: 1).contains { $0.words == "Largest photo at the left" } && LayoutTemplate.all(for: 1).contains { $0.words == "Largest photo at the right" })
+        #expect(LayoutTemplate.all(for: 4).contains { $0.words == "All about the same size" })
     }
 }

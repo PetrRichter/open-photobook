@@ -61,7 +61,8 @@ struct LooseTray: View {
                             if held != nil { stage.moveDrag(to: drag.location) }
                         }.onEnded { _ in held = nil; stage.drop() })
                         .onTapGesture { tools.putOnPage(photo) }
-                        .accessibilityElement().accessibilityLabel("Loose photo").accessibilityValue(tools.model.favourites.contains(photo.id) ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(.isButton).accessibilityAction { tools.putOnPage(photo) }.help("Put on Page")
+                        .focusable(interactions: .activate).onKeyPress(keys: [.return, .space], phases: .down) { _ in tools.putOnPage(photo); return .handled }
+                        .accessibilityElement().accessibilityLabel(photo.day.map { String(localized: "Photo, \($0), in the tray") } ?? String(localized: "Loose photo")).accessibilityValue(tools.model.favourites.contains(photo.id) ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(.isButton).accessibilityAction { tools.putOnPage(photo) }.help("Put on Page")
                 }
             }
             .padding(.horizontal, 9)

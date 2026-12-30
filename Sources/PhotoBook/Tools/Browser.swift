@@ -15,6 +15,12 @@ import SwiftUI
     var unfolded: Set<String> = []
     var onlyNew = false
     private(set) var isLoading = false
+    /// Where the photos in the list come from.
+    private var listed: Place?
+    /// The list still shows another album. A chapter follows the open page and would blink with every turn.
+    var isOld: Bool { if case .book = place { false } else if case .chapter = place { false } else { isLoading && listed != place } }
+    /// The photo under the pointer.
+    var pointed: String?
 
     init(_ tools: Tools) { self.tools = tools }
     private var model: BookModel { tools.model }
@@ -73,10 +79,27 @@ import SwiftUI
         case .album(let album): for album in album.albums { found += await model.library.photos(in: album.id); if Task.isCancelled { return } }
         }
         if Task.isCancelled { return }
-        var seen: Set<String> = []
-        photos = found.filter { seen.insert($0.id).inserted }.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+        // An album can hold many thousands, too many for the main thread.
+        let all = found, sorted = await Task.detached(priority: .userInitiated) {
+            var seen: Set<String> = []
+            return all.filter { seen.insert($0.id).inserted }.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+        }.value
+        if Task.isCancelled { return }
+        photos = sorted; listed = place
         isLoading = false
     }
+}
+
+extension YearBook {
+    /// The number of the page each photo is on, as the app names pages everywhere.
+    var pageNumbersOfPhotos: [String: Int] {
+        let first = firstNumber
+        return Dictionary(pages.enumerated().flatMap { i, page in page.placed.map { ($0.id, i + first) } }) { a, _ in a }
+    }
+}
+extension Photo {
+    /// When it was taken, in words. `distantPast` stands for a photo without a date.
+    var day: String? { date == .distantPast ? nil : date.formatted(date: .long, time: .shortened) }
 }
 
 /// The side bar's photos: where they come from on top, below it the photos, three in a row.
@@ -85,8 +108,7 @@ struct PhotosTab: View {
     private var browser: Browser { tools.browser }
 
     var body: some View {
-        // The number of the page each photo is on, looked up once for all.
-        let year = tools.model.year, pages = Dictionary(year.pages.enumerated().flatMap { i, page in page.placed.map { ($0.id, i + 1) } }) { a, _ in a }
+        let year = tools.model.year, pages = year.pageNumbersOfPhotos  // looked up once for all
         let photos = browser.onlyNew ? browser.photos.filter { pages[$0.id] == nil } : browser.photos
         VStack(spacing: 10) {
             HStack(spacing: 6) {
@@ -109,18 +131,12 @@ struct PhotosTab: View {
                 } else { grid(photos, pages).transition(.opacity) }
             }
             .frame(maxHeight: .infinity).clipped()
-            Text(hint).font(.ui(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(2).frame(maxWidth: .infinity)
+            PhotosHint(tools: tools, pages: pages)
         }
         .task(id: Asked(place: browser.place, book: year.year, arrivals: tools.model.arrivals)) { await browser.load() }
         .onChange(of: year.year) { browser.bookChanged() }
     }
     private struct Asked: Equatable { let place: Browser.Place, book, arrivals: Int }
-    private var hint: LocalizedStringKey {
-        if browser.isChoosing { return tools.model.photoFolder == nil ? "Everything in Apple Photos" : "Everything in your folder" }
-        if tools.side == .spine { return "The spine has no photo" }
-        if tools.side != nil { return "Click a photo for the cover" }
-        return tools.stage.focused.photo != nil ? "Click a photo to replace the selected one" : "Click or drag a photo onto the page"
-    }
 
     @ViewBuilder private func grid(_ photos: [Photo], _ pages: [String: Int]) -> some View {
         if photos.isEmpty {
@@ -135,10 +151,29 @@ struct PhotosTab: View {
                     }
                     .padding(air)
                 }
+                .disabled(browser.isOld).opacity(browser.isOld ? 0.35 : 1).overlay { if browser.isOld { ProgressView().controlSize(.small) } }.animation(.easeInOut(duration: 0.2), value: browser.isOld)
                 .scrollIndicators(.automatic).scrollEdgeEffectStyle(.soft, for: .all)
                 .onChange(of: browser.photos.first?.id, initial: true) { if let id = tools.selectedPhoto?.photo.id { scroll.scrollTo(id, anchor: .center) } }
             }
         }
+    }
+}
+
+/// What a click does. By itself, so that the pointer over the photos does not have the whole list worked out anew.
+private struct PhotosHint: View {
+    let tools: Tools, pages: [String: Int]
+    var body: some View { Text(words).font(.ui(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(2).frame(maxWidth: .infinity) }
+
+    private var words: LocalizedStringKey {
+        if tools.browser.isChoosing { return tools.model.photoFolder == nil ? "Everything in Apple Photos" : "Everything in your folder" }
+        if tools.side == .spine { return "The spine has no photo" }
+        if tools.side != nil { return "Click a photo for the cover" }
+        // One that is on another page leaves it.
+        let isOnPage = tools.selectedPhoto?.home.page != nil
+        if let photo = tools.browser.pointed, let number = pages[photo], tools.page?.placed.contains(where: { $0.id == photo }) != true {
+            return isOnPage ? "On page \(number): a click swaps the two" : "On page \(number): a click moves it here"
+        }
+        return isOnPage ? "Click a photo to replace the selected one" : "Click or drag a photo onto the page"
     }
 }
 
@@ -155,14 +190,23 @@ private struct BrowserPhoto: View {
             }
             .overlay { if isSelected { RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 3) } }
             .opacity(isHeld ? 0.3 : 1).scaleEffect(isHovered && !isHeld ? 1.05 : 1).zIndex(isHovered ? 1 : 0).animation(.snappy(duration: 0.18), value: isHovered)
-            .contentShape(.rect).onHover { isHovered = $0 }
+            .contentShape(.rect).onHover { isOver in
+                isHovered = isOver
+                if isOver { tools.browser.pointed = photo.id } else if tools.browser.pointed == photo.id { tools.browser.pointed = nil }
+            }
+            .onDisappear { if tools.browser.pointed == photo.id { tools.browser.pointed = nil } }  // no pointer leaves what is gone
             .gesture(DragGesture(minimumDistance: 5, coordinateSpace: .named("stage")).onChanged { drag in
                 if !isHeld { isHeld = true; tools.pickUp(photo, at: drag.location) }
                 tools.stage.moveDrag(to: drag.location)
             }.onEnded { _ in isHeld = false; tools.stage.drop() })
             .onTapGesture { tools.use(photo) }
-            .accessibilityElement().accessibilityLabel(page.map { "Photo, on page \($0)" } ?? "Photo, not in the book").accessibilityValue(isFavourite ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.use(photo) }
-            .help(photo.date.formatted(date: .long, time: .shortened))
+            .focusable(interactions: .activate).onKeyPress(keys: [.return, .space], phases: .down) { _ in tools.use(photo); return .handled }
+            .accessibilityElement().accessibilityLabel(name).accessibilityValue(isFavourite ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.use(photo) }
+            .help(name)
+    }
+    private var name: String {
+        if let page { return photo.day.map { String(localized: "Photo, \($0), page \(page)") } ?? String(localized: "Photo, on page \(page)") }
+        return photo.day.map { String(localized: "Photo, \($0), not in the book") } ?? String(localized: "Photo, not in the book")
     }
 }
 
