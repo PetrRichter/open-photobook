@@ -25,7 +25,7 @@ private struct SlowGrid: PageLayouter {
 }
 
 /// All books get their photos from another place: book and stage start anew, and nothing of the old ones may be lost on the way.
-@MainActor @Suite(.serialized, .timeLimit(.minutes(1))) struct AnotherPlaceForPhotos {
+@MainActor @Suite(.serialized, .timeLimit(.minutes(5))) struct AnotherPlaceForPhotos {
     private final class Room {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), name = UUID().uuidString
         let settings: UserDefaults

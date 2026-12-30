@@ -42,6 +42,8 @@ Run workflow). `[baseline]` in the message also runs them on `main`, to tell wha
   window ten minutes.
 - The screen there has 1024 x 768 points at one pixel each. The checks still get their 1440 x 900: `CheckRun.freeWindow` keeps macOS from making the window as low as the screen, and
   the lower part lies outside. The first line of every check says the sizes.
+- `./test.sh` starts all tests at once, and most want the main actor: there a test that takes a moment by itself can take 90 s. So count turns on the main actor in place of seconds
+  (`YearChangeTests.isAsked`), and give a `timeLimit` of five minutes, not one.
 - The app is not in front there, so clicks and drags in SwiftUI lists are left out; the log says so.
 
 Writing a check that holds on any Mac and with any photos: take positions from the scene (`stage.rect(of:)`, `stage.view.frame(ofPin:)`, `control`), wait for a state with `until` or `expectSoon`,

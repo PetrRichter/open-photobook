@@ -101,9 +101,11 @@ import BookCore
         if case .photo(let top)? = stage.hit(at), top.id == spot.id { return at }
         return nil
     }
-    let near = stage.scene.photos.compactMap { spot in grip(spot).map { (spot: spot, at: $0) } }.min { abs($0.at.x - goal.x) < abs($1.at.x - goal.x) }
+    let inReach: [(spot: PhotoSpot, at: CGPoint)] = stage.scene.photos.compactMap { spot in grip(spot).map { (spot, $0) } }
+    let near = inReach.min { abs($0.at.x - goal.x) < abs($1.at.x - goal.x) }
     run.expect("the cover and a loose photo of January are in sight", room.contains(goal) && near != nil)
-    if room.contains(goal), let (wanted, start) = near {
+    if room.contains(goal), let near {
+        let wanted = near.spot, start = near.at
         await run.drag(from: start, to: goal); await run.wait(0.3); run.shot("5-onto-the-cover"); run.release(at: goal)
         run.expect("a photo dropped on the cover is its new photo", model.year.cover.front?.photo.id == wanted.photo.id && model.loose[1]!.contains { $0.id == wanted.photo.id })
         model.undo(); run.expect("undo brings the cover back", model.year.cover == oldCover)

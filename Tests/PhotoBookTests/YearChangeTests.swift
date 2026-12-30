@@ -9,8 +9,9 @@ private final class SlowLibrary: PhotoLibrary, @unchecked Sendable {
     var isSlow = false
     private let lock = NSLock()
     private var waiting = 0
-    /// Somebody asked for photos and waits for the answer: only now does a change come in between. At most 10 s.
-    func isAsked() async -> Bool {
+    /// Somebody asked for photos and waits for the answer: only now does a change come in between. Counted in turns on the main actor,
+    /// not in seconds: with all tests at once whoever is to ask may wait a minute for its turn.
+    @MainActor func isAsked() async -> Bool {
         for _ in 0..<2000 { if lock.withLock({ waiting > 0 }) { return true }; try? await Task.sleep(for: .milliseconds(5)) }
         return false
     }
@@ -106,8 +107,8 @@ private final class Gate: @unchecked Sendable {
         let mine = lock.withLock { asked += 1; return asked }
         while mine > 1, !lock.withLock({ isOpen }) { try await Task.sleep(for: .milliseconds(5)) }
     }
-    /// The first page is done and the second one is being worked out. At most 10 s.
-    func isInTheMiddle() async -> Bool {
+    /// The first page is done and the second one is being worked out. Counted as in `isAsked`.
+    @MainActor func isInTheMiddle() async -> Bool {
         for _ in 0..<2000 { if lock.withLock({ asked == 2 }) { return true }; try? await Task.sleep(for: .milliseconds(5)) }
         return false
     }

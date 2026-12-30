@@ -132,9 +132,12 @@ import BookCore
 @MainActor private func foldAndFace(_ run: CheckRun, _ size: String) async {
     let model = run.model, desk = run.stage.desk
     let pages = model.year.spreads.filter { $0.month == 7 && ($0.left?.placed.count ?? 0) > 1 }.compactMap(\.left)
-    guard pages.count > 1, let wide = pages[0].placed.max(by: { $0.photo.aspect < $1.photo.aspect })?.photo, let cut = pages[1].placed.first?.photo else { return run.expect("July has two left pages with several photos", false) }
+    /// The widest one: a face can be moved out of the fold only where there is something to spare at the sides, and only then a note is shown.
+    func widest(_ page: Page) -> Placed? { page.placed.max { $0.photo.aspect < $1.photo.aspect } }
+    let home = pages.max { (widest($0)?.photo.aspect ?? 0) < (widest($1)?.photo.aspect ?? 0) }
+    guard let home, let wide = widest(home)?.photo, let beside = pages.first(where: { $0.id != home.id }), let cut = beside.placed.first?.photo else { return run.expect("July has two left pages with several photos", false) }
     model.edit { new in
-        guard var first = new.page(pages[0].id), var second = new.page(pages[1].id) else { return [] }
+        guard var first = new.page(home.id), var second = new.page(beside.id) else { return [] }
         first.placed = Page(photos: [wide]).placed; first.see(PhotoSubject(x: 0.47, y: 0.4, width: 0.06, height: 0.2, hasFaces: true), in: wide.id)
         first.fitAtOnce(); new.put(first); new.layAcross(wide.id, of: first.id)
         second.see(PhotoSubject(x: 0, y: 0, width: 0.3, height: 0.3, hasFaces: true), in: cut.id); new.put(second)
@@ -147,6 +150,7 @@ import BookCore
     await run.until("the faces are found") { fold() != nil && face() != nil }
     for (problem, name) in [(fold(), "fold"), (face(), "face")] {
         guard let problem else { continue }
+        run.expect("the note offers to mend it: \(name)", model.year.fixing(problem) != nil)
         desk.show(problem); await run.wait(1.2); await run.settle(); run.shot("\(size)-note-\(name)")
     }
     desk.close(); _ = desk.back()

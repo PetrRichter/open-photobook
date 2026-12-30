@@ -587,7 +587,11 @@ private enum PDFRead {
     static func all(_ d: CGPDFDictionaryRef, _ key: String) -> [CGPDFObjectRef] {
         guard let inner = object(d, key).flatMap(dictionary) else { return [] }
         var found: [CGPDFObjectRef] = []
-        CGPDFDictionaryApplyBlock(inner, { _, value, _ in found.append(value); return true }, nil)
+        CGPDFDictionaryApplyBlock(inner, { _, value, _ in
+            let object: CGPDFObjectRef? = value
+            if let object { found.append(object) }
+            return true
+        }, nil)
         return found
     }
     static func first(_ o: CGPDFObjectRef) -> CGPDFObjectRef? { array(o).flatMap { at(0, $0) } }

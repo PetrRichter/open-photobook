@@ -19,7 +19,8 @@ import UniformTypeIdentifiers
         try drawing { c in
             c.setFillColor(colour(0.55, 0.75, 0.95)); c.fill(CGRect(x: 0, y: 0, width: 600, height: 450))
             c.setFillColor(colour(1, 0.9, 0.5)); c.fillEllipse(in: CGRect(x: 440, y: 330, width: 70, height: 70))
-            for (x, high, dark) in [(120.0, 230.0, 0.45), (300, 290, 0.35), (480, 210, 0.4)] {
+            let peaks: [(x: Double, high: Double, dark: Double)] = [(120, 230, 0.45), (300, 290, 0.35), (480, 210, 0.4)]
+            for (x, high, dark) in peaks {
                 c.setFillColor(colour(dark, dark + 0.05, dark + 0.15))
                 c.move(to: CGPoint(x: x - 190, y: 110)); c.addLine(to: CGPoint(x: x, y: 110 + high)); c.addLine(to: CGPoint(x: x + 190, y: 110)); c.fillPath()
             }
@@ -37,10 +38,10 @@ import UniformTypeIdentifiers
     }
     /// The same picture as another program would save it.
     private static func savedAgain(_ image: CGImage) throws -> CGImage {
-        let data = NSMutableData(), out = try #require(CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil))
+        let data = NSMutableData(), out = try #require(CGImageDestinationCreateWithData(data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(out, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
         #expect(CGImageDestinationFinalize(out))
-        let source = try #require(CGImageSourceCreateWithData(data, nil))
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
         return try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
     }
 
@@ -54,6 +55,7 @@ import UniformTypeIdentifiers
     /// Vision counts from the bottom: a face near the top has a large y there and a small one in the book.
     @Test func aBoxNearTheTopStaysThere() {
         let box = PhotoSubject.fromTop(CGRect(x: 0.1, y: 0.7, width: 0.2, height: 0.25))
-        #expect(abs(box.minX - 0.1) < 1e-9 && abs(box.minY - 0.05) < 1e-9 && abs(box.width - 0.2) < 1e-9 && abs(box.height - 0.25) < 1e-9, "\(box)")
+        let found: [Double] = [box.minX, box.minY, box.width, box.height], wanted: [Double] = [0.1, 0.05, 0.2, 0.25]
+        #expect(zip(found, wanted).allSatisfy { abs($0 - $1) < 1e-9 }, "\(box)")
     }
 }

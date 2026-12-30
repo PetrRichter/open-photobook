@@ -53,7 +53,7 @@ private final class Free: Cashier {
     deinit { try? FileManager.default.removeItem(at: folder) }
 }
 
-@MainActor @Suite(.serialized, .timeLimit(.minutes(1))) struct Suggesting {
+@MainActor @Suite(.serialized, .timeLimit(.minutes(5))) struct Suggesting {
     @Test func aPlainOneFirstThenTheModelsThenOthersUntilThereAreNoMore() async {
         let desk = await Desk(), suggester = desk.suggester, before = desk.model.year
         suggester.suggest(.title(desk.left)); #expect(suggester.isThinking && suggester.offers.isEmpty)

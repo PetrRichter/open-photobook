@@ -29,7 +29,7 @@ private final class PrintLibrary: PhotoLibrary, @unchecked Sendable {
 }
 
 /// What the app hands to the file writers, read back from its files. How the files are written is tested in BookCoreTests.
-@MainActor @Suite(.serialized, .timeLimit(.minutes(1))) struct FilesOfTheOpenBook {
+@MainActor @Suite(.serialized, .timeLimit(.minutes(5))) struct FilesOfTheOpenBook {
     private let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), library = PrintLibrary()
     private var files: URL { folder.appending(path: "For the printer") }
 

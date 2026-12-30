@@ -46,8 +46,8 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
     }
 }
 
-/// A wait that never ends stops here, not when the whole run is given up.
-@MainActor @Suite(.serialized, .timeLimit(.minutes(1))) struct OwnBooksInTheApp {
+/// A wait that never ends stops here, not when the whole run is given up. Not sooner: at GitHub a test takes 90 s when all others want the main actor too.
+@MainActor @Suite(.serialized, .timeLimit(.minutes(5))) struct OwnBooksInTheApp {
     @Test func booksFromAnotherFolderAppearAtOnce() async throws {
         let desk = await Desk(), model = desk.model, other = await Desk(), trip = await other.makeTrip()
         other.model.edit { $0.cover.subtitle = "Theirs"; return [] }
