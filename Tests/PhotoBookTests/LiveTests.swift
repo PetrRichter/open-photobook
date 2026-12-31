@@ -77,9 +77,18 @@ private let size = CGSize(width: 1440, height: 900)
                 let frame = LiveFrame(size: window, share: share, count: 300), book = CGRect(x: frame.page.minX, y: frame.page.minY, width: frame.page.width * 2, height: frame.page.height)
                 #expect(CGRect(origin: .zero, size: window).contains(book), "\(window) \(share)")
                 if share < 0.7 { #expect(book.minX > frame.split, "\(window) \(share)") }
-                #expect(frame.cell > 90 && frame.cell < 220)
+                #expect(frame.cell > 88 && frame.cell < 220)
             }
         }
+    }
+
+    /// At its usual place the grid began outside the smallest window.
+    @Test func threeWholeColumnsStandInTheSmallestWindow() {
+        let window = CGSize(width: 820, height: 560), frame = LiveFrame(size: window, share: LiveFrame.normal, count: 300), last = Double(frame.rect(frame.columns - 1).maxX)
+        #expect(frame.columns == 3 && frame.left == 0 && abs(last - frame.split) < 0.001)
+        let beside = LiveFrame(size: CGSize(width: 460, height: 560), share: LiveFrame.normal, count: 300, window: 820)
+        #expect(beside.cell == frame.cell && beside.left < 0, "with the side bar open the photos keep their size")
+        #expect(LiveFrame(size: window, share: 0.2, count: 300).left < 0, "and pushed narrower it slides out")
     }
 
     @Test func aFlightStartsInTheGridAndEndsOnThePage() async throws {

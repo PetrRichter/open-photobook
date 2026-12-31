@@ -11,7 +11,7 @@ enum FlowWall {
     static func hero(_ size: CGSize) -> CGRect { CGRect(x: 0, y: 0, width: size.width, height: (size.height * 0.4).rounded()) }
     static func cover(_ size: CGSize, _ tall: Double = 1) -> CGRect {
         // In a low window it would reach under the title and the buttons.
-        let hero = hero(size), bar = 60.0, high = min(hero.height * 0.74, hero.maxY - 14 - bar).rounded(), side = high / tall
+        let hero = hero(size), bar = 20 + 40 * Reading.saved, high = min(hero.height * 0.74, hero.maxY - 14 - bar).rounded(), side = high / tall
         return CGRect(x: (hero.midX - side / 2).rounded(), y: max(hero.midY - high / 2 + 10, bar).rounded(), width: side, height: high)
     }
 

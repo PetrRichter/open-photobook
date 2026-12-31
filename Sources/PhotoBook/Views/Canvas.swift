@@ -251,17 +251,24 @@ final class CanvasPlacement: Placement {
         PagePainter.width(of: .label(name, detail: detail, weight: NSFont.Weight.bold.rawValue, dark: false)) * height
     }
     private static let button = String(localized: "Make Pages"), shortButton = String(localized: "Pages")
+    /// How high a month's name can be where its button takes this many points beside it.
+    private static func fitting(_ block: Block, _ button: Double, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> Double {
+        let room: Double = reach(of: block, wall, camera, size) - block.rect.minX - button / camera.zoom
+        return room / max(block.nameWidth, 0.1)
+    }
+    private static func plain(_ block: Block, _ zoom: Double) -> Double { min(block.nameHeight, 60 / zoom) }
     /// How high a month's name is. In a small window it is no smaller than the button beside it, where there is room; and it gives way a little
-    /// when that leaves the button its short word, or one month would have only the symbol.
-    private static func title(of block: Block, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> Double {
-        let z = camera.zoom, plain = min(block.nameHeight, 60 / z)
-        let button: Double = (PagePainter.nameWidth(shortButton, height: ui(12)) + ui(16) + 24) / z  // with its symbol and the air in it, see `MakePages`
-        let left: Double = block.rect.minX, room: Double = reach(of: block, wall, camera, size) - left - button, fitting: Double = room / max(block.nameWidth, 0.1)
-        if fitting >= plain { return min(max(plain, min(ui(13) / z, 46)), fitting) }
-        guard block.isEmpty else { return plain }
-        // Where that would be too small it helps nothing, and the name comes back to its own height: without a jump, but soon, or a wall at rest has names of several sizes.
-        let part = fitting / plain
-        return plain * (part >= 0.8 ? part : min(0.8 + (0.8 - part) * 5, 1))
+    /// when that leaves the button its short word, or one month would have only the symbol. `home` shows the whole wall.
+    private static func title(of block: Block, _ wall: Wall, _ camera: Camera, _ size: CGSize, home: Camera) -> Double {
+        // With its symbol and the air in it, see `MakePages`. The letters of a name stand closer than those of the button, hence a few points more.
+        let word: Double = PagePainter.nameWidth(shortButton, height: ui(12)) + ui(16) + 27
+        let plain = plain(block, camera.zoom), full: Double = max(plain, min(ui(13) / camera.zoom, 46)), fitting = fitting(block, word, wall, camera, size)
+        if fitting >= full { return full }
+        guard block.isEmpty else { return max(fitting, plain) }
+        // Where the name would get too small for the word, it helps nothing: then it is as high as its neighbours, beside the symbol alone. That is decided for the
+        // whole wall and not for each zoom, or a camera at rest could find a name halfway between.
+        if Self.fitting(block, word, wall, home, size) >= 0.8 * Self.plain(block, home.zoom) { return max(fitting, 0.8 * plain) }
+        return min(full, max(plain, Self.fitting(block, ui(16) + 14, wall, camera, size)))
     }
     /// The longest detail that leaves the next name alone, and the words of the button that may stand beside this one.
     private func detail(of block: Block, _ title: Double, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> String {
@@ -282,10 +289,11 @@ final class CanvasPlacement: Placement {
     private func labels(_ wall: Wall, _ camera: Camera, _ size: CGSize, _ focus: Focused) -> [LabelSpot] {
         let z = camera.zoom, quiet = focus.isClose ? 0.0 : 1.0, near = clamp((z - 1.0) * 4, 0, 1)
         let above = mix(13, max(13, 27 / z), near)  // room for the trip's name between the month's and the pages
+        let home = all(wall.content, size)
         var labels: [LabelSpot] = []
         for block in wall.blocks {
             let isEmpty = block.isEmpty, isBroken = wall.year.unreadable.contains(.month(block.month))
-            let title = Self.title(of: block, wall, camera, size)
+            let title = Self.title(of: block, wall, camera, size, home: home)
             let detail = isBroken ? String(localized: "cannot be read") : z > 0.85 || focus.isClose ? self.detail(of: block, title, wall, camera, size) : ""
             labels.append(LabelSpot(id: "month \(block.month)", text: block.name, detail: detail, weight: .bold, goal: .month(block.month),
                                     place: Place(rect: CGRect(x: block.rect.minX, y: block.rect.minY + WallShape.title - above - title, width: 0, height: title), opacity: quiet * (isEmpty && !isBroken ? 0.7 : 0.94), depth: 0.5)))
@@ -500,9 +508,16 @@ struct TrayRest: View {
     let stage: Stage, count: Int
 
     var body: some View {
+        // The words go before the bar gets wider than what the open side bar leaves of the window, and some air stays beside it.
+        ViewThatFits(in: .horizontal) { button(isShort: false).padding(.trailing, 24); button(isShort: true).padding(.trailing, 24) }.padding(.trailing, -24)
+    }
+    private func button(isShort: Bool) -> some View {
         Button { (stage.tools as? Tools)?.showLoose() } label: {
-            Text("\(count) in Tray").font(.ui(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize()
-                .padding(.horizontal, ui(15)).frame(height: ui(46)).contentShape(.capsule)
+            Group {
+                if isShort { HStack(spacing: ui(6)) { Image(systemName: "tray"); Text(verbatim: "\(count)") } } else { Text("\(count) in Tray") }
+            }
+            .font(.ui(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize()
+            .padding(.horizontal, ui(15)).frame(height: ui(46)).contentShape(.capsule)
         }
         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityLabel("\(count) in Tray").help("Photos that are on no page. They are not printed.")

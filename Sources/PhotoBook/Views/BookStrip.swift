@@ -62,11 +62,15 @@ struct StripLayout {
 
 /// All spreads in a row, in layers of their own, moved by the stage's clock. SwiftUI only lays the glass behind them.
 final class StripView: NSView {
-    static let height = 160.0, glass = 50.0
-    private static let foot = 19.0
+    static let height = 160.0
+    /// The names of the months, and what they need more with larger text.
+    private static var nameSize: Double { ui(9) }
+    private static var more: Double { ui(12) - 12 }
+    static var glass: Double { 50 + more }
+    private static var foot: Double { 19 + more }
     private struct Item { let layer = CALayer(), left = CALayer(), right = CALayer(); var pages: [UUID] = []; let isCover: Bool }
     private var items: [Item] = [], names: [(month: Int, layer: CATextLayer)] = [], mark = CALayer()
-    private var spreads: [Spread] = [], arrivals = -1, open = -1, isOld = true
+    private var spreads: [Spread] = [], arrivals = -1, open = -1, isOld = true, built = 0.0
     private(set) var layout = StripLayout(widths: [], gaps: [], room: 1), spots: [StripLayout.Spot] = []
     private var pointer: Double?, lastPointer = 0.0, amount = 0.0, speed = 0.0, rested = 0.0
     /// A pointer that only crosses the strip, on its way to the buttons below, moves nothing.
@@ -101,8 +105,8 @@ final class StripView: NSView {
 
     func step(_ dt: Double, _ stage: Stage, _ all: [Spread], open: Int, _ small: SmallPages?) -> Bool {
         guard window != nil, bounds.width > 0 else { return false }
-        if all != spreads || isOld {
-            if all.map(\.id) != spreads.map(\.id) { build(all, stage.year) }
+        if all != spreads || isOld || built != Self.nameSize {
+            if all.map(\.id) != spreads.map(\.id) || built != Self.nameSize { build(all, stage.year) }
             spreads = all; isOld = true; arrivals = -1
             layout = Self.layout(all, room: bounds.width, tall: stage.year.tall)
         }
@@ -157,9 +161,9 @@ final class StripView: NSView {
                 let mine = all.indices.filter { all[$0].month == month }
                 guard let a = mine.first, let b = mine.last else { continue }
                 let x0 = spots[a].x, x1 = spots[b].x + layout.widths[b] * spots[b].scale
-                let w = max(x1 - x0, 40)
-                name.frame = CGRect(x: (x0 + x1) / 2 - w / 2, y: ground + 4, width: w, height: 12)
-                name.isHidden = x1 - x0 < min(name.preferredFrameSize().width, 40) - 1
+                let w = max(x1 - x0, ui(40))
+                name.frame = CGRect(x: (x0 + x1) / 2 - w / 2, y: ground + 4, width: w, height: ui(12))
+                name.isHidden = x1 - x0 < min(name.preferredFrameSize().width, ui(40)) - 1
                 name.foregroundColor = (all.indices.contains(open) && all[open].month == month ? NSColor.labelColor : NSColor.secondaryLabelColor).cgColor
             }
         }
@@ -179,11 +183,12 @@ final class StripView: NSView {
         }
         names = Set(all.compactMap(\.month)).sorted().map { month in
             let name = CATextLayer()
-            name.string = year.shortName(month); name.font = NSFont.systemFont(ofSize: 9, weight: .medium); name.fontSize = 9
+            name.string = year.shortName(month); name.font = NSFont.systemFont(ofSize: Self.nameSize, weight: .medium); name.fontSize = Self.nameSize
             name.alignmentMode = .center; name.truncationMode = .end; name.contentsScale = scale
             layer!.addSublayer(name)
             return (month, name)
         }
+        if built != Self.nameSize { built = Self.nameSize; updateTrackingAreas() }  // the glass is higher now
     }
 
     // MARK: Hands

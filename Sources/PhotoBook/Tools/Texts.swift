@@ -141,7 +141,7 @@ struct TextTab: View {
             if let field = tools.field {
                 // All of it scrolls: in the smallest window with larger text the fonts would have no room of their own.
                 ScrollView {
-                    VStack(spacing: 12) {
+                    VStack(spacing: isDense ? 8 : 12) {
                         notes
                         if field.part == .notes { kinds(field) } else if field.part == .captions, let page = tools.page { captions(page) } else { words(field) }
                         if field != .spine { SuggestBar(tools: tools, field: field) }
@@ -156,6 +156,9 @@ struct TextTab: View {
             } else { notes.padding(.top, 2); nothing }
         }
     }
+
+    /// For the whole book there is a row more, and in a low window the list would end right before the fonts, as if there were none.
+    private var isDense: Bool { tools.scope == .book && tools.side == nil && tools.stage.windowSize.height < ui(660) }
 
     @ViewBuilder private var notes: some View { if tools.part == .notes, tools.side == nil, let page = tools.page { NoteList(tools: tools, page: page) } }
     /// Why there is no text to set here.
@@ -242,7 +245,7 @@ struct TextTab: View {
 
     private func setting(_ field: Field) -> some View {
         let sizes = tools.sizes(of: field), printed = tools.printedPoints(of: field)
-        return VStack(spacing: 10) {
+        return VStack(spacing: isDense ? 8 : 10) {
             if tools.side == nil, field.part != .notes, tools.scope != .page { reach.font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
             HStack(spacing: 8) {
                 Text("A").font(.ui(size: 10, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true)

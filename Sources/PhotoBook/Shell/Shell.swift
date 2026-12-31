@@ -112,12 +112,28 @@ private struct GivesWay: ViewModifier {
 struct TopBar: View {
     static let height = 40.0
     let model: BookModel, stage: Stage
+    /// How wide the way back, the title and all at the right are now, and Undo and Redo alone.
+    @State private var backWidth = 0.0
+    @State private var titleWidth = 0.0
+    @State private var groupWidth = 0.0
+    @State private var stepsWidth = 0.0
+    /// How wide those two are with their names.
+    @State private var namedWidth = 0.0
+
+    /// The names under Undo and Redo go before the page numbers beside the title do. `rest` is what else stands in the bar, with the spaces between.
+    static func hasRoomForNames(_ window: Double, title: Double, named: Double, rest: Double) -> Bool { title + named + rest <= window }
+    private var hasNames: Bool {
+        let edges = 90.0 + 18, spaces = 10.0 + 8 + 10 + 2  // around the `Spacer`, and a little for roundings
+        let before: Double = stage.hasBack ? backWidth + 10 : 0, others: Double = groupWidth - stepsWidth
+        return Self.hasRoomForNames(Double(stage.windowSize.width), title: titleWidth, named: namedWidth, rest: edges + spaces + before + others)
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             if stage.hasBack {
                 Button { stage.back() } label: { Label("Back", systemImage: "chevron.left").font(.ui(size: 13, weight: .semibold)).padding(.leading, ui(11)).padding(.trailing, ui(14)).frame(height: ui(TopBar.height)).contentShape(.capsule) }
                     .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).help("Back").fixedSize()
+                    .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { backWidth = $0 }
             }
             if !stage.hasBack {
                 Button { stage.shelf.toggle() } label: { title.contentShape(.capsule) }
@@ -131,8 +147,10 @@ struct TopBar: View {
                     // While pages are being made they may have to wait, but they do not go away.
                     if model.hasUndo || model.hasRedo {
                         // The names are the first to go: a bar wider than the window would push everything in it aside.
-                        ViewThatFits(in: .horizontal) { steps(named: true); steps(named: false) }
+                        ViewThatFits(in: .horizontal) { if hasNames { steps(named: true) }; steps(named: false) }
                         .buttonStyle(.plain).padding(.horizontal, ui(3)).glassEffect(.regular.interactive(), in: .capsule)
+                        .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { stepsWidth = $0 }
+                        .onDisappear { stepsWidth = 0 }
                     }
                     // For the whole book, so it stands there only while the whole book is in sight.
                     if stage.kind == .canvas, stage.isHome {
@@ -152,9 +170,11 @@ struct TopBar: View {
                         .guideMark(.save, stage)
                     }
                 }
+                .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { groupWidth = $0 }
             }
             .layoutPriority(1)
         }
+        .background { measured }
         .padding(.leading, 90).padding(.trailing, 18).padding(.top, 10)
         .animation(stage.reduceMotion ? nil : .smooth(duration: 0.3), value: model.hasUndo)
         .animation(stage.reduceMotion ? nil : .smooth(duration: 0.3), value: model.hasRedo)
@@ -162,6 +182,19 @@ struct TopBar: View {
 
     /// Why the bookshelf and Save are off while pages are being made.
     static let later = Text("Pages are being made. This is possible again afterwards.")
+
+    /// The title with its page numbers, and Undo and Redo with their names, whole and never seen: only to know how wide they are.
+    private var measured: some View {
+        ZStack {
+            words(stage.whereabouts.short).padding(.horizontal, ui(14)).fixedSize().onGeometryChange(for: Double.self) { Double($0.size.width) } action: { titleWidth = $0 }
+            HStack(spacing: 0) {
+                if model.hasUndo || model.hasRedo { step("Undo", "arrow.uturn.backward", true) }
+                if model.hasRedo { step("Redo", "arrow.uturn.forward", true) }
+            }
+            .padding(.horizontal, ui(3)).fixedSize().onGeometryChange(for: Double.self) { Double($0.size.width) } action: { namedWidth = $0 }
+        }
+        .hidden()
+    }
 
     private func steps(named: Bool) -> some View {
         HStack(spacing: 0) {
@@ -176,10 +209,11 @@ struct TopBar: View {
     /// Changes at once: animating glass costs 5 to 10 ms a frame, and this changes in the middle of flights.
     private var title: some View {
         let now = stage.whereabouts
-        // The trip's name is there whole or not at all.
+        // The trip's name is there whole or not at all, and so are the page numbers.
         return ViewThatFits(in: .horizontal) {
             words(now.detail)
             if now.short != now.detail { words(now.short) }
+            if !now.short.isEmpty { words("") }
         }
         .padding(.horizontal, ui(14)).frame(height: ui(Self.height))
         .glassEffect(.regular, in: .capsule)
@@ -237,7 +271,9 @@ struct BottomBar: View {
         }
         // Over the bar, always at the same place, so that the words change under a pointer that goes along it.
         .overlay(alignment: .top) {
-            if let words = stage.notice { Notice(words: words).padding(.bottom, ui(46) + 10).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
+            // Above the guide's card, if that stands over the bar, for it would hide the words.
+            let above: Double = max(ui(46), stage.guide.overTheBar - 20) + 10
+            if let words = stage.notice { Notice(words: words).padding(.bottom, above).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
             else if let view = stage.pointedView, !stage.guide.isOn { ViewWords(kind: view).padding(.bottom, ui(46) + 10).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
         }
         .padding(.bottom, 20)
@@ -283,7 +319,7 @@ struct ViewSwitch: View {
     static func reach(_ width: Double) -> Double { ui(width < ui(800) ? 120 : 172) }
 
     var body: some View {
-        let isTight = stage.size.width < ui(800)
+        let isTight = stage.roomWidth < ui(800)
         HStack(spacing: 2) {
             ForEach(ViewKind.allCases) { kind in
                 let isOn = stage.kind == kind
