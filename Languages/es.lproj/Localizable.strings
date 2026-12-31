@@ -472,7 +472,7 @@
 "%lld of %lld pages" = "%lld de %lld páginas";
 "Ready to print" = "Listo para imprimir";
 "Ready to Print" = "Listo para imprimir";
-"%lld to fix, %lld worth a look" = "%lld por corregir, %lld por mirar";
+"%lld to fix, %lld worth a look" = "%lld por corregir, %lld por revisar";
 "Must Fix" = "Por corregir";
 "Worth a Look" = "Por revisar";
 "For %@: %lld to %lld pages" = "Para %@: de %lld a %lld páginas";

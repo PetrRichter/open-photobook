@@ -57,22 +57,24 @@ import BookCore
     }
     let page = spread.right!, photo = stage.scene.photos.first { $0.home.page == page.id }
     stage.select(photo?.id, page: page.id); await run.settle(); await run.wait(0.3); run.shot("\(size)-photo")
-    // Zoomed in until it is not sharp: the warning takes the place of the symbol at the end of the slider. Of a photo with many pixels a small part is still
-    // sharp, so it is the one of this double page with the fewest on an inch, as in `printCheck`.
-    let seats: [(page: Page, placed: Placed)] = [spread.left!, page].flatMap { page in page.placed.map { (page: page, placed: $0) } }
+    // Zoomed in as far as it goes. The photo of this double page with the fewest pixels on an inch, as in `printCheck`, is not sharp then, and the warning takes
+    // the place of the symbol at the end of the slider. Beside the open side bar it is the first photo of the right page: there the bar has the least room.
+    let seats: [(page: UUID, placed: Placed)] = [spread.left!, page].flatMap { page in page.placed.map { (page: page.id, placed: $0) } }
     let soft = seats.min { $0.placed.dpi < $1.placed.dpi }!
-    func crop(_ name: String) async {
-        func spot() -> PhotoSpot? { stage.scene.photos.first { $0.photo.id == soft.placed.id && $0.home == .page(soft.page.id) } }
-        stage.select(spot()?.id, page: soft.page.id); await run.settle()
+    func crop(_ name: String, _ id: String?, on side: UUID) async -> Double {
+        func spot() -> PhotoSpot? { stage.scene.photos.first { $0.photo.id == id && $0.home == .page(side) } }
+        stage.select(spot()?.id, page: side); await run.settle()
         tools.startCrop(); tools.zoomCrop(to: 4); await run.settle(); await run.wait(0.4)
+        run.expect("\(size): the visible part is chosen", tools.cropping != nil)
         let dpi = spot().flatMap { tools.seat(of: $0)?.dpi } ?? .infinity
-        run.expect("\(size): zoomed in, the photo is not sharp", tools.cropping != nil && dpi < PrintProduct.softDpi * model.year.cover.format.sharpness)
         run.shot("\(size)-crop\(name)"); tools.endCrop(keep: false)
         stage.select(photo?.id, page: page.id); await run.settle()
+        return dpi
     }
-    await crop("")
+    let dpi = await crop("", soft.placed.id, on: soft.page), least = PrintProduct.softDpi * model.year.cover.format.sharpness
+    run.expect("\(size): zoomed in, the photo is not sharp", dpi < least)
     for (i, tab) in Tools.Tab.allCases.enumerated() { await bar(tab, "\(i)") }
-    await crop("-beside-bar")
+    _ = await crop("-beside-bar", photo?.photo.id, on: page.id)
     stage.select(nil, page: page.id); tools.show(.text)
     for part in [Field.Part.title, .text, .captions, .notes] { tools.choose(part); await run.settle(); await run.wait(0.2); run.shot("\(size)-text-\(part)") }
     // What is only there while the texts are set for the whole book, and while a photo lies across both pages.
