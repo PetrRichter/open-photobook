@@ -131,6 +131,9 @@ import BookCore
     await frames("closing to the back") { stage.step(1); await run.wait(1.6) }
     run.expect("behind it the book is closed", turner.leaves.place == last + 1 && stage.focused.isAtBack)
     stage.view.point(to: aside); await run.settle(); run.shot("14-back")
+    // From here on controls are looked for by name. Only now, so that the pages above turn as they do for most people.
+    NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))  // so that SwiftUI names its controls
+    await run.until("the controls have names", within: 5) { run.control("Undo") != nil }
     let cover = turner.shape.cover, tools = stage.tools as! Tools
     let around = [CGPoint(x: cover.minX - 40, y: cover.midY), CGPoint(x: cover.maxX + 40, y: cover.midY), CGPoint(x: cover.minX - 150, y: cover.minY + 60), cover.middle]
     run.expect("nothing lies unseen beside or under the closed cover", around.allSatisfy { stage.hit($0) == nil })
