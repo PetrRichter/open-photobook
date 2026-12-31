@@ -94,9 +94,12 @@ private struct Row: PageLayouter {
     @Test func photosThatCameLaterAreAnnounced() async throws {
         defer { clean() }
         let model = await start()
+        var said: [String] = []
+        model.says = { said.append($0) }
         model.fill(7)
         #expect(await rest(model))
         #expect(model.late.isEmpty && model.loose[7] == nil)
+        #expect(said == ["Pages made: July"])
         library.albumPhotos["lake"]! += (20...22).map { YearLibrary.photo("new\($0)", 7, $0) }
         _ = await model.refresh()
         #expect(ids(model.late[7]) == ["new20", "new21", "new22"] && ids(model.loose[7]) == ids(model.late[7]))
@@ -105,6 +108,7 @@ private struct Row: PageLayouter {
 
         model.fillLate(7)
         #expect(await rest(model))
+        #expect(said == ["Pages made: July", "Pages made: July"])
         let pages = try #require(model.year.month(7)?.pages), old = try #require(before.month(7)?.pages)
         #expect(Array(pages.prefix(old.count)) == old && pages.count > old.count, "what was there stays as it is")
         #expect(pages.dropFirst(old.count).flatMap(\.placed).map(\.id) == ["new20", "new21", "new22"] && model.late.isEmpty)

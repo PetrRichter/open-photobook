@@ -50,7 +50,13 @@ import BookCore
     tools.hover(.words(title, second), false); await run.settle()
     let first = suggester.offers
     await run.press(control: "More"); await run.until("there are others", within: 20) { !suggester.isThinking }; await run.wait(0.4); run.shot("5-more"); print(suggester.offers)
-    run.expect("none comes twice", Set(first).isDisjoint(with: suggester.offers))
+    run.expect("the first ones stay, and none comes twice", Array(suggester.offers.prefix(first.count)) == first && Set(suggester.offers).count == suggester.offers.count && suggester.offers.count > first.count)
+    // To the end, with the line that says how there would be more.
+    let ask = suggester.askMissing
+    suggester.askMissing = { _ in .switchedOff }
+    for _ in 0..<12 where !suggester.isAtEnd { await run.press(control: "More"); await run.until("it has thought", within: 20) { !suggester.isThinking }; await run.wait(0.3) }
+    run.expect("the end is reached", suggester.isAtEnd); run.shot("5b-the-end"); print(suggester.offers)
+    suggester.askMissing = ask
     if let one = suggester.offers.first {
         await run.press(control: one); await run.settle(); await run.wait(0.3); run.shot("6-kept")
         run.expect("a click keeps it", model.year.page(left.id)?.title == one && tools.isChosen(.words(title, one)))

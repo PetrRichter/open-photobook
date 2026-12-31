@@ -874,6 +874,7 @@ import UniformTypeIdentifiers
         fills[month] = nil
         lastFill = (month, events)
         edit { $0.put(book) }
+        says(String(localized: "Pages made: \(year.name(month))"))
     }
     /// The same only for what came later. The month keeps its pages, so nothing has to be brought back.
     private func addPages(_ month: Int) async throws {
@@ -894,6 +895,7 @@ import UniformTypeIdentifiers
         offer(sources, for: month)
         fills[month] = nil
         edit { $0.add(book) }
+        says(String(localized: "Pages made: \(year.name(month))"))
     }
     /// What was read for its pages is what there is, or photos that came or went meanwhile would count as new.
     private func offer(_ sources: [Source], for month: Int) {

@@ -64,9 +64,14 @@ private final class Free: Cashier {
         suggester.suggest(.title(desk.left)); #expect(suggester.isThinking && suggester.offers.isEmpty)
         await desk.thought()
         #expect(suggester.offers == ["Zermatt, July 2025", "Up on the mountain", "The two of us"])
-        var all = suggester.offers
-        while !Task.isCancelled, !suggester.isAtEnd, all.count < 30 { suggester.suggest(.title(desk.left)); await desk.thought(); all += suggester.offers }
-        #expect(all.contains("A day in Zermatt") && Set(all).count == all.count && suggester.isAtEnd)
+        #expect(desk.stage.view.voice.said == "3 suggestions")
+        let first = suggester.offers
+        suggester.suggest(.title(desk.left)); #expect(suggester.offers == first && suggester.goal == 6, "what was offered stays while others are looked for")
+        await desk.thought()
+        for _ in 0..<20 where !suggester.isAtEnd { suggester.suggest(.title(desk.left)); await desk.thought() }
+        let all = suggester.offers
+        #expect(Array(all.prefix(3)) == first && all.contains("A day in Zermatt") && Set(all).count == all.count && suggester.isAtEnd)
+        #expect(suggester.endText == "These were all for now." && desk.stage.view.voice.said == suggester.endText)
         #expect(desk.model.year == before, "nothing is written without a click")
     }
 
@@ -75,6 +80,79 @@ private final class Free: Cashier {
         desk.suggester.write = { _ in [] }
         desk.suggester.suggest(.caption(desk.left, "a")); await desk.thought()
         #expect(desk.suggester.offers == ["Zermatt, 23 July 2025", "Zermatt", "23 July 2025"])
+    }
+
+    @Test func whatThePageOrItsNeighboursSayAlreadyIsNotOfferedFirst() async {
+        let desk = await Desk(), suggester = desk.suggester
+        suggester.write = { _ in [] }
+        // The page beside it has the same title already, so another one comes first. It can still be had.
+        desk.tools.keep(.words(.title(desk.right), "Zermatt, July 2025"))
+        suggester.suggest(.title(desk.left)); await desk.thought()
+        #expect(suggester.offers.first == "A day in Zermatt" && !suggester.offers.contains("Zermatt, July 2025"))
+        for _ in 0..<20 where !suggester.isAtEnd { suggester.suggest(.title(desk.left)); await desk.thought() }
+        #expect(suggester.offers.last == "Zermatt, July 2025")
+        // The title of the cover is no idea for the line below it.
+        suggester.stop()
+        suggester.suggest(.subtitle); await desk.thought()
+        let idea = suggester.offers[0]
+        suggester.stop(); desk.tools.keep(.words(.coverTitle, idea))
+        suggester.suggest(.subtitle); await desk.thought()
+        #expect(!suggester.offers.isEmpty && !suggester.offers.contains(idea))
+    }
+
+    @Test func theLastDayOfTheBookCountsForTheCover() async {
+        let desk = await Desk()
+        // 160 photos, the last five a day later than all others.
+        desk.model.edit { year in
+            var book = MonthBook(year: year.year, month: 8)
+            book.pages = (0..<32).map { page in
+                let photos = (0..<5).map { at -> Photo in
+                    let day = page == 31 ? 9 : 3 + page * 6 / 31
+                    let noon = Calendar.current.date(from: DateComponents(year: year.year, month: 8, day: day, hour: 12))!
+                    return Photo(id: "p\(page)-\(at)", width: 4000, height: 3000, date: noon)
+                }
+                var new = Page(photos: photos)
+                new.template = LayoutTemplate.all(for: 5)[0].id; new.fitAtOnce()
+                return new
+            }
+            year.put(book)
+            if var july = year.month(7) { july.pages = []; year.put(july) }
+            return []
+        }
+        desk.suggester.write = { _ in [] }
+        desk.suggester.suggest(.subtitle); await desk.thought()
+        for _ in 0..<20 where !desk.suggester.isAtEnd { desk.suggester.suggest(.subtitle); await desk.thought() }
+        #expect(desk.suggester.offers.contains("3–9 August 2025") && !desk.suggester.offers.contains("3–8 August 2025"), "\(desk.suggester.offers)")
+    }
+
+    @Test func aDateNobodyKnowsIsNotOffered() async {
+        let desk = await Desk(), suggester = desk.suggester
+        suggester.write = { _ in [] }; suggester.isDateKnown = { _ in false }
+        suggester.suggest(.caption(desk.left, "a")); await desk.thought()
+        #expect(suggester.offers == ["Zermatt"])
+        suggester.stop(); suggester.towns = nil
+        suggester.suggest(.caption(desk.left, "a")); await desk.thought()
+        #expect(suggester.offers.isEmpty && suggester.isAtEnd && suggester.endText.hasPrefix("There is nothing to suggest yet"))
+    }
+
+    @Test func aBookOfOnesOwnWithoutPagesSaysWhatIsMissing() async throws {
+        let desk = await Desk(), suggester = desk.suggester
+        suggester.write = { _ in [] }
+        let number = try #require(desk.model.make("Sicily", [OwnBook.Chapter(name: "Palermo", album: "palermo")]))
+        await desk.model.open(number)
+        #expect(desk.model.year.cover.title == "Sicily" && suggester.names(.subtitle) == ["Sicily"])
+        // The only idea is its name, and that stands above already.
+        suggester.suggest(.subtitle); await desk.thought()
+        #expect(suggester.offers.isEmpty && suggester.isAtEnd && suggester.endText.hasPrefix("There is nothing to suggest yet"), "\(suggester.offers)")
+    }
+
+    @Test func itSaysWhyThereIsNoModel() async {
+        let desk = await Desk(), suggester = desk.suggester
+        suggester.askMissing = { _ in .switchedOff }
+        #expect(suggester.missing == nil)
+        suggester.suggest(.title(desk.left)); await desk.thought()
+        #expect(suggester.missing == .switchedOff)
+        suggester.stop(); #expect(suggester.missing == nil)
     }
 
     @Test func anOfferIsTriedOnAndKeptInOneStep() async {
@@ -152,6 +230,11 @@ private final class Free: Cashier {
         #expect(desk.suggester.withPlace(title) == "Our best days, Zermatt")
         desk.tools.keep(.words(title, "Our best days, Zermatt"))
         #expect(desk.suggester.withPlace(title) == nil)
+        #expect(desk.suggester.hasPlace(title) && !desk.suggester.hasPlace(caption))
+        desk.tools.keep(.words(title, "What a day!"))
+        #expect(desk.suggester.withPlace(title) == "What a day! Zermatt" && !desk.suggester.hasPlace(title))
+        desk.tools.keep(.words(title, "The zermatter inn"))
+        #expect(desk.suggester.withPlace(title) == "The zermatter inn, Zermatt", "only the name itself is the place")
         await desk.suggester.findPlace(for: caption)
         #expect(desk.suggester.withPlace(caption) == nil, "the sea has no town")
     }
@@ -160,6 +243,9 @@ private final class Free: Cashier {
         let desk = await Desk()
         desk.tools.keep(.words(.title(desk.left), "In the snow · 23 July"))
         #expect(desk.suggester.names(.text(desk.right)) == ["In the snow"] && desk.suggester.names(.coverTitle).isEmpty)
+        // The camera roll comes behind the trips and is none.
+        desk.tools.keep(.words(.title(desk.right), "Camera Roll"))
+        #expect(desk.suggester.names(.text(desk.right)).isEmpty && desk.suggester.names(.text(desk.left)) == ["In the snow"])
     }
 
     @Test func suggestionsAreFreeButACaptionStaysAnExtra() async {

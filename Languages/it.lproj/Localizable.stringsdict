@@ -49,6 +49,18 @@
       <key>other</key><string>%lld nuove foto</string>
     </dict>
   </dict>
+  <key>%lld suggestions</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld suggerimento</string>
+      <key>many</key><string>%lld di suggerimenti</string>
+      <key>other</key><string>%lld suggerimenti</string>
+    </dict>
+  </dict>
   <key>%lld photos were moved in your folder and found again.</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

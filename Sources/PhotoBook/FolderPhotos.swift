@@ -65,6 +65,9 @@ final class FolderPhotos: PhotoLibrary, @unchecked Sendable {
         return Set(await look().dated.filter { $0.date != .distantPast }.map { calendar.component(.year, from: $0.date) }).sorted()
     }
 
+    /// The camera wrote it down; else `Photo.date` is that of the file.
+    func isDateKnown(_ id: String) async -> Bool { await look().entries[id].map { $0.clock.flatMap { Self.date($0) } != nil } ?? true }
+
     // MARK: Looking at the folder
 
     private struct Listing: Sendable {

@@ -12,12 +12,22 @@ import Testing
         ("Kloten", 47.4580, 8.5550),                                 // a town beside a large one keeps its name
         ("Paris", 48.8584, 2.2945), ("Versailles", 48.8049, 2.1204), ("Vienna", 48.1845, 16.3122), ("Prague", 50.0909, 14.4005), ("Karlštejn", 49.9394, 14.1881),
         ("Sydney", -33.8910, 151.2770), ("Tokyo", 35.6595, 139.7005), ("San Francisco", 37.8199, -122.4783),
+        // The city, not one of its parts: the Strip, Central Park and Times Square, Vyšehrad, Žižkov and the zoo in Troja, the Bund, King's Cross.
+        ("Las Vegas", 36.1126, -115.1767), ("New York", 40.7812, -73.9665), ("New York", 40.7580, -73.9855), ("Brooklyn", 40.6602, -73.9690), ("Hoboken", 40.7440, -74.0320), ("Henderson", 36.0395, -114.9817),
+        ("Prague", 50.0645, 14.4183), ("Prague", 50.0810, 14.4508), ("Prague", 50.1167, 14.4061), ("Roztoky", 50.1584, 14.3976), ("Shanghai", 31.2400, 121.4900), ("London", 51.5308, -0.1238),
+        // A small place is not named from far away, but from the mountain above it.
+        ("Rakovica", 44.9044, 15.6106), ("Zermatt", 45.9566, 7.8147), ("Jørpeland", 58.9864, 6.1904), ("Lauterbrunnen", 46.5475, 7.9854),
     ]) func theTownSomeoneWouldName(name: String, latitude: Double, longitude: Double) {
         #expect(places.nearest(latitude: latitude, longitude: longitude)?.name == name)
     }
 
     @Test func theSeaHasNoTownAndNeitherHasNonsense() {
         for (latitude, longitude) in [(40.0, -40.0), (43.2, 15.0), (-60, 0), (90, 0), (-90, 180), (0, -180), (200, 10), (.nan, .nan)] { #expect(places.nearest(latitude: latitude, longitude: longitude) == nil) }
+    }
+
+    @Test func aVillageOnTheHorizonIsNotNamed() {
+        #expect(places.nearest(latitude: 44.865, longitude: 15.582) == nil, "the Plitvice Lakes, 16 km from a village in the next country")
+        #expect(places.nearest(latitude: 50.95, longitude: 1.4) == nil, "a ferry in the Channel")
     }
 
     /// A file with one town just west of the date line, and the same file cut short.
@@ -53,6 +63,7 @@ import Testing
         let prague = Town(name: "Prague", country: "CZ"), here = Town(name: "Zermatt", country: "CH")
         #expect(["en", "de", "cs"].map(prague.name(in:)) == ["Prague", "Prag", "Praha"])
         #expect(["en", "de", "cs"].map(here.name(in:)) == ["Zermatt", "Zermatt", "Zermatt"])
+        #expect(Town(name: "Cape Town", country: "ZA").name(in: "cs") == "Kapské Město" && Town(name: "Seoul", country: "KR").name(in: "cs") == "Soul" && Town(name: "Cape Town", country: "ZA").name(in: "de") == "Kapstadt")
         #expect(Town(name: "Paris", country: "US").name(in: "cs") == "Paris")
         #expect([("London", "GB"), ("Geneva", "CH"), ("Venice", "IT"), ("Cairo", "EG"), ("Lyon", "FR")].map { Town(name: $0.0, country: $0.1).name(in: "fr") } == ["Londres", "Genève", "Venise", "Le Caire", "Lyon"])
         #expect([("London", "GB"), ("Geneva", "CH"), ("Venice", "IT"), ("Munich", "DE"), ("Lugano", "CH")].map { Town(name: $0.0, country: $0.1).name(in: "it") } == ["Londra", "Ginevra", "Venezia", "Monaco di Baviera", "Lugano"])

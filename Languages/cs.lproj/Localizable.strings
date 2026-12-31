@@ -420,10 +420,14 @@
 "Close Suggestions" = "Zavřít návrhy";
 "Click to put it on the page" = "Kliknutím to dáte na stránku";
 "These were all for now." = "To je prozatím vše.";
+"There is nothing to suggest yet. It takes photos with a date or a place." = "Zatím není co navrhnout. Jsou k tomu potřeba fotky s datem nebo místem.";
+"Turn on Apple Intelligence in System Settings for more ideas." = "Pro více nápadů zapněte Apple Intelligence v Nastavení systému.";
+"Apple Intelligence is still loading. Later there will be more ideas." = "Apple Intelligence se ještě načítá. Později bude nápadů víc.";
 "Ideas from the place, the date and what is in the photos. Nothing leaves this Mac." = "Nápady podle místa, data a toho, co je na fotkách. Nic neopustí tento Mac.";
 "Add Place" = "Přidat místo";
 "There is no place to add" = "Není tu žádné místo, které by šlo přidat";
-"Add “%@”, the town nearest to where the photo was taken" = "Přidat „%@“, nejbližší město od místa, kde fotka vznikla";
+"The place is already in the text" = "Místo už v textu je";
+"Add “%@”, nearest to where the photos were taken" = "Přidat „%@“, nejbližší místo k tomu, kde fotky vznikly";
 
 /* Checking and saving for printing */
 "Save for Printing" = "Uložit pro tisk";
@@ -703,6 +707,7 @@
 "The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Šipky fotku posouvají, plus a minus ji přibližují a oddalují, Return ji ponechá.";
 "Undone" = "Vráceno zpět";
 "Redone" = "Provedeno znovu";
+"Pages made: %@" = "Stránky vytvořeny: %@";
 "Moved to page %lld" = "Přesunuto na stranu %lld";
 "Swapped with a photo on page %lld" = "Vyměněno s fotkou na straně %lld";
 "Now pages %lld and %lld" = "Teď strany %lld a %lld";
