@@ -55,7 +55,8 @@ Nothing is lost: a photo that is on no page waits in the **tray** of its month o
 - what has no room when you ask for fewer pages,
 - whatever you take off a page.
 
-In Canvas the photos in the tray lie under the pages of their month, in Book behind the button at the bottom right that counts them. Select one and click **Put on Page**, or drag it onto a page.
+In Canvas the photos in the tray lie under the pages of their month: click one and then **Put on Page**. In Book they are behind the button at the bottom right that counts them,
+and a click there puts one on a page at once. In both you can also drag a photo onto a page.
 
 Left out altogether are videos, and screenshots where the photos come by date. Photos that you add to Apple Photos or to your folder later are offered at their month:
 **Make Pages for New Photos** in the Month or Chapter menu.
