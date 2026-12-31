@@ -11,6 +11,8 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 - The bar at a photo stands beside the photo and its words (`Tools.withItsWords`), the way to a font beside the line (`besideWords`), and both leave room for what else has words there. While something is
   tried on, the bar is only unseen, so that nothing jumps. While a photo is cropped the bar keeps its width: a slider that moves aside under the pointer jumps to another value. nil as
   `Placed.focus` leaves the visible part to the app, and "Reset" sets it.
+- `corner(of:beside:)` pushes every side it is offered back into the window and takes the cheapest, and it knows nothing of the side bar. So offer no side without room: the bar of a photo across both pages may
+  only stand above or below it (`Beside.photo`). Try a change with larger text in the smallest window, where the least is left.
 - What belongs to the extras shows its lock wherever it can be reached: `ToolButton(isLocked:)`, `SmallLock`, `ExtraName` in menus, `asExtra` for VoiceOver. `Tools.isLocked`, `hasLockedWords` and
   `BookShelf.isNewLocked` say what is locked; in the self-built app nothing ever is.
 - What is typed in one go is one undo step: `Strokes` says where a new one begins, `Hands` raises `typingNumber` for it, and the history joins what has the same number. `Tools.typed` by

@@ -202,6 +202,10 @@ import BookCore
         guard let problem else { continue }
         run.expect("the note offers to mend it: \(name)", model.year.fixing(problem) != nil)
         desk.show(problem); await run.wait(1.2); await run.settle(); run.shot("\(size)-note-\(name)")
+        guard name == "fold" else { continue }
+        // In the smallest window the bar once lay under the side bar, and "Remove" over "Layouts".
+        let bar = run.control(String(localized: "Photo")), sideBar = run.control(String(localized: "Side Bar"))
+        run.expect("\(size): the bar of the photo across both pages is clear of the side bar", bar.flatMap { bar in sideBar.map { !$0.intersects(bar) } } == true)
     }
     desk.close(); _ = desk.back()
 }

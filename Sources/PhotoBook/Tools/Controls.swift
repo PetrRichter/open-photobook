@@ -20,8 +20,8 @@ struct ToolsLayer: View {
             case .photo(let photo):
                 let thing = tools.withItsWords(photo), isTrying = tools.tried != nil
                 let fade: Animation = isTrying ? .easeOut(duration: 0.12) : .easeOut(duration: 0.18).delay(0.3)
-                let loose = tools.looseUnder(photo)
-                PlacedBeside(thing: thing, sides: [.below, .above, .trailing, .leading], window: stage.size, avoiding: loose, weight: loose.isEmpty ? 5 : 20) {
+                let loose = tools.looseUnder(photo), beside = Beside.photo(over: loose)
+                PlacedBeside(thing: thing, sides: beside.sides, window: stage.size, avoiding: loose, weight: beside.weight) {
                     // Out of the way of what is tried on. It comes back a moment later, or it would blink between two thumbnails.
                     PhotoControl(tools: tools, photo: photo).allowsHitTesting(!isTrying)
                         .animation(fade) { $0.opacity(isTrying ? 0 : 1) }
@@ -90,7 +90,7 @@ extension Tools {
         return CGRect(x: rect.minX, y: top, width: rect.width, height: bottom - top)
     }
 
-    /// Under a photo across both pages begins the row of loose photos at once: its bar goes above, where there is room.
+    /// Under a photo across both pages begins the row of loose photos at once: its bar goes above (`Beside.photo`).
     func looseUnder(_ photo: PhotoSpot) -> [CGRect] {
         guard let page = photo.home.page, model.year.isAcross(page) else { return [] }
         return stage.scene.photos.filter { $0.home.isLoose && $0.place.opacity > 0.1 }.map { onScreen($0.place.rect) }

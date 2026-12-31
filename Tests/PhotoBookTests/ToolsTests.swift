@@ -104,8 +104,20 @@ private final class NoLibrary: PhotoLibrary {
     @Test func itCoversAPhotosEdgeRatherThanTheRowUnderIt() {
         let photo = CGRect(x: 143, y: 96, width: 1154, height: 578), bar = CGSize(width: 467, height: 60), window = CGRect(x: 6, y: 66, width: 1428, height: 822)
         let row = stride(from: 200.0, to: 1200, by: 60).map { CGRect(x: $0, y: 700, width: 120, height: 85) }
-        func top(_ weight: Double) -> Double { Double(corner(of: bar, beside: photo, on: [.below, .above, .trailing, .leading], inside: window, avoiding: row, weight: weight).y) }
-        #expect(top(20) == 66 && top(5) == 684)
+        func top(_ weight: Double) -> Double { Double(corner(of: bar, beside: photo, on: Beside.photo(over: row).sides, inside: window, avoiding: row, weight: weight).y) }
+        #expect(top(Beside.photo(over: row).weight) == 66 && top(5) == 684)
+    }
+
+    /// In the smallest window with larger text it stood at the right, over the middle of the photo and under the side bar. The bars are as wide as in German and in French.
+    @Test(arguments: [467.0, 427.0]) func inTheSmallestWindowItStaysClearOfTheSideBar(width: Double) {
+        let photo = CGRect(x: 148, y: 80, width: 604, height: 302), window = CGRect(x: 6, y: 66, width: 888, height: 514), sideBar = CGRect(x: 793, y: 132, width: 95, height: 338)
+        let row = (0..<30).map { CGRect(x: 230 + Double($0) * 14, y: 402, width: 40, height: 50) }, beside = Beside.photo(over: row), bar = CGSize(width: width, height: 60)
+        let frame = CGRect(origin: corner(of: bar, beside: photo, on: beside.sides, inside: window, avoiding: row, weight: beside.weight), size: bar)
+        #expect(frame.minY == 66 && !frame.intersects(sideBar), "\(frame)")
+    }
+
+    @Test func aPhotoWithNothingUnderItMayHaveItsBarOnAnySide() {
+        #expect(Beside.photo(over: []).sides == [.below, .above, .trailing, .leading] && Beside.photo(over: []).weight == 5)
     }
 
     @Test func aPhotoThatFillsTheWindowStillHasItsControl() { #expect(window.contains(at(CGRect(x: -50, y: -50, width: 1600, height: 1100)))) }

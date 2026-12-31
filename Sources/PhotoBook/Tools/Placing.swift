@@ -1,7 +1,15 @@
 import SwiftUI
 
 /// `aboveAtEdge`: above it, but at the left edge of the window.
-enum Beside { case above, below, leading, trailing, aboveAtEdge }
+enum Beside {
+    case above, below, leading, trailing, aboveAtEdge
+
+    /// Where the bar of a photo may stand, and how bad it is to cover the loose photos under it (`Tools.looseUnder`). Only a photo across both pages has them there. It fills nearly the
+    /// whole width: beside it is no room, and a bar pushed back into a small window would lie over the photo's middle and under the side bar.
+    static func photo(over loose: [CGRect]) -> (sides: [Beside], weight: Double) {
+        loose.isEmpty ? ([.below, .above, .trailing, .leading], 5) : ([.below, .above], 20)
+    }
+}
 
 /// Where a control of this size goes: next to the thing it changes, inside the window, clear of the thing itself and as far as
 /// possible of what else is in the way. The first side that is free wins. `weight`: how bad it is to cover what is in the way; the thing itself counts 20.
