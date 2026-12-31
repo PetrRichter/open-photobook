@@ -27,7 +27,10 @@ import QuartzCore
     stage.fly(to: .spread(open.id)); await run.settle()
     await run.frames("switching from Canvas") { stage.show(.live); await run.wait(0.12); run.shot("01-from-canvas-1"); await run.wait(0.12); run.shot("01-from-canvas-2"); await run.settle() }
     run.expect("the same spread is open, its photos are in the grid", stage.focused.spread == open.id && shown(open))
+    run.expect("the title names the pages, and the way back stands beside it", stage.whereabouts.detail.hasPrefix("Pages \(open.leftNumber) and \(open.rightNumber)") && stage.hasBack)
     run.shot("02-live")
+    run.press("+"); await run.settle()
+    run.expect("there is nothing to zoom, and all comes to rest", stage.camera.zoom == 1 && !stage.isMoving)
     await run.dark(true); run.shot("03-live-dark"); await run.dark(false)
 
     // From the grid to the page.
@@ -83,6 +86,28 @@ import QuartzCore
     run.expect("leaving takes a turning leaf away", live.turner.layer!.isHidden)
     await run.settle(); stage.show(.live); await run.settle()
 
+    // The cover, opened out: its back lies beside the photos, not over them.
+    let first = model.year.spreads[0].id
+    stage.fly(to: .spread(first)); await run.settle()
+    run.expect("the way back is there at the top too", stage.hasBack)
+    if let tools = stage.tools as? Tools {
+        stage.select(nil, page: first); tools.openCover(true); await run.settle()
+        let back = stage.page(Tools.backID).map { stage.camera.toScreen($0.place.rect, stage.size) } ?? .zero
+        run.expect("the opened cover leaves the photos alone: \(Int(back.minX)) after \(Int(frame().split))", back.minX > frame().split)
+        run.shot("10c-open-cover"); await run.dark(true); run.shot("10d-open-cover-dark"); await run.dark(false)
+        tools.openCover(false); stage.select(nil, page: nil); await run.settle()
+    }
+    // A click at the cover puts a photo on a page of its month.
+    if let spare = live.listing.photos.first(where: { model.year.page(of: $0.id) == nil && inGrid($0.id).minY > 60 && inGrid($0.id).maxY < 780 }) {
+        let cover = model.year.cover, before = model.year
+        run.click(inGrid(spare.id).middle); await rest()
+        let page = model.year.page(of: spare.id)
+        let now = model.year.spreads.first { $0.id == stage.focused.spread }, isOpen = page != nil && (now?.left?.id == page?.id || now?.right?.id == page?.id)
+        run.expect("a click at the cover makes no other cover, but puts the photo on a page that opens", model.year.cover == cover && isOpen)
+        run.shot("10e-from-the-cover")
+        model.undo(); await rest(); run.expect("in one step", model.year.isLike(before))
+    }
+
     // The flight.
     stage.fly(to: .spread(open.id)); await rest()
     run.expect("flying to pages takes the grid along", shown(open))
@@ -137,7 +162,7 @@ import QuartzCore
     run.click(inGrid(second.id).middle); await rest()
     run.expect("and one by a click", [open.left!.id, open.right!.id].contains(model.year.page(of: second.id)?.id))
     model.undo(); model.undo(); await rest()
-    live.show(.year, name: "This Year", albums: [], on: stage); await rest()
+    live.show(.year, name: "This Book", albums: [], on: stage); await rest()
     run.expect("the year is back at the open pages", shown(open) && stage.focused.spread == open.id)
 
     // Not in the book.
@@ -146,6 +171,9 @@ import QuartzCore
     run.expect("only photos that are not in the book", live.listing.photos.count < all && live.listing.photos.allSatisfy { model.year.page(of: $0.id) == nil })
     run.shot("19-not-in-book")
     live.setOnlyLoose(false, on: stage); await rest()
+    live.show(.album("nothing"), name: "Nothing", albums: [], on: stage); await run.until("an empty album is listed") { !live.isLoading }; await rest()
+    run.expect("a grid without photos says so", live.shown.empty == .noPhotos && stage.view.frame(ofPin: "live empty") != nil); run.shot("19d-no-photos")
+    live.show(.year, name: "This Book", albums: [], on: stage); await rest()
     run.expect("all are back", live.listing.photos.count == all && shown(open))
 
     // A month without pages in the middle of the grid has its button above the book.
@@ -164,11 +192,16 @@ import QuartzCore
     await run.frames("moving the divider") { await run.drag(from: bar, to: CGPoint(x: 690, y: 300), seconds: 0.7); run.shot("20-divider") ; await run.wait(0.2); run.release(at: CGPoint(x: 690, y: 300)); await rest() }
     run.expect("it snaps to the middle", abs(live.share - 0.5) < 0.001 && shown(open)); run.shot("21-half")
     await run.drag(from: CGPoint(x: 720, y: 300), to: CGPoint(x: 1250, y: 300), seconds: 0.3); run.release(at: CGPoint(x: 1250, y: 300)); await rest()
-    run.expect("far right the photos take the window", live.share == 1); run.shot("22-photos")
+    run.expect("far right the photos take the window", live.share == 1)
+    run.expect("and the side bar makes way", (stage.tools as? Tools)?.hasRail == false); run.shot("22-photos")
     run.click(CGPoint(x: frame().page.maxX, y: frame().page.midY)); await run.wait(0.7)
     run.expect("a click on the small book opens it again", abs(live.share - LiveFrame.normal) < 0.001)
     await run.drag(from: CGPoint(x: frame().split, y: 300), to: CGPoint(x: 100, y: 300), seconds: 0.3); run.release(at: CGPoint(x: 100, y: 300)); await rest()
-    run.expect("far left the book does", live.share == 0); run.shot("23-book")
+    run.expect("far left the book does", live.share == 0)
+    await pointIn(CGPoint(x: frame().page.midX, y: frame().page.midY)); run.shot("23-book")
+    let slivers = stage.scene.photos.filter { $0.home.isLoose && $0.place.opacity > 0 }.map(\.place.rect).filter { $0.maxX > 1 && $0.minX < 40 }
+    run.expect("nothing of the grid shows while pointing", stage.scene.veil == 0 && slivers.isEmpty)
+    stage.view.point(to: nil)
     stage.back(); await run.wait(0.7)
     run.expect("Escape brings both back", abs(live.share - LiveFrame.normal) < 0.001)
 
@@ -186,13 +219,25 @@ import QuartzCore
     await run.frames("pulling the scroller") { await run.drag(from: handle, to: CGPoint(x: handle.x, y: 600), seconds: 0.8); run.shot("25-scroller"); run.release(at: CGPoint(x: handle.x, y: 600)); await rest() }
     run.expect("the scroller goes far", top() > 300_000)
     run.shot("26-far"); stage.view.point(to: nil)
-    live.show(.year, name: "This Year", albums: [], on: stage); await rest()
+    live.show(.year, name: "This Book", albums: [], on: stage); await rest()
 
     // And on to the other views and back.
     await run.frames("switching to Flow") { stage.show(.flow); await run.wait(0.2); run.shot("27-to-flow"); await run.settle() }
     run.expect("Flow has the same spread", stage.focused.spread == open.id)
     await run.frames("switching back") { stage.show(.live); await run.wait(0.2); run.shot("28-from-flow"); await rest() }
     run.expect("Live has it too", stage.focused.spread == open.id && shown(open))
+    // From a month without pages the place stays.
+    stage.show(.canvas); stage.fly(to: .month(4)); await run.settle()
+    stage.show(.live); await run.settle(); run.expect("Live shows the month that has no pages", stage.emptyMonth == 4); run.shot("29-empty-month")
+    stage.fly(to: .spread(open.id)); await rest()
+    // Undo shows what it changed.
+    if let photo = open.left?.placed.first?.photo, let far = july.last, far.id != open.id {
+        let year = model.year
+        model.drop(photo, on: .loose(7)); await rest()
+        stage.fly(to: .spread(far.id)); await rest()
+        model.undo(); await rest()
+        run.expect("undo opens the pages it changed", model.year.isLike(year) && stage.focused.spread == open.id); run.shot("30-undone")
+    }
     stage.show(.canvas); await rest()
     run.expect("and Canvas", stage.focused.spread == open.id && !stage.scene.photos.contains { $0.id.isInGrid })
     run.expect("no problem came up", model.problem == nil)

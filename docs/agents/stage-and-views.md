@@ -23,6 +23,12 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 - To dim much at once use `StageScene.veil`, not a thousand opacities.
 - Everything on the stage moves by `StageView.step(dt)`, never by its own clock or a Core Animation animation, so that it can
   be stepped evenly for videos. Only the cross-fade for reduced motion is an exception.
+- `isHome` is about the camera (at the top of a scrolled view it is true); whether the top bar offers Back says `hasBack`. `Goal.all` is the top of a scrolled view; the whole book is
+  `showWhole`. `month` never names a month without pages in Live: ask `emptyMonth`, which `show` uses too, for such a month has no spread to go to.
+- After undo and redo `BookModel.wentBack` lets the stage open the pages that changed (`YearBook.changedPlaces`), unless one of them is in sight. A check that undoes something and
+  goes on somewhere else flies there first.
+- Where every book was left is in the settings (`Stage.places`), only for a stage that was given `settings`: a test without them remembers nothing.
+- With less motion a scene that comes while the camera moves, or with a photo in the hand, does not fade: people would see everything twice.
 - A layer over the stage must take the size it is offered. One that asks for the stage's size makes the window grow.
 - SwiftUI glass that changes size costs 5 to 10 ms a frame. Do not animate it while the camera flies.
 - Words of a cover are cut to its paper (`PagePainter.texts`) and fill their picture to the last pixel, or a line of the photo shows at the edge on a screen that is no Retina one.
