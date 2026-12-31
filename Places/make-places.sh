@@ -15,15 +15,35 @@ def clean(name):
     name = re.sub(r"^Stadt ", "", re.split(r"[(/,]", name)[0].strip())
     return {"New York City": "New York"}.get(name, name)
 
+# Some parts of a city are in the list as towns of their own, though people name the city: by name, country, and how many km from its middle at most.
+# Not Brooklyn and Queens, people say those; and not the parts of Jerusalem, where any name says something about whose they are.
+known_parts = {
+    ("New York", "US"): (10, {"Manhattan"}),
+    ("Las Vegas", "US"): (16, {"Paradise", "Winchester", "Spring Valley"}),  # the Strip is not in Las Vegas itself
+    ("Shanghai", "CN"): (9, {"Pudong", "Hongkou", "Huangpu", "Luwan", "Xuhui", "Changning", "Putuo", "Yangpu"}),
+    ("London", "GB"): (3, {"King's Cross", "City of Westminster", "City of London", "Holborn", "Clerkenwell"}),
+}
+prague, parts_of_prague = None, []
+
 places, districts = [], []
 for line in open(sys.argv[1], encoding="utf-8"):
     f = line.rstrip("\n").split("\t")
     name, kind, land, people = clean(f[1]), f[7], f[8], int(f[14])
     if not name or not re.fullmatch("[A-Z]{2}", land) or kind in ("PPLQ", "PPLH", "PPLW", "PPLCH"): continue  # left or destroyed
     # "Paris 16 Passy", "Praha 4" are parts too.
-    (districts if kind == "PPLX" or re.search(r"\D \d\d?( |$)", name) else places).append([float(f[4]), float(f[5]), land, people, name])
+    place = [float(f[4]), float(f[5]), land, people, name]
+    (districts if kind == "PPLX" or re.search(r"\D \d\d?( |$)", name) else places).append(place)
+    if land == "CZ" and name == "Prague": prague = place
+    elif land == "CZ" and f[10] == "52": parts_of_prague.append(place)  # the city is a region of its own
 
 def km(a, b): return math.hypot(a[0] - b[0], (a[1] - b[1]) * math.cos(math.radians(a[0]))) * 111.2
+
+# The parts known by name first, with the people of the city like all others.
+for (name, land), (reach, parts) in known_parts.items():
+    city = max((p for p in places if p[4] == name and p[2] == land), key=lambda p: p[3])
+    for p in places:
+        if p[4] in parts and p[2] == land and km(p, city) < reach: p[3], p[4] = city[3], city[4]
+for p in parts_of_prague: p[3], p[4] = prague[3], prague[4]
 
 # A part of a town gets the town's name: the one that pulls most and is large enough to reach there.
 cells = {}

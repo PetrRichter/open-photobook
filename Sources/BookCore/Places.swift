@@ -28,6 +28,9 @@ public struct Town: Hashable, Sendable {
         "Bucharest RO": ("Bukarest", "Bukurešť"), "Belgrade RS": ("Belgrad", "Bělehrad"), "Zagreb HR": ("Zagreb", "Záhřeb"), "Ljubljana SI": ("Ljubljana", "Lublaň"), "Sofia BG": ("Sofia", "Sofie"),
         "Moscow RU": ("Moskau", "Moskva"), "Saint Petersburg RU": ("Sankt Petersburg", "Petrohrad"), "Kyiv UA": ("Kiew", "Kyjev"), "Lviv UA": ("Lemberg", "Lvov"), "Jerusalem IL": ("Jerusalem", "Jeruzalém"),
         "Cairo EG": ("Kairo", "Káhira"), "Tokyo JP": ("Tokio", "Tokio"), "Beijing CN": ("Peking", "Peking"), "Singapore SG": ("Singapur", "Singapur"), "Havana CU": ("Havanna", "Havana"), "Mexico City MX": ("Mexiko-Stadt", "Mexiko"),
+        "Frankfurt am Main DE": ("Frankfurt am Main", "Frankfurt nad Mohanem"), "Aachen DE": ("Aachen", "Cáchy"), "Mainz DE": ("Mainz", "Mohuč"), "Luxembourg LU": ("Luxemburg", "Lucemburk"),
+        "Bologna IT": ("Bologna", "Boloňa"), "Vatican City VA": ("Vatikanstadt", "Vatikán"), "Piraeus GR": ("Piräus", "Pireus"), "Algiers DZ": ("Algier", "Alžír"), "Marrakesh MA": ("Marrakesch", "Marrákeš"),
+        "Damascus SY": ("Damaskus", "Damašek"), "Dubai AE": ("Dubai", "Dubaj"), "Seoul KR": ("Seoul", "Soul"), "Cape Town ZA": ("Kapstadt", "Kapské Město"),
     ]
     /// The other languages have a list of their own: what they call differently from GeoNames, and nothing else.
     private static let others = ["fr": french, "it": italian, "es": spanish]
@@ -101,10 +104,11 @@ public struct Places: Sendable {
         self.data = data; self.count = count
     }
 
-    /// The town someone would name for this spot. A larger one may lie a little further away; further than 20 km there is none.
+    /// The town someone would name for this spot. A larger one may lie a little further away. Further than 20 km there is none, and a place with
+    /// fewer than 100,000 people is not named beyond 12 km: at the Plitvice Lakes or on a ferry in the Channel nobody would say the village on the horizon.
     public func nearest(latitude: Double, longitude: Double) -> Town? {
         guard (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
-        let reach = 20.0, km = 111.2, across = cos(latitude * .pi / 180)
+        let reach = 20.0, small = 12.0, town: UInt8 = 133 /* 8 · log2(100,000) */, km = 111.2, across = cos(latitude * .pi / 180)
         return data.withUnsafeBytes { bytes in
             func number(_ row: Int, _ at: Int) -> Int32 { Int32(littleEndian: bytes.loadUnaligned(fromByteOffset: 4 + row * Self.row + at, as: Int32.self)) }
             // The rows go from south to north.
@@ -118,8 +122,8 @@ public struct Places: Sendable {
                 if east * across * km < reach {
                     let far = hypot((Double(number(low, 0)) / 1e5 - latitude) * km, east * across * km)
                     // Twice as many people weigh as much as being a tenth nearer: near and small beats far and large. Tried on some 50 known spots.
-                    let score = (far + 0.5) * exp2(-0.15 * max(Double(bytes[4 + low * Self.row + 14]) / 8, 8))
-                    if far < reach, score < best?.score ?? .infinity { best = (low, score) }
+                    let people = bytes[4 + low * Self.row + 14], score = (far + 0.5) * exp2(-0.15 * max(Double(people) / 8, 8))
+                    if far < (people < town ? small : reach), score < best?.score ?? .infinity { best = (low, score) }
                 }
                 low += 1
             }
