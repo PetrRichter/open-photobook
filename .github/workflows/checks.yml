@@ -36,7 +36,7 @@ jobs:
           esac
           case "$MESSAGE" in *"[languages]"*)
             case "$MESSAGE" in *"[checks]"*|*"[baseline]"*) ;; *) LIST="";; esac
-            for CODE in de cs fr it es; do LIST="${LIST:+$LIST,}{\"group\":\"languages-$CODE\",\"checks\":\"Languages\",\"code\":\"\",\"language\":\"$CODE\"}"; done
+            for CODE in de cs fr it es en-US; do LIST="${LIST:+$LIST,}{\"group\":\"languages-$CODE\",\"checks\":\"Languages\",\"code\":\"\",\"language\":\"$CODE\"}"; done
             # Long words, once more with "Larger Text and Buttons".
             for CODE in de fr; do LIST="$LIST,{\"group\":\"languages-$CODE-large\",\"checks\":\"Languages\",\"code\":\"\",\"language\":\"$CODE\",\"large\":\"1\"}"; done;;
           esac

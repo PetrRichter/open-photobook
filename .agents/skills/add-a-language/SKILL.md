@@ -17,4 +17,7 @@ English in the code is the key; `Languages/<code>.lproj` holds the words. To imp
    Pages of printers in that language are in `shops` in `Printers.swift`: only ones the printer itself links. Done when every hit has the new language or a reason not to.
 5. **See it:** `./test.sh`, then `PB_LANG=<code> ./check.sh Languages`, and look at all its pictures for words that are cut off, in the smallest window too.
 
+**American English** is no translation: `en-US.lproj` holds only the texts of the code that are spelled otherwise in America ("Colour", "Centred", "Grey"). `check.py` names the missing ones by the British words it
+knows (`british`); add a word there when it overlooks one. The counted texts are those of `en.lproj`. For another English, say `en-CA`, do the same and add it wherever `grep -rn "en-US" . --include=*.{sh,py,plist,yml,swift}` finds this one.
+
 Say honestly how good the translation is, and ask for someone who speaks the language to read it before it is given to others.

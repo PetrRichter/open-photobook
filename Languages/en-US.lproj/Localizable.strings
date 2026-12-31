@@ -1,0 +1,14 @@
+/* American spelling, for Macs set to American English. The English of the code is British; only the texts that are spelled otherwise stand here, every other one is shown as in the code.
+   What counts something comes from en.lproj: make-app.sh lays a copy beside this file, for macOS looks in one language only. Languages/check.py says which British words are missing. */
+
+"Favourite" = "Favorite";
+"Centred" = "Centered";
+"Grey" = "Gray";
+"Automatic Colour" = "Automatic Color";
+"Font, Size and Colour" = "Font, Size and Color";
+"Font, size, colour and place" = "Font, size, color and place";
+"Size, colour and font are for the whole book." = "Size, color and font are for the whole book.";
+"Size, colour and font are for the whole month." = "Size, color and font are for the whole month.";
+"Size, colour and font are for the whole chapter." = "Size, color and font are for the whole chapter.";
+"%@ in millimetres" = "%@ in millimeters";
+"it was cancelled" = "it was canceled";
