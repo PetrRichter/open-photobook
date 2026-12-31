@@ -60,6 +60,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 
 - The Canvas wall (`WallShape`) gives a month without pages the room its pages will need, so filling moves no other month. In a month with pages only as many loose photos
   count as a usual fill leaves, or a shortened book gets tiny.
+- The camera of Canvas may rest wherever a month is framed (`CanvasPlacement.settle`). In a book of few months one of them is nearly as large as the wall; pulled back to the wall's
+  middle, the camera lay over the month beside it, and the title, `emptyMonth` and the Page menu meant that one.
 - What stands beside a month's name there shares one line: the name, its detail and "Make Pages". `CanvasPlacement.detail` drops the detail first, a pin at the `end` may then reach up to
   its `room`, and all of them change to their `short` form together. New words in that line need a look at the small windows in all languages.
 - Under the open pages lie at most `mostInTray` loose photos, those nearest in time, and never on the next double page; `TrayRest` leads to the others.

@@ -338,13 +338,17 @@ final class CanvasPlacement: Placement {
         return framed(Self.openWidth(size, wall.year) / 2 * wall.year.tall * 0.66 / eye.height)
     }
 
+    private func framed(_ month: Block, _ size: CGSize, _ year: YearBook) -> Camera {
+        .framing(month.rect, in: CGRect(x: 90, y: 72, width: max(size.width - 180, 100), height: max(size.height - 180, 100)), of: size, atMost: Self.closeZoom(size, year) * 0.62)
+    }
+
     func camera(for goal: Goal, _ year: YearBook, loose: [Int: [Photo]], size: CGSize, from now: Camera) -> Camera {
         let wall = wall(year, loose, size), width = Self.openWidth(size, year), high = width / 2 * year.tall
         switch goal {
         case .all: break
         case .month(let number):
             guard let block = wall.blocks.first(where: { $0.month == number }) else { break }
-            return .framing(block.rect, in: CGRect(x: 90, y: 72, width: max(size.width - 180, 100), height: max(size.height - 180, 100)), of: size, atMost: Self.closeZoom(size, year) * 0.62)
+            return framed(block, size, year)
         case .spread(let id):
             guard let open = wall.spreads.first(where: { $0.spread.id == id }) else { break }
             return .framing(open.rect, in: CGRect(x: (size.width - width) / 2, y: 70 + max(size.height - 270 - high, 0) / 2, width: width, height: high), of: size)
@@ -384,8 +388,17 @@ final class CanvasPlacement: Placement {
         let near = clamp((c.zoom / home.zoom - 1) * 4, 0, 1), e = approach(0.16, dt)
         let roomX = max(0, content.width / 2 - size.width / c.zoom / 2) + size.width / c.zoom * 0.45 * near
         let roomY = max(0, content.height / 2 - size.height / c.zoom / 2) + size.height / c.zoom * 0.45 * near
-        c.x += (clamp(c.x, home.x - roomX, home.x + roomX) - c.x) * e
-        c.y += (clamp(c.y, home.y - roomY, home.y + roomY) - c.y) * e
+        var left: Double = home.x - roomX, right: Double = home.x + roomX, top: Double = home.y - roomY, bottom: Double = home.y + roomY
+        // A month at the edge of a small wall may be in the middle too: pulled back from it, the camera would rest over the month beside it.
+        if let wall {
+            for block in wall.blocks {
+                let there = framed(block, size, wall.year)
+                if there.zoom > c.zoom * 1.001 { continue }
+                left = min(left, there.x); right = max(right, there.x); top = min(top, there.y); bottom = max(bottom, there.y)
+            }
+        }
+        c.x += (clamp(c.x, left, right) - c.x) * e
+        c.y += (clamp(c.y, top, bottom) - c.y) * e
         return c
     }
 

@@ -157,16 +157,13 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         #expect(view.underTheEye(year, loose: loose, camera: far, size: size)?.isClose == false)
     }
 
+    /// Also at a month at the edge of a wall that is hardly larger than it: pulled back, the camera would be over another month, and the title and the menus with it.
     @Test(arguments: shapes) func canvasRestsWhereFlyingEnds(product: PrintProduct) async throws {
         let (year, loose) = try await demoYear(product)
         let view = CanvasPlacement(), content = view.scene(year, loose: loose, camera: Camera(), size: size, focus: Focused()).content
-        for goal in [Goal.all, .month(7), .spread(year.spreads[0].id), .spread(year.spreads.last!.id)] {
+        for goal in [Goal.all, .month(3), .month(5), .month(7), .spread(year.spreads[0].id), .spread(year.spreads.last!.id)] {
             let camera = view.camera(for: goal, year, loose: loose, size: size, from: Camera())
             let later = view.settle(camera, content: content, size: size, isFree: true, dt: 0.5)
-            if case .month = goal, product.shape == .portrait {  // so close to the whole wall that it glides to the wall's middle, with the month in sight
-                #expect(CGRect(origin: .zero, size: size).contains(later.toScreen(view.wall!.block(7)!.rect, size)))
-                continue
-            }
             #expect(hypot(later.x - camera.x, later.y - camera.y) * camera.zoom < 0.5 && abs(later.zoom / camera.zoom - 1) < 0.001, "\(goal) \(camera) \(later)")
         }
     }
