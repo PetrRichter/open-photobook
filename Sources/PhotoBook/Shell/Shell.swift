@@ -187,7 +187,8 @@ struct TopBar: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             if !stage.hasBack { Image(systemName: "books.vertical").font(.ui(size: 14, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true) }
             Text(stage.whereabouts.title).font(.ui(size: 20, weight: .bold)).monospacedDigit().lineLimit(1).truncationMode(.middle).frame(maxWidth: 420).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
-            if !detail.isEmpty { Text(detail).font(.ui(size: 13, weight: .medium)).foregroundStyle(.secondary).lineLimit(1) }
+            // VoiceOver says the trip's name also where there is no room for it.
+            if !detail.isEmpty { Text(detail).font(.ui(size: 13, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).accessibilityLabel(stage.whereabouts.detail) }
             if !stage.hasBack { Image(systemName: "chevron.down").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary).baselineOffset(2).accessibilityHidden(true) }
         }
     }

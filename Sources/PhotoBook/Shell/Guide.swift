@@ -329,9 +329,9 @@ import SwiftUI
         case .print:
             let isYear = model.year.own == nil, rest = model.empty.count
             // As long as nobody chose a printer, the book is made for one only in the meantime, and the first click on Save asks for it.
-            var words = [stage.desk.lacksPrinter ? String(localized: "Click the number of pages at the top right to choose a printer and a size, and to see what is missing. “Save”, beside it, then makes the files.")
-                         : String(localized: "“Save” makes the files for the printer: \(stage.desk.product.printer). Click the number of pages beside it to see what is missing, or to choose another printer or size.")]
-            words.append(String(localized: "You find this guide again in the Help menu."))
+            let files: String = stage.desk.lacksPrinter ? String(localized: "Click the number of pages at the top right to choose a printer and a size, and to see what is missing. “Save”, beside it, then makes the files.")
+                : String(localized: "“Save” makes the files for the printer: \(stage.desk.product.printer). Click the number of pages beside it to see what is missing, or to choose another printer or size.")
+            var words: [String] = [files, String(localized: "You find this guide again in the Help menu.")]
             if rest > 1 { words.insert(isYear ? String(localized: "“All Pages”, at the top, makes the pages of all other months at once.") : String(localized: "“All Pages”, at the top, makes the pages of all other chapters at once."), at: 0) }
             else if rest == 1 { words.insert(isYear ? String(localized: "Make the pages of the other months the same way.") : String(localized: "Make the pages of the other chapters the same way."), at: 0) }
             return words.joined(separator: "\n\n")

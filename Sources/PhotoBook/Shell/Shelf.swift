@@ -280,9 +280,9 @@ import SwiftUI
     /// Looks up the photos of the choice. Cancelled when the choice changes meanwhile.
     func count() async {
         let asked = choice
+        if plan?.choice == asked { return }  // the form was only away for a moment
         // A photo is in the book once: a new chapter gets only what no other has.
         let taken: Set<String> = asked.use == .newChapters ? photosInBook : []
-        if plan?.choice == asked { return }  // the form was only away for a moment
         plan = nil
         let new: Plan
         switch asked.kind {
