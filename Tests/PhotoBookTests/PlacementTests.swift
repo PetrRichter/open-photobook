@@ -417,6 +417,21 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         #expect(rows([1.33, 1.33, 0.75], cell) == 1)
     }
 
+    /// Its name stands over the page and not half way to the place beside the month's name, also where loose photos below want the pages higher.
+    @Test func theNameOfALaterTripStandsOverItsPages() async throws {
+        let (year, before) = try await demoYear(), view = FlowPlacement()
+        let july = year.spreads.filter { $0.month == 7 }, names = view.scene(year, loose: before, camera: Camera(morph: 1), size: size, focus: Focused()).labels.filter { $0.id.hasPrefix("trip ") }
+        let later = try #require(july.filter { spread in names.contains { $0.goal == .spread(spread.id) } }.dropFirst().first, "July has a second trip")
+        let first = try #require(((later.left?.placed ?? []) + (later.right?.placed ?? [])).first).photo
+        var loose = before
+        loose[7, default: []].append(Photo(id: "x", width: 4000, height: 3000, date: first.date))
+        let camera = view.camera(for: .spread(later.id), year, loose: loose, size: size, from: Camera(morph: 1))
+        let scene = view.scene(year, loose: loose, camera: camera, size: size, focus: Focused())
+        let name = try #require(scene.labels.first { $0.goal == .spread(later.id) }), page = try #require(scene.pages.first { $0.id == later.left?.id }).place.rect
+        #expect(abs(name.place.rect.minX - page.minX) < 0.01 && name.place.rect.maxY < page.minY)
+        #expect(camera.y > page.midY + 14.01, "and the pages still make room for the photos below")
+    }
+
     /// In the smallest window: the book below the buttons, the months above the bar.
     @Test func theWallLeavesTheBarsAlone() {
         let window = CGSize(width: 820, height: 560)

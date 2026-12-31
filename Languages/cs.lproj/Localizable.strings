@@ -514,7 +514,7 @@
 "Solved" = "Vyřešeno";
 "Next Problem" = "Další problém";
 "Two Files Are Ready" = "Soubory jsou připravené";
-"You have changed the book since, and these changes are not in it." = "Knihu jste mezitím změnili a tyto změny v souborech nejsou.";
+"You have changed the book since. What was saved does not have these changes." = "Knihu jste mezitím změnili a tyto změny v souborech nejsou.";
 "Save Again…" = "Uložit znovu…";
 "Choose at %@" = "Vyberte u %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Nahrajte tam oba soubory a před objednáním si je prohlédněte v náhledu %@.";

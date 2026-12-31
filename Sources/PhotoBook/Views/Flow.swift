@@ -298,6 +298,8 @@ final class FlowPlacement: Placement {
 
     /// Names stay at the top, under the window's own title and buttons, until the next one pushes them away.
     private static let stuck = (top: 60.0, size: 21.0, small: 17.0)
+    /// So far below that a name begins to change into the one that stays.
+    private static let glide = 34.0
 
     private static func names(_ sheet: Sheet, _ camera: Camera) -> [LabelSpot] {
         let (from, to, part) = leg(camera.morph), wall = wallness(camera.morph), p = smooth(part)
@@ -317,7 +319,7 @@ final class FlowPlacement: Placement {
             for i in places.indices.reversed() { nextMonth[i] = sheet.names[i].isMonth ? places[i].minY : nextMonth[i + 1] }
             for (i, name) in sheet.names.enumerated() {
                 var spot = name.spot, r = places[i]
-                let free = clamp((r.minY - top) / 34, 0, 1), isMonth = name.isMonth, line = isMonth ? top : top + 3, end = nextMonth[i + 1] - 36
+                let free = clamp((r.minY - top) / glide, 0, 1), isMonth = name.isMonth, line = isMonth ? top : top + 3, end = nextMonth[i + 1] - 36
                 r.size.height = mix(isMonth ? stuck.size : stuck.small, r.height, free)
                 if isMonth { month = i; x = r.minX + name.width * r.height + 12 }
                 r.origin.x = isMonth || i == month + 1 ? (isMonth ? r.minX : x) : mix(x, r.minX, free)

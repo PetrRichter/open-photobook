@@ -53,6 +53,8 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 - Albums and days are chosen in one place, `PhotoChoice`, for a new book and for chapters (`BookShelf.use`). In a low window the form for a new book scrolls as a whole.
 - The offer (`Shell/Shop.swift`) says why it came (`offer(because:)`) where the thing that was clicked does not say it, and thanks only when nothing was wanted: else what was wanted goes on by
   itself. `PretendCashier.isOffline` and `.owned` play a missing price and a refund.
+- A scroll bar that always shows (with a mouse, or the setting; GitHub's Macs have it) takes some 17 points from a list. In the side bar what a list holds is `asWideAsTheRest` and the
+  list stands `besideItsBar`, so that its bar lies in the free strip beside the symbols. A list inside such a list shows no bar of its own.
 - What grows under the pointer in a list needs air around the list (`PageGrid.air`): a scroll view cuts off what reaches over its edge.
 - "Across Both Pages" is `Choice.across`, `Tools.setAcross` for menu, keys and VoiceOver. The others of both pages go to the tray in the same step. Any chosen layout or number of photos ends it.
   Dropping on it replaces or swaps the photo; a photo added to the empty right page by a click lets both show on their pages again. Title and text wait, so `Tools.fields(of:)` leaves them out.

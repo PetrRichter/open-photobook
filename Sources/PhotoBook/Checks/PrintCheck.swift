@@ -8,6 +8,7 @@ import BookCore
     if model.year.month(7) == nil { model.fill(7) }
     await run.until("July is filled", within: 30) { model.fills.isEmpty && model.year.month(7) != nil }
     await run.settle()
+    NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))  // so that SwiftUI names its controls
 
     // Nobody has chosen a printer yet, and the list says so. The rest of this check is about a book for Saal.
     model.edit { $0.choose(.saal28, forNow: true) }
@@ -154,7 +155,7 @@ import BookCore
         library.deleted = [lost]
         desk.toggle(); await run.until("the photo that was deleted is found") { has(.missingPhoto(lost, page: softPage.id)) }
         await run.wait(0.4); run.shot("11h-missing-in-the-list"); await run.dark(true); run.shot("11h-missing-in-the-list-dark"); await run.dark(false)
-        run.expect("without it nothing can be saved", !desk.canSave)
+        run.expect("without it nothing can be saved, not even a proof", !desk.canSave && !desk.canSaveProof)
         await go(.missingPhoto(lost, page: softPage.id), .canvas, "11i-missing-photo")
         library.deleted = []
         desk.toggle(); await run.until("it is back") { !has(.missingPhoto(lost, page: softPage.id)) }; desk.close()
@@ -187,7 +188,7 @@ import BookCore
     // Saving: only a few pages, that is quicker. Then too few pages have to be fixed first.
     model.edit { new in new = good; new.edit(month: 7) { $0.pages = Array($0.pages.prefix(4)) }; return [] }
     await run.until("too few pages") { has(.tooFewPages(missing: 22)) }
-    run.shot("13-growing")
+    await run.settle(); run.shot("13-growing")
     let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-print-\(ProcessInfo.processInfo.processIdentifier)/Photo Book 2025")
     desk.folder = folder
     run.realClick(save()); await run.wait(0.4)
@@ -217,13 +218,18 @@ import BookCore
     // Another printer: its page counts, the sizes the app knows from its template generator, and its own files.
     func pages(_ count: Int) { model.edit { new in new.edit(month: 7) { book in while book.pages.count < count { book.addPage(after: nil) }; book.pages = Array(book.pages.prefix(count)); for i in 4..<count { book.setText(book.pages[i].id, text: "A page for later") } }; return [] } }
     pages(26); await run.settle(); await run.until("Saal prints 26 pages") { desk.problems.isEmpty }
-    desk.close(); desk.toggle(); await run.wait(0.4)
+    /// The state alone does not say it: the panel was once open and not in the window.
+    func isListThere() -> Bool { desk.panel == .problems && run.control("Save a Proof…") != nil }
+    desk.close(); desk.toggle(); await run.wait(0.8)  // by then the old one would have left
+    await run.expectSoon("closed and opened again at once, the list is there") { isListThere() }; await run.real("15c-opened-at-once")
+    desk.close(); await run.expectSoon("closed, it is gone") { run.control("Save a Proof…") == nil }
+    desk.toggle(); await run.wait(0.4)
     desk.choose(.saal19); await run.until("the text is small in the small book") { desk.problems.contains { if case .smallText = $0.kind { true } else { false } } }
-    await run.settle(); run.shot("16-saal-19")
+    await run.settle(); run.expect("the list is open for the small book", isListThere()); run.shot("16-saal-19")
     desk.choose(.ceweXL); await run.until("CEWE has no book of 26 pages") { has(.wrongStep(missing: 6)) }
     await run.wait(0.4); run.shot("17-cewe-pages")
     pages(32); await run.until("nothing is missing") { desk.problems.isEmpty && desk.canSave }
-    await run.settle(); await run.wait(0.3); await run.real("20-cewe-ready"); await run.dark(true); await run.real("20-cewe-ready-dark"); await run.dark(false)
+    await run.settle(); await run.wait(0.3); run.expect("the list is still open", isListThere()); await run.real("20-cewe-ready"); await run.dark(true); await run.real("20-cewe-ready-dark"); await run.dark(false)
     desk.save(); await run.until("saving starts again", within: 3) { model.exporting != nil }
     await run.until("saving ends again", within: 30) { model.exporting == nil }
     let file = CGPDFDocument(folder.appending(path: "2025 pages.pdf") as CFURL)

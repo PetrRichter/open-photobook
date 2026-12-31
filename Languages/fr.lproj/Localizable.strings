@@ -514,7 +514,7 @@
 "Solved" = "Résolu";
 "Next Problem" = "Problème suivant";
 "Two Files Are Ready" = "Deux fichiers sont prêts";
-"You have changed the book since, and these changes are not in it." = "Vous avez modifié le livre depuis, et ces changements n’y sont pas.";
+"You have changed the book since. What was saved does not have these changes." = "Vous avez modifié le livre depuis, et ces changements n’y sont pas.";
 "Save Again…" = "Enregistrer à nouveau…";
 "Choose at %@" = "À choisir chez %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Envoyez-y les deux fichiers et regardez-les dans l’aperçu de %@ avant de commander.";

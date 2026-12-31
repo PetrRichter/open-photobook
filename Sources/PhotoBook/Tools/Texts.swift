@@ -149,10 +149,10 @@ struct TextTab: View {
                             fonts(field)
                         }
                     }
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 2).asWideAsTheRest()
                 }
-                .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity).id(field.part)
-            } else { notes; nothing }
+                .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity).besideItsBar().id(field.part)
+            } else { notes.padding(.top, 2); nothing }
         }
     }
 
@@ -230,8 +230,8 @@ struct TextTab: View {
                 }
             }
         }
-        // The half of a row at the end says that there are more.
-        .scrollEdgeEffectStyle(.soft, for: .all).frame(height: min(Double(page.placed.count) * 46 - 4, 157))
+        // The half of a row at the end says that there are more. A bar of its own would take room beside that of the whole list.
+        .scrollIndicators(.never).scrollEdgeEffectStyle(.soft, for: .all).frame(height: min(Double(page.placed.count) * 46 - 4, 157))
         .onAppear { if case .caption(_, let photo) = tools.field { list.scrollTo(photo) } }
         .onChange(of: tools.field) { if case .caption(_, let photo) = tools.field { withAnimation(tools.stage.reduceMotion ? nil : .snappy(duration: 0.22)) { list.scrollTo(photo) } } } }
     }

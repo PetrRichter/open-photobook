@@ -17,6 +17,8 @@ final class LivePlacement: Placement {
         var isHere = false
         /// The small spread lies over the divider's handle.
         var isCovered = false
+        /// The same over the control under the book.
+        var arePagesCovered = false
         var height = 0.0
         var isSplitting = false
         var nearSplit = false
@@ -381,6 +383,8 @@ final class LivePlacement: Placement {
         if !shown.isHere { if sinceAppear > 0.3 { shown.isHere = true } else { stage.again() } }
         let isCovered = peek.map { $0.left.minX < share * size.width + 14 && $0.left.maxX + $0.left.width > share * size.width - 14 && $0.left.minY < half + 32 && $0.left.maxY > half - 32 } ?? false
         if shown.isCovered != isCovered { shown.isCovered = isCovered }
+        let arePagesCovered = peek.map { isOverPages($0.left, size) } ?? false
+        if shown.arePagesCovered != arePagesCovered { shown.arePagesCovered = arePagesCovered }
 
         // The divider.
         if share != goalShare {
@@ -497,6 +501,13 @@ final class LivePlacement: Placement {
             peekWait += dt
             if peekWait > 0.11 { showPeek(id, there, top, frame, book); stage.changed() } else { stage.again() }
         }
+    }
+    /// Whether a small spread with this left page, and the words under it, meet `LivePages`, which stands under the book.
+    private func isOverPages(_ left: CGRect, _ size: CGSize) -> Bool {
+        guard let book = rect(of: "book", size: size) else { return false }
+        let whole = CGRect(x: left.minX, y: left.minY, width: left.width * 2, height: left.height + 10 + ui(28))
+        let control = CGRect(x: book.midX - ui(79), y: book.maxY + 10, width: ui(158), height: ui(42))
+        return whole.intersects(control)
     }
     private func showPeek(_ id: String, _ there: Where, _ top: Double, _ frame: LiveFrame, _ book: Book) {
         guard let i = listing.index[id], let spread = book.spreads.first(where: { $0.id == there.spread }) else { return }

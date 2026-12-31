@@ -22,8 +22,8 @@ struct Shell: View {
                     .animation(stage.barSpring, value: stage.inset)
                     .ignoresSafeArea()
                     PrintPanel(model: model, stage: stage).ignoresSafeArea()
-                    // Out of the window with the intro: closed just before it, the form for a new book was once left standing there.
-                    if intro.scene == nil { Bookshelf(model: model, stage: stage).ignoresSafeArea().transition(.identity) }
+                    // Out of the window with the intro, and a new one after each closing: closed quickly, the form for a new book was once left standing there.
+                    if intro.scene == nil { Bookshelf(model: model, stage: stage).ignoresSafeArea().id(stage.shelf.sweeps).transition(.identity) }
                     ShopPanel(stage: stage).ignoresSafeArea()
                     GuideLayer(stage: stage)
                 }

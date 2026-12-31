@@ -111,6 +111,7 @@ struct LivePages: View {
         }
         .frame(height: ui(34)).glassEffect(.regular.interactive(), in: .capsule).fixedSize().padding(4)
         .opacity(shown.isHere ? 1 : 0).animation(.smooth(duration: 0.3), value: shown.isHere)
+        .opacity(shown.arePagesCovered ? 0 : 1).animation(.smooth(duration: 0.2), value: shown.arePagesCovered)
     }
     private func button(_ name: LocalizedStringKey, _ icon: String, _ step: Int) -> some View {
         Button { turn(step) } label: { Image(systemName: icon).font(.ui(size: 12, weight: .semibold)).frame(width: ui(36), height: ui(34)).contentShape(.capsule) }

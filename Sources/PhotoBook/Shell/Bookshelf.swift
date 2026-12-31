@@ -13,7 +13,7 @@ struct Bookshelf: View {
         ZStack(alignment: .topLeading) {
             if shelf.isOpen {
                 // A click beside it folds it away.
-                Color.black.opacity(0.08).contentShape(.rect).onTapGesture { shelf.close() }.transition(.opacity).accessibilityHidden(true)
+                Color.black.opacity(0.08).contentShape(.rect).onTapGesture { shelf.close() }.id(shelf.openings).transition(.opacity).accessibilityHidden(true)
                 Group {
                     if shelf.isNew, shelf.isChoosingSize { NewBookSize(stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
                     else if shelf.isNew { NewBook(model: model, stage: stage, isLow: high < ui(720)).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
@@ -30,7 +30,7 @@ struct Bookshelf: View {
                 // It lies on top: VoiceOver does not wander into the bars behind it.
                 .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
                 .padding(.leading, 12).padding(.top, max(58, ui(TopBar.height) + 18)).padding(.bottom, 20)
-                .transition(isCalm ? .opacity : .move(edge: .leading).combined(with: .opacity))
+                .id(shelf.openings).transition(isCalm ? .opacity : .move(edge: .leading).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
