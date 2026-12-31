@@ -36,8 +36,9 @@ import SwiftUI
     /// What is searched for in the list of albums.
     var words = ""
     /// The first and the last day.
-    var from = Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now
+    var from: Date = BookShelf.weekAgo
     var to = Date.now
+    private static var weekAgo: Date { Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now }
 
     /// What the choice would make; nil while that is worked out.
     struct Plan { let choice: Choice, name: String, chapters: [OwnBook.Chapter], photos: Int, first: Photo?
@@ -362,7 +363,9 @@ import SwiftUI
         return YearBook(cover: cover)
     }
 
-    var canMake: Bool { model.canChange && plan?.choice == choice && plan?.chapters.isEmpty == false }
+    var canMake: Bool { model.canChange && plan?.choice == choice && plan?.chapters.isEmpty == false && !isAllTaken }
+    /// The open book has every photo of the choice already: a new chapter would stay empty, and nobody would see it.
+    var isAllTaken: Bool { use == .newChapters && plan?.chapters.isEmpty == false && plan?.photos == 0 }
     func make() {
         guard canMake, let plan else { return }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -372,6 +375,7 @@ import SwiftUI
         self.name = ""
         length = nil
         picked = []
+        from = Self.weekAgo; to = .now
         settings.set(size?.id, forKey: Self.lastSize)
         shape = .square; size = nil; left = [:]; hasBegun = false
         stage.changeYear(number)

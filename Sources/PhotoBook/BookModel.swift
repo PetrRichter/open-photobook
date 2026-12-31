@@ -901,6 +901,21 @@ import UniformTypeIdentifiers
         let wishes = isWhole ? book.lengths(photos: counts) : length.map { wish in sources.mapValues { _ in wish } } ?? book.lengths(photos: counts), new = book, favourites = favourites
         return await Task.detached { sources.reduce(.nothing) { $0 + new.likely(month: $1.key, from: $1.value, favourites: favourites, length: wishes[$1.key]) } }.value
     }
+    /// What the tray of these months will hold when `left` photos find no room on their new pages: how many more than now, or, where nothing waits yet or no more will, how many in all.
+    func waiting(_ left: Int, of months: [Int]) -> (count: Int, isMore: Bool) {
+        var now = 0, stay = 0
+        for month in months {
+            // Without pages all photos of a month lie there, and nobody calls that a tray.
+            guard let book = year.month(month), !book.pages.isEmpty, let tray = loose[month] else { continue }
+            now += tray.count
+            // What only had no room is offered to the new pages again, and so is everything where no page has a photo.
+            guard book.pages.contains(where: { !$0.placed.isEmpty }) else { continue }
+            let aside = Set(book.aside.map(\.id)).subtracting(book.leftOut?.weaker ?? [])
+            stay += tray.count { aside.contains($0.id) }
+        }
+        let all = stay + left
+        return now > 0 && all > now ? (all - now, true) : (all, false)
+    }
     /// The whole book at one click.
     func fillEmpty() { empty.forEach(fill) }
     /// Makes pages for photos that came later, behind those the month has.

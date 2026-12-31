@@ -69,13 +69,13 @@
 "Make Pages for %@" = "Seiten für %@ erstellen";
 "Make Pages for %@ Again" = "Seiten für %@ neu erstellen";
 "Make the Pages Again?" = "Seiten neu erstellen?";
-"New pages take the place of those of “%@”: their titles, captions, notes and layouts go. Photos in the tray stay there. “Bring Back the Pages from Before” in the same menu returns everything." = "Neue Seiten ersetzen die von „%@“: Ihre Titel, Bildtexte, Notizen und Layouts gehen verloren. Fotos in der Ablage bleiben dort. „Vorherige Seiten zurückholen“ im selben Menü bringt alles zurück.";
+"New pages take the place of those of “%@”: their titles, captions, notes and layouts go. Photos in the tray stay there. “Bring Back the Pages from Before” in the same menu returns everything." = "Neue Seiten ersetzen die von „%@“. Titel, Bildtexte, Notizen und Layouts der bisherigen Seiten gehen verloren. Fotos in der Ablage bleiben dort. „Vorherige Seiten zurückholen“ im selben Menü bringt alles zurück.";
 "Make Pages Again" = "Seiten neu erstellen";
 "How Many Pages?" = "Wie viele Seiten?";
 "How Many Pages…" = "Wie viele Seiten …";
 "How Many Pages in the Whole Book…" = "Wie viele Seiten im ganzen Buch …";
 "For the whole book" = "Für das ganze Buch";
-"New pages take the place of all pages of the book: their titles, captions, notes and layouts go. Undo brings everything back, and the book as it is now stays under Versions." = "Neue Seiten ersetzen alle Seiten des Buchs: Ihre Titel, Bildtexte, Notizen und Layouts gehen verloren. Widerrufen bringt alles zurück, und das Buch von jetzt bleibt unter „Fassungen“.";
+"New pages take the place of all pages of the book: their titles, captions, notes and layouts go. Undo brings everything back, and the book as it is now stays under Versions." = "Neue Seiten ersetzen alle Seiten des Buchs. Titel, Bildtexte, Notizen und Layouts der bisherigen Seiten gehen verloren. Widerrufen bringt alles zurück, und das Buch, wie es jetzt ist, bleibt unter „Fassungen“.";
 "Number of Pages" = "Anzahl der Seiten";
 "Fewer Pages" = "Weniger Seiten";
 "More Pages" = "Mehr Seiten";
@@ -480,8 +480,8 @@
 "Print With" = "Drucken bei";
 "Size and Printer" = "Größe und Druckerei";
 "Decide Later" = "Noch offen";
-"Only the shape for now. Until you choose a printer, the book is counted and saved as for Saal." = "Vorerst nur das Format. Bis du eine Druckerei wählst, wird das Buch wie für Saal berechnet und gesichert.";
-"Until you choose a printer, the book is counted and saved as for Saal." = "Bis du eine Druckerei wählst, wird das Buch wie für Saal berechnet und gesichert.";
+"Only the shape for now. Until you choose a printer, the pages are counted and the files made the way Saal needs them." = "Vorerst nur das Format. Bis du eine Druckerei wählst, wird das Buch wie für Saal berechnet und gesichert.";
+"Until you choose a printer, the pages are counted and the files made the way Saal needs them." = "Bis du eine Druckerei wählst, wird das Buch wie für Saal berechnet und gesichert.";
 "The real page size, and below it the printer’s name for it" = "Echte Seitengröße, darunter der Name bei der Druckerei";
 "Switzerland only" = "Nur Schweiz";
 "German shop" = "Deutscher Shop";
@@ -638,7 +638,6 @@
 "Versions…" = "Fassungen …";
 "Versions" = "Fassungen";
 "Keep a Version" = "Fassung sichern";
-"Keep This Version" = "Diese Fassung sichern";
 "Go Back to This Version" = "Zu dieser Fassung zurückkehren";
 "A version is your whole book as it was at one moment. When you go back to one, today’s book is kept too. The app also keeps one by itself before large changes." = "Eine Fassung ist dein ganzes Buch, wie es zu einem Zeitpunkt war. Kehrst du zu einer zurück, wird auch das heutige Buch gesichert. Vor großen Änderungen sichert die App auch von selbst eine.";
 "No versions yet" = "Noch keine Fassungen";
@@ -675,6 +674,7 @@
 "The pages for %@ could not be made. (%@)" = "Die Seiten für %@ konnten nicht erstellt werden. (%@)";
 "Its photos were not found. The book stays as it is." = "Die Fotos dafür wurden nicht gefunden. Das Buch bleibt, wie es ist.";
 "All its photos are in the book already." = "Alle Fotos davon sind schon im Buch.";
+"All these photos are in the book already." = "Alle diese Fotos sind schon im Buch.";
 "Untitled" = "Ohne Titel";
 "A photo is no longer in Apple Photos." = "Ein Foto ist nicht mehr in Apple Fotos.";
 "A photo is no longer there: %@. Replace it or take it off, then save again." = "Ein Foto ist nicht mehr da: %@. Ersetze oder entferne es, und sichere dann noch einmal.";
@@ -710,7 +710,7 @@
 "Your books, and new ones" = "Deine Bücher, und neue";
 "Years in Apple Photos" = "Jahre in Apple Fotos";
 "Click a year to make its book." = "Klicke auf ein Jahr, um sein Buch zu erstellen.";
-"Your books are saved by themselves on this Mac." = "Deine Bücher werden von selbst auf diesem Mac gesichert.";
+"Your books are saved automatically on this Mac." = "Deine Bücher werden von selbst auf diesem Mac gesichert.";
 "Books that another copy of this app has saved" = "Bücher, die eine andere Kopie dieser App gesichert hat";
 "A trip, albums, any days" = "Reise, Alben, Zeitraum";
 "More about “%@”" = "Mehr zu „%@“";

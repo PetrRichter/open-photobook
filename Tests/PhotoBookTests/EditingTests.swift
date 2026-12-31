@@ -244,8 +244,14 @@ private final class Drawer: PhotoLibrary {
         #expect(!wish.isOpen && desk.model.isFilling(3)); desk.model.cancelFills()
         wish.ask(.month(3)); wish.length = 4; wish.make()
         #expect(!wish.isOpen && desk.model.isFilling(3)); desk.model.cancelFills()
-        // Too few pages for the printer: a number that is enough stands there.
+        // Too few pages for the printer. March has none yet: they are made there, and nothing asks to replace those of July.
         guard let problem = await tooFew(desk) else { Issue.record("nothing says that there are too few pages"); return }
+        #expect(desk.model.empty == [3])
+        stage.desk.toggle(); stage.desk.show(problem)
+        #expect(!wish.isOpen && stage.desk.panel == nil)
+        // Once all months have pages, a number that is enough stands there.
+        tools.begin(3); desk.settle()
+        #expect(desk.model.empty.isEmpty)
         stage.desk.show(problem)
         #expect(wish.target == .book && wish.length == stage.desk.format.ownPages.lowerBound && stage.desk.panel == nil)
         await wish.count()

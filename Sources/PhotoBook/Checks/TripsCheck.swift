@@ -70,7 +70,7 @@ import BookCore
         await views("03-summer")
         // The whole book once more, with a number of pages.
         let usual = model.year, wish = stage.wish
-        wish.ask(.book); await run.until("it is counted") { wish.likely != nil }
+        wish.ask(.book); await run.until("it is counted") { wish.likely != nil }; await run.wait(0.4)  // it still comes in
         run.expect("it asks before all pages go", wish.isOpen && wish.isAgain && stage.bookWaits)
         run.shot("03a-whole-book"); wish.length = 40; await run.wait(0.3); await run.until("it is counted again") { wish.likely.map { $0 != wish.usual } ?? false }
         let said = wish.likely?.pages ?? 0
@@ -235,19 +235,34 @@ import BookCore
     let pages = model.year.month(6)?.pages ?? []
     run.expect("the album has pages and a title of its own: \(pages.map(\.title).filter { !$0.isEmpty })", pages.contains { $0.title.hasPrefix("Rome · 5–9 June") })
     run.expect("the receipts wait in the tray", Set(model.year.month(6)?.leftOut?.useful ?? []) == papers && papers.allSatisfy { model.year.page(of: $0) == nil })
-    if let spread = model.year.spreads.first(where: { $0.month == 6 }) {
+    // The tray opens at the photo nearest to the open pages: that has to be a receipt, or close to one.
+    let tray = model.loose[6] ?? [], bills = tray.filter { papers.contains($0.id) }.map(\.date)
+    func far(_ spread: Spread) -> Double {
+        guard let near = spread.nearest(1, of: tray).first, let photo = tray.first(where: { $0.id == near }) else { return .infinity }
+        return bills.map { abs($0.timeIntervalSince(photo.date)) }.min() ?? .infinity
+    }
+    if let spread = model.year.spreads.filter({ $0.month == 6 }).min(by: { far($0) < far($1) }) {
+        // On the controls, or they leave together with the tray while the pointer rests.
+        let aside = CGPoint(x: 330, y: 884)
         stage.show(.book); stage.fly(to: .spread(spread.id)); await run.settle()
-        tools.isTrayOpen = true; await run.wait(0.8); run.shot("16-receipts-in-the-tray"); await run.dark(true); run.shot("16-receipts-in-the-tray-dark"); await run.dark(false)
+        stage.view.point(to: aside); tools.isTrayOpen = true; await run.wait(0.8)
+        run.expect("the tray is there to be seen", !stage.isQuiet); run.shot("16-receipts-in-the-tray")
+        await run.dark(true); stage.view.point(to: aside); await run.wait(0.3); run.shot("16-receipts-in-the-tray-dark"); await run.dark(false)
+        stage.view.point(to: nil)
         tools.isTrayOpen = false; tools.show(.photos); tools.browser.onlyNew = true; await run.wait(1.2); run.shot("17-receipts-in-the-side-bar")
         tools.browser.onlyNew = false; tools.show(nil); stage.show(.canvas); await run.settle()
     }
 
-    wish.ask(.month(6)); await run.until("the month is counted") { wish.likely != nil }; run.shot("18-pages-again")
+    wish.ask(.month(6)); await run.until("the month is counted") { wish.likely != nil }; await run.wait(0.4); run.shot("18-pages-again")
     wish.length = 8; await run.wait(0.3); await run.until("the wish is counted") { wish.likely?.pages == 8 }
     run.expect("some photos will have no room", wish.likely?.left ?? 0 > 0)
     run.shot("18-pages-again-8"); await run.dark(true); run.shot("18-pages-again-8-dark"); await run.dark(false)
     run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.wait(0.6); run.shot("18-pages-again-small"); run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.wait(0.4)
+    let lay = model.loose[6]?.count ?? 0, said = wish.waiting
+    run.expect("it says how many more", said?.isMore == true)
     wish.make(); await run.until("June is made again", within: 60) { model.fills.isEmpty }
+    let come = (model.loose[6]?.count ?? 0) - lay
+    run.expect("about so many came to the tray: \(said?.count ?? 0), now \(come)", abs(come - (said?.count ?? 0)) <= 10)
     run.expect("eight pages", model.year.month(6)?.pages.count == 8 && model.year.month(6)?.leftOut?.weaker?.isEmpty == false)
     stage.fly(to: .month(6)); await run.settle(); run.shot("19-june-in-8-pages")
     library.trips = []; model.isUseful = { _, _ in false }

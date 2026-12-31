@@ -44,6 +44,9 @@ import BookCore
     await run.press(control: "CEWE"); await run.wait(0.5); await run.press(control: "Bookfactory"); await run.wait(0.5); await run.real("new-5-bookfactory")
     run.expect("another printer opens", run.control(PrintProduct.bookfactoryJumbo.called.withTimes) != nil); await resize(820, 560)
     shelf.showForm(); await run.wait(0.5); await run.real("new-7-small-window-form")
+    if let first = model.folders.first.flatMap({ run.control($0.name) }), let length = run.control("Automatic") {
+        run.expect("an album is in sight over the number of pages: \(length.minY - first.minY) points", length.minY - first.minY > 40)
+    } else { run.expect("the albums and the number of pages are there", false) }
     run.expect("the button is in the window", run.control("Make Book").map { $0.maxY < run.stage.size.height - 8 } == true)
     await resize(1440, 900)
     shelf.chooseSize(); await run.wait(0.5); await run.press(control: "CEWE"); await run.wait(0.5)

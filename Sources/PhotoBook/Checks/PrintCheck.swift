@@ -197,9 +197,12 @@ import BookCore
     await run.until("too few pages") { has(.tooFewPages(missing: 22)) }
     await run.settle(); run.shot("13-growing")
     if let few = desk.problems.first(where: { $0.kind == .tooFewPages(missing: 22) }) { desk.show(few) }
-    await run.until("it is counted") { stage.wish.likely != nil }
-    run.expect("too few pages lead to the question how many", stage.wish.target == .book && stage.wish.length == 26 && desk.panel == nil)
+    await run.settle(); await run.wait(0.3)
+    run.expect("while months are empty, too few pages lead to their buttons", !stage.wish.isOpen && desk.panel == nil && stage.isHome && run.control("Make All Pages") != nil)
     run.shot("13b-more-pages"); await run.dark(true); run.shot("13b-more-pages-dark"); await run.dark(false)
+    // What a book is asked whose months all have pages.
+    stage.wish.ask(.book, length: 26); await run.until("it is counted") { stage.wish.likely != nil }; await run.wait(0.4)
+    run.shot("13c-how-many-pages"); await run.dark(true); run.shot("13c-how-many-pages-dark"); await run.dark(false)
     stage.wish.close(); await run.wait(0.1)  // the question still fades out, and the click has to go through it
     let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-print-\(ProcessInfo.processInfo.processIdentifier)/Photo Book 2025")
     desk.folder = folder

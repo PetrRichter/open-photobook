@@ -123,6 +123,14 @@ private struct Line: PageLayouter {
         #expect(await rest(model))
         #expect(model.year.month(7)?.pages.count == 4 && model.year.month(7)?.length == 4 && (12...24).contains(model.loose[7]?.count ?? 0))
         #expect(words.count == 1, "it says where the others are")
+        // How many will wait is said beside what waits already.
+        let tray = model.loose[7]?.count ?? 0, page = model.year.month(7)!.pages[1]
+        #expect(model.waiting(tray + 5, of: [7]) == (5, true))
+        #expect(model.waiting(tray, of: [7]) == (tray, false), "those that had no room are offered again")
+        #expect(model.waiting(5, of: [5]) == (5, false), "May has no pages and no tray")
+        model.drop(page.placed[0].photo, on: .loose(7))
+        #expect(model.waiting(tray + 5, of: [5, 7]) == (5, true), "what a hand took off stays there")
+        model.undo()
         model.fill(7)
         #expect(await rest(model))
         #expect(model.year.month(7)?.pages.count == 4, "the same number the next time")

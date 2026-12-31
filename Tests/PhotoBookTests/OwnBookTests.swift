@@ -193,6 +193,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         shelf.make()
         while !Task.isCancelled, model.year.own == nil { try? await Task.sleep(for: .milliseconds(5)) }
         #expect(model.year.title == "1 March – 31 May 2023" && model.loose.count == 3 && !shelf.isOpen)
+        #expect(Calendar.current.isDateInToday(shelf.to) && shelf.from < shelf.to && shelf.from > .now.addingTimeInterval(-9 * 86_400), "the next book does not begin with these days")
     }
 
     /// The print check looks through a book in the background, and needs its stage until it is done.
@@ -318,9 +319,12 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         #expect(shelf.isChapter(sea) && !shelf.isChapter(lake) && !shelf.isChapter(july))
         shelf.pick(sea); await shelf.count()
         #expect(shelf.plan?.chapters.map(\.name) == ["Sea"] && shelf.plan?.photos == 0, "its photos are in the book already")
+        #expect(shelf.isAllTaken && !shelf.canMake, "a chapter without photos would be seen nowhere")
+        shelf.usePhotos(); #expect(model.year.numbers == 1...1 && shelf.use == .newChapters)
         shelf.pick(sea); shelf.pick(lake); await shelf.count()
         #expect(shelf.plan?.chapters.map(\.name) == ["Lake"], "one album is one chapter beside others")
         #expect(shelf.plan?.photos == 2, "the third is also in the album of the first chapter")
+        #expect(shelf.canMake && !shelf.isAllTaken)
         shelf.usePhotos()
         #expect(shelf.showsChapters && model.year.own?.chapters.map(\.name) == ["Sea", "Lake"] && model.canUndo)
 

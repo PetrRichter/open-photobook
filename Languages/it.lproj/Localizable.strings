@@ -75,7 +75,7 @@
 "How Many Pages…" = "Quante pagine…";
 "How Many Pages in the Whole Book…" = "Quante pagine in tutto il libro…";
 "For the whole book" = "Per tutto il libro";
-"New pages take the place of all pages of the book: their titles, captions, notes and layouts go. Undo brings everything back, and the book as it is now stays under Versions." = "Le nuove pagine sostituiscono tutte quelle del libro: titoli, didascalie, note e layout vanno persi. Annulla riporta tutto, e il libro com’è ora resta tra le versioni.";
+"New pages take the place of all pages of the book: their titles, captions, notes and layouts go. Undo brings everything back, and the book as it is now stays under Versions." = "Le nuove pagine sostituiscono tutte quelle del libro: titoli, didascalie, note e layout vanno persi. Con ⌘Z torna tutto, e il libro com’è ora resta tra le versioni.";
 "Number of Pages" = "Numero di pagine";
 "Fewer Pages" = "Meno pagine";
 "More Pages" = "Più pagine";
@@ -480,8 +480,8 @@
 "Print With" = "Stampa con";
 "Size and Printer" = "Dimensioni e tipografia";
 "Decide Later" = "Decidi più tardi";
-"Only the shape for now. Until you choose a printer, the book is counted and saved as for Saal." = "Per ora solo il formato. Finché non scegli una tipografia, il libro è calcolato e salvato come per Saal.";
-"Until you choose a printer, the book is counted and saved as for Saal." = "Finché non scegli una tipografia, il libro è calcolato e salvato come per Saal.";
+"Only the shape for now. Until you choose a printer, the pages are counted and the files made the way Saal needs them." = "Per ora solo il formato. Finché non scegli una tipografia, il libro è calcolato e salvato come per Saal.";
+"Until you choose a printer, the pages are counted and the files made the way Saal needs them." = "Finché non scegli una tipografia, il libro è calcolato e salvato come per Saal.";
 "The real page size, and below it the printer’s name for it" = "Le dimensioni reali della pagina e, sotto, il nome usato dalla tipografia";
 "Switzerland only" = "Solo Svizzera";
 "German shop" = "Negozio tedesco";
@@ -638,7 +638,6 @@
 "Versions…" = "Versioni…";
 "Versions" = "Versioni";
 "Keep a Version" = "Conserva una versione";
-"Keep This Version" = "Conserva questa versione";
 "Go Back to This Version" = "Torna a questa versione";
 "A version is your whole book as it was at one moment. When you go back to one, today’s book is kept too. The app also keeps one by itself before large changes." = "Una versione è tutto il tuo libro com’era in un certo momento. Quando torni a una versione, viene conservato anche il libro di oggi. Prima delle modifiche più grandi l’app ne conserva una anche da sola.";
 "No versions yet" = "Ancora nessuna versione";
@@ -646,7 +645,7 @@
 "Kept automatically" = "Conservata automaticamente";
 "Before going back" = "Prima di tornare indietro";
 "Before bringing in" = "Prima dell’importazione";
-"Saved for printing" = "Salvato per la stampa";
+"Saved for printing" = "Salvata per la stampa";
 "More about this version" = "Altro su questa versione";
 "Rename Version" = "Rinomina versione";
 "Delete This Version?" = "Eliminare questa versione?";
@@ -675,6 +674,7 @@
 "The pages for %@ could not be made. (%@)" = "Impossibile creare le pagine: %@. (%@)";
 "Its photos were not found. The book stays as it is." = "Le foto non sono state trovate. Il libro resta com’è.";
 "All its photos are in the book already." = "Tutte le sue foto sono già nel libro.";
+"All these photos are in the book already." = "Tutte queste foto sono già nel libro.";
 "Untitled" = "Senza titolo";
 "A photo is no longer in Apple Photos." = "Una foto non è più nell’app Foto.";
 "A photo is no longer there: %@. Replace it or take it off, then save again." = "Una foto non c’è più: %@. Sostituiscila o toglila, poi salva di nuovo.";
@@ -710,7 +710,7 @@
 "Your books, and new ones" = "I tuoi libri, e altri nuovi";
 "Years in Apple Photos" = "Anni nell’app Foto";
 "Click a year to make its book." = "Fai clic su un anno per creare il suo libro.";
-"Your books are saved by themselves on this Mac." = "I tuoi libri si salvano da soli su questo Mac.";
+"Your books are saved automatically on this Mac." = "I tuoi libri si salvano da soli su questo Mac.";
 "Books that another copy of this app has saved" = "Libri salvati da un’altra copia di questa app";
 "A trip, albums, any days" = "Viaggio, album, date";
 "More about “%@”" = "Altro su “%@”";
