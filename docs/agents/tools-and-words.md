@@ -57,8 +57,11 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   opens with “Size” at the top. `BookShelf.size` is nil while only the shape is decided; the book is Saal's then, as ever, and `PrintDesk.lacksPrinter` says that nobody chose it.
 - `stage.wish` (`Shell/PageWish.swift`) asks how many pages, and is the question before pages are made again. "Make Pages" of an empty month never asks. In a text with a count no name can stand (`check.py`
   wants every placeholder in the `.stringsdict` counted), so `Stage.inform` has the month in a line of its own.
+  "Too few pages" in the print check leads there only once every month has pages: before that it leads to the buttons of the empty ones, for a number for the whole book replaces pages that are done.
+  `Likely.left` are all photos without room, also those that lie in the tray for that reason already: `BookModel.waiting` says how many more it will be.
 - Only the open book can be renamed, deleted or started over: `BookShelf.onceOpen` opens it for the question, and `goHome` goes back afterwards, also on Cancel. Every new answer to such a question has to call it.
 - Albums and days are chosen in one place, `PhotoChoice`, for a new book and for chapters (`BookShelf.use`). In a low window the form for a new book scrolls as a whole.
+  In the smallest one (`NewBook.isTight`) it shows an album or both days only by a few points, with larger text not even a whole album: whatever is added to it or grows there pushes them out of sight.
 - The offer (`Shell/Shop.swift`) says why it came (`offer(because:)`) where the thing that was clicked does not say it, and thanks only when nothing was wanted: else what was wanted goes on by
   itself. `PretendCashier.isOffline` and `.owned` play a missing price and a refund.
 - A scroll bar that always shows (with a mouse, or the setting; GitHub's Macs have it) takes some 17 points from a list. In the side bar what a list holds is `wideInItsList` and the

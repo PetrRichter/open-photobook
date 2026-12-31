@@ -480,8 +480,8 @@
 "Print With" = "Imprimir con";
 "Size and Printer" = "Tamaño e imprenta";
 "Decide Later" = "Decidir más tarde";
-"Only the shape for now. Until you choose a printer, the book is counted and saved as for Saal." = "De momento, solo el formato. Hasta que elijas una imprenta, el libro se calcula y se guarda como para Saal.";
-"Until you choose a printer, the book is counted and saved as for Saal." = "Hasta que elijas una imprenta, el libro se calcula y se guarda como para Saal.";
+"Only the shape for now. Until you choose a printer, the pages are counted and the files made the way Saal needs them." = "De momento, solo el formato. Hasta que elijas una imprenta, el libro se calcula y se guarda como para Saal.";
+"Until you choose a printer, the pages are counted and the files made the way Saal needs them." = "Hasta que elijas una imprenta, el libro se calcula y se guarda como para Saal.";
 "The real page size, and below it the printer’s name for it" = "El tamaño real de la página y, debajo, el nombre que le da la imprenta";
 "Switzerland only" = "Solo Suiza";
 "German shop" = "Tienda alemana";
@@ -638,7 +638,6 @@
 "Versions…" = "Versiones…";
 "Versions" = "Versiones";
 "Keep a Version" = "Conservar una versión";
-"Keep This Version" = "Conservar esta versión";
 "Go Back to This Version" = "Volver a esta versión";
 "A version is your whole book as it was at one moment. When you go back to one, today’s book is kept too. The app also keeps one by itself before large changes." = "Una versión es todo tu libro tal como estaba en un momento dado. Cuando vuelves a una, también se conserva el libro de hoy. La app también conserva una por sí sola antes de los cambios grandes.";
 "No versions yet" = "Aún no hay versiones";
@@ -646,7 +645,7 @@
 "Kept automatically" = "Conservada automáticamente";
 "Before going back" = "Antes de volver atrás";
 "Before bringing in" = "Antes de importar";
-"Saved for printing" = "Guardado para imprimir";
+"Saved for printing" = "Guardada para imprimir";
 "More about this version" = "Más sobre esta versión";
 "Rename Version" = "Renombrar versión";
 "Delete This Version?" = "¿Eliminar esta versión?";
@@ -675,6 +674,7 @@
 "The pages for %@ could not be made. (%@)" = "No se han podido crear las páginas: %@. (%@)";
 "Its photos were not found. The book stays as it is." = "No se han encontrado sus fotos. El libro queda como está.";
 "All its photos are in the book already." = "Todas sus fotos están ya en el libro.";
+"All these photos are in the book already." = "Todas estas fotos están ya en el libro.";
 "Untitled" = "Sin título";
 "A photo is no longer in Apple Photos." = "Una foto ya no está en la app Fotos.";
 "A photo is no longer there: %@. Replace it or take it off, then save again." = "Una foto ya no está: %@. Reemplázala o quítala y vuelve a guardar.";
@@ -710,7 +710,7 @@
 "Your books, and new ones" = "Tus libros, y otros nuevos";
 "Years in Apple Photos" = "Años en la app Fotos";
 "Click a year to make its book." = "Haz clic en un año para crear su libro.";
-"Your books are saved by themselves on this Mac." = "Tus libros se guardan solos en este Mac.";
+"Your books are saved automatically on this Mac." = "Tus libros se guardan solos en este Mac.";
 "Books that another copy of this app has saved" = "Libros que ha guardado otra copia de esta app";
 "A trip, albums, any days" = "Viaje, álbumes, fechas";
 "More about “%@”" = "Más sobre “%@”";

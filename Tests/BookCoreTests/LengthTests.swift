@@ -100,6 +100,26 @@ private enum Made: String, CaseIterable {
         #expect(Made.fewByDate.filled(9).pages.count == 10, "a chapter has no odd number of pages")
     }
 
+    /// Trips that need more pages than were wished for, and an odd number of them: the page that comes anyway is for photos that would wait.
+    @Test func aPageThatComesAnywayTakesPhotos() {
+        let roll = photos("c", 90, days: 1...30)
+        let trips = [Source(name: "Rome", photos: photos("r", 10, days: 3...5)), Source(name: "Lake", photos: photos("l", 9, days: 12...13)), Source(name: "Alps", photos: photos("p", 8, days: 20...21))]
+        let sources = trips + [Source(name: "Camera Roll", photos: roll)]
+        func make(_ sources: [Source], _ length: Int, stay: Set<String> = []) -> MonthBook {
+            draft(year: 2025, month: 7, part: nil, sources: sources, aside: [], opener: "r0", wish: Wish(pages: length, stay: stay, quality: quality(sources)))
+        }
+        for length in [2, 4] {
+            let book = make(sources, length), left = book.leftOut?.weaker?.count ?? 0
+            #expect(book.pages.count == 6, "the opening page, three trips and two for the rest")
+            #expect(left == 90 - 2 * fullestPage && placed(book).count == 117 - left, "\(length): \(left)")
+        }
+        let loved = Set(roll.prefix(20).map(\.id)), book = make(sources, 4, stay: loved)
+        #expect(loved.isSubset(of: Set(placed(book))) && book.pages.count == 6)
+        // Where all have a place the fullest page is divided, as ever.
+        let few = make(trips + [Source(name: "Camera Roll", photos: Array(roll.prefix(12)))], 4)
+        #expect(few.leftOut == nil && few.pages.count == 6 && few.pages.map(\.placed.count).max() == 9)
+    }
+
     @Test func tripsKeepTheirOrderAndTitles() {
         func titles(_ book: MonthBook) -> [String] { book.pages.map(\.title).filter { !$0.isEmpty } }
         for length in [4, 8, 30] { #expect(titles(Made.trips.filled(length)) == titles(Made.trips.filled())) }

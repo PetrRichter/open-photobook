@@ -13,6 +13,8 @@ import SwiftUI
     var length: Int?
     /// About what comes of it; nil until it is counted.
     private(set) var likely: Likely?
+    /// The number `likely` was counted for: while the next one is being typed they are not the same.
+    private(set) var counted: Int?
     /// What would come without a wish.
     private(set) var usual: Likely?
     @ObservationIgnored private var sources: [Int: [Source]] = [:]
@@ -35,7 +37,7 @@ import SwiftUI
         stage.tools?.finish(); (stage.tools as? Tools)?.endCloser(); stage.desk.close()
         let last = switch new { case .month(let month): model.year.month(month)?.length; case .book: model.year.cover.length }
         self.length = length ?? last
-        likely = nil; usual = nil; sources = [:]; number += 1
+        likely = nil; counted = nil; usual = nil; sources = [:]; number += 1
         target = new
     }
     func close() { if isOpen { target = nil } }
@@ -55,6 +57,9 @@ import SwiftUI
         return likely.map { likely in model.year.months.filter { !new.contains($0.month) }.map { yearPages([$0]).count }.reduce(likely.pages, +) }
     }
 
+    /// The photos that will wait in the tray; `isMore`: beside those that lie there now.
+    var waiting: (count: Int, isMore: Bool)? { likely.flatMap { $0.left > 0 ? model.waiting($0.left, of: months) : nil } }
+
     struct Question: Equatable { let number: Int, length: Int? }
     var question: Question { Question(number: number, length: length) }
     /// Runs again for every number that is typed; what is out of date by then is cancelled.
@@ -71,7 +76,7 @@ import SwiftUI
         } else { try? await Task.sleep(for: .milliseconds(150)) }
         if Task.isCancelled || asked != number { return }
         let new = length == nil ? usual : await model.likely(sources, length: length, isWhole: isWhole)
-        if !Task.isCancelled, asked == number { likely = new }
+        if !Task.isCancelled, asked == number { likely = new; counted = length }
     }
 
     func make() {
@@ -142,17 +147,23 @@ private struct PageQuestion: View {
         }
     }
 
-    /// Four lines at most, and always the first and the last, so that little jumps while it is counted.
+    /// Four lines at most, with one about the printer while none is chosen, and always the first and the last, so that little jumps while it is counted.
     private var result: some View {
         let wish = stage.wish, likely = wish.likely, isMonth = target != .book, range = stage.desk.format.ownPages
         let isOut = wish.whole.map { !range.contains($0) } ?? false
         return VStack(alignment: .leading, spacing: 4) {
             Text(summary(likely)).font(.ui(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
-            if let likely, likely.left > 0 { Text("About \(likely.left) photos will wait in the tray").foregroundStyle(.secondary) }
+            if let waiting = wish.waiting { Text(inTray(waiting.count, isMore: waiting.isMore)).foregroundStyle(.secondary) }
             if isMonth, let whole = wish.whole { Text("The whole book: about \(whole) pages").foregroundStyle(.secondary) }
             Text(counts).fontWeight(isOut ? .semibold : .regular).foregroundStyle(isOut ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            // Nobody chose this printer, so it says why its name stands here.
+            if stage.desk.lacksPrinter { Text("Until you choose a printer, the pages are counted and the files made the way Saal needs them.").font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
         .font(.ui(size: 12)).monospacedDigit().accessibilityElement(children: .combine)
+    }
+    private func inTray(_ count: Int, isMore: Bool) -> LocalizedStringKey {
+        if isMore { return "About \(count) more photos will wait in the tray" }
+        return "About \(count) photos will wait in the tray"
     }
     /// As in the print check.
     private var counts: LocalizedStringKey {
@@ -161,7 +172,11 @@ private struct PageQuestion: View {
     }
     private func summary(_ likely: Likely?) -> LocalizedStringKey {
         guard let likely else { return "Looking at photos…" }
-        if let length = stage.wish.length, likely.pages < length { return "There are only photos for about \(likely.pages) pages" }
+        if let length = stage.wish.counted {
+            if likely.pages < length { return "There are only photos for about \(likely.pages) pages" }
+            // Every month and every trip has pages of its own, and favourites stay. An odd number is made even without a word.
+            if likely.pages > length + length % 2 { return "It takes at least about \(likely.pages) pages" }
+        }
         return "About \(likely.pages) pages"
     }
 }

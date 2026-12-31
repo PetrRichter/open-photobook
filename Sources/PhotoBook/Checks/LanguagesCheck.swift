@@ -102,9 +102,10 @@ import BookCore
     desk.toggle(); await run.wait(0.4); run.shot("\(size)-check-problems")
     for (i, problem) in desk.problems.prefix(5).enumerated() { desk.show(problem); await run.wait(1.2); await run.settle(); run.shot("\(size)-note-\(i)") }
     // How many pages, for a month and for the whole book.
-    stage.wish.ask(.month(7)); await run.until("the month is counted") { stage.wish.likely != nil }; run.shot("\(size)-pages-month")
-    stage.wish.ask(.month(7), length: 4); await run.until("a few pages are counted") { stage.wish.likely != nil }; run.shot("\(size)-pages-month-4")
-    stage.wish.ask(.book, length: 900); await run.until("the book is counted") { stage.wish.likely != nil }; run.shot("\(size)-pages-book"); stage.wish.close(); await run.wait(0.4)
+    stage.wish.ask(.month(7)); await run.until("the month is counted") { stage.wish.likely != nil }; await run.wait(0.4); run.shot("\(size)-pages-month")
+    stage.wish.ask(.month(7), length: 4); await run.until("a few pages are counted") { stage.wish.likely != nil }; await run.wait(0.4); run.shot("\(size)-pages-month-4")
+    stage.wish.ask(.book, length: 26); await run.until("the fewest pages are counted") { stage.wish.likely != nil }; await run.wait(0.4); run.shot("\(size)-pages-book-26")
+    stage.wish.ask(.book, length: 900); await run.until("the book is counted") { stage.wish.likely != nil }; await run.wait(0.4); run.shot("\(size)-pages-book"); stage.wish.close(); await run.wait(0.4)
     while !model.year.isLike(before), model.canUndo { model.undo() }  // not further: the pages were made here too
     // A face in the fold of a photo across both pages, and one that is cut off. The painted pictures have none, so the book is told of them.
     await foldAndFace(run, size)
@@ -142,7 +143,8 @@ import BookCore
     let year = model.year.year
     if let album = model.folders.first?.albums.first, let number = model.make("Lake Days", [OwnBook.Chapter(name: "Lake", album: album.id), OwnBook.Chapter(name: "Gone", album: "no album")]) {
         await model.open(number); await run.settle(); shelf.showChapters(); await run.wait(0.6); await run.real("\(size)-chapters")
-        shelf.addChapters(); shelf.pick(album); await run.until("the photos of the chapter are counted") { shelf.canMake }; await run.wait(0.3); await run.real("\(size)-more-chapters")
+        shelf.addChapters(); await run.wait(1); shelf.pick(album); await run.until("the photos of the chapter are counted") { shelf.plan?.chapters.isEmpty == false }; await run.wait(0.3)
+        run.expect("all of them are in the book, and there is nothing to add", shelf.isAllTaken && !shelf.canMake); await run.real("\(size)-more-chapters")
         shelf.close(); await model.delete(then: year); await run.settle()
         run.expect("the year is open again", model.year.year == year)
     }

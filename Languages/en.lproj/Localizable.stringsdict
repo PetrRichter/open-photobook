@@ -67,6 +67,17 @@
       <key>other</key><string>There are only photos for about %lld pages</string>
     </dict>
   </dict>
+  <key>It takes at least about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>It takes at least about %lld page</string>
+      <key>other</key><string>It takes at least about %lld pages</string>
+    </dict>
+  </dict>
   <key>About %lld photos will wait in the tray</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
@@ -76,6 +87,17 @@
       <key>NSStringFormatValueTypeKey</key><string>lld</string>
       <key>one</key><string>About %lld photo will wait in the tray</string>
       <key>other</key><string>About %lld photos will wait in the tray</string>
+    </dict>
+  </dict>
+  <key>About %lld more photos will wait in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>About %lld more photo will wait in the tray</string>
+      <key>other</key><string>About %lld more photos will wait in the tray</string>
     </dict>
   </dict>
   <key>%lld receipts and documents are in the tray</key>

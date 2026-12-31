@@ -140,12 +140,14 @@ import UniformTypeIdentifiers
         note = nil; place()
         // A number of pages lies nowhere to be looked at: it is solved for the whole book.
         stage.wish.close()
-        if let length = wanted(by: problem), stage.wish.can(.book) { return stage.wish.ask(.book, length: length) }
+        // While months have no pages yet, the missing ones are made there: a number for the whole book would put new pages in the place of those that are done.
+        let needsMonths = if case .tooFewPages = problem.kind { !model.empty.isEmpty } else { false }
+        if !needsMonths, let length = wanted(by: problem), stage.wish.can(.book) { return stage.wish.ask(.book, length: length) }
         let fix = model.year.fixing(problem)?.fix
         // Only the user can help here, but can also say that it is fine. What is about the whole book has no place for a note.
         let hasNote = problem.spread != nil && (fix != nil || canAccept(problem))
         // The buttons that make pages stand on the stage, and some of them under the list.
-        if case .tooFewPages = problem.kind, !model.empty.isEmpty { close() }
+        if needsMonths { close() }
         if hasNote { set(nil, nil); note = Note(problem: problem, at: places.firstIndex { $0.id == problem.id } ?? 0, fix: fix) }
         (stage.placement as? FlowPlacement)?.openPages(stage)
         stage.fly(to: problem.spread.map { .spread($0) } ?? problem.month.map { .month($0) } ?? .all)
@@ -707,7 +709,7 @@ struct PrintPanel: View {
         .accessibilityElement(children: .ignore).accessibilityLabel(words)
     }
     private func openLine(height: Double) -> some View {
-        Text("Until you choose a printer, the book is counted and saved as for Saal.").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
+        Text("Until you choose a printer, the pages are counted and the files made the way Saal needs them.").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity, alignment: .leading).frame(height: height, alignment: .top)
     }
     private func orderLink(_ desk: PrintDesk, height: Double) -> some View {
