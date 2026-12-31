@@ -30,6 +30,8 @@ public struct PageFacts: Sendable {
     let things: [Thing], season: Season?
     /// Album, chapter or book, as someone named it.
     let names: [String]
+    /// Neither a day nor a place nor a thing: all there is to say is what someone named it.
+    public var isEmpty: Bool { days == nil && places.isEmpty && things.isEmpty }
 
     /// `photos` may be some out of many: `dates` are then those of all, by the clocks where they were taken, so that the first and the last day are right.
     public init(_ kind: Kind, _ photos: [PhotoFacts], names: [String] = [], dates: [Date]? = nil) {

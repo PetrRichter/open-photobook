@@ -135,6 +135,17 @@ private final class Free: Cashier {
         #expect(suggester.offers.isEmpty && suggester.isAtEnd && suggester.endText.hasPrefix("There is nothing to suggest yet"))
     }
 
+    @Test func aBookOfOnesOwnWithoutPagesSaysWhatIsMissing() async throws {
+        let desk = await Desk(), suggester = desk.suggester
+        suggester.write = { _ in [] }
+        let number = try #require(desk.model.make("Sicily", [OwnBook.Chapter(name: "Palermo", album: "palermo")]))
+        await desk.model.open(number)
+        #expect(desk.model.year.cover.title == "Sicily" && suggester.names(.subtitle) == ["Sicily"])
+        // The only idea is its name, and that stands above already.
+        suggester.suggest(.subtitle); await desk.thought()
+        #expect(suggester.offers.isEmpty && suggester.isAtEnd && suggester.endText.hasPrefix("There is nothing to suggest yet"), "\(suggester.offers)")
+    }
+
     @Test func itSaysWhyThereIsNoModel() async {
         let desk = await Desk(), suggester = desk.suggester
         suggester.askMissing = { _ in .switchedOff }

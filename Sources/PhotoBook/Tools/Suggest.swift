@@ -28,7 +28,7 @@ extension Cover {
     private(set) var isThinking = false
     /// There is nothing else to say about these photos.
     private(set) var isAtEnd = false
-    /// Nothing is known about them at all, so there never was an offer.
+    /// Nothing is known about them, at most the name of the album or the book.
     private(set) var knowsNothing = false
     /// So many offers there may be when the thinking is done.
     private(set) var goal = 0
@@ -183,7 +183,7 @@ extension Cover {
             // Ten pages of one trip should not all be called "Zermatt, July 2025".
             let all = facts.plain(in: appLanguage), used = otherTitles(field)
             self.facts = facts; plain = all.filter { !used.contains($0.lowercased()) } + all.filter { used.contains($0.lowercased()) }
-            knowsNothing = all.isEmpty
+            knowsNothing = facts.isEmpty || all.isEmpty
             offered = Set(texts(around: field))
         }
         // One of the plain ones at once, and room for what the model finds.

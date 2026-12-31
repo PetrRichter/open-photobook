@@ -66,6 +66,7 @@ private func lake(_ kind: PageFacts.Kind, _ from: String = "2025-07-23", _ to: S
         #expect(PageFacts(.title, some).date(in: "en") == "3–8 July 2025" && PageFacts(.title, some, dates: all.map(\.date)).date(in: "en") == "3–9 July 2025")
         #expect(offers.contains("A week in Rome") && !offers.contains("Six days in Rome"))
         #expect(PageFacts(.title, some, dates: [.distantPast]).days == nil)
+        #expect(PageFacts(.title, [], names: ["Sicily"]).isEmpty && !PageFacts(.title, some).isEmpty)
     }
     @Test func daysAreOnlySpentWhereMostPhotosAreFrom() {
         let split = Town(name: "Split", country: "HR"), dubrovnik = Town(name: "Dubrovnik", country: "HR"), zermatt = Town(name: "Zermatt", country: "CH")
