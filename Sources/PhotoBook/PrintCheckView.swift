@@ -30,8 +30,8 @@ import UniformTypeIdentifiers
     @ObservationIgnored private var gone: Set<String> = []
     @ObservationIgnored private var asked: Set<String> = []
     @ObservationIgnored private unowned let stage: Stage
-    /// What the open list has shown, and the books whose months without pages it has named. Whatever is new since is shown once more before saving.
-    @ObservationIgnored private var seen: Set<PrintProblem.ID> = []
+    /// What the open list has shown of each book, and the books whose months without pages it has named. Whatever is new since is shown once more before saving.
+    @ObservationIgnored private var seen: [Int: Set<PrintProblem.ID>] = [:]
     @ObservationIgnored private var seenBooks: Set<Int> = []
     private var model: BookModel { stage.model }
 
@@ -88,9 +88,16 @@ import UniformTypeIdentifiers
     /// What to choose at the printer, and its page: also long after the files were saved, or before, to see what a book costs.
     func showOrdering() { if canOrder { open(.ordering) } }
     var canOrder: Bool { !lacksPrinter && !model.year.pages.isEmpty }
-    private func markSeen() { seen.formUnion(problems.map(\.id)); seenBooks.insert(model.year.year) }
+    private func markSeen() {
+        let book = model.year.year
+        seen[book, default: []].formUnion(problems.map(\.id))
+        if !model.empty.isEmpty { seenBooks.insert(book) }
+    }
     /// Something is worth a look that the list has not shown yet.
-    var hasNews: Bool { worthALook.contains { !seen.contains($0.id) } || !model.empty.isEmpty && !seenBooks.contains(model.year.year) }
+    var hasNews: Bool {
+        let book = model.year.year, known = seen[book] ?? []
+        return worthALook.contains { !known.contains($0.id) } || !model.empty.isEmpty && !seenBooks.contains(book)
+    }
     /// One panel at a time: the side bar stands at the same edge, and the bookshelf would lie over this one.
     private func open(_ new: Panel) { stage.tools?.finish(); (stage.tools as? Tools)?.show(nil); stage.shelf.close(); going?.cancel(); note = nil; place(); selected = nil; if new == .problems { checkPhotos() }; withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.22)) { panel = new }; if new == .problems { markSeen() } }
     func close() { if panel != nil { withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.18)) { panel = nil } } }
@@ -614,7 +621,10 @@ struct PrintPanel: View {
             for problem in group { parts.append((Self.height(of: problem, hasButton: button(for: problem, desk) != nil), true)) }
         }
         if desk.accepted > 0 { parts.append((ui(34), false)) }
-        let list = Self.cut(parts, room: max(room - open - bareHeight - order, 96))
+        // In the smallest window these lines would push the panel over the bar with the four views, so there they are part of the list.
+        let isTight = !parts.isEmpty && room - open - bareHeight - order < 96
+        if isTight { parts.insert((bareHeight + open, false), at: 0); parts.append((order, false)) }
+        let list = Self.cut(parts, room: max(isTight ? room : room - open - bareHeight - order, 96))
         return VStack(spacing: 0) {
             HStack(spacing: 10) {
                 if desk.problems.isEmpty { Sign(kind: .fine, size: 28) }
@@ -627,27 +637,19 @@ struct PrintPanel: View {
                 CloseButton { desk.close() }
             }
             .monospacedDigit().padding(.leading, 18).padding(.trailing, 12).padding(.top, 14).padding(.bottom, 8)
-            if bare > 0 {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Image(systemName: "calendar.badge.exclamationmark").font(.ui(size: 11, weight: .medium)).foregroundStyle(.secondary).accessibilityHidden(true)
-                    Text(model.year.own == nil ? "\(bare) months have no pages and will not be printed" : "\(bare) chapters have no pages and will not be printed")
-                        .font(.ui(size: 12)).lineLimit(2).minimumScaleFactor(0.85)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).frame(height: bareHeight, alignment: .top)
-            }
+            if bare > 0, !isTight { bareLine(bare, height: bareHeight).padding(.horizontal, 18) }
             VStack(spacing: 8) {
                 ShapePicker(chosen: product.shape, choose: desk.choose, remakes: pages > 0).disabled(!desk.canReshape)
                 PrintWith(product: desk.lacksPrinter ? nil : product) { desk.toggleSizes() }.disabled(!desk.canChoose)
             }
             .padding(.horizontal, 14).frame(height: Self.printer, alignment: .top)
-            if desk.lacksPrinter {
-                Text("Until you choose a printer, the book is counted and saved as for Saal.").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).frame(height: open, alignment: .top)
-            }
+            if desk.lacksPrinter, !isTight { openLine(height: open).padding(.horizontal, 18) }
             if !parts.isEmpty {
                 ScrollViewReader { reader in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
+                            if bare > 0, isTight { bareLine(bare, height: bareHeight).padding(.horizontal, 10) }
+                            if desk.lacksPrinter, isTight { openLine(height: open).padding(.horizontal, 10) }
                             if asks { SizesForm(desk: desk, sizes: model.year.cover.format.sizes, pages: pages).id("\(product.id) \(pages)").padding(.horizontal, 10).padding(.bottom, 8) }
                             LazyVStack(alignment: .leading, spacing: 0) { section("Must Fix", must, desk); section("Worth a Look", look, desk) }
                             if desk.accepted > 0 {
@@ -658,6 +660,7 @@ struct PrintPanel: View {
                                 }
                                 .font(.ui(size: 12)).padding(.horizontal, 10).frame(height: ui(34))
                             }
+                            if order > 0, isTight { orderLink(desk, height: order) }
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize).scrollEdgeEffectStyle(.soft, for: .all).scrollIndicatorsFlash(onAppear: true)
@@ -674,12 +677,33 @@ struct PrintPanel: View {
                 .help("One small PDF of the whole book, to look at on a screen and to send. It is not for printing.")
                 .padding(.horizontal, 14).padding(.top, 8)
             Text("To look at on a screen, not for printing").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity).padding(.horizontal, 14).padding(.top, 6).padding(.bottom, order > 0 ? 4 : 12)
-            if order > 0 {
-                Button { desk.showOrdering() } label: { Text("How to Order at \(product.printer)…").font(.ui(size: 12, weight: .semibold)).lineLimit(1).frame(maxWidth: .infinity).frame(height: order - 8).contentShape(.rect) }
-                    .buttonStyle(.plain).foregroundStyle(.tint).help("What to choose at \(product.printer), and the page to upload both files to").padding(.horizontal, 14).padding(.bottom, 8)
-            }
+                .frame(maxWidth: .infinity).padding(.horizontal, 14).padding(.top, 6).padding(.bottom, order > 0 && !isTight ? 4 : 12)
+            if order > 0, !isTight { orderLink(desk, height: order).padding(.horizontal, 14) }
         }
+    }
+    /// How many months or chapters will be missing in the printed book.
+    static func missing(_ count: Int, ofOwnBook isOwn: Bool) -> String {
+        isOwn ? String(localized: "\(count) chapters have no pages and will not be printed") : String(localized: "\(count) months have no pages and will not be printed")
+    }
+    private func bareLine(_ count: Int, height: Double) -> some View {
+        let words = Self.missing(count, ofOwnBook: model.year.own != nil)
+        return HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: "calendar.badge.exclamationmark").font(.ui(size: 11, weight: .medium)).foregroundStyle(.secondary)
+            Text(words).font(.ui(size: 12)).lineLimit(2).minimumScaleFactor(0.85)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).frame(height: height, alignment: .top)
+        .accessibilityElement(children: .ignore).accessibilityLabel(words)
+    }
+    private func openLine(height: Double) -> some View {
+        Text("Until you choose a printer, the book is counted and saved as for Saal.").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, alignment: .leading).frame(height: height, alignment: .top)
+    }
+    private func orderLink(_ desk: PrintDesk, height: Double) -> some View {
+        let printer = desk.product.printer
+        return Button { desk.showOrdering() } label: {
+            Text("How to Order at \(printer)…").font(.ui(size: 12, weight: .semibold)).lineLimit(1).frame(maxWidth: .infinity).frame(height: height - 8).contentShape(.rect)
+        }
+        .buttonStyle(.plain).foregroundStyle(.tint).help("What to choose at \(printer), and the page to upload both files to").padding(.bottom, 8)
     }
 
     /// Another size, or another printer. A book without pages has nothing to check yet, so there the panel is only this.
@@ -751,13 +775,17 @@ struct PrintPanel: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 18).padding(.trailing, 14).padding(.top, 12).padding(.bottom, 14)
     }
+    /// The number to choose there. A book of single pages has an empty one at each end in the file.
+    static func count(_ product: PrintProduct, pages: Int) -> String {
+        let empty = product.emptyPages
+        return empty > 0 ? String(localized: "Number of pages: \(pages + empty) (your \(pages) and an empty one at each end)") : String(localized: "Number of pages: \(pages)")
+    }
     /// What to choose at the printer for this book, how many pages it has there, and the ways on.
     @ViewBuilder private func ordering(_ book: YearBook, _ desk: PrintDesk, isWhole: Bool, isProminent: Bool) -> some View {
         let format = book.cover.format, product = format.product, pages = book.pages.count, region = Locale.current.region?.identifier
-        let count: LocalizedStringKey = product.emptyPages > 0 ? "Number of pages: \(pages + product.emptyPages) (your \(pages) and an empty one at each end)" : "Number of pages: \(pages)"
         Text("Choose at \(product.printer)").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 16)
         Text(format.choice).font(.ui(size: 13, weight: .medium)).padding(.top, 3).textSelection(.enabled)
-        Text(count).font(.ui(size: 13, weight: .medium)).monospacedDigit().padding(.top, 5).textSelection(.enabled)
+        Text(Self.count(product, pages: pages)).font(.ui(size: 13, weight: .medium)).monospacedDigit().padding(.top, 5).textSelection(.enabled)
         if isWhole {
             Text(product.notes(in: region)).font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
             Text("Upload both files there and look at them in \(product.printer)’s preview before you order.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
@@ -968,7 +996,7 @@ private struct PrintRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain).onHover { isHovered = $0 }
-        .accessibilityElement(children: .combine).accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityElement(children: .combine).accessibilityLabel("\(problem.title), \(detail)").accessibilityAddTraits(isSelected ? .isSelected : [])
         .task(id: problem.photo?.id) { if let photo = problem.photo { picture = await library.quick(photo.id, pixels: 120) } }
     }
 }
