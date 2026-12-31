@@ -11,6 +11,8 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Across both pages:** one photo that fills a double page, from edge to edge. It belongs to the left page, and the right one has no photos meanwhile. *(Über beide Seiten · přes obě stránky · sur les deux pages · su entrambe le pagine · en ambas páginas)*
 - **Fold:** the line in the middle of a double page, where the pages go into the binding. *(Falz · ohyb · pli · piega · pliegue)*
 - **Tray:** where a chapter's photos wait that are on no page. *(Ablage · odkladiště · réserve · vassoio · bandeja)*
+- **Number of pages:** as many as the photos need (*Automatic*), or a wish for a chapter or the whole book. *(Anzahl der Seiten · počet stránek · nombre de pages · numero di pagine · número de páginas)*
+- **Receipts and documents:** photos somebody took to remember a thing, not for a book. The app leaves them in the tray where photos come by date. *(Belege und Dokumente · účtenky a dokumenty · reçus et documents · ricevute e documenti · recibos y documentos)*
 - **Favourite:** a photo marked with the heart in Apple Photos. The app only reads it; nothing in a book remembers it. *(Favorit · oblíbená fotka · favori · preferita · favorita)*
 - **View:** one of the four ways to see the same book. The names stay; plain words stand beside them. *(Ansicht · zobrazení · présentation · vista · vista)*
   - **Canvas:** see everything.

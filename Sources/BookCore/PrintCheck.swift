@@ -182,8 +182,8 @@ extension YearBook {
     public func printsLike(_ old: YearBook) -> Bool {
         func printed(_ year: YearBook) -> YearBook {
             var year = year
-            year.months.removeAll { $0.pages.isEmpty }; year.own = nil; year.cover.isChosen = nil  // the files are the same
-            for i in year.months.indices { year.months[i].aside = [] }
+            year.months.removeAll { $0.pages.isEmpty }; year.own = nil; year.cover.isChosen = nil; year.cover.length = nil  // the files are the same
+            for i in year.months.indices { year.months[i].aside = []; year.months[i].length = nil; year.months[i].byHand = nil }
             return year
         }
         return printed(self).isLike(printed(old))

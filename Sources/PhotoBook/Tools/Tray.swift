@@ -61,10 +61,12 @@ struct LooseTray: View {
         let fitting: Double = (room - 24 - 6 * count) / max(shapes, 0.01), takesRoom = NSScroller.preferredScrollerStyle == .legacy
         let isLong = fitting < (takesRoom ? 25 : 36), bar: Double = isLong && takesRoom ? Rail.scroller : 0
         let height: Double = takesRoom ? clamp(fitting, 25, 36) : 36, width: Double = shapes * height + 6 * count + 12
+        let papers = Set(stage.month.flatMap { tools.model.year.month($0)?.leftOut?.useful } ?? [])
         let row = ScrollView(.horizontal) {
             LazyHStack(spacing: 6) {
                 ForEach(photos) { photo in
-                    SmallPhoto(tools: tools, photo: photo, width: height * photo.aspect, height: height).heart(tools.model.favourites.contains(photo.id)).clipShape(.rect(cornerRadius: 5))
+                    let isFavourite = tools.model.favourites.contains(photo.id), isPaper = !isFavourite && papers.contains(photo.id)
+                    SmallPhoto(tools: tools, photo: photo, width: height * photo.aspect, height: height).heart(isFavourite).paper(isPaper).clipShape(.rect(cornerRadius: 5))
                         .opacity(held == photo.id ? 0.25 : 1).contentShape(.rect)
                         .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("stage")).onChanged { drag in
                             if held == nil, let spot = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home.isLoose }) { held = photo.id; stage.pickUp(spot, at: drag.location) }
@@ -73,7 +75,7 @@ struct LooseTray: View {
                         .onTapGesture { tools.putOnPage(photo) }
                         .contextMenu { deeds(photo) }
                         .focusable(interactions: .activate).onKeyPress(keys: [.return, .space], phases: .down) { _ in tools.putOnPage(photo); return .handled }
-                        .accessibilityElement().accessibilityLabel(tools.model.day(of: photo).map { String(localized: "Photo, \($0), in the tray") } ?? String(localized: "Photo in the tray")).accessibilityValue(tools.model.favourites.contains(photo.id) ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(.isButton).accessibilityAction { tools.putOnPage(photo) }.help("Put on Page")
+                        .accessibilityElement().accessibilityLabel(tools.model.day(of: photo).map { String(localized: "Photo, \($0), in the tray") } ?? String(localized: "Photo in the tray")).accessibilityValue(isFavourite ? Text("Favourite") : isPaper ? Text("Receipt or document") : Text(verbatim: "")).accessibilityAddTraits(.isButton).accessibilityAction { tools.putOnPage(photo) }.help(isPaper ? "Receipt or document" : "Put on Page")
                 }
             }
             .padding(.horizontal, 9).frame(height: whole - bar)

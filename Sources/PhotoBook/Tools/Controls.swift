@@ -212,6 +212,12 @@ struct SmallPhoto: View {
 }
 
 extension View {
+    /// A small sheet of paper on what the app left in the tray as a receipt or a document, where a favourite has its heart.
+    func paper(_ isPaper: Bool) -> some View {
+        overlay(alignment: .bottomLeading) {
+            if isPaper { Image(systemName: "doc.text.fill").font(.ui(size: 9, weight: .bold)).foregroundStyle(.white).shadow(color: .black.opacity(0.6), radius: 2).padding(4).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+    }
     /// The small heart of a favourite, where Apple Photos has it too. It only shows what is marked there.
     func heart(_ isFavourite: Bool) -> some View {
         overlay(alignment: .bottomLeading) {

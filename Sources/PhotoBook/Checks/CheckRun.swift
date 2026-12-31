@@ -28,6 +28,7 @@ import QuartzCore
         if env["SANDBOX"] != nil { run.expect("runs in Apple's sandbox", env["APP_SANDBOX_CONTAINER_ID"] != nil) }
         // The intro's check goes through the first start itself.
         await run.until("the year is open", within: 20) { stage.size.width > 100 && (name == "Intro" || model.years != nil && !model.loose.isEmpty) }
+        model.isUseful = { _, _ in false }  // what Apple says of a painted picture says nothing; a check that needs receipts names them
         run.window?.ignoresMouseEvents = true  // whoever works on this Mac meanwhile does not disturb the check
         run.stage.view.point(to: nil)
         // PB_SIZE=1280x800 gives pictures of 2560 x 1600, which the App Store takes; 1440 x 900 does not fit under the menu bar of a small screen.

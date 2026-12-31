@@ -202,12 +202,43 @@ private final class Drawer: PhotoLibrary {
         let desk = await Desk(), tools = desk.tools, before = desk.model.year
         #expect(tools.canBegin(3) && !tools.canBegin(7))
         let label = LabelSpot(id: "month 3", text: "March", goal: .month(3), place: Place(rect: .zero))
-        #expect(tools.menu(for: .label(label))?.items.map(\.title) == ["Make Pages for March", "Add Empty Page"])
+        #expect(tools.menu(for: .label(label))?.items.map(\.title) == ["Make Pages for March", "How Many Pages…", "Add Empty Page"])
         tools.begin(3); desk.settle()
         let march = desk.model.year.month(3)
         #expect(march?.pages.count == 1 && march?.pages[0].placed.isEmpty == true && desk.model.loose[3]?.map(\.id) == ["m0", "m1", "m2"], "its photos wait in the tray")
         #expect(desk.model.late[3] == nil && desk.stage.focused.page == march?.pages[0].id && desk.stage.focused.isClose)
         desk.model.undo(); #expect(desk.model.year == before && desk.model.loose[3]?.count == 3)
+    }
+    @Test func pagesAreMadeAgainOnlyAfterAQuestion() async {
+        let desk = await Desk(), tools = desk.tools, stage = desk.stage, wish = stage.wish, before = desk.model.year
+        tools.makePages(of: 7)
+        #expect(wish.target == .month(7) && wish.isAgain && stage.bookWaits && desk.model.fills.isEmpty)
+        await wish.count()
+        #expect(wish.likely == wish.usual && wish.usual?.pages == 4 && wish.whole == 4)
+        wish.length = 10
+        await wish.count()
+        #expect(wish.likely?.pages == 10 && wish.usual?.pages == 4)
+        stage.back()
+        #expect(!wish.isOpen && !stage.bookWaits && desk.model.year == before && desk.model.fills.isEmpty, "Escape changes nothing")
+        // A month without pages is made at once, unless somebody asks for the number.
+        tools.makePages(of: 3)
+        #expect(!wish.isOpen && desk.model.isFilling(3)); desk.model.cancelFills()
+        wish.ask(.month(3)); wish.length = 4; wish.make()
+        #expect(!wish.isOpen && desk.model.isFilling(3)); desk.model.cancelFills()
+        // Too few pages for the printer: a number that is enough stands there.
+        guard let problem = await tooFew(desk) else { Issue.record("nothing says that there are too few pages"); return }
+        stage.desk.show(problem)
+        #expect(wish.target == .book && wish.length == stage.desk.format.ownPages.lowerBound && stage.desk.panel == nil)
+        await wish.count()
+        #expect((wish.likely?.pages ?? 99) < 26, "twelve photos do not come to it, and it says so")
+        wish.close()
+    }
+    private func tooFew(_ desk: Desk) async -> PrintProblem? {
+        for _ in 0..<400 {
+            if let found = desk.stage.desk.problems.first(where: { if case .tooFewPages = $0.kind { true } else { false } }) { return found }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return nil
     }
     @Test func doublePagesComeAndGoAsAWhole() async {
         let desk = await Desk(), tools = desk.tools, before = desk.model.year, ids = desk.pages.map(\.id)

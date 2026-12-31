@@ -37,6 +37,78 @@
       <key>other</key><string>%lld foto</string>
     </dict>
   </dict>
+  <key>About %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Circa %lld pagina</string>
+      <key>many</key><string>Circa %lld di pagine</string>
+      <key>other</key><string>Circa %lld pagine</string>
+    </dict>
+  </dict>
+  <key>The whole book: about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Tutto il libro: circa %lld pagina</string>
+      <key>many</key><string>Tutto il libro: circa %lld di pagine</string>
+      <key>other</key><string>Tutto il libro: circa %lld pagine</string>
+    </dict>
+  </dict>
+  <key>There are only photos for about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Le foto bastano solo per circa %lld pagina</string>
+      <key>many</key><string>Le foto bastano solo per circa %lld di pagine</string>
+      <key>other</key><string>Le foto bastano solo per circa %lld pagine</string>
+    </dict>
+  </dict>
+  <key>About %lld photos will wait in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Circa %lld foto resterà nel vassoio</string>
+      <key>many</key><string>Circa %lld di foto resteranno nel vassoio</string>
+      <key>other</key><string>Circa %lld foto resteranno nel vassoio</string>
+    </dict>
+  </dict>
+  <key>%lld receipts and documents are in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld ricevuta o documento è nel vassoio</string>
+      <key>many</key><string>%lld di ricevute e documenti sono nel vassoio</string>
+      <key>other</key><string>%lld ricevute e documenti sono nel vassoio</string>
+    </dict>
+  </dict>
+  <key>%lld photos had no room on these pages and are in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld foto non aveva posto su queste pagine ed è nel vassoio</string>
+      <key>many</key><string>%lld di foto non avevano posto su queste pagine e sono nel vassoio</string>
+      <key>other</key><string>%lld foto non avevano posto su queste pagine e sono nel vassoio</string>
+    </dict>
+  </dict>
   <key>%lld new photos</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

@@ -261,7 +261,7 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
             .filter { !$0.lastPathComponent.hasPrefix(".") }.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }
 
-    func albums() async -> [Album] {
+    private func folders() -> [Album] {
         func walk(_ url: URL) -> [Album] {
             list(url).filter { (try? $0.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }.map { folder in
                 let sub = walk(folder)
@@ -270,6 +270,9 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
         }
         return walk(root)
     }
+    func albums() async -> [Album] { folders() + trips.map { Album(id: "trip \($0.name)", name: $0.name, children: nil) } }
+    /// Albums of the year without folders, for a check: everything from the first of these moments to the last.
+    var trips: [(name: String, from: Date, to: Date)] = []
 
     /// Every photo once, and a year before that has no folders: the same photos again and again, as many as people take, spread over its months.
     private var dated: [Photo]?
@@ -292,7 +295,8 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
             let real = await photos(in: nil)
             return (0..<count).map { i in let p = real[i % real.count]; return Photo(id: "\(p.id)#\(i)", width: p.width, height: p.height, date: Date(timeIntervalSince1970: 1_300_000_000 + Double(i) * 15_000)) }
         }
-        let folders = if let album { [album] } else { await albums().flatMap(\.albums).map(\.id) }
+        if let trip = trips.first(where: { album == "trip \($0.name)" }) { return await photos(from: trip.from, to: trip.to) }
+        let folders = if let album { [album] } else { folders().flatMap(\.albums).map(\.id) }
         let format = DateFormatter()
         format.dateFormat = "yyyy:MM:dd HH:mm:ss"
         return folders.flatMap { list(URL(filePath: $0)) }.filter { $0.pathExtension == "jpeg" }.compactMap { url in

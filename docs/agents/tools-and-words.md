@@ -49,6 +49,8 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   `BookModel.glance`, which loads them without opening them.
 - `SizeChooser` is the one list of printers and sizes: in the form for a new book (`BookShelf.isChoosingSize`) and in the print panel (`PrintDesk.Panel.sizes`), which a book without pages
   opens with “Size” at the top. `BookShelf.size` is nil while only the shape is decided; the book is Saal's then, as ever, and `PrintDesk.lacksPrinter` says that nobody chose it.
+- `stage.wish` (`Shell/PageWish.swift`) asks how many pages, and is the question before pages are made again. "Make Pages" of an empty month never asks. In a text with a count no name can stand (`check.py`
+  wants every placeholder in the `.stringsdict` counted), so `Stage.inform` has the month in a line of its own.
 - Only the open book can be renamed, deleted or started over: `BookShelf.onceOpen` opens it for the question, and `goHome` goes back afterwards, also on Cancel. Every new answer to such a question has to call it.
 - Albums and days are chosen in one place, `PhotoChoice`, for a new book and for chapters (`BookShelf.use`). In a low window the form for a new book scrolls as a whole.
 - The offer (`Shell/Shop.swift`) says why it came (`offer(because:)`) where the thing that was clicked does not say it, and thanks only when nothing was wanted: else what was wanted goes on by

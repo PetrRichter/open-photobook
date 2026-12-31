@@ -40,6 +40,84 @@
       <key>other</key><string>%lld fotek</string>
     </dict>
   </dict>
+  <key>About %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Asi %lld stránka</string>
+      <key>few</key><string>Asi %lld stránky</string>
+      <key>many</key><string>Asi %lld stránky</string>
+      <key>other</key><string>Asi %lld stránek</string>
+    </dict>
+  </dict>
+  <key>The whole book: about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Celá kniha: asi %lld stránka</string>
+      <key>few</key><string>Celá kniha: asi %lld stránky</string>
+      <key>many</key><string>Celá kniha: asi %lld stránky</string>
+      <key>other</key><string>Celá kniha: asi %lld stránek</string>
+    </dict>
+  </dict>
+  <key>There are only photos for about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Fotky stačí jen asi na %lld stránku</string>
+      <key>few</key><string>Fotky stačí jen asi na %lld stránky</string>
+      <key>many</key><string>Fotky stačí jen asi na %lld stránky</string>
+      <key>other</key><string>Fotky stačí jen asi na %lld stránek</string>
+    </dict>
+  </dict>
+  <key>About %lld photos will wait in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Asi %lld fotka počká v odkladišti</string>
+      <key>few</key><string>Asi %lld fotky počkají v odkladišti</string>
+      <key>many</key><string>Asi %lld fotky počká v odkladišti</string>
+      <key>other</key><string>Asi %lld fotek počká v odkladišti</string>
+    </dict>
+  </dict>
+  <key>%lld receipts and documents are in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld účtenka nebo dokument je v odkladišti</string>
+      <key>few</key><string>%lld účtenky a dokumenty jsou v odkladišti</string>
+      <key>many</key><string>%lld účtenky a dokumentu je v odkladišti</string>
+      <key>other</key><string>%lld účtenek a dokumentů je v odkladišti</string>
+    </dict>
+  </dict>
+  <key>%lld photos had no room on these pages and are in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld fotka se na tyto stránky nevešla a je v odkladišti</string>
+      <key>few</key><string>%lld fotky se na tyto stránky nevešly a jsou v odkladišti</string>
+      <key>many</key><string>%lld fotky se na tyto stránky nevešlo a je v odkladišti</string>
+      <key>other</key><string>%lld fotek se na tyto stránky nevešlo a je v odkladišti</string>
+    </dict>
+  </dict>
   <key>%lld new photos</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

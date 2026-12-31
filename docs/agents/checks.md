@@ -55,6 +55,7 @@ Compare a remembered book with `model.year.isLike(before)`, never with `==`: wha
 
 ## What the pictures do not show
 
+- No photo counts as a receipt in a check (`model.isUseful` in `CheckRun.start`): what Apple says of painted pictures is chance. Trips names three of its own, and an album by dates (`FolderLibrary.trips`).
 - Pictures of the window: `CheckRun.shot` draws the stage with `CARenderer` (`cacheDisplay` ignores `zPosition` and takes
   seconds) and imitates the glass, which macOS leaves out. Judge the real glass only in the running app.
 - `.glassProminent` in an active window wipes out in `CheckRun.shot` whatever is drawn around it. On a plain ground use `PanelButton`.

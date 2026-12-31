@@ -54,6 +54,12 @@ import BookCore
         run.expect("two chapters", shelf.plan?.chapters.map(\.name) == [short.name, long.name] && shelf.plan?.photos ?? 0 > 30)
         type("Summer"); await run.wait(0.3)
         run.expect("the name can be typed at once", shelf.name == "Summer")
+        // A wish for its length.
+        await run.until("the pages are counted") { shelf.plan != nil }
+        shelf.length = 40; await run.until("the wish is counted") { shelf.likely != nil }; await run.wait(0.3)
+        run.expect("about as many pages as were wished for", shelf.likely.map { $0.pages <= 40 && $0.pages > 24 } ?? false)
+        await run.real("01a-new-book-40-pages"); await run.dark(true); await run.real("01a-new-book-40-pages-dark"); await run.dark(false)
+        shelf.length = nil; await run.wait(0.3)
         await run.real("01-new-book"); await run.dark(true); await run.real("01-new-book-dark"); await run.dark(false)
         type("\r")
         await opened("Summer")
@@ -62,6 +68,17 @@ import BookCore
         await fillAll(within: 25)
         run.expect("the pages have the album's name and days", model.year.pages[0].title == short.name && model.year.pages.contains { $0.title.hasSuffix("July") })
         await views("03-summer")
+        // The whole book once more, with a number of pages.
+        let usual = model.year, wish = stage.wish
+        wish.ask(.book); await run.until("it is counted") { wish.likely != nil }
+        run.expect("it asks before all pages go", wish.isOpen && wish.isAgain && stage.bookWaits)
+        run.shot("03a-whole-book"); wish.length = 40; await run.wait(0.3); await run.until("it is counted again") { wish.likely.map { $0 != wish.usual } ?? false }
+        let said = wish.likely?.pages ?? 0
+        run.shot("03b-whole-book-40"); await run.dark(true); run.shot("03b-whole-book-40-dark"); await run.dark(false)
+        wish.make(); await run.until("all pages are made again", within: 40) { model.fills.isEmpty }; await run.settle()
+        run.expect("as many as were said: \(said), now \(model.year.pages.count)", abs(model.year.pages.count - said) <= 4 && model.year.cover.length == 40)
+        run.shot("03c-longer"); model.undo(); await run.settle()
+        run.expect("one step back", model.year.isLike(usual))
         stage.fly(to: .month(2)); await run.settle(); run.shot("04-chapter")
         print("the title: \(stage.whereabouts), the whole book in the window: \(stage.isHome)")
         run.expect("the title says the chapter", stage.whereabouts.title == long.name); stage.fly(to: .all); await run.settle()
@@ -191,6 +208,42 @@ import BookCore
         model.undo(); await run.settle(); run.expect("one undo brings all of it back", model.year.isLike(filled))
         stage.show(.live); await run.settle(); run.shot("13-year-by-date-live")
         stage.show(.flow); await run.settle(); (stage.placement(for: .flow) as! FlowPlacement).morph(to: -1, stage: stage); await run.settle(); await run.wait(1); run.shot("14-year-by-date-flow")
+        await tripByDate(run)
     }
+}
+
+/// June of the year without folders, with an album of five days in it and three photos that count as receipts; then with another number of pages.
+@MainActor private func tripByDate(_ run: CheckRun) async {
+    let model = run.model, stage = run.stage, wish = stage.wish
+    guard let library = model.library as? FolderLibrary, let tools = stage.tools as? Tools, let june = model.offered[6], june.count > 100 else { return run.expect("June has photos", false) }
+    func day(_ day: Int) -> Date { bookCalendar.date(from: DateComponents(year: model.year.year, month: 6, day: day))! }
+    stage.show(.canvas); stage.fly(to: .all); await run.settle()
+    library.trips = [("Rome", day(5), day(10))]
+    // A look at the photos soon after another one is left out when they take long to read.
+    for _ in 0..<40 where !model.folders.contains(where: { $0.name == "Rome" }) { _ = await model.refresh(); await run.wait(0.5) }
+    let papers = Set(june.filter { $0.date > day(12) }.prefix(3).map(\.id))
+    model.isUseful = { id, _ in papers.contains(id) }
+    model.fill(6); await run.until("June is filled", within: 60) { model.fills.isEmpty }
+    run.expect("it says what is in the tray", stage.refusal?.contains("3 receipts and documents") == true)
+    stage.fly(to: .month(6)); await run.settle(); run.shot("15-june-with-a-trip"); await run.dark(true); run.shot("15-june-with-a-trip-dark"); await run.dark(false)
+    let pages = model.year.month(6)?.pages ?? []
+    run.expect("the album has pages and a title of its own: \(pages.map(\.title).filter { !$0.isEmpty })", pages.contains { $0.title.hasPrefix("Rome · 5–9 June") })
+    run.expect("the receipts wait in the tray", Set(model.year.month(6)?.leftOut?.useful ?? []) == papers && papers.allSatisfy { model.year.page(of: $0) == nil })
+    if let spread = model.year.spreads.first(where: { $0.month == 6 }) {
+        stage.show(.book); stage.fly(to: .spread(spread.id)); await run.settle()
+        tools.isTrayOpen = true; await run.wait(0.8); run.shot("16-receipts-in-the-tray"); await run.dark(true); run.shot("16-receipts-in-the-tray-dark"); await run.dark(false)
+        tools.isTrayOpen = false; tools.show(.photos); tools.browser.onlyNew = true; await run.wait(1.2); run.shot("17-receipts-in-the-side-bar")
+        tools.browser.onlyNew = false; tools.show(nil); stage.show(.canvas); await run.settle()
+    }
+
+    wish.ask(.month(6)); await run.until("the month is counted") { wish.likely != nil }; run.shot("18-pages-again")
+    wish.length = 8; await run.wait(0.3); await run.until("the wish is counted") { wish.likely?.pages == 8 }
+    run.expect("some photos will have no room", wish.likely?.left ?? 0 > 0)
+    run.shot("18-pages-again-8"); await run.dark(true); run.shot("18-pages-again-8-dark"); await run.dark(false)
+    run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.wait(0.6); run.shot("18-pages-again-small"); run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.wait(0.4)
+    wish.make(); await run.until("June is made again", within: 60) { model.fills.isEmpty }
+    run.expect("eight pages", model.year.month(6)?.pages.count == 8 && model.year.month(6)?.leftOut?.weaker?.isEmpty == false)
+    stage.fly(to: .month(6)); await run.settle(); run.shot("19-june-in-8-pages")
+    library.trips = []; model.isUseful = { _, _ in false }
 }
 #endif

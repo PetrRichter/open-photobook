@@ -157,28 +157,12 @@ private struct StaysOpen: ViewModifier {
     }
 }
 
-extension BookModel {
-    /// Before the pages of a month are made again. A check never opens a dialog.
-    static func confirmPagesAgain(_ name: String) -> Bool {
-        #if CHECKS
-        return true
-        #else
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Make the Pages Again?")
-        alert.informativeText = String(localized: "New pages take the place of those of “\(name)”: their titles, captions, notes and layouts go. Photos in the tray stay there. “Bring Back the Pages from Before” in the same menu returns everything.")
-        alert.addButton(withTitle: String(localized: "Make Pages Again"))
-        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"  // AppKit gives Escape only to the English word
-        return alert.runModal() == .alertFirstButtonReturn
-        #endif
-    }
-}
-
 struct BookCommands: Commands {
     let bench: Workbench
     private var model: BookModel { bench.model }
     private var stage: Stage { bench.stage }
-    /// The intro or the offer lies over everything. The bookshelf's own commands go on while it is open.
-    private var isCovered: Bool { stage.intro.scene != nil || stage.shop.isOpen }
+    /// The intro, the offer or the question how many pages lies over everything. The bookshelf's own commands go on while it is open.
+    private var isCovered: Bool { stage.intro.scene != nil || stage.shop.isOpen || stage.wish.isOpen }
     private var isPrintable: Bool { !model.year.pages.isEmpty || !model.year.unreadable.isEmpty }
 
     var body: some Commands {
@@ -195,7 +179,7 @@ struct BookCommands: Commands {
                     if let folder = model.photoFolder { Text(verbatim: folder.lastPathComponent) }
                 }
             }
-            .disabled(!bench.canChange || stage.shop.isOpen)
+            .disabled(!bench.canChange || stage.shop.isOpen || stage.wish.isOpen)
         }
         CommandGroup(after: .appInfo) {
             if stage.shop.isSelling { Button("All Extras…") { stage.shop.offer() }.disabled(model.years == nil || stage.intro.scene != nil) }
@@ -254,12 +238,14 @@ struct BookCommands: Commands {
             if let month {
                 let isFilled = model.year.month(month)?.pages.isEmpty == false
                 Button(isFilled ? "Make Pages for \(model.year.name(month)) Again" : "Make Pages for \(model.year.name(month))") { (stage.tools as? Tools)?.makePages(of: month) }.disabled(!model.canFill(month))
+                if !isFilled { Button("How Many Pages…") { stage.wish.ask(.month(month)) }.disabled(!stage.wish.can(.month(month))) }
                 if let tools = stage.tools as? Tools, !isFilled { Button("Add Empty Page") { tools.begin(month) }.disabled(!tools.canBegin(month)) }
                 Button("Bring Back the Pages from Before") { model.bringBackPrevious(month) }.disabled(model.isFilling(month) || !model.hasPrevious(month))
                 Button("Make Pages for New Photos") { model.fillLate(month) }.disabled(model.late[month] == nil || !model.canFill(month))
                 Divider()
             }
             Button(model.year.own == nil ? "Make Pages for All Empty Months" : "Make Pages for All Empty Chapters") { model.fillEmpty() }.disabled(model.empty.isEmpty)
+            Button("How Many Pages in the Whole Book…") { stage.wish.ask(.book) }.disabled(!stage.wish.can(.book))
             if model.year.own != nil {
                 Divider()
                 if let month {

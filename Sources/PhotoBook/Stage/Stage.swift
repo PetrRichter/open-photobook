@@ -49,38 +49,45 @@ import SwiftUI
     @ObservationIgnored private(set) lazy var shelf = BookShelf(self)
     /// The extras of the App Store version.
     @ObservationIgnored let shop: Shop
+    /// The question how many pages.
+    @ObservationIgnored private(set) lazy var wish = PageWish(self)
     /// What a person sees who opens the app for the first time, or has no photos to show.
     @ObservationIgnored private(set) lazy var intro = Intro(self)
     /// The tour that explains the app.
     @ObservationIgnored private(set) lazy var guide = Guide(self)
     /// Set once by the tools.
     var tools: StageTools?
-    /// The intro, the bookshelf, a question about a book or the offer lies over the book: no key and no command reaches it meanwhile. The
+    /// The intro, the bookshelf, a question about a book or its pages, or the offer lies over the book: no key and no command reaches it meanwhile. The
     /// print panel is none of them, it stands beside a book that can be worked on.
-    var bookWaits: Bool { intro.scene != nil || shelf.isOpen || shelf.isAsking || shop.isOpen || asksForPage }
+    var bookWaits: Bool { intro.scene != nil || shelf.isOpen || shelf.isAsking || shop.isOpen || wish.isOpen || asksForPage }
     /// View > Go to Page asks for a number.
     var asksForPage = false
     /// What was typed there.
     var wantedPage = ""
     func askForPage() { tools?.finish(); wantedPage = ""; asksForPage = true }
-    /// Why nothing has changed just now, for a moment, over the bar at the bottom.
+    /// Why nothing has changed just now, or what else is worth knowing, for a moment over the bar at the bottom.
     private(set) var refusal: String?
     @ObservationIgnored private var refusals = 0
     /// The pages of a month that is being made take nothing: they are about to be replaced.
     func refuse() {
         NSSound.beep()
         let words = String(localized: "These pages are being made. A moment, please.")
+        show(words, for: 2.5)
+    }
+    /// Longer, for it comes when nobody waits for it.
+    func inform(_ words: String) { show(words, for: 8) }
+    private func show(_ words: String, for seconds: Double) {
         refusal = words; refusals += 1
         say(words)
         let mine = refusals
-        Task { try? await Task.sleep(for: .seconds(2.5)); if mine == refusals { refusal = nil } }
+        Task { try? await Task.sleep(for: .seconds(seconds)); if mine == refusals { refusal = nil } }
     }
-    func closePanels() { shop.close(); shelf.close(); desk.close() }
+    func closePanels() { shop.close(); wish.close(); shelf.close(); desk.close() }
     /// A panel is gone: the book has the keys again, unless another panel or a text has taken them by then.
     /// Not at once: without animation this is asked for in the middle of SwiftUI's update, and the window would stay as it is.
     func takeKeysBack() {
         Task {
-            if desk.panel != nil || shop.isOpen || shelf.hasForm || (tools as? Tools)?.typing != nil { return }
+            if desk.panel != nil || shop.isOpen || wish.isOpen || shelf.hasForm || (tools as? Tools)?.typing != nil { return }
             view.window?.makeFirstResponder(view)
         }
     }
@@ -129,6 +136,7 @@ import SwiftUI
         view.stage = self
         for placement in placements.values { placement.join(self) }
         model.refuses = { [weak self] in self?.refuse() }
+        model.informs = { [weak self] in self?.inform($0) }
         model.wentBack = { [weak self] in self?.showChange(since: $0) }
         watch()
     }
@@ -401,6 +409,7 @@ import SwiftUI
         if drag != nil { return cancelDrag() }
         if placement.isCarrying { return placement.putDown(isDropped: false, stage: self) }
         if shop.isOpen { return shop.close() }
+        if wish.isOpen { return wish.close() }
         if shelf.isOpen { return shelf.close() }
         if desk.back() { return }
         if intro.closeHint() || tools?.back() == true { return }

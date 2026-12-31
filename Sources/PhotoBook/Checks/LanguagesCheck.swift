@@ -99,6 +99,10 @@ import BookCore
     print("problems:", desk.problems.map(\.title))
     desk.toggle(); await run.wait(0.4); run.shot("\(size)-check-problems")
     for (i, problem) in desk.problems.prefix(5).enumerated() { desk.show(problem); await run.wait(1.2); await run.settle(); run.shot("\(size)-note-\(i)") }
+    // How many pages, for a month and for the whole book.
+    stage.wish.ask(.month(7)); await run.until("the month is counted") { stage.wish.likely != nil }; run.shot("\(size)-pages-month")
+    stage.wish.ask(.month(7), length: 4); await run.until("a few pages are counted") { stage.wish.likely != nil }; run.shot("\(size)-pages-month-4")
+    stage.wish.ask(.book, length: 900); await run.until("the book is counted") { stage.wish.likely != nil }; run.shot("\(size)-pages-book"); stage.wish.close(); await run.wait(0.4)
     while !model.year.isLike(before), model.canUndo { model.undo() }  // not further: the pages were made here too
     // A face in the fold of a photo across both pages, and one that is cut off. The painted pictures have none, so the book is told of them.
     await foldAndFace(run, size)
@@ -123,7 +127,7 @@ import BookCore
     await run.real("\(size)-versions")
     shelf.unfolded = Set(model.folders.prefix(1).map(\.id)); shelf.open(); await run.wait(0.5)
     if let first = model.folders.first?.albums.first, !shelf.has(first) { shelf.pick(first) }
-    await run.until("the photos are counted") { shelf.canMake }; run.shot("\(size)-new-albums")
+    await run.until("the photos are counted") { shelf.canMake }; shelf.length = 60; await run.until("the wish is counted") { shelf.likely != nil }; run.shot("\(size)-new-albums"); shelf.length = nil
     shelf.chooseSize(); await run.wait(0.5); await run.real("\(size)-new-sizes"); shelf.showForm(); await run.wait(0.4)
     shelf.kind = .dates; shelf.from = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 3))!; shelf.to = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 24))!
     await run.wait(0.3); await run.until("the days are counted") { shelf.canMake }; run.shot("\(size)-new-dates"); print("name:", shelf.plan?.name ?? "")

@@ -150,12 +150,22 @@ public func likelyPages(_ chapters: [OwnBook.Chapter], photos: [[Photo]], clocks
     return pages
 }
 
+/// Photos that belong together, with the title of their first page.
+private typealias Group = (title: String, photos: [Photo])
+
 /// The photos of one album page by page, with a title where one begins. `photos` are those to place, `kept` all that are in the book.
-private func pages(of source: Source, _ photos: [Photo], kept: [Photo], in part: Part?) -> [(title: String, photos: [Photo])] {
+private func pages(of source: Source, _ photos: [Photo], kept: [Photo], in part: Part?, afterTrips: Bool = false) -> [Group] {
+    let (groups, target) = groups(of: source, photos, kept: kept, in: part, afterTrips: afterTrips)
+    return groups.flatMap { group in splitIntoPages(group.photos, target: target).enumerated().map { ($0.offset == 0 ? group.title : "", $0.element) } }
+}
+
+/// The same before it is known how many go on a page; `target` is how many do when nobody wished for a number of pages. `afterTrips`: the photos of a month by date that are in
+/// none of its trips. Their first page says which days these are, or it would look like another one of the last trip.
+private func groups(of source: Source, _ photos: [Photo], kept: [Photo], in part: Part?, afterTrips: Bool) -> (groups: [Group], target: Int) {
     let day = 86_400.0, dates = source.dates(kept), time = (dates.max() ?? .distantPast).timeIntervalSince(dates.min() ?? .distantPast)
     // What was taken over some weeks is no trip, and more goes on a page. A quiet time has more pages instead of crowded ones.
     let isByDate = part.map { $0.isByDate && time > 14 * day } ?? source.name.isEmpty, target = photosOnPage(photos.count, isByDate: isByDate, isCameraRoll: source.isCameraRoll)
-    var groups: [(title: String, photos: [Photo])] = []
+    var groups: [Group] = []
     if let part, !part.isWhole, time > 31 * day {
         // A whole year in one chapter: its months are the only thing that divides it.
         var month: Int?
@@ -167,10 +177,10 @@ private func pages(of source: Source, _ photos: [Photo], kept: [Photo], in part:
             groups[groups.count - 1].photos.append(photo)
         }
     } else {
-        let title = if let part { part.isWhole ? daysTitle(dates, in: part.name) : "" } else { source.isCameraRoll ? source.name : tripTitle(source.name, kept, clocks: source.clocks) }
+        let title = if let part { part.isWhole ? daysTitle(dates, in: part.name) : "" } else if afterTrips, source.name.isEmpty { daysTitle(dates, in: "") } else { source.isCameraRoll ? source.name : tripTitle(source.name, kept, clocks: source.clocks) }
         groups = [(title, photos)]
     }
-    return groups.flatMap { group in splitIntoPages(group.photos, target: target).enumerated().map { ($0.offset == 0 ? group.title : "", $0.element) } }
+    return (groups, target)
 }
 
 /// A month begins on a left page, so an odd number of pages leaves an empty one at its end, which is paid for too. The fullest page becomes two instead, where the
@@ -201,16 +211,25 @@ private func ordered(_ sources: [Source]) -> [Source] {
 public func draft(year: Int, month: Int, chapter: String? = nil, sources: [Source], aside: Set<String>, opener: String?) -> MonthBook {
     draft(year: year, month: month, part: chapter.map { Part(name: $0) }, sources: sources, aside: aside, opener: opener)
 }
-func draft(year: Int, month: Int, part: Part?, sources: [Source], aside: Set<String>, opener: String?) -> MonthBook {
+/// A number of pages somebody wished for, as the app counts, with the title page. `stay` are the photos that are on a page in any case.
+struct Wish {
+    let pages: Int, stay: Set<String>, quality: [String: Double]
+    /// Even, because an odd number leaves an empty page that is paid for too.
+    init(pages: Int, stay: Set<String>, quality: [String: Double]) { self.pages = max(pages + pages % 2, 2); self.stay = stay; self.quality = quality }
+}
+
+func draft(year: Int, month: Int, part: Part?, sources: [Source], aside: Set<String>, opener: String?, wish: Wish? = nil) -> MonthBook {
     var book = MonthBook(year: year, month: month)
     var used: Set<String> = []
     let openerPhoto = sources.flatMap(\.photos).first { $0.id == opener }
     book.pages = [Page(style: .month, title: part?.name ?? monthTitle(year: year, month: month), photos: openerPhoto.map { [$0] } ?? [])]
     if let openerPhoto { used.insert(openerPhoto.id) }
+    if let wish { return draft(book, wish, sources, aside, part, used) }
+    let hasTrips = sources.contains { !$0.isCameraRoll && !$0.photos.isEmpty }
     for source in ordered(sources) {
         let fresh = source.photos.filter { used.insert($0.id).inserted }
         book.aside += fresh.filter { aside.contains($0.id) }
-        var split = pages(of: source, fresh.filter { !aside.contains($0.id) }, kept: source.photos.filter { !aside.contains($0.id) }, in: part)
+        var split = pages(of: source, fresh.filter { !aside.contains($0.id) }, kept: source.photos.filter { !aside.contains($0.id) }, in: part, afterTrips: hasTrips)
         if part != nil || source.name.isEmpty, openerPhoto == nil, book.pages.count == 1, let first = split.first {
             // A day has few photos: the opening page takes some of them instead of staying empty.
             let taken = split.count == 1 ? (first.photos.count + 1) / 2 : first.photos.count
@@ -221,6 +240,39 @@ func draft(year: Int, month: Int, part: Part?, sources: [Source], aside: Set<Str
         }
         book.pages += split.map { Page(title: $0.title, photos: $0.photos) }
     }
+    if book.pages.count > 1 { evenOut(&book.pages, from: 1) }
+    return book
+}
+
+/// The same with a wish. `begun` has its opening page, with the photos in `used`. Every trip has a page of its own at least, so a month with many of them can become longer than was
+/// wished for, and with one photo on each page there is an end too.
+private func draft(_ begun: MonthBook, _ wish: Wish, _ sources: [Source], _ aside: Set<String>, _ part: Part?, _ used: Set<String>) -> MonthBook {
+    var book = begun, used = used, all: [(group: Group, day: (Photo) -> Date)] = []
+    let hasTrips = sources.contains { !$0.isCameraRoll && !$0.photos.isEmpty }
+    for source in ordered(sources) {
+        let fresh = source.photos.filter { used.insert($0.id).inserted }, clocks = source.clocks
+        book.aside += fresh.filter { aside.contains($0.id) }
+        let (groups, _) = groups(of: source, fresh.filter { !aside.contains($0.id) }, kept: source.photos.filter { !aside.contains($0.id) }, in: part, afterTrips: hasTrips)
+        for group in groups where !group.photos.isEmpty { all.append((group, { $0.date == .distantPast ? .distantPast : bookCalendar.startOfDay(for: clocks.date($0)) })) }
+    }
+    // As without a wish: where no photo opens the chapter and it has no trips, its opening page is the first page of photos.
+    let takesFirst = book.pages[0].placed.isEmpty && (part != nil || !hasTrips && sources.contains { $0.name.isEmpty })
+    let counts = all.map(\.group.photos.count), stay = all.map { $0.group.photos.count { wish.stay.contains($0.id) } }
+    let least = stay.map { max(($0 + fullestPage - 1) / fullestPage, 1) }
+    let shares = sharedOut(wish.pages - (takesFirst ? 0 : 1), by: counts, least: least, most: counts)
+    var weaker: [String] = [], new: [Page] = []
+    for (one, share) in zip(all, shares) {
+        let kept = strongest(one.group.photos, share * fullestPage, stay: wish.stay, quality: wish.quality, day: one.day), ids = Set(kept.map(\.id)), left = one.group.photos.filter { !ids.contains($0.id) }
+        book.aside += left; weaker += left.map(\.id)
+        new += splitIntoPages(kept, pages: share).enumerated().map { Page(title: $0.offset == 0 ? one.group.title : "", photos: $0.element) }
+    }
+    if takesFirst, let first = new.first {
+        book.pages[0] = Page(style: .month, title: book.pages[0].title, photos: first.placed.map(\.photo))
+        new.removeFirst()
+        if new.first?.title.isEmpty == true { new[0].title = first.title }
+    }
+    book.pages += new
+    book.leaveOut(weaker: weaker, useful: [])
     if book.pages.count > 1 { evenOut(&book.pages, from: 1) }
     return book
 }
@@ -238,6 +290,38 @@ func draftMore(year: Int, month: Int, part: Part?, sources: [Source], aside: Set
     evenOut(&book.pages, from: 0, beside: others)
     return book
 }
+
+/// The photos of a month by date, with the trips among them: albums that cover a month at most and have four photos here or more. Of two albums with the same photos the
+/// larger one has them. A trip over the end of a month is in both, each with its own days. Only photos of `month` count: videos, screenshots and what a folder has are not in it.
+public func withTrips(_ month: Source, _ albums: [(name: String, photos: [Photo])]) -> [Source] {
+    var rest = Dictionary(month.photos.map { ($0.id, $0) }) { first, _ in first }
+    var trips: [Source] = []
+    let here = albums.filter { isTrip($0.name, $0.photos) }.map { album in (name: album.name, photos: album.photos.compactMap { rest[$0.id] }) }
+    for album in here.sorted(by: { ($1.photos.count, $0.name) < ($0.photos.count, $1.name) }) {
+        let photos = album.photos.filter { rest[$0.id] != nil }
+        if photos.count < 4 { continue }
+        trips.append(Source(name: album.name, photos: photos, clocks: month.clocks))
+        for photo in photos { rest[photo.id] = nil }
+    }
+    return trips.isEmpty ? [month] : trips + [month.filter { rest[$0.id] != nil }]
+}
+/// A name and photos of at most a month. "2025-07", "July" and "7-July" only say when, and "Camera Roll" is everything.
+public func isTrip(_ name: String, _ photos: [Photo]) -> Bool {
+    let dates = photos.map(\.date).filter { $0 != .distantPast }
+    guard let first = dates.min(), let last = dates.max(), last.timeIntervalSince(first) <= 31 * 86_400, !Source(name: name, photos: []).isCameraRoll else { return false }
+    let words = name.split { !$0.isLetter }.map { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+    return words.contains { !monthWords.contains($0) }
+}
+private let monthWords: Set<String> = {
+    var words: Set<String> = ["de"]  // "julio de 2025"
+    for language in ["en", "de", "cs", "fr", "it", "es"] {
+        let f = formatter(language)
+        for name in f.standaloneMonthSymbols + f.monthSymbols + f.shortMonthSymbols + f.shortStandaloneMonthSymbols {
+            words.insert(name.filter(\.isLetter).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil))
+        }
+    }
+    return words
+}()
 
 /// Near-identical shots of one album: returns all but the best of each cluster.
 public func nearIdentical(_ photos: [Photo], quality: [String: Double], favourites: Set<String> = [], distance: (Photo, Photo) -> Double?) -> Set<String> {

@@ -238,8 +238,11 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         shelf.choose(.ceweSquare); shelf.choose(.portrait); shelf.choose(.square); #expect(shelf.size == .ceweSquare)
         shelf.decideLater(.portrait)
         #expect(shelf.size == nil && shelf.product == .saal21x28)
+        shelf.length = 26; await shelf.countWish()
+        #expect(shelf.likely == Likely(pages: 6, left: 0), "three days of one photo each do not come to it")
         shelf.choose(.ceweLandscape); shelf.make()
         while model.year.own == nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.year.cover.length == 26 && shelf.length == nil)
         #expect(model.year.cover.format == PrintFormat(.ceweLandscape) && !model.year.cover.leavesPrinterOpen && !model.canUndo && shelf.size == nil && shelf.shape == .square)
         #expect(desk.store.load(year: model.year.year, own: model.year.own) == model.year, "with CEWE's own height, also after a new start")
         model.fill(1)
