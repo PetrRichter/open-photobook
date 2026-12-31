@@ -108,7 +108,8 @@ extension Tools {
             let isOnCover = change { $0.layAcross(photo.id, of: from) }
             guard let left = model.year.openPages(with: from)?.left.id, model.year.isAcross(left) else { return }
             if hadPhoto { follow(photo, to: left) } else { stage.select(nil, page: left) }
-            if !isOnCover { stage.say(String(localized: "Now across both pages")) }
+            // The photo that left for the tray is not the one that was laid: heard alone, the line about the cover would seem to speak of this one.
+            stage.say(isOnCover ? String(localized: "Now across both pages. The photo from the cover is in the tray, and still on the cover.") : String(localized: "Now across both pages"))
         }
     }
 

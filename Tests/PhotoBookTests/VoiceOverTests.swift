@@ -188,7 +188,10 @@ private final class NoLibrary: PhotoLibrary {
         let desk = await Desk(), before = desk.model.year, pages = desk.pages, id = pages[1].placed[1].id
         func name(_ key: VoiceOver.Key) -> String { desk.elements().first { $0.key == key }?.accessibilityLabel() ?? "" }
         desk.act("Lay across Both Pages", on: desk.element(id))
-        #expect(desk.model.year.isAcross(pages[0].id) && desk.model.year.page(of: id)?.id == pages[0].id && desk.stage.view.voice.said == "Now across both pages")
+        #expect(desk.model.year.isAcross(pages[0].id) && desk.model.year.page(of: id)?.id == pages[0].id)
+        // The photo of the cover was on these pages and is in the tray now. Both are heard, first what was done.
+        #expect(desk.model.year.page(of: "secret0") == nil && desk.model.year.cover == before.cover)
+        #expect(desk.stage.view.voice.said == "Now across both pages. The photo from the cover is in the tray, and still on the cover.")
         #expect(desk.stage.focused.photo?.photo == id && desk.stage.focused.page == pages[0].id)
         #expect(name(.page(pages[0].id)) == "Page 1, left, A photo lies across both pages" && name(.page(pages[1].id)) == "Page 2, right, A photo lies across both pages")
         #expect(name(.photo(PhotoID(photo: id))).contains("Across both pages") && !desk.elements().contains { $0.key == .words(.title(pages[0].id)) }, "the title is not on the page")
@@ -197,6 +200,11 @@ private final class NoLibrary: PhotoLibrary {
         #expect(!desk.model.year.isAcross(pages[0].id) && desk.stage.view.voice.said == "On one page again" && desk.model.year.page(pages[0].id)?.placed.map(\.id) == [id])
         desk.model.undo(); desk.model.undo()
         #expect(desk.model.year == before)
+        // Laid itself, the photo of the cover stays on a page, and there is nothing to add.
+        desk.stage.refresh(); desk.settle()
+        desk.act("Lay across Both Pages", on: desk.element("secret0"))
+        #expect(desk.model.year.isAcross(pages[0].id) && desk.model.year.page(of: "secret0")?.id == pages[0].id)
+        #expect(desk.stage.view.voice.said == "Now across both pages")
     }
 
     @Test func aPhotoMovesFromPageToPageAndSwaps() async {

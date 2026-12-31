@@ -20,6 +20,7 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   `BookStore.read`, which leaves files with a higher number alone. As long as nothing needs it no number is written.
 - The cover follows the first page only while pages are made (`YearBook.put`). When a hand changes that page the cover keeps its photo, also one nobody chose: the owner decided so. `Tools.change`, `Stage.drop`
   and `removeSelected` ask `keepsOnCover(since:)` and say in one line that the photo is still there; another way to take a photo off its page has to ask it too.
+  Where the deed was about another photo (`Tools.setAcross`), VoiceOver hears one text with both, the deed first: a second announcement cuts off the first.
 - Command-S is "Keep a Version", for the book saves itself. `keepByHand` makes no second one while nothing has changed.
 - A cover that cannot be read is shown as a plain one, and `BookModel.edit` takes back every change to it: it could never be saved, and what is unsaved blocks going back to a version.
 - `BookModel.lossAtQuitting` decides whether the app may end; `Leaving` in `PhotoBookApp.swift` only asks. Closing the window ends the app too, and by then the window is gone, so its
