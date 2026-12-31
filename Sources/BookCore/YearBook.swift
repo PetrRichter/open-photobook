@@ -58,7 +58,7 @@ public struct YearBook: Hashable, Sendable {
     private var plainCover: Cover {
         var plain = Cover(year: year, name: own?.name, months: months)
         // Where it is printed, and with which numbers, is no change to the cover.
-        plain.product = cover.product; plain.template = cover.template; plain.knowsHeight = cover.knowsHeight; plain.isChosen = cover.isChosen; plain.pageNumbers = cover.pageNumbers
+        plain.product = cover.product; plain.template = cover.template; plain.knowsHeight = cover.knowsHeight; plain.isChosen = cover.isChosen; plain.pageNumbers = cover.pageNumbers; plain.accepted = cover.accepted
         return plain
     }
     /// Nor is what the photo on it shows.
@@ -400,7 +400,7 @@ public struct YearBook: Hashable, Sendable {
     /// No pages, and the cover as at the beginning. Printer, size and page numbers stay, and so does what cannot be read.
     public mutating func startOver() {
         months = []
-        if !unreadable.contains(.cover) { cover = plainCover }
+        if !unreadable.contains(.cover) { cover = plainCover; cover.accepted = nil }
     }
 
     // MARK: The printer and the shape
@@ -472,7 +472,7 @@ public struct YearBook: Hashable, Sendable {
         }
         func seen(_ cover: Cover) -> Cover {
             var cover = cover
-            cover.product = nil; cover.template = nil; cover.knowsHeight = nil; cover.pageNumbers = nil; cover.front?.subject = nil; cover.back?.subject = nil
+            cover.product = nil; cover.template = nil; cover.knowsHeight = nil; cover.pageNumbers = nil; cover.accepted = nil; cover.front?.subject = nil; cover.back?.subject = nil
             return cover
         }
         if seen(cover) != seen(old.cover) || tall != old.tall { places.append(all[0].id) }

@@ -9,6 +9,8 @@ public struct PrintProduct: Hashable, Identifiable, Sendable {
     public let printer, name: String
     /// What to choose at the printer, and what to know about it.
     public let choice, note: String
+    /// What to know before this printer is chosen, short: its paper, and what nobody has tried yet. The same for all its books.
+    public let about: String
     /// A finished page is this many mm wide, a square one also high; nil when the printer does not say.
     public let side: Double?
     /// The size in the product's name, in mm. Only good for telling whether a number that was typed in can be right.
@@ -40,6 +42,8 @@ public struct PrintProduct: Hashable, Identifiable, Sendable {
     var mostIn: [String: Int] = [:]
     /// Fewer pixels on an inch than this and the printer warns, or advises against it; nil when it names no number.
     var leastDpi: Double? = nil
+    /// Its page for PDF files is the German one, wherever there is none in `shops`.
+    var isGerman = false
 
     /// Where a printer sells its books, as far as its own pages say. It only decides who is offered first.
     public enum Reach: Hashable, Sendable { case europe, world, only(String) }
@@ -85,6 +89,12 @@ public struct PrintProduct: Hashable, Identifiable, Sendable {
     public var ownPages: ClosedRange<Int> { own(pageCounts) }
     fileprivate func own(_ counts: ClosedRange<Int>) -> ClosedRange<Int> { counts.lowerBound - emptyPages...counts.upperBound - emptyPages }
     public func shop(in region: String?, language: String = appLanguage) -> Shop { region.flatMap { shops["\(language)-\($0)"] ?? shops[$0] } ?? shops[""]! }
+    /// Whether somebody in this region is sent to the German shop because the printer has no page for PDF files there. Whether that one delivers is not known.
+    public func opensGermanShop(in region: String?) -> Bool { isGerman && region.map { shops[$0] == nil } ?? false }
+    /// What to know when ordering from there.
+    public func notes(in region: String?) -> String {
+        opensGermanShop(in: region) ? [note, String(localized: "\(printer) has no page of its own for PDF files in your country: the German one opens. See there first whether it delivers to you.")].joined(separator: " ") : note
+    }
     /// Whether the numbers can be this product's: typed in mm, without bleed, each in its field.
     public func takes(_ sizes: TemplateSizes) -> Bool {
         let s = sizes.side, h = sizes.height ?? s
@@ -139,7 +149,7 @@ public struct PrintFormat: Hashable, Sendable {
     /// As the app counts.
     public var ownPages: ClosedRange<Int> { isTyped ? product.own(product.asked?.pageCounts ?? product.pageCounts) : product.ownPages }
     /// Whether the printer makes a book of this many pages, as the app counts.
-    func takes(pages: Int) -> Bool { ownPages.contains(pages) && (pages - ownPages.lowerBound).isMultiple(of: product.step) }
+    public func takes(pages: Int) -> Bool { ownPages.contains(pages) && (pages - ownPages.lowerBound).isMultiple(of: product.step) }
     /// What to choose at the printer.
     public var choice: String { isTyped ? product.asked?.choice ?? product.choice : product.choice }
 }
@@ -204,18 +214,21 @@ extension PrintProduct {
                              whiteWallStorySquare, whiteWallGallerySquare, whiteWallExhibitionLandscape, whiteWallPortfolioLandscape, whiteWallExhibitionPortrait, whiteWallPortfolioPortrait,
                              luluSquare, luluLandscape, luluPortrait]
 
-    /// For books of single pages.
-    private static let emptyPagesNote = String(localized: "The file has an empty page at the start and at the end, so your double pages stay together.")
+    private static let samePaper = String(localized: "Choose exactly this paper: with another one the spine is different and the cover does not fit.")
+    /// Until somebody has uploaded a book there.
+    private static let untried = String(localized: "It is not known yet whether it takes this app’s files.")
 
     private static let saal = ["": Shop(upload: URL(string: "https://www.saal-digital.eu/photo-book/professional-zone/")!), "FR": Shop(upload: URL(string: "https://www.saal-digital.fr/album-photo/infos-pro/")!),
                                "IT": Shop(upload: URL(string: "https://www.saal-digital.it/fotolibro/area-professionisti/")!), "ES": Shop(upload: URL(string: "https://www.saal-digital.es/album-de-fotos/zona-pro/")!)]
-    private static let saalNote = String(localized: "HighEnd print, padded and special covers differ.")
+    private static let saalNote = [String(localized: "Do not choose HighEnd print, a padded or a special cover: the cover file does not fit them."),
+                                    String(localized: "Saal prints a small barcode on the back; it can be left out when ordering.")].joined(separator: " ")
+    private static let saalAbout = String(localized: "Photo paper, and the pages lie flat.")
     private static func saalChoice(_ size: String) -> String { String(localized: "hardcover \(size), unpadded, photo cover, glossy, matte or silk photo paper") }
 
     /// The size the app was made for. Pixels at 300 dpi.
     public static let saal28 = PrintProduct(
         id: "saal-28x28", printer: "Saal", name: "28 x 28 cm",
-        choice: saalChoice("28x28"), note: saalNote,
+        choice: saalChoice("28 × 28 cm"), note: saalNote, about: saalAbout,
         side: PageSize.trim, nominal: 280, bleed: PageSize.bleed, pageCounts: 26...160, step: 2, hasSpreads: true, bleedsAtFold: true, smallestSans: 8, smallestSerif: 10,
         covers: CoverTable(mm: 25.4 / 300, height: 3402, bleedX: 110, bleedY: 83, rows: [
             [26, 6833, 142, 106], [32, 6833, 154, 106], [34, 6848, 154, 106], [38, 6848, 165, 106], [42, 6868, 165, 106], [44, 6868, 177, 106],
@@ -230,7 +243,7 @@ extension PrintProduct {
     /// Tenths of a mm, as in the links to Saal's own templates in the same table.
     public static let saal19 = PrintProduct(
         id: "saal-19x19", printer: "Saal", name: "19 x 19 cm",
-        choice: saalChoice("19x19"), note: saalNote,
+        choice: saalChoice("19 × 19 cm"), note: saalNote, about: saalAbout,
         side: 188, nominal: 190, bleed: 3, pageCounts: 26...130, step: 2, hasSpreads: true, bleedsAtFold: true, smallestSans: 8, smallestSerif: 10,
         covers: CoverTable(mm: 0.1, height: 2060, bleedX: 102, bleedY: 70, rows: [
             [26, 4144, 120, 90], [32, 4144, 130, 90], [34, 4158, 130, 90], [38, 4158, 140, 90], [42, 4164, 140, 90], [44, 4164, 150, 90],
@@ -242,7 +255,7 @@ extension PrintProduct {
 
     public static let saal28x19 = PrintProduct(
         id: "saal-28x19", printer: "Saal", name: "28 x 19 cm",
-        choice: saalChoice("28x19"), note: saalNote,
+        choice: saalChoice("28 × 19 cm"), note: saalNote, about: saalAbout,
         side: 280, nominal: 280, bleed: 3, pageCounts: 26...160, step: 2, hasSpreads: true, bleedsAtFold: true, smallestSans: 8, smallestSerif: 10,
         covers: CoverTable(mm: 0.1, height: 2060, bleedX: 102, bleedY: 70, rows: [
             [26, 5984, 120, 90], [32, 5986, 130, 90], [34, 5998, 130, 90], [38, 5998, 140, 90], [42, 6004, 140, 90], [44, 6004, 150, 90],
@@ -256,7 +269,7 @@ extension PrintProduct {
 
     public static let saal21x28 = PrintProduct(
         id: "saal-21x28", printer: "Saal", name: "21 x 28 cm",
-        choice: saalChoice("21x28"), note: saalNote,
+        choice: saalChoice("21 × 28 cm"), note: saalNote, about: saalAbout,
         side: 210, nominal: 210, bleed: 3, pageCounts: 26...160, step: 2, hasSpreads: true, bleedsAtFold: true, smallestSans: 8, smallestSerif: 10,
         covers: CoverTable(mm: 0.1, height: 2880, bleedX: 93, bleedY: 70, rows: [
             [26, 4585, 120, 90], [30, 4585, 130, 90], [34, 4598, 130, 90], [36, 4598, 140, 90], [42, 4615, 150, 90], [48, 4615, 160, 90],
@@ -282,12 +295,12 @@ extension PrintProduct {
     /// `half` and `coverHigh` are one side of the cover in tenths of a mm. Steps of 8 are right in all countries (4 in Germany).
     private static func cewe(_ id: String, _ name: String, _ product: String, _ nominal: Double, _ nominalHigh: Double? = nil, side: Double, high: Double? = nil,
                              half: Int, coverHigh: Int, bleedX: Int = 100, spines: [[Int]] = ceweSpines, most: Int, swissMost: Int? = nil, isOld: Bool = false, notIn: Set<String> = []) -> PrintProduct {
-        let source = String(localized: "The sizes come from CEWE’s template generator of 2023.")
+        let source = String(localized: "The sizes are from 2023: order only when the cover fits in CEWE’s preview.")
         let german = Shop(upload: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-konfigurator.html")!, template: URL(string: "https://www.cewe.de/cewe-fotobuch-von-pdf-bestellen.html")!)
         return PrintProduct(
             id: id, printer: "CEWE", name: name,
             choice: String(localized: "CEWE PHOTOBOOK \(product), hardcover, digital printing on standard paper"),
-            note: [emptyPagesNote, source].joined(separator: " "),
+            note: [samePaper, source].joined(separator: " "), about: String(localized: "Digital printing on standard paper."),
             side: side, nominal: nominal, bleed: 3, pageCounts: 26...most, step: 8, hasSpreads: false, bleedsAtFold: false, smallestSans: 6, smallestSerif: 6,
             covers: CoverTable(half: half, high: coverHigh, bleedX: bleedX, bleedY: 100, fold: 90, spines: spines),
             shops: ["": german, "DE": german,
@@ -302,7 +315,7 @@ extension PrintProduct {
             high: high, nominalHigh: nominalHigh, fullName: "\(product) · \(name)", notIn: notIn,
             asked: isOld ? Asked(pageCounts: 26...202, choice: String(localized: "CEWE PHOTOBOOK \(product), hardcover, with the paper and the number of pages of your template")) : nil,
             // The Belgian and the Italian generator have the same table as the Swiss one.
-            mostIn: swissMost.map { ["CH": $0, "BE": $0, "IT": $0] } ?? [:])
+            mostIn: swissMost.map { ["CH": $0, "BE": $0, "IT": $0] } ?? [:], isGerman: true)
     }
     public static let ceweXL = cewe("cewe-xl", "30 x 30 cm", String(localized: "XL Square"), 300, side: 290, half: 2960, coverHigh: 2960, most: 202, swissMost: 178, isOld: true)
     public static let ceweSquare = cewe("cewe-square", "21 x 21 cm", String(localized: "CEWE Square", defaultValue: "Square"), 210, side: 205, half: 2100, coverHigh: 2100, most: 202, swissMost: 154, isOld: true)
@@ -348,7 +361,8 @@ extension PrintProduct {
         return PrintProduct(
             id: "bookfactory-" + id, printer: "Bookfactory", name: name,
             choice: String(localized: "hardcover \(name), glued binding, paper Profibulk 1.1 with 170 g/m², “PDF mit 3mm Beschnitt”"),
-            note: [emptyPagesNote, String(localized: "Bookfactory delivers inside Switzerland only."), String(localized: "It asks for PDF/X-4, and this app makes plain PDFs: see first whether the upload takes them.")].joined(separator: " "),
+            note: [samePaper, String(localized: "Bookfactory delivers inside Switzerland only."), String(localized: "It asks for PDF/X-4, and this app makes plain PDFs: see first whether the upload takes them.")].joined(separator: " "),
+            about: [String(localized: "Half-matt photo paper."), untried].joined(separator: " "),
             side: width, nominal: width, bleed: 3, pageCounts: 16...318, step: 2, hasSpreads: false, bleedsAtFold: true, smallestSans: nil, smallestSerif: nil,
             // Every cover is 4 mm wider than the page, and 5 mm higher.
             covers: CoverTable(half: Int(width * 10) + 40, high: Int(height * 10) + 50, bleedX: 170, bleedY: 170, fold: 100, spines: spines),
@@ -376,7 +390,8 @@ extension PrintProduct {
         return PrintProduct(
             id: "whitewall-" + id, printer: "WhiteWall", name: name,
             choice: String(localized: "Coffee Table Book \(name), hardcover, silk-matt inkjet paper"),
-            note: [emptyPagesNote, String(localized: "WhiteWall recommends texts of 11 pt or larger."), String(localized: "It asks for PDF 1.4 or newer, and this app often makes PDF 1.3: see first whether the upload takes them.")].joined(separator: " "),
+            note: [samePaper, String(localized: "WhiteWall recommends texts of 11 pt or larger."), String(localized: "It asks for PDF 1.4 or newer, and this app often makes PDF 1.3: see first whether the upload takes them.")].joined(separator: " "),
+            about: [String(localized: "Silk-matt inkjet paper."), untried].joined(separator: " "),
             side: width, nominal: width, bleed: 3, pageCounts: 28...200, step: 4, hasSpreads: false, bleedsAtFold: false, smallestSans: nil, smallestSerif: nil,
             // "10 to 12 mm from the spine onto the cover" bends.
             covers: CoverTable(half: half, high: coverHigh, bleedX: bleedX, bleedY: 100, fold: 120, spines: whiteWallSpines),
@@ -400,13 +415,15 @@ extension PrintProduct {
         [445, 1313], [473, 1375], [501, 1438], [529, 1500], [557, 1563], [583, 1625], [611, 1688], [639, 1750], [667, 1813], [695, 1875], [723, 1938], [751, 2000],
         [779, 2063], [800, 2125]]
 
+    private static let luluPaper = String(localized: "Lulu’s paper is plainer than that of a photo book.")
+
     /// In inches. The template adds a wrap of 0.625 in to a cover that is 0.25 in wider and 0.5 in higher than the page.
     private static func lulu(_ id: String, _ name: String, _ size: String, _ width: Double, _ height: Double) -> PrintProduct {
         let isSquare = width == height, inch = 25.4
         return PrintProduct(
             id: "lulu-" + id, printer: "Lulu", name: size,
             choice: String(localized: "Photo Book, \(name) \(size), Hardcover Case Wrap, Premium Color, 80# Coated"),
-            note: [emptyPagesNote, String(localized: "Lulu’s paper is plainer than that of a photo book.")].joined(separator: " "),
+            note: luluPaper, about: luluPaper,
             side: width * inch, nominal: width * inch, bleed: 0.125 * inch, pageCounts: 24...800, step: 2, hasSpreads: false, bleedsAtFold: true, smallestSans: nil, smallestSerif: nil,
             covers: CoverTable(mm: inch / 1000, half: Int(width * 1000) + 250, high: Int(height * 1000) + 500, bleedX: 625, bleedY: 625, fold: 250, spines: luluSpines),
             shops: ["": Shop(upload: URL(string: "https://www.lulu.com/create")!, template: URL(string: "https://www.lulu.com/pricing")!)],

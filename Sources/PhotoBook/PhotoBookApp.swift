@@ -217,6 +217,7 @@ struct BookCommands: Commands {
             }
             Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(!isPrintable || isCovered)
             Button("Save for Printing…") { stage.desk.save() }.keyboardShortcut("p").disabled(!model.canExport || isCovered)
+            Button("How to Order…") { stage.desk.showOrdering() }.disabled(!stage.desk.canOrder || isCovered)
             Button("Save a Proof…") { stage.desk.saveProof() }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(!model.canExport || isCovered)
         }
         CommandGroup(replacing: .undoRedo) {

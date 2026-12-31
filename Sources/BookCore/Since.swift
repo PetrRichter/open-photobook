@@ -74,6 +74,7 @@ extension YearBook {
             }
         }
         cover.front = cover.front.map(moved); cover.back = cover.back.map(moved)
+        cover.accepted = cover.accepted?.map { one in var one = one; one.photo = one.photo.map { photos[$0] ?? $0 }; return one }
         if let old = own, old.chapters.contains(where: { $0.album.map { albums[$0] != nil } ?? false }) {
             let chapters = old.chapters.map { chapter in OwnBook.Chapter(name: chapter.name, album: chapter.album.map { albums[$0] ?? $0 }, from: chapter.from, to: chapter.to) }
             own = OwnBook(number: old.number, name: old.name, chapters: chapters)

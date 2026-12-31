@@ -307,6 +307,71 @@ import Testing
 
     // MARK: Pages the printer needs
 
+    @Test func missingPagesCanBeAddedEmpty() async throws {
+        var year = try await Self.book()  // 28 pages
+        year.cover.choose(.ceweXL)
+        let problem = try #require(PrintCheck.problems(in: year).first)
+        #expect(problem.kind == .wrongStep(missing: 4))
+        let done = try #require(year.fixing(problem))
+        #expect(done.fix == .addPages(4) && done.pages.isEmpty && done.year.pages.count == 32 && done.year.months[0] == year.months[0])
+        #expect(kinds(done.year).isEmpty, "they are no empty pages to worry about")
+        // A month with an odd number of pages has an empty one at its end by itself.
+        year.months[1].pages.removeLast()
+        #expect(year.pages.count == 28 && year.fixing(problem)?.year.pages.count == 32)
+        // Far too few are no book yet.
+        year.months[1].pages = Array(year.months[1].pages.prefix(4)); year.cover.choose(.saal28)
+        #expect(kinds(year) == [.tooFewPages(missing: 8)] && year.fixing(PrintCheck.problems(in: year)[0]) == nil)
+    }
+
+    // MARK: What is fine as it is
+
+    @Test func aWarningCanBeAccepted() async throws {
+        var year = try await Self.book()
+        let id = year.months[0].pages[4].id
+        func zoom(_ zoom: Double) { year.months[0].pages[4].placed[0].focus = Focus(x: 0.4, y: 0.4, zoom: zoom) }
+        zoom(4)
+        let soft = try #require(PrintCheck.problems(in: year).first), old = year
+        #expect(soft.kind == .softPhoto("3-4", page: id) && !soft.isAccepted)
+        year.accept(soft); year.accept(soft)
+        #expect(PrintCheck.problems(in: year).map(\.isAccepted) == [true] && year.cover.accepted?.count == 1)
+        #expect(year.changes(since: old) == [.cover] && year.printsLike(old) && year.changedPlaces(since: old).spreads.isEmpty, "the book looks as before")
+        // Its place in the book and its id in the library may change.
+        year.move(["3-4": "new"])
+        #expect(PrintCheck.problems(in: year).map(\.isAccepted) == [true])
+        // Cropped anew it is another problem.
+        year = old; year.accept(soft); zoom(3.2)
+        #expect(PrintCheck.problems(in: year).map(\.isAccepted) == [false])
+        zoom(4); year.forgetAccepted()
+        #expect(year == old)
+    }
+    @Test func whatMustBeFixedCannotBeAccepted() async throws {
+        var year = try await Self.book()
+        year.months[0].pages[0].title = String(repeating: "Mountains and lakes ", count: 120)
+        let before = year
+        year.accept(try #require(PrintCheck.problems(in: year).first))
+        #expect(year == before)
+    }
+    @Test func anOldCoverOpensAndSavesUnchanged() async throws {
+        var cover = Cover(year: 2025)
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        let old = try encoder.encode(cover)
+        #expect(!String(decoding: old, as: UTF8.self).contains("accepted"))
+        #expect(try JSONDecoder().decode(Cover.self, from: old).accepted == nil)
+        #expect(try encoder.encode(JSONDecoder().decode(Cover.self, from: old)) == old)
+        cover.accepted = AcceptedProblem(PrintProblem(kind: .emptyPage(UUID()))).map { [$0] }
+        #expect(cover.accepted?.count == 1)
+        #expect(try JSONDecoder().decode(Cover.self, from: encoder.encode(cover)) == cover)
+        var year = YearBook(cover: cover); year.startOver()
+        #expect(year.cover.accepted == nil)
+    }
+    @Test func smallWordsOfOneKindAreNamed() async throws {
+        var year = try await Self.book()
+        year.months[1].pages[1].put(Note(.plain, "Tiny", x: 20, y: 20, style: TextStyle(size: 6)))
+        #expect(PrintCheck.problems(in: year).map(\.words) == [.notes])
+        year.months[1].pages[2].textStyle = TextStyle(size: 6)
+        #expect(PrintCheck.problems(in: year).map(\.words) == [nil], "of two kinds")
+    }
+
     @Test func emptyPagesThatTheCountNeedsAreNoMistake() async throws {
         let page = try await Self.arranged(Page(title: "Day", photos: [photo("a")]))
         func book(_ filled: Int, _ empty: Int, _ product: PrintProduct) -> YearBook {

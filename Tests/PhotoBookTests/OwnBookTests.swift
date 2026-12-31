@@ -353,6 +353,26 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         #expect(print.panel == .problems && print.product == .ceweSquare)
     }
 
+    @Test func monthsWithoutPagesAreNamedBeforeSaving() async throws {
+        let desk = await Desk(), model = desk.model
+        await model.open(2023)
+        let stage = Stage(model: model), print = stage.desk
+        Self.stages.append(stage)
+        model.fill(3)
+        while model.isFilling(3) || model.isArranging || print.problems.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.empty == [5], "May has photos and no pages")
+        for problem in print.worthALook { print.accept(problem) }
+        #expect(print.worthALook.isEmpty && print.hasNews, "nothing else is left to look at")
+        print.toggle()
+        #expect(print.panel == .problems && !print.hasNews, "it is said once")
+        #expect(PrintPanel.missing(11, ofOwnBook: false).hasPrefix("11 months") && PrintPanel.missing(2, ofOwnBook: true).hasPrefix("2 chapters"))
+    }
+
+    @Test func theNumberOfPagesToOrderCountsTheEmptyOnes() {
+        #expect(PrintPanel.count(.ceweXL, pages: 32) == "Number of pages: 34 (your 32 and an empty one at each end)")
+        #expect(PrintPanel.count(.saal28, pages: 26) == "Number of pages: 26", "Saal's file has none")
+    }
+
     @Test func sizesTypedLongAgoAreLeftBehindByChoosingAgain() async throws {
         let desk = await Desk(), model = desk.model, stage = Stage(model: model), print = stage.desk
         Self.stages.append(stage)

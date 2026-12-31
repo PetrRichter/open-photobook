@@ -85,6 +85,42 @@
       <key>other</key><string>%lld foto sono state ritagliate o ruotate da quando sono state create le loro pagine. Queste pagine sono state ridisposte: dai loro un’occhiata. Annulla ripristina quelle di prima.</string>
     </dict>
   </dict>
+  <key>%lld months have no pages and will not be printed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld mese non ha pagine e non sarà stampato</string>
+      <key>many</key><string>%lld di mesi non hanno pagine e non saranno stampati</string>
+      <key>other</key><string>%lld mesi non hanno pagine e non saranno stampati</string>
+    </dict>
+  </dict>
+  <key>%lld chapters have no pages and will not be printed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld capitolo non ha pagine e non sarà stampato</string>
+      <key>many</key><string>%lld di capitoli non hanno pagine e non saranno stampati</string>
+      <key>other</key><string>%lld capitoli non hanno pagine e non saranno stampati</string>
+    </dict>
+  </dict>
+  <key>Add %lld Empty Pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Aggiungi %lld pagina vuota</string>
+      <key>many</key><string>Aggiungi %lld di pagine vuote</string>
+      <key>other</key><string>Aggiungi %lld pagine vuote</string>
+    </dict>
+  </dict>
   <key>%lld more pages needed</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

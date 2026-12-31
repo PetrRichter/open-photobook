@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// What is wrong with the book before it is printed, and the way to the printer. The list opens from the page counter; a problem that is
 /// clicked is looked at in the current view, where a small note offers to solve it.
 @MainActor @Observable final class PrintDesk {
-    enum Panel { case problems, sizes, saved, proof }
+    enum Panel { case problems, sizes, ordering, saved, proof }
     private(set) var panel: Panel?
     /// What the window shows of it. Only `set` changes the two: one that is opened again waits here until the old one has left the window.
     private(set) var shown: Panel? { didSet { if shown != nil, oldValue == nil { openings += 1 } } }
@@ -15,7 +15,9 @@ import UniformTypeIdentifiers
     /// The opening whose panel is in the window, from the moment it comes until its way out has ended.
     @ObservationIgnored private var inWindow: Int?
     @ObservationIgnored private var coming: Task<Void, Never>?
+    /// Without those that somebody said are fine; `accepted` counts them.
     private(set) var problems: [PrintProblem] = []
+    private(set) var accepted = 0
     var mustFix: [PrintProblem] { problems.filter(\.isMustFix) }
     var worthALook: [PrintProblem] { problems.filter { !$0.isMustFix } }
     /// Chosen with the arrow keys.
@@ -33,6 +35,9 @@ import UniformTypeIdentifiers
     @ObservationIgnored private var gone: Set<String> = []
     @ObservationIgnored private var asked: Set<String> = []
     @ObservationIgnored private unowned let stage: Stage
+    /// What the open list has shown of each book, and the books whose months without pages it has named. Whatever is new since is shown once more before saving.
+    @ObservationIgnored private var seen: [Int: Set<PrintProblem.ID>] = [:]
+    @ObservationIgnored private var seenBooks: Set<Int> = []
     private var model: BookModel { stage.model }
 
     init(_ stage: Stage) {
@@ -61,12 +66,15 @@ import UniformTypeIdentifiers
                 isOld = false
                 let year = model.year, offered = model.offered, current = model.current, ids = year.photoIDs, region = Locale.current.region?.identifier
                 if !ids.isSubset(of: asked) { asked = ids; gone = await model.library.missing(ids) }
-                let found = await Task.detached(priority: .utility) { [gone] in
+                let all = await Task.detached(priority: .utility) { [gone] in
                     // Those of the book first: some came from other albums or months, and are offered nowhere here.
                     let known = current.merging(offered.values.joined().map { ($0.id, $0) }) { a, _ in a }
                     return PrintCheck.problems(in: year, known: known, gone: gone, region: region)
                 }.value
+                let found = all.filter { !$0.isAccepted }
                 if found != problems { problems = found }
+                if all.count - found.count != accepted { accepted = all.count - found.count }
+                if panel == .problems { markSeen() }
                 if let id = note?.problem.id {
                     if let now = found.first(where: { $0.id == id }) { note!.problem = now; note!.fix = year.fixing(now)?.fix }
                     place()
@@ -82,8 +90,21 @@ import UniformTypeIdentifiers
     /// All printers and sizes. For a book without pages it is reached from the bar at the top.
     func toggleSizes() { if panel == .sizes { close() } else { open(.sizes) } }
     func showProblems() { open(.problems) }
+    /// What to choose at the printer, and its page: also long after the files were saved, or before, to see what a book costs.
+    func showOrdering() { if canOrder { open(.ordering) } }
+    var canOrder: Bool { !lacksPrinter && !model.year.pages.isEmpty }
+    private func markSeen() {
+        let book = model.year.year
+        seen[book, default: []].formUnion(problems.map(\.id))
+        if !model.empty.isEmpty { seenBooks.insert(book) }
+    }
+    /// Something is worth a look that the list has not shown yet.
+    var hasNews: Bool {
+        let book = model.year.year, known = seen[book] ?? []
+        return worthALook.contains { !known.contains($0.id) } || !model.empty.isEmpty && !seenBooks.contains(book)
+    }
     /// One panel at a time: the side bar stands at the same edge, and the bookshelf would lie over this one.
-    private func open(_ new: Panel) { stage.tools?.finish(); (stage.tools as? Tools)?.show(nil); stage.shelf.close(); going?.cancel(); note = nil; place(); selected = nil; if new == .problems { checkPhotos() }; set(new, .smooth(duration: 0.22)) }
+    private func open(_ new: Panel) { stage.tools?.finish(); (stage.tools as? Tools)?.show(nil); stage.shelf.close(); going?.cancel(); note = nil; place(); selected = nil; if new == .problems { checkPhotos() }; set(new, .smooth(duration: 0.22)); if new == .problems { markSeen() } }
     func close() { if panel != nil { set(nil, .smooth(duration: 0.18)) } }
     /// SwiftUI now and then leaves out a panel that comes back while the old one is still leaving, also under another id, and it stays out until it is closed and
     /// opened once more. So the new one comes when the old one is gone.
@@ -111,7 +132,7 @@ import UniformTypeIdentifiers
             if let self, self.isThere(new) { self.open(new) }
         }
     }
-    private func isThere(_ new: Panel) -> Bool { switch new { case .saved: !model.saved.isEmpty; case .proof: model.proof != nil; case .problems, .sizes: true } }
+    private func isThere(_ new: Panel) -> Bool { switch new { case .saved: !model.saved.isEmpty; case .proof: model.proof != nil; case .problems, .sizes, .ordering: true } }
     private var isElsewhere: Bool {
         if stage.bookWaits || stage.drag != nil { return true }
         guard let tools = stage.tools as? Tools else { return false }
@@ -139,11 +160,15 @@ import UniformTypeIdentifiers
         going?.cancel()
         note = nil; place()
         let fix = model.year.fixing(problem)?.fix
-        if fix != nil { set(nil, nil); note = Note(problem: problem, at: places.firstIndex { $0.id == problem.id } ?? 0, fix: fix) }
+        // Only the user can help here, but can also say that it is fine. What is about the whole book has no place for a note.
+        let hasNote = problem.spread != nil && (fix != nil || canAccept(problem))
+        // The buttons that make pages stand on the stage, and some of them under the list.
+        if case .tooFewPages = problem.kind, !model.empty.isEmpty { close() }
+        if hasNote { set(nil, nil); note = Note(problem: problem, at: places.firstIndex { $0.id == problem.id } ?? 0, fix: fix) }
         (stage.placement as? FlowPlacement)?.openPages(stage)
         stage.fly(to: problem.spread.map { .spread($0) } ?? problem.month.map { .month($0) } ?? .all)
         let side = side(of: problem)
-        guard fix != nil || side != nil else { return }
+        guard hasNote || side != nil else { return }
         going = Task { [weak onStage = self.stage] in
             // The camera flies in some views, in others pages turn or photos spring to their places. A flight is waited for until it has landed, however long it takes:
             // it counts frames and not seconds, so a slow Mac needs longer, and Canvas takes back whatever is selected before the pages are open.
@@ -205,9 +230,13 @@ import UniformTypeIdentifiers
         }
         hasPin = true
         let isSolved = !problems.contains { $0.id == note.problem.id }, others = places.contains { $0.id != note.problem.id }
-        let view = PrintNote(problem: note.problem, detail: note.problem.detail(at: format), fix: isSolved ? nil : note.fix, isSolved: isSolved, solve: { [unowned self] in solve() },
+        let accept: (() -> Void)? = !isSolved && canAccept(note.problem) ? { [unowned self] in self.accept(note.problem) } : nil
+        let view = PrintNote(problem: note.problem, detail: note.problem.detail(at: format), fix: isSolved ? nil : note.fix, isSolved: isSolved, solve: { [unowned self] in solve() }, accept: accept,
                              next: others ? { [unowned self] in next() } : nil, close: { [unowned self] in _ = back() })
-        stage.setPins([Pin(id: "print", anchor: anchor, side: .inside, staysInDrag: true) { _ in AnyView(view) }], for: "print")
+        // Where the end of a text is missing, the end has to be seen.
+        var edge = Pin.Side.inside
+        if case .textIsCut = note.problem.kind { edge = .top }
+        stage.setPins([Pin(id: "print", anchor: anchor, side: edge, staysInDrag: true) { _ in AnyView(view) }], for: "print")
     }
 
     func solve() {
@@ -223,6 +252,31 @@ import UniformTypeIdentifiers
         // There is no place left to stand at.
         if isRemoved { note = nil; place(); if places.contains(where: { $0.id != problem.id }) { open(.problems) } }
     }
+    /// Without going there: what is about the whole book is solved from the list.
+    func mend(_ problem: PrintProblem) {
+        guard canMend else { return }
+        model.endTyping()
+        model.edit { year in
+            guard let done = year.fixing(problem) else { return [] }
+            year = done.year
+            return done.pages
+        }
+    }
+    /// Pages that are just being made would take the place of those that are added.
+    var canMend: Bool { model.exporting == nil && model.fills.isEmpty }
+    func canAccept(_ problem: PrintProblem) -> Bool { !problem.isMustFix && !model.year.unreadable.contains(.cover) }
+    /// It is no mistake: it leaves the list and the counter, and stays with the book. From its note on to the next one.
+    func accept(_ problem: PrintProblem) {
+        guard canAccept(problem) else { return }
+        model.endTyping()
+        model.edit { $0.accept(problem); return [] }
+        // At once, or the way on would count it.
+        problems.removeAll { $0.id == problem.id }; accepted += 1
+        guard let note else { return }
+        let rest = places.filter { $0.id != problem.id }
+        if rest.isEmpty { self.note = nil; place() } else { show(rest[note.at % rest.count]) }
+    }
+    func showAccepted() { model.edit { $0.forgetAccepted(); return [] } }
     private func next() {
         guard let note else { return }
         let all = places, isSolved = !all.contains { $0.id == note.problem.id }
@@ -231,7 +285,7 @@ import UniformTypeIdentifiers
     /// Return: what the note's first button does. False when there is no note to be seen.
     func press() -> Bool {
         guard hasPin, let note else { return false }
-        if problems.contains(where: { $0.id == note.problem.id }) { solve() } else { next() }
+        if note.fix != nil, problems.contains(where: { $0.id == note.problem.id }) { solve() } else { next() }
         return true
     }
 
@@ -284,13 +338,13 @@ import UniformTypeIdentifiers
     /// A proof needs no sizes, but every photo.
     var canSaveProof: Bool { model.canExport && !lacksPhotos }
 
-    /// Asks where to and makes the two files. What must be fixed is shown first, and once that no printer was chosen; from there it is saved anyway.
+    /// Asks where to and makes the two files. What must be fixed is shown first, and once what is worth a look or that no printer was chosen; from there it is saved anyway.
     func save(anyway: Bool = false) {
         guard model.canExport else { return }
         Task {
             checkPhotos()
             await checking?.value
-            if !canSave || !anyway && (!mustFix.isEmpty || lacksPrinter && model.written == nil) { return open(.problems) }
+            if !canSave || !anyway && (!mustFix.isEmpty || lacksPrinter && model.written == nil || hasNews) { return open(.problems) }
             guard let folder = askForFolder(), model.canExport else { return }
             close()
             model.export(to: folder)
@@ -355,7 +409,13 @@ extension PrintProblem {
         case .faintText, .faintCoverText: String(localized: "Words are hard to see")
         case .wordsWait: String(localized: "Title and text are left out")
         case .faceUnderTitle: String(localized: "A face is under the title")
-        case .smallText: String(localized: "The text gets small")
+        case .smallText:
+            switch words {
+            case .title: String(localized: "The title gets small")
+            case .captions: String(localized: "Captions get small")
+            case .notes: String(localized: "Notes get small")
+            case .text, nil: String(localized: "The text gets small")
+            }
         case .unreadable(.cover): String(localized: "The cover cannot be read")
         case .unreadable: String(localized: "\(place ?? "") cannot be read")
         case .titleIsCut: String(localized: "The title is too long")
@@ -373,13 +433,15 @@ extension PrintProblem {
     func detail(at format: PrintFormat) -> String {
         let product = format.product
         return switch kind {
-        case .tooFewPages: String(localized: "\(product.printer) prints books from \(format.ownPages.lowerBound) pages")
-        case .tooManyPages: String(localized: "\(product.printer) prints books up to \(format.ownPages.upperBound) pages")
-        case .wrongStep: String(localized: "\(product.printer) books go in steps of \(product.step) pages")
-        case .sizesNeeded: product.shape == .square ? String(localized: "Fill in the five numbers above") : String(localized: "Fill in the six numbers above")
+        case .tooFewPages: String(localized: "Make pages for more photos, or put fewer photos on a page")
+        case .tooManyPages: String(localized: "Take pages out, or choose another size or printer")
+        case .wrongStep(let missing): String(localized: "Or take out \(product.step - missing): \(product.printer) books go in steps of \(product.step) pages")
+        case .sizesNeeded: product.page != nil ? String(localized: "Use the app’s sizes, or type them in") : product.shape == .square ? String(localized: "Fill in the five numbers above") : String(localized: "Fill in the six numbers above")
         case .manyPagesHere(let most): String(localized: "\(product.printer) may print at most \(most) pages here")
         case .missingPhotos: String(localized: "Do they come from another place?")
-        case .smallText(let points, let least): withPages(String(localized: "\(points.formatted()) pt here, \(product.printer) advises \(least.formatted())"))
+        case .smallText(let points, let least):
+            if let pages, pages > 1 { withPages(String(localized: "\(points.formatted()) pt, \(product.printer) advises \(least.formatted())")) }
+            else { String(localized: "\(place ?? ""), page \(page ?? 0): \(points.formatted()) pt, \(product.printer) advises \(least.formatted())") }
         case .faintText: withPages(String(localized: "\(place ?? ""), page \(page ?? 0)"))
         case .unreadable(.cover): String(localized: "Its file is damaged, a plain one would be printed")
         case .unreadable: String(localized: "Its file is damaged, it would be missing")
@@ -388,6 +450,8 @@ extension PrintProblem {
         default: String(localized: "\(place ?? ""), page \(page ?? 0)")
         }
     }
+    /// It is about the whole book, so there is no place to go to.
+    fileprivate var isLong: Bool { switch kind { case .tooFewPages, .tooManyPages, .wrongStep, .manyPagesHere: true; default: false } }
     /// When it is on several pages, on how many.
     private func withPages(_ detail: String) -> String { if let pages, pages > 1 { "\(detail) · \(String(localized: "\(pages) pages"))" } else { detail } }
     fileprivate var icon: String {
@@ -411,9 +475,10 @@ extension PrintProblem {
 extension PrintFix {
     var name: String {
         switch self {
+        case .addPages(let count): String(localized: "Add \(count) Empty Pages")
         case .makeSmaller: String(localized: "Make Smaller")
         case .takeOff: String(localized: "Take Off")
-        case .shorten: String(localized: "Shorten")
+        case .shorten: String(localized: "Cut the End Off")
         case .removePage: String(localized: "Remove Page")
         case .useFirstPhoto: String(localized: "Use First Photo")
         case .showFace: String(localized: "Show Whole Face")
@@ -423,6 +488,8 @@ extension PrintFix {
         case .automaticColour: String(localized: "Automatic Colour")
         }
     }
+    /// What it does to the book, where its name does not say it all.
+    fileprivate var help: String { self == .shorten ? String(localized: "Keeps what fits and deletes the rest. Undo brings it back.") : name }
 }
 
 // MARK: The counter
@@ -440,8 +507,8 @@ struct PrintCheckButton: View {
                     // A book that is still growing is no reason for red.
                     if pages < least { Ring(part: Double(pages) / Double(least)).frame(width: ui(13), height: ui(13)) }
                     Text(pages < least ? "\(pages) of \(least) pages" : "\(pages) pages").contentTransition(.numericText(value: Double(pages)))
-                    if must > 0 { sign(.mustFix, must) }
-                    else if look > 0 { sign(.worthALook, look) }
+                    // All that is in the list, or the number would go up when the last red one is solved.
+                    if must + look > 0 { sign(must > 0 ? .mustFix : .worthALook, must + look) }
                     else if pages >= least { Image(systemName: "checkmark").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary) }
                 }
                 .monospacedDigit().font(.ui(size: 13, weight: .medium)).padding(.horizontal, ui(14)).frame(height: ui(TopBar.height)).contentShape(.capsule)
@@ -458,7 +525,7 @@ struct PrintCheckButton: View {
 }
 
 /// Colours of its own: glass turns the system's into plain ink.
-private struct Sign: View {
+struct Sign: View {
     enum Kind { case mustFix, worthALook, fine }
     static let red = Color(red: 0.93, green: 0.23, blue: 0.2)
     let kind: Kind; var size = 14.0
@@ -517,7 +584,8 @@ struct PrintPanel: View {
                 Group {
                     switch panel {
                     case .problems: problems(desk, room: window.size.height - ui(312) - Self.printer)
-                    case .sizes: sizes(desk, room: window.size.height - max(58, ui(TopBar.height) + 18) - 20)
+                    case .sizes: sizes(desk, room: window.size.height - max(58, ui(TopBar.height) + 18) - (ui(46) + 34))  // the bar with the four views is below
+                    case .ordering: ordering(desk)
                     case .saved: saved(desk)
                     case .proof: proof(desk)
                     }
@@ -542,6 +610,22 @@ struct PrintPanel: View {
         }
     }
 
+    /// What is about the whole book says in two lines what to do, and where one click helps it has a button.
+    static func height(of problem: PrintProblem, hasButton: Bool) -> Double { ui((problem.isLong ? 66 : 50) + (hasButton ? 38 : 0)) }
+    /// A list that is higher than its room ends in the middle of a row, so that everybody sees that it goes on. `isRow` is false for a heading.
+    static func cut(_ parts: [(height: Double, isRow: Bool)], room: Double) -> Double {
+        let all = parts.reduce(0) { $0 + $1.height }
+        if all <= room { return all }
+        var top = 0.0, best = room
+        for part in parts {
+            if part.isRow {
+                if room > top + 0.3 * part.height, room < top + 0.75 * part.height { return room }
+                if top + 0.75 * part.height <= room { best = top + 0.75 * part.height }
+            }
+            top += part.height
+        }
+        return best
+    }
     static var row: Double { ui(50) }
     static var heading: Double { ui(30) }
     static var printer: Double { ui(48) + ShapePicker.height + 8 }
@@ -554,7 +638,19 @@ struct PrintPanel: View {
         let counts: LocalizedStringKey = step > 2 ? "For \(product.printer): \(least), \(least + step), \(least + 2 * step) … to \(most) pages" : "For \(product.printer): \(least) to \(most) pages"
         // One line more when the printer is still open.
         let open = desk.lacksPrinter ? ui(36) : 0
-        let height = Double(must.count + look.count) * Self.row + Double((must.isEmpty ? 0 : 1) + (look.isEmpty ? 0 : 1)) * Self.heading
+        // Months or chapters whose photos nobody has made pages of.
+        let bare = model.empty.count, bareHeight = bare > 0 ? ui(38) : 0
+        let order = must.isEmpty && desk.canOrder ? ui(30) : 0
+        var parts: [(height: Double, isRow: Bool)] = asks ? [(SizesForm.height(product), false)] : []
+        for group in [must, look] where !group.isEmpty {
+            parts.append((Self.heading, false))
+            for problem in group { parts.append((Self.height(of: problem, hasButton: button(for: problem, desk) != nil), true)) }
+        }
+        if desk.accepted > 0 { parts.append((ui(34), false)) }
+        // In the smallest window these lines would push the panel over the bar with the four views, so there they are part of the list.
+        let isTight = !parts.isEmpty && room - open - bareHeight - order < 96
+        if isTight { parts.insert((bareHeight + open, false), at: 0); parts.append((order, false)) }
+        let list = Self.cut(parts, room: max(isTight ? room : room - open - bareHeight - order, 96))
         return VStack(spacing: 0) {
             HStack(spacing: 10) {
                 if desk.problems.isEmpty { Sign(kind: .fine, size: 28) }
@@ -567,26 +663,35 @@ struct PrintPanel: View {
                 CloseButton { desk.close() }
             }
             .monospacedDigit().padding(.leading, 18).padding(.trailing, 12).padding(.top, 14).padding(.bottom, 8)
+            if bare > 0, !isTight { bareLine(bare, height: bareHeight).padding(.horizontal, 18) }
             VStack(spacing: 8) {
-                ShapePicker(chosen: product.shape, choose: desk.choose).disabled(!desk.canReshape)
+                ShapePicker(chosen: product.shape, choose: desk.choose, remakes: pages > 0).disabled(!desk.canReshape)
                 PrintWith(product: desk.lacksPrinter ? nil : product) { desk.toggleSizes() }.disabled(!desk.canChoose)
             }
             .padding(.horizontal, 14).frame(height: Self.printer, alignment: .top)
-            if desk.lacksPrinter {
-                Text("Until you choose a printer, the book is counted and saved as for Saal.").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).frame(height: open, alignment: .top)
-            }
-            if asks || !desk.problems.isEmpty {
-                ScrollViewReader { list in
+            if desk.lacksPrinter, !isTight { openLine(height: open).padding(.horizontal, 18) }
+            if !parts.isEmpty {
+                ScrollViewReader { reader in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
+                            if bare > 0, isTight { bareLine(bare, height: bareHeight).padding(.horizontal, 10) }
+                            if desk.lacksPrinter, isTight { openLine(height: open).padding(.horizontal, 10) }
                             if asks { SizesForm(desk: desk, sizes: model.year.cover.format.sizes, pages: pages).id("\(product.id) \(pages)").padding(.horizontal, 10).padding(.bottom, 8) }
                             LazyVStack(alignment: .leading, spacing: 0) { section("Must Fix", must, desk); section("Worth a Look", look, desk) }
+                            if desk.accepted > 0 {
+                                HStack(spacing: 6) {
+                                    Text("Marked as fine: \(desk.accepted)").foregroundStyle(.secondary)
+                                    Spacer()
+                                    Button("Show Again") { desk.showAccepted() }.buttonStyle(.plain).fontWeight(.semibold).foregroundStyle(.tint)
+                                }
+                                .font(.ui(size: 12)).padding(.horizontal, 10).frame(height: ui(34))
+                            }
+                            if order > 0, isTight { orderLink(desk, height: order) }
                         }
                     }
-                    .scrollBounceBehavior(.basedOnSize).scrollEdgeEffectStyle(.soft, for: .all)
-                    .frame(height: min(height + (asks ? SizesForm.height(product) : 0), max(room - open, 120)))
-                    .onChange(of: desk.selected) { if let id = desk.selected { list.scrollTo(id) } }
+                    .scrollBounceBehavior(.basedOnSize).scrollEdgeEffectStyle(.soft, for: .all).scrollIndicatorsFlash(onAppear: true)
+                    .frame(height: list)
+                    .onChange(of: desk.selected) { if let id = desk.selected { reader.scrollTo(id) } }
                 }
                 .padding(.horizontal, 8)
             }
@@ -598,8 +703,33 @@ struct PrintPanel: View {
                 .help("One small PDF of the whole book, to look at on a screen and to send. It is not for printing.")
                 .padding(.horizontal, 14).padding(.top, 8)
             Text("To look at on a screen, not for printing").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity).padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 12)
+                .frame(maxWidth: .infinity).padding(.horizontal, 14).padding(.top, 6).padding(.bottom, order > 0 && !isTight ? 4 : 12)
+            if order > 0, !isTight { orderLink(desk, height: order).padding(.horizontal, 14) }
         }
+    }
+    /// How many months or chapters will be missing in the printed book.
+    static func missing(_ count: Int, ofOwnBook isOwn: Bool) -> String {
+        isOwn ? String(localized: "\(count) chapters have no pages and will not be printed") : String(localized: "\(count) months have no pages and will not be printed")
+    }
+    private func bareLine(_ count: Int, height: Double) -> some View {
+        let words = Self.missing(count, ofOwnBook: model.year.own != nil)
+        return HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: "calendar.badge.exclamationmark").font(.ui(size: 11, weight: .medium)).foregroundStyle(.secondary)
+            Text(words).font(.ui(size: 12)).lineLimit(2).minimumScaleFactor(0.85)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).frame(height: height, alignment: .top)
+        .accessibilityElement(children: .ignore).accessibilityLabel(words)
+    }
+    private func openLine(height: Double) -> some View {
+        Text("Until you choose a printer, the book is counted and saved as for Saal.").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, alignment: .leading).frame(height: height, alignment: .top)
+    }
+    private func orderLink(_ desk: PrintDesk, height: Double) -> some View {
+        let printer = desk.product.printer
+        return Button { desk.showOrdering() } label: {
+            Text("How to Order at \(printer)…").font(.ui(size: 12, weight: .semibold)).lineLimit(1).frame(maxWidth: .infinity).frame(height: height - 8).contentShape(.rect)
+        }
+        .buttonStyle(.plain).foregroundStyle(.tint).help("What to choose at \(printer), and the page to upload both files to").padding(.bottom, 8)
     }
 
     /// Another size, or another printer. A book without pages has nothing to check yet, so there the panel is only this.
@@ -618,49 +748,98 @@ struct PrintPanel: View {
             }
             .padding(.leading, isEmpty ? 18 : 10).padding(.trailing, 12)
             SizeChooser(chosen: chosen, later: chosen == nil ? desk.product.shape : nil, isCalm: stage.reduceMotion,
-                        most: max(room - ui(58), 160), choose: { desk.pick($0) }, wait: wait)
+                        most: max(room - ui(58), 160), pages: model.year.pages.count, choose: { desk.pick($0) }, wait: wait)
                 .disabled(!desk.canReshape).padding(.horizontal, 10)
         }
         .padding(.top, 12).padding(.bottom, 10)
+    }
+
+    /// What helps without going anywhere, for what is about the whole book.
+    private func button(for problem: PrintProblem, _ desk: PrintDesk) -> PrintRow.Extra? {
+        guard problem.isLong else { return nil }
+        if let fix = model.year.fixing(problem)?.fix { return desk.canMend ? PrintRow.Extra(name: fix.name) { desk.mend(problem) } : nil }
+        return desk.canAccept(problem) ? PrintRow.Extra(name: String(localized: "It’s Fine")) { desk.accept(problem) } : nil
     }
 
     @ViewBuilder private func section(_ name: LocalizedStringKey, _ problems: [PrintProblem], _ desk: PrintDesk) -> some View {
         if !problems.isEmpty {
             Text(name).font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 10).frame(height: Self.heading, alignment: .center).accessibilityAddTraits(.isHeader)
             ForEach(problems) { problem in
-                PrintRow(problem: problem, detail: problem.detail(at: desk.format), library: model.library, isSelected: desk.selected == problem.id) { desk.show(problem) }.frame(height: Self.row).id(problem.id)
+                PrintRow(problem: problem, detail: problem.detail(at: desk.format), library: model.library, isSelected: desk.selected == problem.id, button: button(for: problem, desk)) { desk.show(problem) }
+                    .frame(height: Self.height(of: problem, hasButton: button(for: problem, desk) != nil)).id(problem.id)
             }
         }
     }
 
     private func saved(_ desk: PrintDesk) -> some View {
         // What the files are made for, also when another size was chosen since.
-        let format = (model.written ?? model.year).cover.format, product = format.product
+        let book = model.written ?? model.year, isRefused = !book.cover.format.takes(pages: book.pages.count)
         return VStack(alignment: .leading, spacing: 0) {
-            ready("Two Files Are Ready", model.saved.first?.deletingLastPathComponent(), desk)
-            if model.isWrittenOld { changed { desk.save() } }
-            Text("Choose at \(product.printer)").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 16)
-            Text(format.choice).font(.ui(size: 13, weight: .medium)).padding(.top, 3).textSelection(.enabled)
-            // What to know for the upload waits until the files are saved again. So the panel, which stays open beside the work, grows no longer and leaves the side bar free.
-            if !model.isWrittenOld {
-                Text(product.note).font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
-                Text("Upload both files there and look at them in \(product.printer)’s preview before you order.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
-            }
-            HStack(spacing: 8) {
-                Button { desk.show(model.saved) } label: { Text("Show Files").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false))
-                Button { desk.open(product.shop(in: Locale.current.region?.identifier).upload) } label: { Text("Open \(product.printer)’s Page").fixedSize().frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: !model.isWrittenOld)).help("The page to upload both files to")
-            }
-            .lineLimit(1).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
+            ready("Two Files Are Ready", model.saved.first?.deletingLastPathComponent(), desk, isRefused ? .mustFix : .fine)
+            if model.isWrittenOld { changed { desk.save() } } else if isRefused { refused(book.cover.format.product, desk) }
+            // What to know for the upload waits until the files are saved again. So the panel, which stays open beside the work, grows no longer.
+            ordering(book, desk, isWhole: !model.isWrittenOld, isProminent: !model.isWrittenOld && !isRefused)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 18).padding([.trailing, .vertical], 14)
+    }
+    /// The same words without the files: ordering takes a while in the browser, and somebody may only want to look what a book costs.
+    private func ordering(_ desk: PrintDesk) -> some View {
+        let format = model.year.cover.format, isRefused = !format.takes(pages: model.year.pages.count)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Button { desk.showProblems() } label: { Image(systemName: "chevron.left").font(.ui(size: 13, weight: .semibold)).frame(width: ui(28), height: ui(28)).contentShape(.rect) }
+                    .buttonStyle(.plain).accessibilityLabel("Back").help("Back")
+                Text("How to Order").font(.ui(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                CloseButton { desk.close() }
+            }
+            .padding(.leading, -8)
+            if isRefused { refused(format.product, desk) }
+            ordering(model.year, desk, isWhole: true, isProminent: !isRefused)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, 18).padding(.trailing, 14).padding(.top, 12).padding(.bottom, 14)
+    }
+    /// The number to choose there. A book of single pages has an empty one at each end in the file.
+    static func count(_ product: PrintProduct, pages: Int) -> String {
+        let empty = product.emptyPages
+        return empty > 0 ? String(localized: "Number of pages: \(pages + empty) (your \(pages) and an empty one at each end)") : String(localized: "Number of pages: \(pages)")
+    }
+    /// What to choose at the printer for this book, how many pages it has there, and the ways on.
+    @ViewBuilder private func ordering(_ book: YearBook, _ desk: PrintDesk, isWhole: Bool, isProminent: Bool) -> some View {
+        let format = book.cover.format, product = format.product, pages = book.pages.count, region = Locale.current.region?.identifier
+        Text("Choose at \(product.printer)").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 16)
+        Text(format.choice).font(.ui(size: 13, weight: .medium)).padding(.top, 3).textSelection(.enabled)
+        Text(Self.count(product, pages: pages)).font(.ui(size: 13, weight: .medium)).monospacedDigit().padding(.top, 5).textSelection(.enabled)
+        if isWhole {
+            Text(product.notes(in: region)).font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
+            Text("Upload both files there and look at them in \(product.printer)’s preview before you order.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
+        }
+        HStack(spacing: 8) {
+            if !model.saved.isEmpty, model.written?.year == book.year { Button { desk.show(model.saved) } label: { Text("Show Files").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false)) }
+            Button { desk.open(product.shop(in: region).upload) } label: { Text("Open \(product.printer)’s Page").fixedSize().frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: isProminent)).help("The page to upload both files to")
+        }
+        .lineLimit(1).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
+    }
+    /// Saved anyway, with a number of pages nobody prints.
+    private func refused(_ product: PrintProduct, _ desk: PrintDesk) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(product.printer) has no book with this number of pages and will not print it.").font(.ui(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+            Button { desk.showProblems() } label: { Text("See What to Do").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true, height: 28))
+        }
+        .padding(.top, 14)
     }
     private func proof(_ desk: PrintDesk) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ready("The Proof Is Ready", model.proof, desk)
             if model.isWrittenOld { changed { desk.saveProof() } }
             Text("Send it to your family and let them leaf through it before you order. It is only for the screen, not for printing.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 12)
-            Button { desk.show([model.proof].compactMap { $0 }) } label: { Text("Show File").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: !model.isWrittenOld)).padding(.top, 16)
+            HStack(spacing: 8) {
+                Button { desk.show([model.proof].compactMap { $0 }) } label: { Text("Show File").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false))
+                if let proof = model.proof { ShareLink(item: proof) { Text("Send…").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: !model.isWrittenOld)) }
+            }
+            .lineLimit(1).padding(.top, 16)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 18).padding([.trailing, .vertical], 14)
@@ -677,9 +856,9 @@ struct PrintPanel: View {
         .padding(.top, 14)
     }
     /// What was saved, and the name it has there.
-    private func ready(_ title: LocalizedStringKey, _ place: URL?, _ desk: PrintDesk) -> some View {
+    private func ready(_ title: LocalizedStringKey, _ place: URL?, _ desk: PrintDesk, _ sign: Sign.Kind = .fine) -> some View {
         HStack(spacing: 10) {
-            Sign(kind: .fine, size: 28)
+            Sign(kind: sign, size: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.ui(size: 15, weight: .semibold))
                 Text(place?.lastPathComponent ?? "").font(.ui(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -693,7 +872,7 @@ struct PrintPanel: View {
 /// What the printer's own template shows, for a product whose sizes nobody publishes and for books from before the app knew them. It is kept as soon as all of
 /// it can be right.
 private struct SizesForm: View {
-    static func height(_ product: PrintProduct) -> Double { ui((product.shape == .square ? 252 : 283) + (product.page == nil ? 0 : 38)) }
+    static func height(_ product: PrintProduct) -> Double { ui((product.shape == .square ? 266 : 297) + (product.page == nil ? 0 : 88)) }
     private static let fields = [String(localized: "Page width"), String(localized: "Cover width"), String(localized: "Cover height"), String(localized: "Cover bleed"), String(localized: "Spine width"), String(localized: "Page height")]
     /// In the order of `fields`, as they are shown: a square page has no height of its own.
     private var shown: [Int] { desk.product.shape == .square ? [0, 1, 2, 3, 4] : [0, 5, 1, 2, 3, 4] }
@@ -720,8 +899,14 @@ private struct SizesForm: View {
     var body: some View {
         let isWrong = typed.map { !desk.product.takes($0) } ?? false, printer = desk.product.printer
         VStack(alignment: .leading, spacing: 5) {
+            // One click for nearly everybody, so it comes before the six fields.
+            if desk.product.page != nil {
+                Button { desk.choose(desk.product) } label: { Text("Use the Sizes the App Knows").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true, height: 28)).disabled(!desk.canReshape)
+                Text("The app knows \(printer)’s sizes for standard paper by now. Your pages follow them, and nothing has to be typed.")
+                    .font(.ui(size: 11)).foregroundStyle(.secondary).minimumScaleFactor(0.85).frame(maxWidth: .infinity, alignment: .leading).frame(height: ui(45), alignment: .topLeading)
+            }
             HStack {
-                Text("From \(printer)’s Template").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+                Text(desk.product.page == nil ? "From \(printer)’s Template" : "Or from Your Own Template").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let page = desk.shop.template {
                     Button("Get It") { desk.open(page) }.buttonStyle(.plain).font(.ui(size: 11, weight: .semibold)).foregroundStyle(.tint).help("Opens \(printer)’s page about its Template Generator")
@@ -735,18 +920,15 @@ private struct SizesForm: View {
                     Spacer()
                     TextField("", text: $texts[i]).textFieldStyle(.plain).multilineTextAlignment(.trailing).monospacedDigit().accessibilityLabel("\(name) in millimetres")
                         .padding(.horizontal, 8).frame(width: ui(74), height: ui(26)).background { Ground(RoundedRectangle(cornerRadius: 8), 0.07) }
+                        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.25)) }
                     Text("mm").foregroundStyle(.secondary)
                 }
                 .font(.ui(size: 13))
             }
-            Text(isWrong ? "These do not fit a book of \(desk.product.name). All in mm, and without bleed?"
-                         : "Choose \(pages + desk.product.emptyPages) pages in \(printer)’s Template Generator. InDesign shows the sizes under Document Setup; measure the spine on the cover.")
+            Text(isWrong ? "These do not fit a book of \(desk.product.name.withTimes). All in mm, and without bleed?"
+                         : "Choose \(pages + desk.product.emptyPages) pages in \(printer)’s Template Generator: yours and an empty one at each end. InDesign shows the sizes under Document Setup; measure the spine on the cover.")
                 .font(.ui(size: 11)).foregroundStyle(isWrong ? AnyShapeStyle(Sign.red) : AnyShapeStyle(.secondary)).fixedSize(horizontal: false, vertical: true)
-                .frame(height: ui(44), alignment: .topLeading)
-            if desk.product.page != nil {
-                Button { desk.choose(desk.product) } label: { Text("Use the Sizes the App Knows").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false, height: 28)).disabled(!desk.canReshape)
-                    .help("The app knows \(printer)’s sizes for standard paper by now. Your pages follow them, and nothing has to be typed.")
-            }
+                .frame(height: ui(58), alignment: .topLeading)
         }
         .frame(height: Self.height(desk.product) - 8)
         .onChange(of: texts) { if typed != sizes { desk.setSizes(typed) } }
@@ -758,6 +940,8 @@ private struct SizesForm: View {
 struct ShapePicker: View {
     static var height: Double { ui(56) }
     let chosen: PrintProduct.Shape?, choose: (PrintProduct.Shape) -> Void
+    /// There are pages, which another shape changes.
+    var remakes = false
 
     var body: some View {
         HStack(spacing: 2) { ForEach(PrintProduct.Shape.allCases, id: \.self) { button($0) } }
@@ -775,7 +959,7 @@ struct ShapePicker: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
             .background { if isOn { Ground(RoundedRectangle(cornerRadius: 12), 0.09) } }
         }
-        .buttonStyle(.plain).help(shape.hint).accessibilityLabel(shape.name).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.plain).help(remakes && !isOn ? String(localized: "All pages are laid out anew in this shape. Undo brings them back.") : shape.hint).accessibilityLabel(shape.name).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -804,11 +988,20 @@ struct CloseButton: View {
 }
 
 private struct PrintRow: View {
-    let problem: PrintProblem, detail: String, library: PhotoLibrary, isSelected: Bool, action: () -> Void
+    struct Extra { let name: String, action: () -> Void }
+    let problem: PrintProblem, detail: String, library: PhotoLibrary, isSelected: Bool, button: Extra?, action: () -> Void
     @State private var isHovered = false
     @State private var picture: CGImage?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            row
+            if let button {
+                Button(button.name, action: button.action).buttonStyle(PanelButton(isProminent: false, height: 28)).lineLimit(1).padding(.leading, 10 + ui(36) + 11).frame(height: ui(38), alignment: .top)
+            }
+        }
+    }
+    private var row: some View {
         Button(action: action) {
             HStack(spacing: 11) {
                 Group {
@@ -818,7 +1011,7 @@ private struct PrintRow: View {
                 .frame(width: ui(36), height: ui(36)).clipShape(.rect(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(problem.title).font(.ui(size: 13, weight: .medium))
-                    Text(detail).font(.ui(size: 12)).foregroundStyle(.secondary).minimumScaleFactor(0.85)
+                    Text(detail).font(.ui(size: 12)).foregroundStyle(.secondary).minimumScaleFactor(0.85).lineLimit(problem.isLong ? 2 : 1)
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
@@ -829,21 +1022,22 @@ private struct PrintRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain).onHover { isHovered = $0 }
-        .accessibilityElement(children: .combine).accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityElement(children: .combine).accessibilityLabel("\(problem.title), \(detail)").accessibilityAddTraits(isSelected ? .isSelected : [])
         .task(id: problem.photo?.id) { if let photo = problem.photo { picture = await library.quick(photo.id, pixels: 120) } }
     }
 }
 
 /// At the place itself: what is wrong, the button that solves it, and the way to the next one.
 private struct PrintNote: View {
-    let problem: PrintProblem, detail: String, fix: PrintFix?, isSolved: Bool, solve: () -> Void, next: (() -> Void)?, close: () -> Void
+    let problem: PrintProblem, detail: String, fix: PrintFix?, isSolved: Bool, solve: () -> Void, accept: (() -> Void)?, next: (() -> Void)?, close: () -> Void
     private var title: String { isSolved ? String(localized: "Solved") : problem.title }
 
     var body: some View {
         HStack(spacing: 8) {
             Sign(kind: isSolved ? .fine : problem.isMustFix ? .mustFix : .worthALook)
             Text(title).font(.ui(size: 13, weight: .medium))
-            if let fix { Button(fix.name, action: solve).buttonStyle(PanelButton(isProminent: true, height: 28)).padding(.leading, 4) }
+            if let fix { Button(fix.name, action: solve).buttonStyle(PanelButton(isProminent: true, height: 28)).help(fix.help).padding(.leading, 4) }
+            if let accept { Button("It’s Fine", action: accept).buttonStyle(PanelButton(isProminent: false, height: 28)).help("Leaves it as it is and does not count it any more") }
             if let next { Button("Next", action: next).buttonStyle(PanelButton(isProminent: false, height: 28)).accessibilityLabel("Next Problem").help("Next Problem") }
             small("Close", "xmark", close)
         }
