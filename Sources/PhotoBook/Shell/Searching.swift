@@ -16,15 +16,21 @@ struct AlbumSearch: View {
     /// With fewer albums than this they are all in sight, or nearly.
     static let least = 13
     @Binding var words: String
+    /// For the side bar, beside which the book can be worked on: Command-Delete is for the words then, not for the page.
+    var isTyped: Binding<Bool>?
+    @FocusState private var hasKeys: Bool
+
+    init(words: Binding<String>, isTyped: Binding<Bool>? = nil) { _words = words; self.isTyped = isTyped }
 
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass").font(.ui(size: 12, weight: .medium)).foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("Search Albums", text: $words).textFieldStyle(.plain).font(.ui(size: 13)).autocorrectionDisabled()
+            TextField("Search Albums", text: $words).textFieldStyle(.plain).font(.ui(size: 13)).autocorrectionDisabled().focused($hasKeys)
             if !words.isEmpty {
                 Button { words = "" } label: { Image(systemName: "xmark.circle.fill").font(.ui(size: 12)).foregroundStyle(.secondary).contentShape(.circle) }.buttonStyle(.plain).accessibilityLabel("Clear").help("Clear")
             }
         }
         .padding(.horizontal, 12).frame(height: ui(32)).background { Ground(Capsule(), 0.06) }
+        .onChange(of: hasKeys) { isTyped?.wrappedValue = hasKeys }.onDisappear { isTyped?.wrappedValue = false }
     }
 }

@@ -14,6 +14,8 @@ import SwiftUI
     var isChoosing = false { didSet { if !isChoosing { words = "" } } }
     /// What is searched for among the albums.
     var words = ""
+    /// The search field has the keys.
+    var isTyped = false
     var hasSearch: Bool { model.folders.flatMap(\.albums).count >= AlbumSearch.least }
     var unfolded: Set<String> = []
     var onlyNew = false
@@ -141,7 +143,7 @@ struct PhotosTab: View {
         @Bindable var browser = self.browser
         let shown = browser.shown
         return VStack(spacing: 6) {
-            if browser.hasSearch { AlbumSearch(words: $browser.words).onDisappear { tools.stage.takeKeysBack() } }
+            if browser.hasSearch { AlbumSearch(words: $browser.words, isTyped: $browser.isTyped).onExitCommand { _ = tools.back() }.onDisappear { tools.stage.takeKeysBack() } }
             if shown.isEmpty { Missing("No album has this name") } else {
                 ScrollView { LazyVStack(spacing: 0) { ForEach(shown, id: \.item.id) { PlaceRow(row: $0.item, depth: $0.depth, browser: browser) } } }.scrollEdgeEffectStyle(.soft, for: .all)
             }

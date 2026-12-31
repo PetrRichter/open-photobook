@@ -132,6 +132,14 @@ private struct Row: PageLayouter {
         #expect(!later.canStartOver, "a book of one's own is thrown away instead")
     }
 
+    /// File, Show My Books in Finder.
+    @Test func theFolderWithTheBooksCanBeShown() async {
+        defer { clean() }
+        let model = await start()
+        #expect(!FileManager.default.fileExists(atPath: folder.path), "nothing was saved yet")
+        #expect(model.booksFolder().path == folder.path && FileManager.default.fileExists(atPath: folder.path))
+    }
+
     @Test func afterDeletingTheBookFromBeforeOpens() async throws {
         defer { clean() }
         let model = await start(), first = try #require(await makeTrip(model)), second = try #require(await makeTrip(model))

@@ -185,9 +185,9 @@ private struct BookCard: View {
     private var canOpen: Bool { model.canChange || model.year.year == number }
     @ViewBuilder private var actions: some View {
         Button("Versions…") { stage.shelf.showVersions(of: number) }.disabled(!canOpen)
-        if own == nil, stage.shelf.started.contains(number) { Button("Start Over…") { stage.shelf.ask(toStartOver: number) } }
+        if own == nil, stage.shelf.started.contains(number) { Button("Start Over…") { stage.shelf.ask(toStartOver: number) }.disabled(!model.canChange) }
         if let own {
-            Button("Chapters…") { stage.shelf.showChapters(of: number) }
+            Button("Chapters…") { stage.shelf.showChapters(of: number) }.disabled(!model.canChange)
             Button("Rename…") { stage.shelf.ask(toRename: own) }.disabled(!canOpen)
             Button("Delete…") { stage.shelf.ask(toDelete: own) }.disabled(!model.canChange || (model.years ?? []).count + model.books.count < 2)
         }
