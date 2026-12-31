@@ -464,14 +464,15 @@ private struct PlanWords: View {
     var body: some View {
         let names = shelf.plan?.chapters.map(\.name).joined(separator: ", ") ?? ""
         VStack(spacing: 2) {
-            Text(summary).font(.ui(size: 13)).monospacedDigit()
-            // Its line is always there, so that nothing jumps while photos are counted.
+            Text(summary).font(.ui(size: 13)).monospacedDigit().minimumScaleFactor(0.85)
+            if let left = shelf.use == nil ? shelf.likely?.left : nil, left > 0 { Text("About \(left) photos will wait in the tray").font(.ui(size: 12)).monospacedDigit().minimumScaleFactor(0.85) }
+            if let limit { Text(limit).font(.ui(size: 12, weight: .semibold)).foregroundStyle(Color.primary).monospacedDigit().minimumScaleFactor(0.85) }
+            Text(shelf.kind == .dates ? "Videos and screenshots are left out." : "Videos are left out.").font(.ui(size: 11)).minimumScaleFactor(0.85)
+            // Its line is always there, so that nothing jumps while photos are counted; last, where an empty one is only more air. Many names are cut, not small.
             Text(verbatim: names.isEmpty ? " " : names).font(.ui(size: 11)).truncationMode(.tail).help(Text(verbatim: names)).accessibilityHidden(names.isEmpty)
-            if let left = shelf.use == nil ? shelf.likely?.left : nil, left > 0 { Text("About \(left) photos will wait in the tray").font(.ui(size: 12)).monospacedDigit() }
-            if let limit { Text(limit).font(.ui(size: 12, weight: .semibold)).foregroundStyle(Color.primary).monospacedDigit() }
-            Text(shelf.kind == .dates ? "Videos and screenshots are left out." : "Videos are left out.").font(.ui(size: 11))
         }
-        .foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
+        // A text that may get smaller also does so when a list beside it wants its height.
+        .foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
     }
 
     private var summary: LocalizedStringKey {
@@ -566,7 +567,7 @@ private struct AlbumRow: View {
     @Environment(\.accessibilityReduceMotion) private var isCalm
 
     var body: some View {
-        let isOpen = shelf.unfolded.contains(album.id), canUnfold = album.isFolder && shelf.sought.isEmpty, hasAll = shelf.hasAll(album), has = shelf.has(album), face = shelf.faces[album.id]
+        let isOpen = shelf.unfolded.contains(album.id), canUnfold = album.isFolder && shelf.sought.isEmpty, hasAll = shelf.hasAll(album), has = shelf.has(album), face = shelf.faces[album.id], isChapter = shelf.isChapter(album)
         HStack(spacing: 6) {
             Button { withAnimation(isCalm ? nil : .snappy(duration: 0.2)) { if isOpen { shelf.unfolded.remove(album.id) } else { shelf.unfolded.insert(album.id) } } } label: {
                 Image(systemName: "chevron.right").font(.ui(size: 11, weight: .bold)).foregroundStyle(.secondary).rotationEffect(.degrees(isOpen ? 90 : 0))
@@ -576,14 +577,18 @@ private struct AlbumRow: View {
             Button { shelf.pick(album) } label: {
                 HStack(spacing: 10) {
                     Square(image: face?.first.flatMap { shelf.picture($0) }, side: ui(36)).clipShape(.rect(cornerRadius: 6))
-                    Text(album.name.trimmingCharacters(in: .whitespaces)).font(.ui(size: 14, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(album.name.trimmingCharacters(in: .whitespaces)).font(.ui(size: 14, weight: .medium)).truncationMode(.middle)
+                        if isChapter { Text("In This Book").font(.ui(size: 11)).foregroundStyle(.secondary) }
+                    }
+                    .lineLimit(1)
                     Spacer(minLength: 0)
                     if !album.isFolder, let face { Text(verbatim: "\(face.count)").font(.ui(size: 12)).foregroundStyle(.secondary).monospacedDigit() }
                     if !shelf.takesOne || !album.isFolder { Image(systemName: hasAll ? "checkmark.circle.fill" : has ? "minus.circle.fill" : "circle").font(.ui(size: 18)).foregroundStyle(has ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary)) }
                 }
                 .padding(.trailing, 6).frame(height: Self.height).contentShape(.rect)
             }
-            .accessibilityLabel(album.name).accessibilityValue(value(face?.count, isPart: has && !hasAll)).accessibilityAddTraits(hasAll ? .isSelected : [])
+            .accessibilityLabel(album.name).accessibilityValue(value(face?.count, isPart: has && !hasAll)).accessibilityHint(isChapter ? Text("In This Book") : Text(verbatim: "")).accessibilityAddTraits(hasAll ? .isSelected : [])
         }
         .buttonStyle(.plain).padding(.leading, Double(depth) * 16)
         .task(id: shelf.looks) { await shelf.look(into: album) }

@@ -194,6 +194,8 @@ private struct InRows: PageLayouter {
         while !model.year.isLike(year), model.canUndo { model.undo() }
         await run.settle(); await run.wait(0.2); await run.settle()
         run.expect("the camera is not left at an empty place", stage.focused.isClose && stage.focused.spread == july.last!.id)
+        let there = canvas.camera(for: .spread(july.last!.id), model.year, loose: stage.loose, size: stage.size, from: stage.camera)
+        run.expect("and they stand in the middle", abs(stage.camera.x - there.x) * there.zoom < 2 && abs(stage.camera.y - there.y) * there.zoom < 2)
         run.shot("15-new-pages-undone")
 
         // Far more photos in the tray than its row can hold.

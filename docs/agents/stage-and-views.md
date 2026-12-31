@@ -70,6 +70,9 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
   as fingers). The owner chose this. What rolls on after the fingers are gone keeps doing what they did, and past the end of the wall (`CanvasPlacement.bounds`, the same for `scroll` and `settle`) it stops, or `settle` would have to wait for it.
 - What stands beside a month's name there shares one line: the name, its detail and "Make Pages". `CanvasPlacement.detail` drops the detail first, a pin at the `end` may then reach up to
   its `room`, and all of them change to their `short` form together. New words in that line need a look at the small windows in all languages.
+- `Stage.refresh` holds on to what is nearest to the middle of the window: in Canvas a page, or a photo of a tray that did not change; if it did, all its photos lie elsewhere, and the month's
+  name is held instead. A page that goes from one side of its double page to the other (an undone page before it) would take the camera to the edge: `hasTurned` puts the pages back into the middle.
+- In Flow a month's first trip has its name beside the month's own, so a button of a month with pages goes to `.own("beside 7")`, after whatever stands in that line now, and not to the month's label.
 - Under the open pages lie at most `mostInTray` loose photos, those nearest in time, and never on the next double page; `TrayRest` leads to the others.
 - Flow puts a loose photo under the double page nearest in time, but one that was just taken off stays under its old pages while they are in sight (`noteTakenOff`).
 - Flow's `camera.morph` is -1 for the wall, 0 for the rows, 1 for the pages, and 1 to 2 for the straight way from pages to the wall (2 is

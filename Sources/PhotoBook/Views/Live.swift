@@ -320,7 +320,11 @@ final class LivePlacement: Placement {
         guard let first = rows.first else { return nil }
         // From the first row on everything is in sight at the very top, where nothing lies under the window's buttons.
         if first < LiveFrame.top + frame.cell, rows[rows.count / 2] < frame.size.height * 0.6 { return 0 }
-        return frame.top(for: rows[rows.count / 2])
+        let top = frame.top(for: rows[rows.count / 2]), start: Double = Double(first) - frame.cell / 2 - LiveFrame.top, whole = clamp(start, 0, frame.end)
+        if whole >= top { return top }
+        // The first row whole, clear of the window's buttons, as long as the eye still rests on these pages.
+        let eye = frame.eye(whole), ids = [spread.left, spread.right].compactMap { $0 }.flatMap(\.placed).map(\.id)
+        return listing.photos.indices.contains(eye) && ids.contains(listing.photos[eye].id) ? whole : top
     }
     /// The spread most of the photos around the eye are on; nil when this month has no pages.
     func spread(top: Double, _ size: CGSize) -> UUID? {

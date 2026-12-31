@@ -170,6 +170,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         stopTrying(); endCrop(keep: true)
         if new != .text { endTyping() } else if typing == nil, stage.focused.photo != nil, side == nil, page != nil { part = .captions }
         open = new
+        ScrollBars.shared.look()
         if new != nil { selectSomething() }
         stage.makeRoom(new == nil ? 0 : Rail.openRoom(in: stage))
     }

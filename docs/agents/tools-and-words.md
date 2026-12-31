@@ -45,6 +45,8 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   A helper that shows words takes `LocalizedStringKey` or `LocalizedStringResource`; a plain `String` stays English and no test notices. Never compare a shown word in code.
   The narrowest place is the side bar's row of symbols ("Layouts", "Design", "Spine", …): a word has 54 points at 10 pt, about eleven letters, and what is wider is cut off.
   Checks find controls by English names, so they run in English unless `PB_LANG` says otherwise.
+- A text with `minimumScaleFactor` also gets smaller when a list beside it wants its height: such a group needs `.fixedSize(horizontal: false, vertical: true)`.
+- `.foregroundStyle(.foreground)` does not take over a tint set around it: leave the style out instead.
 - Inside `.foregroundStyle(.tint)` the style `.primary` is the tint too; `Color.primary` is the ink. The ground of a chosen segment or a field is `Ground`, which has a line around it with "Increase contrast".
 - Heights and widths of the app's own controls go through `ui(_:)`, like fonts through `Font.ui`, or the words outgrow them with "Larger Text and Buttons".
   `PB_LARGE=1` starts any check that way; the smallest window is 900 instead of 820 points wide then (`Reading.leastWidth`). A button that is only a symbol gets its name under it: `NamedIcon`, `ToolButton(word:)`; a cross that closes, plain arrows and text alignment need none.
@@ -61,7 +63,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 - The offer (`Shell/Shop.swift`) says why it came (`offer(because:)`) where the thing that was clicked does not say it, and thanks only when nothing was wanted: else what was wanted goes on by
   itself. `PretendCashier.isOffline` and `.owned` play a missing price and a refund.
 - A scroll bar that always shows (with a mouse, or the setting; GitHub's Macs have it) takes some 17 points from a list. In the side bar what a list holds is `asWideAsTheRest` and the
-  list stands `besideItsBar`, so that its bar lies in the free strip beside the symbols. A list inside such a list shows no bar of its own.
+  list stands `besideItsBar`, so that its bar lies in the free strip beside the symbols. Ask `ScrollBars.shared`, never `NSScroller` itself: nothing would draw again when the answer changes. A list inside such a list shows no bar of its own.
 - What grows under the pointer in a list needs air around the list (`PageGrid.air`): a scroll view cuts off what reaches over its edge.
 - "Across Both Pages" is `Choice.across`, `Tools.setAcross` for menu, keys and VoiceOver. The others of both pages go to the tray in the same step. Any chosen layout or number of photos ends it.
   Dropping on it replaces or swaps the photo; a photo added to the empty right page by a click lets both show on their pages again. Title and text wait, so `Tools.fields(of:)` leaves them out.

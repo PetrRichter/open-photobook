@@ -124,7 +124,17 @@ import BookCore
         run.press(" "); await run.wait(0.12); run.shot("42-closer-1"); await run.settle(); run.shot("42-closer-2"); await run.dark(true); run.shot("42-closer-dark"); await run.dark(false)
         run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.12); run.shot("43-next"); await run.settle()
         run.press(" "); await run.settle(); run.expect("Space twice, and all lies as before", tools.closer == nil && stage.focused.isClose)
-        for kind in [ViewKind.flow, .live, .book] { stage.show(kind); await run.settle(); if let one = stage.scene.photos.first(where: { $0.home.page != nil && $0.place.opacity > 0.5 && $0.home.page == stage.scene.pages.first { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 }?.id }) { stage.select(one.id, page: one.home.page); run.press(" "); await run.settle(); run.shot("44-closer-\(kind.name)"); run.press(" "); await run.settle() } }
+        for kind in [ViewKind.flow, .live, .book] {
+            stage.show(kind); await run.settle()
+            // The widest one: it goes nearest to the side bar.
+            let pages: [UUID] = stage.scene.pages.filter { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 }.map(\.id)
+            let photos: [PhotoSpot] = stage.scene.photos.filter { spot in spot.place.opacity > 0.5 && (spot.home.page.map { pages.contains($0) } ?? false) }
+            guard let one = photos.max(by: { $0.photo.aspect < $1.photo.aspect }) else { continue }
+            stage.select(one.id, page: one.home.page); run.press(" "); await run.settle(); run.shot("44-closer-\(kind.name)")
+            let right: Double = stage.rect(of: .photo(one.id)).map { Double($0.maxX) } ?? .infinity
+            run.expect("in \(kind.name) it is clear of the side bar", right < stage.size.width - Rail.width - Rail.trailing(kind))
+            run.press(" "); await run.settle()
+        }
         stage.show(.canvas); stage.fly(to: .all); await run.settle()
     }
 }

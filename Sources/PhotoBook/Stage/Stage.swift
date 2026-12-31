@@ -30,7 +30,8 @@ import SwiftUI
     /// Flow's way from photos (0) to pages (1) or to the wall (-1), for its control.
     private(set) var morph = 1.0
     /// Where the user is, in words.
-    private(set) var whereabouts = (title: "", detail: "")
+    /// `short` is the detail without the trip's name, for where that has no room: three letters of it say nothing.
+    private(set) var whereabouts = (title: "", detail: "", short: "")
     /// Everything is in view, so there is nothing to go back to.
     private(set) var isHome = true
     /// The top bar offers the way back. The whole year has none, and there the title opens the bookshelf; the top of a scrolled view is not the whole year.
@@ -210,7 +211,8 @@ import SwiftUI
         guard hasStarted else { return resized() }
         guard size.width > 1 else { return }
         if taken.year.year != model.year.year { lastSpread = remembered }
-        taken = (model.year, model.loose)
+        let before = taken
+        taken = (model.year, model.loose); hasTurned = false
         if let old = drag?.base, old != model.year {
             drag?.base = model.year
             // When only a photo's subject was found, a hand that holds still must not lose its goal.
@@ -219,7 +221,17 @@ import SwiftUI
         placement.bookChanged(on: self)
         _ = placement.play(0, stage: self)
         sceneIsOld = false
-        let old = scene, held = middle(of: old), wasHome = flight == nil ? isHome : flightGoal == .all
+        let old = scene, wasHome = flight == nil ? isHome : flightGoal == .all
+        var held = middle(of: old)
+        // The tray of a month that changed is laid anew: a photo in it is nothing to hold on to, the month's name stays where it is.
+        if kind == .canvas, case .photo(let id)? = held?.anchor, case .loose(let month)? = old.photos.first(where: { $0.id == id })?.home {
+            let pages: [UUID] = before.year.month(month)?.pages.map(\.id) ?? [], newPages: [UUID] = year.month(month)?.pages.map(\.id) ?? []
+            let tray: [String] = before.loose[month]?.map(\.id) ?? [], newTray: [String] = loose[month]?.map(\.id) ?? []
+            if pages != newPages || tray != newTray {
+                let name = Anchor.label("month \(month)")
+                held = position(name, in: old).map { (anchor: name, at: $0) }
+            }
+        }
         scene = makeScene()
         var moved = camera
         if !wasHome || kind == .flow, kind != .live, !showsYear, let held, let now = position(held.anchor, in: scene) { moved.x += now.x - held.at.x; moved.y += now.y - held.at.y }
@@ -236,8 +248,16 @@ import SwiftUI
         if flight != nil {
             // An undo may take away the pages the camera is still on its way to.
             if case .spread(let id) = flightGoal, !spreads.contains(where: { $0.id == id }) { leaveEmptyPlace(of: old.pages.first { $0.spread == id }?.month) }
-        } else if !wasHome, case .page(let id)? = held?.anchor, page(id) == nil { leaveEmptyPlace(of: old.pages.first { $0.id == id }?.month) }
+        } else if !wasHome, case .page(let id)? = held?.anchor {
+            let was = old.pages.first { $0.id == id }
+            if let now = page(id) {
+                // Left became right, or the other way round: the camera went along with the page, and stands on the outer edge of its double page.
+                if kind == .canvas, focused.isClose, drag == nil, now.side != was?.side { hasTurned = true; fly(to: .spread(now.spread)) }
+            } else { leaveEmptyPlace(of: was?.month) }
+        }
     }
+    /// The last `refresh` moved the camera only to put the open pages back into the middle.
+    @ObservationIgnored private var hasTurned = false
 
     /// The pages in the middle of the window, or where the camera is going, are gone, for example with an undo. Where nothing took their place the camera goes to
     /// what is left of their month.
@@ -255,11 +275,12 @@ import SwiftUI
     /// After a step back or forward. Whoever has pages open and would see nothing of it is taken to where it is; far out it is in sight anyway.
     private func showChange(since old: YearBook) {
         guard hasStarted, drag == nil, !showsYear else { return }
-        let going: UUID? = if flight != nil, case .spread(let id) = flightGoal { id } else { nil }
+        var going: UUID? = if flight != nil, case .spread(let id) = flightGoal { id } else { nil }
         guard kind != .canvas || focused.isClose || going != nil else { return }
         let before = goes
         refresh()
-        if goes != before { return }  // the pages that were open are gone, and it is on its way already
+        if goes != before, !hasTurned { return }  // the pages that were open are gone, and it is on its way already
+        if hasTurned, flight != nil, case .spread(let id) = flightGoal { going = id }
         look()
         let changed = year.changedPlaces(since: old), all = spreads
         let open = focused.isAtBack ? all[0].id : going ?? focused.spread, month = all.first { $0.id == open }?.month
@@ -283,6 +304,8 @@ import SwiftUI
         switch anchor {
         case .page(let id): scene.pages.first { $0.id == id }?.place.rect.middle
         case .photo(let id): scene.photos.first { $0.id == id }?.place.rect.middle
+        // Its lower edge: a name may get larger or smaller when its month has pages.
+        case .label(let id): scene.labels.first { $0.id == id }.map { CGPoint(x: $0.place.rect.minX, y: $0.place.rect.maxY) }
         default: nil
         }
     }
@@ -638,17 +661,19 @@ import SwiftUI
     }
 
     private func updateWhereabouts() {
-        var new = (title: year.title, detail: "")
+        var new = (title: year.title, detail: "", short: "")
         if let month = showsYear ? nil : month(at: camera) {
             new.title = year.name(month)
             let spread = spreads.first { $0.id == focused.spread }
             if focused.isClose || kind != .canvas, let spread, spread.month == month {
                 // Bare numbers after a month would be read as its days.
-                new.detail = String(localized: "Pages \(spread.leftNumber) and \(spread.rightNumber)") + (spread.trip.map { "  ·  " + $0.components(separatedBy: " · ")[0] } ?? "")
+                new.short = String(localized: "Pages \(spread.leftNumber) and \(spread.rightNumber)")
+                new.detail = new.short + (spread.trip.map { "  ·  " + $0.components(separatedBy: " · ")[0] } ?? "")
             } else {
                 let count = year.month(month).map { yearPages([$0]).count } ?? 0
                 let left = loose[month]?.count ?? 0
                 new.detail = count > 0 ? String(localized: "\(count) pages") : String(localized: "\(left) photos")
+                new.short = new.detail
                 if count > 0, left > 0 { new.detail += "  ·  " + String(localized: "\(left) in Tray") }
             }
         } else if !showsYear, focused.isClose || kind != .canvas { new.title = focused.isAtBack ? String(localized: "Back of the cover") : String(localized: "Cover") }
@@ -699,7 +724,7 @@ import SwiftUI
             pinned = (months, late, kind, places)
             let make: [Pin] = months.map { month in
                 // While pages are made again, the old ones stay in sight.
-                let place = year.month(month)?.pages.isEmpty ?? true ? placement.makePages(month) : (.label("month \(month)"), .trailing)
+                let place = kind == .flow || year.month(month)?.pages.isEmpty ?? true ? placement.makePages(month) : (.label("month \(month)"), .trailing)
                 var pin = Pin(id: "make \(month)", anchor: place.at, side: place.side) { AnyView(MakePages(model: model, month: month, isSmall: $0, saysMonth: kind == .live)) }
                 pin.room = .own("room \(month)")
                 pin.short = { AnyView(MakePages(model: model, month: month, isSmall: false, isShort: true)) }

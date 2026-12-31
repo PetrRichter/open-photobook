@@ -28,12 +28,14 @@ struct NamedIcon: View {
     init(_ name: LocalizedStringResource, _ icon: String, isOn: Bool = false, sign: Color? = nil) { self.name = name; self.icon = icon; self.isOn = isOn; self.sign = sign }
     var body: some View {
         VStack(spacing: 1) {
-            Image(systemName: icon).font(.ui(size: 13, weight: .medium)).foregroundStyle(sign.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.foreground)).frame(height: ui(17))
+            // Only a warning gets a style of its own: `.foreground` would not take over the tint around it.
+            Group { if let sign { symbol.foregroundStyle(sign) } else { symbol } }.frame(height: ui(17))
             // `Color.primary` and not `.primary`: that would be the first step of the colour around it.
             Text(name).font(.ui(size: 10, weight: .medium)).foregroundStyle(isOn ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.foreground)).opacity(isOn ? 1 : 0.7).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, ui(7)).frame(minWidth: ui(46)).fixedSize(horizontal: true, vertical: false)  // in a full bar long names would lie over each other
     }
+    private var symbol: some View { Image(systemName: icon).font(.ui(size: 13, weight: .medium)) }
 }
 
 /// The faint ground of a chosen segment or a field. It gets a line around it for whoever asked macOS for more contrast.

@@ -135,6 +135,7 @@ import BookCore
     stage.view.point(to: aside); flow.morph(to: 1, stage: stage); await run.settle()
 
     // Live.
+    stage.view.point(to: nil)  // over the grid it would open the small preview
     stage.show(.live); stage.fly(to: .spread(some.id)); await run.settle(); await run.wait(0.4); shot("11-live"); await dark("11-live")
     let live = stage.placement(for: .live) as! LivePlacement, left = live.frame(stage.size).page
     stage.step(1); await run.wait(0.35); shot("12-live-turning"); await run.settle()

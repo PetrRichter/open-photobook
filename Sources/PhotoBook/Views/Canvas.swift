@@ -48,6 +48,8 @@ final class CanvasPlacement: Placement {
 
     // MARK: The wall
 
+    /// How far a name may reach past its block. What is left up to the next one has to look like more than the space between two words.
+    private static let pastBlock = 23.0
     private func wall(_ year: YearBook, _ loose: [Int: [Photo]], _ size: CGSize) -> Wall {
         let shape = max(size.width + inset - 88, 100) / max(size.height - 176, 100)
         if let wall, wall.shape == shape, wall.year == year, wall.loose == loose { return wall }
@@ -72,8 +74,8 @@ final class CanvasPlacement: Placement {
                     let month = numbers[item - 1], need = places[item - 1], columns = WallShape.columns(need, line.rows), rows = WallShape.columns(need, columns), gap = WallShape.gapX + line.stretch
                     let width = Double(columns) * (WallShape.wide + gap) - gap, list = spreads[month] ?? []
                     // A long name of a chapter gets smaller, then shorter.
-                    let name = year.name(month), nameHeight = 34 * clamp((width + 32) / PagePainter.nameWidth(name, height: 34), 0.62, 1)
-                    let shown = PagePainter.fitted(name, width: width + 32, height: nameHeight)
+                    let name = year.name(month), nameHeight = 34 * clamp((width + Self.pastBlock) / PagePainter.nameWidth(name, height: 34), 0.62, 1)
+                    let shown = PagePainter.fitted(name, width: width + Self.pastBlock, height: nameHeight)
                     let block = Block(month: month, name: shown, nameHeight: nameHeight, nameWidth: PagePainter.nameWidth(shown, height: 1), isEmpty: list.isEmpty, pages: list.count * 2, spreads: list, loose: loose[month] ?? [],
                                       rect: CGRect(x: x, y: y, width: width, height: WallShape.title + WallShape.height(rows, new.high)), columns: columns, rows: rows, gap: gap, high: new.high)
                     new.blocks.append(block)
@@ -241,7 +243,7 @@ final class CanvasPlacement: Placement {
     /// How far what stands beside a month's name may go: the gap to the next name is there for it, and after the last one the rest of the window.
     private static func reach(of block: Block, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> Double {
         let next = wall.blocks.filter { $0.rect.minY == block.rect.minY && $0.rect.minX > block.rect.minX }.map(\.rect.minX).min()
-        let window: Double = camera.visible(size).maxX, end: Double = next.map { Double($0) - 12 / camera.zoom } ?? window - 4 / camera.zoom
+        let window: Double = camera.visible(size).maxX, end: Double = next.map { Double($0) - 12 / camera.zoom } ?? window - 10 / camera.zoom  // the panels and the bar at the top end there too
         return max(block.rect.maxX, end)
     }
     /// A name with its detail at this height, as wide as the stage draws it.
@@ -257,9 +259,9 @@ final class CanvasPlacement: Placement {
         let left: Double = block.rect.minX, room: Double = reach(of: block, wall, camera, size) - left - button, fitting: Double = room / max(block.nameWidth, 0.1)
         if fitting >= plain { return min(max(plain, min(ui(13) / z, 46)), fitting) }
         guard block.isEmpty else { return plain }
-        // Where that would be too small it helps nothing, and the name comes back to its own height without a jump.
+        // Where that would be too small it helps nothing, and the name comes back to its own height: without a jump, but soon, or a wall at rest has names of several sizes.
         let part = fitting / plain
-        return plain * (part >= 0.8 ? part : min(1.6 - part, 1))
+        return plain * (part >= 0.8 ? part : min(0.8 + (0.8 - part) * 5, 1))
     }
     /// The longest detail that leaves the next name alone, and the words of the button that may stand beside this one.
     private func detail(of block: Block, _ title: Double, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> String {

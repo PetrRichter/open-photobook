@@ -58,7 +58,7 @@ struct LooseTray: View {
         // On one line with the bar in the middle, so that it never lies on the page nor on the strip of pages.
         // A scroll bar that takes room of its own (a mouse, or the setting) gets it from the photos; if they fit when they are a little smaller, there is none.
         let whole = 46.0, count = Double(photos.count), shapes: Double = photos.map(\.aspect).reduce(0, +)
-        let fitting: Double = (room - 24 - 6 * count) / max(shapes, 0.01), takesRoom = NSScroller.preferredScrollerStyle == .legacy
+        let fitting: Double = (room - 24 - 6 * count) / max(shapes, 0.01), takesRoom = ScrollBars.shared.takeRoom
         let isLong = fitting < (takesRoom ? 25 : 36), bar: Double = isLong && takesRoom ? Rail.scroller : 0
         let height: Double = takesRoom ? clamp(fitting, 25, 36) : 36, width: Double = shapes * height + 6 * count + 12
         let papers = Set(stage.month.flatMap { tools.model.year.month($0)?.leftOut?.useful } ?? [])
