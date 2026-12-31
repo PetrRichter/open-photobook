@@ -39,6 +39,7 @@ struct ToolsLayer: View {
             if stage.kind.hasTray { LooseTray(tools: tools).padding(.trailing, stage.inset).opacity(stage.isQuiet ? 0 : 1) }
             // The print panel hangs down over the folded side bar, which waits meanwhile.
             if tools.hasRail { Rail(tools: tools).opacity(stage.isQuiet || isPrinting ? 0 : 1).allowsHitTesting(!isPrinting).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
+            CarriedPhoto(tools: tools)
         }
         .coordinateSpace(.named("stage"))
         .ignoresSafeArea()
@@ -109,6 +110,18 @@ extension Tools {
 }
 
 // MARK: Pieces
+
+/// The photo that is dragged out of the side bar, as long as it is over it; beside the bar the one on the stage takes over, just as large.
+private struct CarriedPhoto: View {
+    let tools: Tools
+    var body: some View {
+        if let carried = tools.stage.carried {
+            SmallPhoto(tools: tools, photo: carried.photo, width: carried.size.width, height: carried.size.height)
+                .clipShape(.rect(cornerRadius: 5)).shadow(color: .black.opacity(0.3), radius: 10, y: 5).position(carried.point)
+                .transition(.identity).transaction { $0.animation = nil }.allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
 
 /// A symbol on glass, large enough to hit.
 struct ToolButton: View {
@@ -280,13 +293,14 @@ struct PhotoControl: View {
             if !isTight { Image(systemName: "photo").font(.ui(size: 9)).foregroundStyle(.secondary).accessibilityHidden(true) }
             Slider(value: Binding(get: { focus?.zoom ?? 1 }, set: { tools.zoomCrop(to: $0) }), in: Placed.zooms)
                 .labelsHidden().controlSize(.small).frame(width: track).accessibilityLabel("Zoom")
-            // Zoomed in too far, the end of the slider says so.
-            ZStack(alignment: .leading) {
+            // Zoomed in too far, the end of the slider says so, without the word: room kept free for that would be a hole in the bar.
+            ZStack {
                 Image(systemName: "photo").font(.ui(size: 14)).foregroundStyle(.secondary).opacity(isSoft ? 0 : 1).accessibilityHidden(true)
-                softness.opacity(isSoft ? 1 : 0).accessibilityHidden(!isSoft)
+                Softness(hasWord: false).opacity(isSoft ? 1 : 0).accessibilityHidden(!isSoft)
             }
+            .frame(width: ui(20))
         }
-        .padding(.leading, ui(6))
+        .padding(.leading, ui(6)).padding(.trailing, ui(4))
         .transition(tools.stage.reduceMotion ? .opacity : .scale(scale: 0.1, anchor: .leading).combined(with: .opacity))
         ToolButton("Back to the automatic part", "arrow.counterclockwise", word: "Reset") { tools.resetCrop() }.disabled(focus == nil).opacity(focus == nil ? 0.4 : 1)
         ToolButton("Cancel", "xmark", word: "Cancel") { tools.endCrop(keep: false) }

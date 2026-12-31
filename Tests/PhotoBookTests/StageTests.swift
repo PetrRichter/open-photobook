@@ -122,6 +122,7 @@ private final class YearLibrary: PhotoLibrary {
             stage.show(kind)
             let open = desk.model.year.spreads.first { $0.id == stage.focused.spread }!
             #expect(stage.whereabouts.detail == "Pages \(open.leftNumber) and \(open.rightNumber)", "\(kind), at once")
+            #expect(stage.whereabouts.short == "Pages \(open.leftNumber) and \(open.rightNumber)", "\(kind), where there is little room")
             desk.settle()
         }
     }

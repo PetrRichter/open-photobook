@@ -174,15 +174,24 @@ struct TopBar: View {
 
     /// Changes at once: animating glass costs 5 to 10 ms a frame, and this changes in the middle of flights.
     private var title: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if !stage.hasBack { Image(systemName: "books.vertical").font(.ui(size: 14, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true) }
-            Text(stage.whereabouts.title).font(.ui(size: 20, weight: .bold)).monospacedDigit().lineLimit(1).truncationMode(.middle).frame(maxWidth: 420).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
-            if !stage.whereabouts.detail.isEmpty { Text(stage.whereabouts.detail).font(.ui(size: 13, weight: .medium)).foregroundStyle(.secondary).lineLimit(1) }
-            if !stage.hasBack { Image(systemName: "chevron.down").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary).baselineOffset(2).accessibilityHidden(true) }
+        let now = stage.whereabouts
+        return Group {
+            // Where the whole of it has no room, the place goes as a whole, before a word is cut.
+            if now.short.isEmpty || now.short == now.detail { whereabouts(now.detail) } else {
+                ViewThatFits(in: .horizontal) { whereabouts(now.detail); whereabouts(now.short) }
+            }
         }
         .padding(.horizontal, ui(14)).frame(height: ui(Self.height))
         .glassEffect(.regular, in: .capsule)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    }
+    private func whereabouts(_ detail: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if !stage.hasBack { Image(systemName: "books.vertical").font(.ui(size: 14, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true) }
+            Text(stage.whereabouts.title).font(.ui(size: 20, weight: .bold)).monospacedDigit().lineLimit(1).truncationMode(.middle).frame(maxWidth: 420).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+            if !detail.isEmpty { Text(detail).font(.ui(size: 13, weight: .medium)).foregroundStyle(.secondary).lineLimit(1) }
+            if !stage.hasBack { Image(systemName: "chevron.down").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary).baselineOffset(2).accessibilityHidden(true) }
+        }
     }
 }
 

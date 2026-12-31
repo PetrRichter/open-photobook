@@ -161,7 +161,7 @@ extension StageView {
     func moveHeld(_ camera: Camera, _ size: CGSize, _ dt: Double) {
         guard let drag = stage?.drag, let body = photos.first(where: { $0.spot.id == drag.id }) else { return }
         let start = drag.start.photos.first { $0.id == drag.id }?.place.rect ?? body.rect, aspect = body.spot.photo.aspect
-        let diagonal = clamp(hypot(start.width, start.height) * camera.zoom * 0.72, 120, 250) / camera.zoom, h = diagonal / hypot(aspect, 1)
+        let h = Double(Drag.heldSize(start, aspect, zoom: camera.zoom).height) / camera.zoom
         if heldAt == .zero { heldAt = drag.point }
         heldSpeed += ((drag.point.x - heldAt.x) / max(dt, 0.001) - heldSpeed) * approach(0.06, dt)
         heldAt = drag.point
