@@ -527,7 +527,7 @@ private struct NewBook: View {
     @FocusState private var hasKeys: Bool
 
     var body: some View {
-        let shelf = stage.shelf, gap = isTight ? 10.0 : 14.0
+        let shelf = stage.shelf, gap = isTight ? 8.0 : 14.0
         // With larger text both days are in sight only without the number of pages under them, which then follows them. Under the albums it would be far away.
         let lengthScrolls = isTight && Reading.shared.isLarge && shelf.kind == .dates
         VStack(alignment: .leading, spacing: gap) {
