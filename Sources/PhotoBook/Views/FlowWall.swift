@@ -38,7 +38,15 @@ enum FlowWall {
 
     /// Rows of the same height that end at the same edge. Very wide or tall photos are cut a little.
     static func mosaic(_ aspects: [Double], in cell: CGRect) -> [CGRect] {
-        let count = aspects.count, gap = 1.5, rows = min(max(Int((0.74 * Double(count) * cell.height / cell.width).squareRoot().rounded()), 1), max(count, 1)), h = (cell.height + gap) / Double(rows)
+        let count = aspects.count, gap = 1.5
+        var rows = min(max(Int((0.74 * Double(count) * cell.height / cell.width).squareRoot().rounded()), 1), max(count, 1))
+        // A few photos in a large cell would be one row of tall strips: rather two rows, if that cuts the photos less.
+        let strip = cell.width / Double(max(count, 1)) / cell.height
+        if rows == 1, count > 3, strip < 0.52 {
+            func cut(_ tile: Double) -> Double { aspects.map { abs(log(tile / $0)) }.reduce(0, +) }
+            if cut(4 * strip) < cut(strip) { rows = 2 }
+        }
+        let h = (cell.height + gap) / Double(rows)
         return (0..<rows).flatMap { row -> [CGRect] in
             let mine = aspects[(row * count / rows)..<((row + 1) * count / rows)].map { clamp($0, 0.66, 1.6) }
             let k = (cell.width - gap * Double(mine.count - 1)) / mine.reduce(0, +)

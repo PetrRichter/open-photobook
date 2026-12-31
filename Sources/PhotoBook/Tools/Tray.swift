@@ -49,9 +49,11 @@ struct LooseTray: View {
     }
 
     private func row(_ photos: [Photo], _ stage: Stage, room: Double) -> some View {
-        // On one line with the bar in the middle, so that it never lies on the page.
-        let height = 36.0, width = photos.map { height * $0.aspect + 6 }.reduce(12, +)
-        let isLong = width + 12 > room, bar = isLong && NSScroller.preferredScrollerStyle == .legacy ? 15.0 : 0  // one that takes room of its own
+        // On one line with the bar in the middle, so that it never lies on the page nor on the strip of pages.
+        func wide(_ height: Double) -> Double { photos.map { height * $0.aspect + 6 }.reduce(12, +) + 12 }
+        let isLong = wide(36) > room
+        // A scroll bar that takes room of its own takes it from the photos.
+        let height = isLong && NSScroller.preferredScrollerStyle == .legacy ? 27.0 : 36
         let row = ScrollView(.horizontal) {
             LazyHStack(spacing: 6) {
                 ForEach(photos) { photo in
@@ -68,7 +70,7 @@ struct LooseTray: View {
             }
             .padding(.horizontal, 9)
         }
-        .scrollIndicators(isLong ? .automatic : .never).frame(width: min(width + 12, room), height: 46 + bar)
+        .scrollIndicators(isLong ? .automatic : .never).frame(width: min(wide(height), room), height: 46)
         // A long row opens at the photos taken with those on the open pages.
         return ScrollViewReader { scroll in
             row.onChange(of: stage.focused.spread, initial: true) {

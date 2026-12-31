@@ -152,7 +152,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         browser.onlyNew = true
         if open != .photos { show(.photos) }
     }
-    /// While the side bar is open there is always a page it works on.
+    /// While the side bar is open and a page is in sight there is always one it works on.
     private func selectSomething() {
         guard open != nil, stage.focused.page == nil, stage.focused.photo == nil, stage.drag == nil, let page = pageAtHand else { return }
         stage.select(nil, page: page)
@@ -164,7 +164,8 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         if let page = stage.focused.page { return page }
         guard stage.focused.isClose else { return nil }
         // An empty page beside a full one is rarely meant.
-        let pages = openPages, last = pages.first { $0.id == lastPage }, full = pages.first { !(model.year.page($0.id)?.placed.isEmpty ?? true) }
+        // Beside a month without pages, Flow's nearest ones may lie outside the window: nothing is done to what nobody sees.
+        let pages = openPages.filter { stage.kind != .flow || isInSight($0.place.rect) }, last = pages.first { $0.id == lastPage }, full = pages.first { !(model.year.page($0.id)?.placed.isEmpty ?? true) }
         return (last ?? full ?? pages.first)?.id
     }
     /// Does something with that page, which is selected then.

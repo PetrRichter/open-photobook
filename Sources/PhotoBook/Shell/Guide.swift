@@ -226,6 +226,14 @@ import SwiftUI
     }
     /// Beside a button that is all there is to see. Everywhere else the card keeps one place, left of the bar at the bottom, so that nobody has to look for it.
     var isBesideThing: Bool { (step == .pages || step == .print) && thing != nil }
+    /// Like the bars at the top, it ends some way from the window's edge.
+    static func inside(_ window: CGSize) -> CGRect { let usual = PlacedBeside.inside(window); return CGRect(x: 10, y: usual.minY, width: max(window.width - 28, 10), height: usual.height) }
+    /// The bar at the bottom, wide enough for every view's. An open side bar moves it to the left and leaves little room beside it: then it is as wide as it really is.
+    static func bar(_ window: CGSize, inset: Double, width: Double) -> CGRect {
+        let usual = PlacedBeside.bottomBar(window)
+        if inset == 0 || width == 0 { return usual }
+        return CGRect(x: (window.width - inset - width) / 2, y: usual.minY, width: width, height: usual.height)
+    }
     /// The three other views are what the step is about, so nothing steps back; their button has a ring.
     var isAboutView: Bool { step.map { $0.kind != .canvas } ?? false }
     private var openPages: CGRect? {
@@ -312,7 +320,9 @@ struct GuideLayer: View {
                     .id(thing.integral).transition(.opacity)
             }
             if isShown || offers {
-                PlacedBeside(thing: guide.isBesideThing ? guide.thing! : PlacedBeside.bottomBar(stage.window), sides: guide.isBesideThing ? Guide.sides : [.leading, .above], window: stage.window, gap: 16, avoiding: guide.avoiding) {
+                let bar = Guide.bar(stage.window, inset: stage.inset, width: stage.barWidth)
+                PlacedBeside(thing: guide.isBesideThing ? guide.thing! : bar, sides: guide.isBesideThing ? Guide.sides : [.leading, .above], window: stage.window, gap: stage.inset > 0 ? 9 : 16, avoiding: guide.avoiding,
+                             inside: Guide.inside(stage.window), bar: bar) {
                     GuideCard(guide: guide).accessibilityFocused($isRead)
                 }
                 .id(guide.title + guide.text).transition(.opacity)

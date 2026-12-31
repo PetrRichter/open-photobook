@@ -283,7 +283,10 @@ final class LivePlacement: Placement {
         guard shown.source == .year, !isOnlyLoose, let spread = book.spreads.first(where: { $0.id == spread }) else { return nil }
         if spread.month == nil { return 0 }
         let rows = [spread.left, spread.right].compactMap { $0 }.flatMap(\.placed).compactMap { listing.index[$0.id].map { frame.rect($0).midY } }.sorted()
-        return rows.isEmpty ? nil : frame.top(for: rows[rows.count / 2])
+        guard let first = rows.first else { return nil }
+        // From the first row on everything is in sight at the very top, where nothing lies under the window's buttons.
+        if first < LiveFrame.top + frame.cell, rows[rows.count / 2] < frame.size.height * 0.6 { return 0 }
+        return frame.top(for: rows[rows.count / 2])
     }
     /// The spread most of the photos around the eye are on; nil when this month has no pages.
     func spread(top: Double, _ size: CGSize) -> UUID? {
@@ -375,7 +378,9 @@ final class LivePlacement: Placement {
             // The grid was scrolled: the book turns to what it shows.
             sinceScroll = 0
             if link != nil || peek != nil { link = nil; peek = nil; stage.changed() }
-            if shown.source == .year, !isOnlyLoose { wantsFollow = true }
+            // The first pages may be open at the very top: only the way up to it leads to the cover.
+            let isLeaving = c.y - half < 10 && c.y > lastY
+            if shown.source == .year, !isOnlyLoose, !isLeaving { wantsFollow = true }
         }
         wasFlying = stage.isFlying
         sinceTurn += dt

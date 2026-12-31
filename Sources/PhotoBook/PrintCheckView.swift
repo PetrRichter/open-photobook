@@ -601,8 +601,11 @@ struct PrintPanel: View {
             if model.isWrittenOld { changed { desk.save() } }
             Text("Choose at \(product.printer)").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 16)
             Text(format.choice).font(.ui(size: 13, weight: .medium)).padding(.top, 3).textSelection(.enabled)
-            Text(product.note).font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
-            Text("Upload both files there and look at them in \(product.printer)’s preview before you order.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
+            // What to know for the upload waits until the files are saved again. So the panel, which stays open beside the work, grows no longer and leaves the side bar free.
+            if !model.isWrittenOld {
+                Text(product.note).font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
+                Text("Upload both files there and look at them in \(product.printer)’s preview before you order.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
+            }
             HStack(spacing: 8) {
                 Button { desk.show(model.saved) } label: { Text("Show Files").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false))
                 Button { desk.open(product.shop(in: Locale.current.region?.identifier).upload) } label: { Text("Open \(product.printer)’s Page").fixedSize().frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true)).help("The page to upload both files to")

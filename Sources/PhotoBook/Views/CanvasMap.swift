@@ -103,6 +103,9 @@ extension CanvasPlacement {
         return CGSize(width: width, height: (width * clamp(max(window.height - 176, 100) / max(window.width - 88, 100), 0.35, 0.9)).rounded())
     }
 
+    /// In a small window the views come first. `size` is the window without the open side bar; `hasRest`: a button for the rest of the tray stands beside the views.
+    static func showsMap(_ size: CGSize, hasRest: Bool) -> Bool { size.width / 2 > ViewSwitch.reach(size.width) + (hasRest ? ui(85) : 0) + mapSize(size).width + 38 }
+
     /// The camera follows the hand on the map, a little softly.
     func travel(_ dt: Double, _ stage: Stage) -> Bool {
         guard let goal else { return false }
@@ -121,10 +124,9 @@ private struct Minimap: View {
 
     var body: some View {
         GeometryReader { window in
-            let size = CanvasPlacement.mapSize(CGSize(width: window.size.width - stage.inset, height: window.size.height))
+            let free = CGSize(width: window.size.width - stage.inset, height: window.size.height), size = CanvasPlacement.mapSize(free)
             let rest = (stage.placement(for: .canvas) as? CanvasPlacement)?.waiting(on: stage) ?? 0
-            // In a small window the views come first.
-            if !stage.isHome, (window.size.width - stage.inset) / 2 > ViewSwitch.reach(stage) + (rest > 0 ? ui(85) : 0) + size.width + 38 {
+            if !stage.isHome, CanvasPlacement.showsMap(free, hasRest: rest > 0) {
                 Surface(map: map).frame(width: size.width, height: size.height).clipShape(.rect(cornerRadius: 9)).padding(9)
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
                     .padding(16).padding(.trailing, stage.inset).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)

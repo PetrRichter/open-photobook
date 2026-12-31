@@ -206,10 +206,25 @@ extension Page {
         page.template = nil  // chosen for another number of photos
         let area = photoArea
         // A photo with words under it takes a higher cell. How wide it gets is not known yet: about as wide as its share of the page.
-        let share = (area.width * area.height / Double(max(placed.count, 1))).squareRoot()
-        let shapes = placed.indices.map { i in placed[i].caption?.isEmpty == false ? share / (share / placed[i].photo.aspect + 1.5 + captionHeight(i, width: share)) : placed[i].photo.aspect }
-        page.set(try await layouter.slots(aspects: shapes, importance: placed.map { favourites.contains($0.id) ? Self.favouriteImportance : 1 }, width: area.width, height: area.height)
-            .map { Slot(x: area.x + $0.x, y: area.y + $0.y, width: $0.width, height: $0.height) }, in: area)
+        let share = (area.width * area.height / Double(max(placed.count, 1))).squareRoot(), importance = placed.map { favourites.contains($0.id) ? Self.favouriteImportance : 1 }
+        func slots(_ wide: [Double]) async throws -> [Slot] {
+            let shapes = placed.indices.map { i in placed[i].caption?.isEmpty == false ? wide[i] / (wide[i] / placed[i].photo.aspect + 1.5 + captionHeight(i, width: wide[i])) : placed[i].photo.aspect }
+            return try await layouter.slots(aspects: shapes, importance: importance, width: area.width, height: area.height)
+                .map { Slot(x: area.x + $0.x, y: area.y + $0.y, width: $0.width, height: $0.height) }
+        }
+        /// How much paper a photo leaves free beside it in its cell, at most.
+        func loss(_ page: Page, _ slots: [Slot]) -> Double { zip(page.placed, slots).map { $1.width - $0.slot.width }.max() ?? 0 }
+        func filled(_ page: Page) -> Double { page.placed.reduce(0) { $0 + $1.slot.width * $1.slot.height } }
+        let first = try await slots(placed.map { _ in share })
+        page.set(first, in: area)
+        // A photo much narrower than that has its words on more lines than its cell has room for, and got smaller. Once more, now that its width is known.
+        let lost = loss(page, first)
+        if lost > 2 {
+            var other = page
+            let second = try await slots(page.placed.map(\.slot.width))
+            other.set(second, in: area)
+            if loss(other, second) < lost - 1, filled(other) > filled(page) * 0.95 { page = other }
+        }
         return page
     }
 

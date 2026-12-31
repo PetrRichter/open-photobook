@@ -154,8 +154,9 @@ struct LayoutsTab: View {
                 if tools.isAcross, page.placed.isEmpty { Missing("A photo lies across both pages.") } else if page.placed.isEmpty { Missing("Put photos on this page, and their layouts are here.") } else {
                     PageGrid {
                         VStack(spacing: 2) {
-                            choice(.layout(nil), String(localized: "Automatic"), page, help: String(localized: "The app arranges the photos, in the order they were taken.")).overlay(alignment: .topLeading) { Image(systemName: "sparkles").font(.ui(size: 10, weight: .bold)).foregroundStyle(.white).padding(4).background(.tint, in: .circle).padding(8).allowsHitTesting(false) }
-                            Text("Automatic").font(.ui(size: 11, weight: .medium)).foregroundStyle(.secondary).accessibilityHidden(true)
+                            choice(.layout(nil), String(localized: "Automatic"), page, help: String(localized: "The app arranges the photos, in the order they were taken."))
+                            // Not on the page, where its title stands.
+                            HStack(spacing: 4) { Image(systemName: "sparkles").foregroundStyle(.tint); Text("Automatic").foregroundStyle(.secondary) }.font(.ui(size: 11, weight: .medium)).lineLimit(1).accessibilityHidden(true)
                         }
                         ForEach(Array(LayoutTemplate.all(for: page.placed.count).enumerated()), id: \.element.id) { i, template in choice(.layout(template), String(localized: "Layout \(i + 1)"), page).accessibilityValue(template.words) }
                     }

@@ -561,6 +561,7 @@
 "Brought in, but not with all versions: %@. They are still in the folder they come from." = "Übernommen, aber nicht mit allen Fassungen: %@. Sie liegen noch in dem Ordner, aus dem sie kommen.";
 "Your last change could not be saved. Keep the app open, and make room if the disk is full. Then click “Not Saved” at the top to try again. (%@)" = "Deine letzte Änderung konnte nicht gesichert werden. Lass die App offen und schaffe Platz, falls die Festplatte voll ist. Klicke dann oben auf „Nicht gesichert“, um es erneut zu versuchen. (%@)";
 "Not Saved" = "Nicht gesichert";
+"Your last change is not saved. Click to try again." = "Deine letzte Änderung ist nicht gesichert. Klicke, um es erneut zu versuchen.";
 "The pages from before could not be brought back. Your pages are as they were. (%@)" = "Die vorherigen Seiten konnten nicht zurückgeholt werden. Deine Seiten sind, wie sie waren. (%@)";
 "A page could not be arranged. Undo, or choose a ready-made layout for it. (%@)" = "Eine Seite konnte nicht angeordnet werden. Widerrufe die Änderung, oder wähle ein fertiges Layout. (%@)";
 "The pages for %@ could not be made. (%@)" = "Die Seiten für %@ konnten nicht erstellt werden. (%@)";

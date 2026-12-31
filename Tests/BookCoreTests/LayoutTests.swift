@@ -23,6 +23,22 @@ import Testing
         #expect(abs(left - right) < 1e-6 && abs(top - bottom) < 1e-6 && abs(min(left, top)) < 1e-6, sourceLocation: sourceLocation)
     }
 
+    /// A narrow photo has its caption on more lines than was guessed, and got smaller for it, with wide gaps beside it.
+    @Test func aNarrowPhotoWithACaptionFillsItsPlace() async throws {
+        var wide: [String] = []
+        for mix in GalleryPage.mixes { for count in 2...12 {
+            guard let made = GalleryPage(.saal28x19, mix, .words, count: count) else { continue }
+            let page = try await made.laidOut(by: TreeLayouter()), slots = page.placed.map(\.slot)
+            let i = page.placed.firstIndex { $0.caption != nil }!, a = slots[i]
+            for (j, b) in slots.enumerated() where j != i && min(a.y + a.height, b.y + b.height) - max(a.y, b.y) > a.height * 0.7 {
+                let gap: Double = max(b.x - a.x - a.width, a.x - b.x - b.width)
+                if gap > 5.8, gap < 12 { wide.append("\(mix.name), \(count) photos: \(gap)") }
+            }
+        } }
+        // Now and then the other page would be much emptier.
+        #expect(wide.count <= 3, "\(wide)")
+    }
+
     @Test(arguments: [1, 2, 3, 4, 5, 7, 9, 12, 13, 20, 21]) func photosAreWholeApartAndInTheMiddle(count: Int) async throws {
         for (width, height) in [(250.0, 250.0), (276, 120)] {
             let aspects = Self.aspects(count, from: count)

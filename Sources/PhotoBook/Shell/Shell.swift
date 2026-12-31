@@ -90,7 +90,7 @@ struct TopBar: View {
             Spacer()
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
-                    if model.isUnsaved { GlassButton("Not Saved", "exclamationmark.triangle") { _ = model.saveAll() } }
+                    if model.isUnsaved { GlassButton("Not Saved", "exclamationmark.triangle", help: "Your last change is not saved. Click to try again.", sign: .orange) { _ = model.saveAll() } }
                     // While pages are being made they may have to wait, but they do not go away.
                     if model.hasUndo || model.hasRedo {
                         // The names are the first to go: a bar wider than the window would push everything in it aside.
@@ -100,11 +100,14 @@ struct TopBar: View {
                     // Before the first page is the best moment: later all pages are laid out anew.
                     if model.year.pages.isEmpty, model.fills.isEmpty, !model.year.unreadable.contains(.cover) { GlassButton("Size and Printer", "ruler", word: "Size") { stage.desk.toggleSizes() } }
                     if !model.year.pages.isEmpty, let tools = stage.tools as? Tools { GlassButton("Looks", "paintpalette") { tools.showLooks() } }
-                    HStack(spacing: 8) {
-                        PrintCheckButton(model: model, stage: stage)
-                        if !model.year.pages.isEmpty { PrintButton(model: model, stage: stage) }
+                    // Nothing at all without them, or the space before it would stay.
+                    if !model.year.pages.isEmpty || !model.year.unreadable.isEmpty {
+                        HStack(spacing: 8) {
+                            PrintCheckButton(model: model, stage: stage)
+                            if !model.year.pages.isEmpty { PrintButton(model: model, stage: stage) }
+                        }
+                        .guideMark(.save, stage)
                     }
-                    .guideMark(.save, stage)
                 }
             }
             .layoutPriority(1)
@@ -139,12 +142,14 @@ struct TopBar: View {
 }
 
 struct GlassButton: View {
-    let name: LocalizedStringResource, icon: String, word: LocalizedStringResource?, action: () -> Void
-    /// `word` stands under the symbol where the whole name is too long for it.
-    init(_ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil, action: @escaping () -> Void) { self.name = name; self.icon = icon; self.word = word; self.action = action }
+    let name: LocalizedStringResource, icon: String, word: LocalizedStringResource?, help: LocalizedStringResource?, sign: Color?, action: () -> Void
+    /// `word` stands under the symbol where the whole name is too long for it. `help` says more than the name does, and `sign` is the colour of a symbol that is a warning.
+    init(_ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil, help: LocalizedStringResource? = nil, sign: Color? = nil, action: @escaping () -> Void) {
+        self.name = name; self.icon = icon; self.word = word; self.help = help; self.sign = sign; self.action = action
+    }
     var body: some View {
-        Button(action: action) { NamedIcon(word ?? name, icon).padding(.horizontal, ui(3)).frame(height: ui(TopBar.height)).contentShape(.capsule) }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).accessibilityLabel(Text(name)).help(Text(name))
+        Button(action: action) { NamedIcon(word ?? name, icon, sign: sign).padding(.horizontal, ui(3)).frame(height: ui(TopBar.height)).contentShape(.capsule) }
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).accessibilityLabel(Text(name)).help(Text(help ?? name))
     }
 }
 
@@ -206,7 +211,7 @@ struct ViewSwitch: View {
     let stage: Stage
     @Namespace private var space
     /// How far the four names reach to each side of the middle.
-    static func reach(_ stage: Stage) -> Double { ui(stage.size.width < ui(800) ? 120 : 172) }
+    static func reach(_ width: Double) -> Double { ui(width < ui(800) ? 120 : 172) }
 
     var body: some View {
         let isTight = stage.size.width < ui(800)

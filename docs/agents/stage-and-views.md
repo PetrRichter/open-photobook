@@ -55,6 +55,9 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 - Flow's `camera.morph` is -1 for the wall, 0 for the rows, 1 for the pages, and 1 to 2 for the straight way from pages to the wall (2 is
   the same picture as -1). `camera.rows` moves rows or wall only on the way and is 0 at rest; go through `FlowPlacement.moved`,
   `setMorph` or `morph(to:)`, never set `morph` alone.
+- Where a double page comes to rest in Flow is `FlowPlacement.landing` alone. Names slide sideways between 60 and 94 points from the top, so a page with a trip's name of its own stays at 134 or
+  lower, and the first one of a month at 126 or higher, where the month before is gone.
+- Live at the very top (less than 10 points scrolled) means the cover. The first pages open there too, so only scrolling up to it turns to the cover.
 - The opening (`Stage/Opening.swift`): photos stand as grey paper and get their colour in a wave from the middle; any click, key or scroll ends it.
   The intro (`Shell/Intro.swift`) shows by itself only to someone without books and without the settings `year` and `introSeen`. Its grey photos
   (`Stage/Scatter.swift`, drawn by `GreyPhoto`; never put a real photo into the app) lie on the stage, and `StageView.open` lets photos of the book take over from them.

@@ -112,11 +112,12 @@ import BookCore
     desk.toggle(); await run.wait(0.4); shot("00-square"); await dark("00-square")
     await run.press(control: product.shape.name); await run.wait(0.2); shot("00-changing"); await run.settle()
     run.expect("a click on the little page gives the same printer's book of this shape", desk.product == product)
-    shot("00-chosen"); await dark("00-chosen"); desk.close()
+    shot("00-chosen"); await dark("00-chosen"); desk.close(); await run.wait(0.4)
     run.expect("all pages have the shape, with the photos they had", model.year.pages.allSatisfy { $0.height == model.year.pageHeight && !$0.needsLayout } && model.year.pages.map { $0.placed.map(\.photo) } == before.pages.map { $0.placed.map(\.photo) })
 
     // Canvas.
     shot("01-canvas"); await dark("01-canvas")
+    if product.shape == .landscape { run.expect("the buttons at all names say as much", Set(stage.view.pins.filter { $0.pin.side == .end && !$0.host.isHidden }.map(\.form)).count == 1) }
     stage.fly(to: .month(7)); await run.settle(); shot("02-month")
     stage.fly(to: .spread(some.id)); await run.settle(); shot("03-spread")
     run.expect("the spread is open", stage.focused.isClose && stage.focused.spread == some.id)

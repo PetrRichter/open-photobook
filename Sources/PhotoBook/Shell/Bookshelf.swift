@@ -69,7 +69,7 @@ private struct AllBooks: View {
                 if let gone = model.canBringBack { Button("Bring Back “\(gone.name)”") { shelf.bringBack() }.lineLimit(1).disabled(!model.canChange) }
                 Spacer(minLength: 0)
             }
-            .buttonStyle(PanelButton(isProminent: false, height: 30)).padding(.horizontal, 16).padding(.vertical, 12)
+            .buttonStyle(PanelButton(isProminent: false, height: 30)).padding(.horizontal, 20).padding(.vertical, 12)
         }
         .accessibilityElement(children: .contain).accessibilityLabel("Your Books")
     }
