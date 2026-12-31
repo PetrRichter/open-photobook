@@ -563,7 +563,7 @@
 "A page could not be arranged. Undo, or choose a ready-made layout for it. (%@)" = "Stránku se nepodařilo uspořádat. Odvolejte změnu, nebo pro ni vyberte hotové rozvržení. (%@)";
 "The pages for %@ could not be made. (%@)" = "Stránky se nepodařilo vytvořit: %@. (%@)";
 "Its photos were not found. The book stays as it is." = "Fotky pro ně nebyly nalezeny. Kniha zůstává, jak je.";
-"All its photos are in other chapters already." = "Všechny její fotky už jsou v jiných kapitolách.";
+"All its photos are in the book already." = "Všechny fotky pro ně už v knize jsou.";
 "Untitled" = "Bez názvu";
 "A photo is no longer in Apple Photos." = "Jedna fotka už není v aplikaci Fotky.";
 "A photo is no longer there: %@. Replace it or take it off, then save again." = "Jedna fotka už není k dispozici: %@. Nahraďte ji nebo odeberte a pak uložte znovu.";

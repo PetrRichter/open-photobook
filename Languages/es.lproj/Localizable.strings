@@ -563,7 +563,7 @@
 "A page could not be arranged. Undo, or choose a ready-made layout for it. (%@)" = "No se ha podido componer una página. Deshaz el cambio o elige para ella un diseño ya hecho. (%@)";
 "The pages for %@ could not be made. (%@)" = "No se han podido crear las páginas: %@. (%@)";
 "Its photos were not found. The book stays as it is." = "No se han encontrado sus fotos. El libro queda como está.";
-"All its photos are in other chapters already." = "Todas sus fotos están ya en otros capítulos.";
+"All its photos are in the book already." = "Todas sus fotos están ya en el libro.";
 "Untitled" = "Sin título";
 "A photo is no longer in Apple Photos." = "Una foto ya no está en la app Fotos.";
 "A photo is no longer there: %@. Replace it or take it off, then save again." = "Una foto ya no está: %@. Reemplázala o quítala y vuelve a guardar.";

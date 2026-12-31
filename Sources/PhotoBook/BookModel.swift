@@ -772,8 +772,8 @@ import UniformTypeIdentifiers
                 return x.distance(to: y)
             }
         }
-        // A title page and nothing else is no chapter.
-        if !book.pages.contains(where: { !$0.placed.isEmpty }) { throw LibraryError(errorDescription: String(localized: "All its photos are in other chapters already.")) }
+        // They lie in other months, or were taken off by hand. A title page and nothing else is no chapter.
+        if !book.pages.contains(where: { !$0.placed.isEmpty }) { throw LibraryError(errorDescription: String(localized: "All its photos are in the book already.")) }
         try await arrange(&book, for: month)
         // Only a tray is nothing to bring back, and must not take the place of real pages.
         if let old = year.month(month), !old.pages.isEmpty {
