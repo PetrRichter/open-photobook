@@ -60,7 +60,8 @@ private let size = CGSize(width: 1440, height: 900)
     /// The first row would lie under the buttons of the window otherwise.
     @Test func theFirstPagesOpenAtTheVeryTop() async throws {
         let (year, loose) = try await demoYear(), view = LivePlacement()
-        #expect(view.camera(for: .spread(year.spreads[1].id), year, loose: loose, size: size, from: Camera()).y == size.height / 2)
+        // `#expect` holds a Double and a CGFloat for different even when they are equal, so both sides are Doubles.
+        #expect(view.camera(for: .spread(year.spreads[1].id), year, loose: loose, size: size, from: Camera()).y == Double(size.height / 2))
         #expect(view.camera(for: .spread(year.spreads[5].id), year, loose: loose, size: size, from: Camera()).y > size.height / 2 + 50)
     }
 
