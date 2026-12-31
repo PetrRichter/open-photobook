@@ -275,7 +275,7 @@ struct PhotoControl: View {
     }
 
     /// In the smallest window beside the open side bar.
-    private var isTight: Bool { tools.stage.size.width < ui(560) }
+    private var isTight: Bool { tools.stage.roomWidth < ui(560) }
     /// As in `PrintCheck`: a smaller book needs fewer pixels.
     private var isSoft: Bool { tools.seat(of: photo).map { $0.dpi < PrintProduct.softDpi * tools.model.year.cover.format.sharpness } ?? false }
     private var softness: some View { Softness(hasWord: !isTight) }

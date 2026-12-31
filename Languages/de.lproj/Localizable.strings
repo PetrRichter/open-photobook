@@ -177,7 +177,7 @@
 "Take Me There" = "Bring mich hin";
 "Make Pages" = "Seiten erstellen";
 "Your first pages are ready." = "Deine ersten Seiten sind fertig.";
-"Shall we show you how to change them? It takes two minutes, and you can stop at any time. You also find it in the Help menu." = "Sollen wir dir zeigen, wie du sie änderst? Es dauert zwei Minuten, und du kannst jederzeit aufhören. Du findest den Rundgang auch im Menü „Hilfe“.";
+"Shall we show you how to change them? It takes two minutes, and you can stop at any time. You’ll also find it in the Help menu." = "Sollen wir dir zeigen, wie du sie änderst? Es dauert zwei Minuten, und du kannst jederzeit aufhören. Du findest den Rundgang auch im Menü „Hilfe“.";
 "Well done." = "Gut gemacht.";
 "First, the pages." = "Zuerst die Seiten.";
 "This is your whole book." = "Das ist dein ganzes Buch.";
@@ -191,7 +191,7 @@
 "These are your first pages." = "Das sind deine ersten Seiten.";
 "These are your first pages. Photos that look almost the same were left out and wait in the tray under the pages." = "Das sind deine ersten Seiten. Fotos, die fast gleich aussehen, wurden weggelassen und warten in der Ablage unter den Seiten.";
 "Your photos are being looked at and arranged. This takes a moment." = "Deine Fotos werden angesehen und angeordnet. Das dauert einen Moment.";
-"Click “Make Pages” beside %@, and its photos are arranged for you." = "Klicke neben „%@“ auf „Seiten erstellen“, und die Fotos werden für dich angeordnet.";
+"Click the sparkles beside %@, and its photos are arranged for you." = "Klicke neben „%@“ auf die Sternchen, und die Fotos werden für dich angeordnet.";
 "Your book is square, for %@. “Size”, at the top right, chooses another shape or printer." = "Dein Buch ist quadratisch, für %@. Mit „Größe“ oben rechts wählst du ein anderes Format oder eine andere Druckerei.";
 "Your book is landscape, for %@. “Size”, at the top right, chooses another shape or printer." = "Dein Buch ist im Querformat, für %@. Mit „Größe“ oben rechts wählst du ein anderes Format oder eine andere Druckerei.";
 "Your book is portrait, for %@. “Size”, at the top right, chooses another shape or printer." = "Dein Buch ist im Hochformat, für %@. Mit „Größe“ oben rechts wählst du ein anderes Format oder eine andere Druckerei.";
@@ -200,7 +200,7 @@
 "Your book is portrait. “Size”, at the top right, chooses another shape or a printer." = "Dein Buch ist im Hochformat. Mit „Größe“ oben rechts wählst du ein anderes Format oder eine Druckerei.";
 "Canvas shows everything at once. Click “%@” to go closer." = "Canvas zeigt alles auf einmal. Klicke auf „%@“, um näher heranzugehen.";
 "Move with two fingers, pinch to zoom. With a mouse, drag the empty ground and turn the wheel." = "Bewege dich mit zwei Fingern, zieh sie auseinander, um zu zoomen. Mit der Maus: Zieh am leeren Grund und dreh das Rad.";
-"Click two pages to open them. “Back”, at the top left, leads out again." = "Klicke auf zwei Seiten, um sie zu öffnen. „Zurück“ oben links führt wieder hinaus.";
+"Click a double page to open it. “Back”, at the top left, takes you out again." = "Klicke auf eine Doppelseite, um sie zu öffnen. „Zurück“ oben links führt wieder hinaus.";
 "“Undo”, at the top right, takes it back." = "„Widerrufen“ oben rechts macht es rückgängig.";
 "Drag the photo in its frame. Press Return when it looks right." = "Zieh das Foto in seinem Rahmen. Drücke die Eingabetaste, wenn es passt.";
 "Click the photo you would rather have." = "Klicke auf das Foto, das du lieber hättest.";
@@ -220,9 +220,9 @@
 "Make the pages of the other chapters the same way." = "Erstelle die Seiten der anderen Kapitel genauso.";
 "“All Pages”, at the top, makes the pages of all other months at once." = "„Alle Seiten“ oben erstellt die Seiten aller anderen Monate auf einmal.";
 "“All Pages”, at the top, makes the pages of all other chapters at once." = "„Alle Seiten“ oben erstellt die Seiten aller anderen Kapitel auf einmal.";
-"“Print” makes the files for the printer: %@. Click the number of pages beside it to see what is missing, or to choose another printer or size." = "„Drucken“ erstellt die Dateien für die Druckerei: %@. Klicke daneben auf die Seitenzahl, um zu sehen, was fehlt, oder um eine andere Druckerei oder Größe zu wählen.";
-"Click the number of pages at the top right to choose a printer and a size, and to see what is missing. “Print”, beside it, then makes the files." = "Klicke oben rechts auf die Seitenzahl, um Druckerei und Größe zu wählen und zu sehen, was fehlt. „Drucken“ daneben erstellt dann die Dateien.";
-"You find this guide again in the Help menu." = "Diesen Rundgang findest du im Menü „Hilfe“ wieder.";
+"“Print” makes the files for the printer: %@. Click the number of pages beside it to see what is missing, or to choose another printer or size." = "„Drucken“ erstellt die Dateien für die Druckerei: %@. Klicke daneben auf die Anzahl der Seiten, um zu sehen, was fehlt, oder um eine andere Druckerei oder Größe zu wählen.";
+"Click the number of pages at the top right to choose a printer and a size, and to see what is missing. “Print”, beside it, then makes the files." = "Klicke oben rechts auf die Anzahl der Seiten, um Druckerei und Größe zu wählen und zu sehen, was fehlt. „Drucken“ daneben erstellt dann die Dateien.";
+"You’ll find this guide in the Help menu." = "Diesen Rundgang findest du im Menü „Hilfe“ wieder.";
 
 /* The side bar, the controls at a photo or a text, and the Page menu */
 "Layouts" = "Layouts";
@@ -554,9 +554,9 @@
 "How to Order…" = "So bestellst du …";
 "How to Order at %@…" = "So bestellst du bei %@ …";
 "What to choose at %@, and the page to upload both files to" = "Was du bei %@ wählst, und die Seite zum Hochladen beider Dateien";
-"Number of pages: %lld" = "Seitenzahl: %lld";
-"Number of pages: %lld (your %lld and an empty one at each end)" = "Seitenzahl: %lld (deine %lld und je eine leere am Anfang und am Ende)";
-"%@ has no book with this number of pages and will not print it." = "%@ hat kein Buch mit dieser Seitenzahl und druckt es nicht.";
+"Number of pages: %lld" = "Anzahl der Seiten: %lld";
+"Number of pages: %lld (your %lld and an empty one at each end)" = "Anzahl der Seiten: %lld (deine %lld und je eine leere am Anfang und am Ende)";
+"%@ has no book with this number of pages and will not print it." = "%@ hat kein Buch mit dieser Anzahl von Seiten und druckt es nicht.";
 "See What to Do" = "Zeigen, was hilft";
 "Upload both files there and look at them in %@’s preview before you order." = "Lade dort beide Dateien hoch, und sieh sie dir in der Vorschau von %@ an, bevor du bestellst.";
 "Show Files" = "Dateien zeigen";
@@ -695,7 +695,7 @@
 "Quit Anyway" = "Trotzdem beenden";
 "There is no room for the photos on this page." = "Auf dieser Seite ist kein Platz für die Fotos.";
 "%@’s sizes are missing." = "Die Maße von %@ fehlen.";
-"%@’s sizes for this many pages are missing." = "Die Maße von %@ für diese Seitenzahl fehlen.";
+"%@’s sizes for this many pages are missing." = "Die Maße von %@ für diese Anzahl von Seiten fehlen.";
 "Could not create the PDF." = "Das PDF konnte nicht erstellt werden.";
 "The file could not be written completely. Is the disk full?" = "Die Datei konnte nicht vollständig geschrieben werden. Ist die Festplatte voll?";
 "Nothing was saved. Files from before are unchanged." = "Es wurde nichts gesichert. Frühere Dateien sind unverändert.";
@@ -726,7 +726,7 @@
 "Live is for choosing" = "Live ist zum Auswählen";
 "All your photos stand beside the open book." = "Alle deine Fotos stehen neben dem offenen Buch.";
 "Book is for leafing through" = "Book ist zum Blättern";
-"Turn the pages, as it will be printed." = "Blättere durch das Buch, wie es gedruckt wird.";
+"Turn the pages as in the printed book." = "Blättere durch das Buch, wie es gedruckt wird.";
 "You start in Canvas. Stay in the one you like best:\nyou can change your book in all four." = "Du beginnst in Canvas. Bleib, wo es dir am besten gefällt:\nÄndern kannst du dein Buch in allen vier.";
 
 /* Photos from a folder */

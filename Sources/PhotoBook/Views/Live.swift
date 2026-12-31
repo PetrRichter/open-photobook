@@ -117,7 +117,7 @@ final class LivePlacement: Placement {
     private var still: (key: Key, scene: StageScene, moving: [Int])?
     private var tiles: (key: Key, part: Int, photos: [PhotoSpot], labels: [LabelSpot])?
 
-    func frame(_ size: CGSize) -> LiveFrame { LiveFrame(size: size, share: share, count: listing.photos.count, tall: (book?.year ?? stage?.year)?.tall ?? 1) }
+    func frame(_ size: CGSize) -> LiveFrame { LiveFrame(size: size, share: share, count: listing.photos.count, tall: (book?.year ?? stage?.year)?.tall ?? 1, window: Double(size.width) + (stage?.inset ?? 0)) }
 
     func scene(_ year: YearBook, loose: [Int: [Photo]], camera: Camera, size: CGSize, focus: Focused) -> StageScene {
         let book = book(year, loose), frame = frame(size), top = camera.y - size.height / 2
@@ -237,8 +237,11 @@ final class LivePlacement: Placement {
         for group in listing.groups where range.contains(group.range.lowerBound) && !group.name.isEmpty {
             let r = frame.rect(group.range.lowerBound), k = frame.cell / 160, size = (group.month == nil ? 19 : 23) * k
             let room = min(group.range.count, frame.columns - group.range.lowerBound % frame.columns)
-            let name = PagePainter.fitted(group.name, width: Double(room) * frame.pitch - 22 * k, height: size)
-            labels.append(LabelSpot(id: "grid \(group.range.lowerBound) \(group.name)", text: name, weight: .bold, isOnPhoto: true, place: Place(rect: CGRect(x: r.minX + 11 * k, y: r.minY + 9 * k, width: 0, height: size), depth: 0.1)))
+            // While the grid is slid out, the name begins at the window's edge, as long as its photo is there.
+            let out: Double = clamp(-Double(r.minX), 0, max(Double(r.width) - 22 * k, 0))
+            let name = PagePainter.fitted(group.name, width: Double(room) * frame.pitch - 22 * k - out, height: size)
+            let x: Double = Double(r.minX) + out + 11 * k
+            labels.append(LabelSpot(id: "grid \(group.range.lowerBound) \(group.name)", text: name, weight: .bold, isOnPhoto: true, place: Place(rect: CGRect(x: x, y: r.minY + 9 * k, width: 0, height: size), depth: 0.1)))
         }
         return (key, part, photos, labels)
     }
@@ -466,7 +469,7 @@ final class LivePlacement: Placement {
         guard let all = book?.spreads, let from = all.firstIndex(where: { $0.id == stage.focused.spread }), let to = all.firstIndex(where: { $0.id == id }), from != to else { return }
         turner.turn(to: to - from, on: stage)
     }
-    private func numbers(_ spread: Spread) -> String { spread.month == nil ? String(localized: "Cover") : "\(spread.leftNumber) – \(spread.rightNumber)" }
+    private func numbers(_ spread: Spread) -> String { spread.month == nil ? String(localized: "Cover") : "\(spread.leftNumber)–\(spread.rightNumber)" }
     private func describe(_ book: Book) {
         guard let at = book.spreads.firstIndex(where: { $0.id == seen }) else { return }
         shown.pages = numbers(book.spreads[at]); shown.isFirst = at == 0; shown.isLast = at == book.spreads.count - 1

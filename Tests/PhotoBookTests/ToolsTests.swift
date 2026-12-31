@@ -933,6 +933,42 @@ private final class NoLibrary: PhotoLibrary {
         #expect(PrintPanel.cut(parts, room: 168) == 117.5, "not right after a heading")
         #expect(PrintPanel.cut(parts, room: 82) == 67.5, "nor between two rows")
         #expect(PrintPanel.cut([(400, false)], room: 100) == 100)
+        #expect(PrintPanel.cut([(30, false), (66, true)], room: 94) == 96, "a few points more than cutting the only row")
+    }
+    /// In the smallest window the remarks about the book took the whole list, and no problem was in sight.
+    @Test func inALowWindowTheProblemsComeBeforeTheRemarks() {
+        let one: [(height: Double, isRow: Bool)] = [(30, false), (66, true)]
+        let four: [(height: Double, isRow: Bool)] = [(30, false), (66, true), (50, true), (50, true), (50, true)]
+        let remarks: [Double] = [38, 36]
+        let short = PrintPanel.list(one, remarks: remarks, order: 0, room: 168)
+        #expect(short.isTight && short.height == 170, "all of it")
+        let long = PrintPanel.list(four, remarks: remarks, order: 0, room: 168)
+        #expect(long.isTight && long.height > 30 + 66 + 50 && long.height < 196, "two problems, and part of the third")
+        let least = PrintPanel.list(four, remarks: remarks, order: 0, room: 64)
+        #expect(least.isTight && least.height > 30 + 0.3 * 66, "at least the first one")
+        let chosen = PrintPanel.list(four, remarks: [38, 0], order: 0, room: 168)
+        #expect(chosen.isTight, "also with a printer")
+        let high = PrintPanel.list(four, remarks: remarks, order: 30, room: 476)
+        #expect(!high.isTight && high.height == 246)
+    }
+    @Test func theNoteDoesNotHideASmallPhoto() {
+        let small = CGRect(x: 120, y: 300, width: 140, height: 100), atTheTop = CGRect(x: 120, y: 90, width: 140, height: 100), large = CGRect(x: 120, y: 100, width: 400, height: 300)
+        #expect(StageView.top(inside: small, high: 50, window: 592, isPhoto: true) == 240, "above it")
+        #expect(StageView.top(inside: atTheTop, high: 50, window: 592, isPhoto: true) >= 190 + 10 + 48, "under its bar")
+        #expect(StageView.top(inside: large, high: 50, window: 592, isPhoto: true) == 340, "on its lower edge")
+        #expect(StageView.top(inside: small, high: 50, window: 592, isPhoto: false) == 340)
+    }
+    @Test func theFoldedSideBarStandsClearOfTheMap() {
+        for height in [420.0, 480, 592, 900] {
+            let window = CGSize(width: 820, height: height), lift = Rail.lift(in: window)
+            let bar: Double = (60 + height - 20 + 270) / 2 - lift, map: Double = height - 20 - CanvasPlacement.mapSize(window).height - 18
+            if height > 450 { #expect(bar <= map - 8, "\(height)") }
+            if height >= 592 { #expect(lift == 0, "there is room") }
+        }
+    }
+    @Test func undoAndRedoLoseTheirNamesBeforeTheTitleLosesItsPages() {
+        #expect(TopBar.hasRoomForNames(820, title: 150, named: 160, rest: 500))
+        #expect(!TopBar.hasRoomForNames(820, title: 170, named: 160, rest: 500))
     }
 
     @Test func thereIsOnePanelAtATime() async {

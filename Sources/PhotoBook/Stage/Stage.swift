@@ -113,6 +113,10 @@ import SwiftUI
     /// The part of the window the book has to itself, from its top left corner.
     var size: CGSize { CGSize(width: window.width - inset, height: window.height) }
     var window: CGSize { view.bounds.size }
+    /// `window` for SwiftUI, which does not notice when the size of a view changes: whatever takes another form in a small window asks this one.
+    private(set) var windowSize = CGSize.zero
+    /// How wide `size` is, for SwiftUI.
+    var roomWidth: Double { Double(windowSize.width) - inset }
     /// What the open side bar takes at the right edge.
     private(set) var inset = 0.0
     @ObservationIgnored private var wantedInset = 0.0
@@ -323,6 +327,7 @@ import SwiftUI
 
     /// The window has a size, or another one.
     func resized() {
+        if windowSize != window { windowSize = window }
         _ = fitInset()
         guard size.width > 1, size.height > 1, model.years != nil, !model.isEmpty else { return }
         if !hasStarted {

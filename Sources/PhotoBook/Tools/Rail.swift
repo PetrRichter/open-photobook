@@ -22,10 +22,20 @@ struct Rail: View {
     static func trailing(_ kind: ViewKind) -> Double { kind == .flow ? edge + RailMapView.width + 8 : edge }
     static func openRoom(in stage: Stage) -> Double { width + content + trailing(stage.kind) + 6 }
 
+    /// How much higher than the middle the folded bar stands, so that it does not lie on Canvas's small map: with larger text in a low window. Nothing where there is room.
+    static func lift(in window: CGSize) -> Double {
+        let top: Double = max(60, ui(TopBar.height) + 20), bottom: Double = window.height - 20, high: Double = min(ui(270), bottom - top)
+        let map: Double = bottom - CanvasPlacement.mapSize(window).height - 18, end: Double = (top + bottom + high) / 2
+        return clamp(end + 8 - map, 0, max((bottom - top - high) / 2, 0))
+    }
+
     let tools: Tools
 
     var body: some View {
-        let stage = tools.stage, open = tools.open, isTight = stage.window.width - stage.inset < 720
+        let stage = tools.stage, open = tools.open, isTight = stage.roomWidth < 720
+        // For the map's place, also where a longer bar at the bottom hides it just now: the bar would jump from page to page.
+        let isOverMap = open == nil && stage.kind == .canvas && CanvasPlacement.showsMap(stage.windowSize, hasRest: false)
+        let below: Double = open != nil && isTight ? 84 : isOverMap ? 20 + 2 * Self.lift(in: stage.windowSize) : 20
         HStack(spacing: 0) {
             if let open {
                 // It is as wide as ever from the start, and comes into sight behind the symbols.
@@ -33,13 +43,14 @@ struct Rail: View {
                     .clipShape(Rectangle().inset(by: -max(Self.scroller - 12, 0)))  // a scroll bar reaches over the free strip, see `besideItsBar`
                     .transition(.opacity)
             }
-            symbols(open).frame(width: Self.width)
+            // As one: else the symbol that was clicked is drawn anew where it will be in the end, while the bar still grows.
+            symbols(open).frame(width: Self.width).geometryGroup()
         }
         .frame(width: open == nil ? Self.width : Self.width + Self.content, alignment: .trailing)
         .frame(maxHeight: open == nil ? ui(270) : .infinity).clipShape(.rect(cornerRadius: 26))
         .glassEffect(.regular, in: .rect(cornerRadius: 26))
         .accessibilityElement(children: .contain).accessibilityLabel("Side Bar").guideMark(.sideBar, stage)
-        .padding(.top, max(60, ui(TopBar.height) + 20)).padding(.bottom, open != nil && isTight ? 84 : 20).padding(.trailing, Self.trailing(stage.kind))
+        .padding(.top, max(60, ui(TopBar.height) + 20)).padding(.bottom, below).padding(.trailing, Self.trailing(stage.kind))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
     }
 
@@ -173,7 +184,7 @@ extension View {
     func besideItsBar() -> some View { padding(.trailing, -Rail.scroller) }
 }
 
-private let usualSide = 104.0
+@MainActor private var usualSide: Double { ui(104) }
 
 /// Small pages in two columns, each with the real photos and words of the page it is for.
 private struct PageGrid<Content: View>: View {
@@ -194,7 +205,7 @@ struct LayoutsTab: View {
         switch tools.side {
         case .front?:
             PageGrid { ForEach(Cover.Design.allCases, id: \.self) { design in
-                ChoiceButton(tools: tools, choice: .design(design), name: design.name, corner: 4) { if let cover = tools.outcome(.design(design)).cover { SmallPage(tools, cover, 104) } }
+                ChoiceButton(tools: tools, choice: .design(design), name: design.name, corner: 4) { if let cover = tools.outcome(.design(design)).cover { SmallPage(tools, cover, usualSide) } }
             } }
         case .back? where tools.model.year.cover.back == nil: Missing("Click a photo under Photos to put it on the back.")
         case .some: Missing("The design is chosen on the front.")
@@ -222,7 +233,7 @@ struct LayoutsTab: View {
         }
     }
     private func choice(_ choice: Choice, _ name: String, _ page: Page, help: String? = nil) -> some View {
-        ChoiceButton(tools: tools, choice: choice, name: name, corner: 4, help: help) { SmallPage(tools, tools.outcome(choice).pages.first { $0.id == page.id } ?? page, 104) }
+        ChoiceButton(tools: tools, choice: choice, name: name, corner: 4, help: help) { SmallPage(tools, tools.outcome(choice).pages.first { $0.id == page.id } ?? page, usualSide) }
     }
     /// The border, and what it is chosen for: that is asked for nothing else here.
     private func borders(_ page: Page) -> some View {
@@ -319,7 +330,7 @@ struct ColoursTab: View {
         let isPage = tools.side != nil || tools.stage.focused.page != nil, rows = Double((Look.allCases.count + 1) / 2)
         // Under each its name; around it the ring of the chosen one, and the air of the grid.
         let fitting: Double = (height - 22 - rows * (10 + ui(14))) / rows / (isPage ? tools.model.year.tall : 1)
-        return fitting < 88 ? usualSide : min(fitting.rounded(.down), usualSide)
+        return fitting < ui(88) ? usualSide : min(fitting.rounded(.down), usualSide)
     }
     private func list(side: Double) -> some View {
         PageGrid { ForEach(Look.allCases, id: \.self) { look in

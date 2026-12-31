@@ -32,6 +32,7 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 - A layer over the stage must take the size it is offered. One that asks for the stage's size makes the window grow.
 - While the camera moves only the layers of the controls on the stage follow (`placePins(flies:)`), and clicks and VoiceOver go by their frames. The frames are set with the frame that stands still, or at
   the latest in `step` when all comes to rest: a flight may end in a frame that moved.
+- SwiftUI does not notice `stage.window` and `stage.size`, which are the size of an AppKit view: what takes another form in a small window asks `stage.windowSize` or `roomWidth`.
 - SwiftUI glass that changes size costs 5 to 10 ms a frame. Do not animate it while the camera flies.
 - Words of a cover are cut to its paper (`PagePainter.texts`) and fill their picture to the last pixel, or a line of the photo shows at the edge on a screen that is no Retina one.
 - The controls of Book leave when the pointer rests, but not under a pointer that is on one (`StageView.isOnControl`), nor with VoiceOver, Switch Control or the keys on a control.
@@ -89,6 +90,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 - The opening (`Stage/Opening.swift`): photos stand as grey paper and get their colour in a wave from the middle; any click, key or scroll ends it.
   The intro (`Shell/Intro.swift`) shows by itself only to someone without books and without the settings `year` and `introSeen`. Its grey photos
   (`Stage/Scatter.swift`, drawn by `GreyPhoto`; never put a real photo into the app) lie on the stage, and `StageView.open` lets photos of the book take over from them.
+- A month's name in Canvas is made smaller for its button only where the word fits then with the whole wall in sight (`CanvasPlacement.title`). Decided for each zoom, a camera at rest found names
+  halfway between.
 - The guide (`Shell/Guide.swift`) never blocks a click: it watches (`look`) and follows whoever goes on by themselves. A button it points at says where it is
   with `guideMark`. `PB_DEMO=<few photos> ./check.sh Guide` tries a small book.
   All its texts are in `Guide.text`. They grow easily: each must fit the card in the smallest window with larger text, in German and French (`Languages`, `PART=Guide`). A month it sends

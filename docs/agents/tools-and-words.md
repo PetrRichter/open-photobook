@@ -51,7 +51,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   `PB_LARGE=1` starts any check that way; the smallest window is 900 instead of 820 points wide then (`Reading.leastWidth`). A button that is only a symbol gets its name under it: `NamedIcon`, `ToolButton(word:)`; a cross that closes, plain arrows and text alignment need none.
 - The bookshelf (`Shell/Bookshelf.swift`, state in `Shell/Shelf.swift`) is where books are opened, made, renamed and thrown away, and their versions kept. It looks at closed books through
   `BookModel.glance`, which loads them without opening them.
-- The print panel has 820 x 560 points to live in, above the bar with the four views. Whatever is added to it comes off the list's room (`PrintPanel.problems`); where too little is left, the lines around the list scroll with it (`isTight`). A row that is higher
+- The print panel has 820 x 560 points to live in, above the bar with the four views. Whatever is added to it comes off the list's room (`PrintPanel.problems`); where too little is left, the lines around the list scroll with it, after the problems (`isTight`, `PrintPanel.list`). A row that is higher
   than others goes through `PrintPanel.height(of:hasButton:)`, or the list is cut in the wrong place. A printer's `about` is read before it is chosen, its `notes(in:)` when ordering.
 - `SizeChooser` is the one list of printers and sizes: in the form for a new book (`BookShelf.isChoosingSize`) and in the print panel (`PrintDesk.Panel.sizes`), which a book without pages
   opens with “Size” at the top. `BookShelf.size` is nil while only the shape is decided; the book is Saal's then, as ever, and `PrintDesk.lacksPrinter` says that nobody chose it.

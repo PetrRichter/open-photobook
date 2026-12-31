@@ -57,10 +57,13 @@ struct LiveFrame: Equatable {
     let tall: Double
     let columns: Int, cell: Double, left: Double
 
-    init(size: CGSize, share: Double, count: Int, tall: Double = 1) {
+    /// `window`: how wide the whole window is, where the open side bar takes some of it. The photos keep their size when it opens.
+    init(size: CGSize, share: Double, count: Int, tall: Double = 1, window: Double = 0) {
         self.size = size; self.share = share; self.count = count; self.tall = tall
         // A narrow grid keeps its photos large and slides out to the left.
-        let width = min(max(share * size.width, 300), max(size.width, 300))
+        // At the usual place three whole columns have to stand there, also in the smallest window.
+        let least: Double = min(300, Self.normal * max(window, size.width))
+        let width: Double = min(max(share * size.width, least), max(size.width, least))
         columns = max(3, Int((width / (width > 820 ? 146 : 118)).rounded()))
         cell = (width - Self.gap * Double(columns - 1)) / Double(columns)
         left = min(share * size.width - width, 0)
