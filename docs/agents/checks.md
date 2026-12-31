@@ -30,6 +30,8 @@
 The same checks run on a virtual Mac there (`.github/workflows/checks.yml`): for a push whose last commit message holds `[checks]`, or by hand (Actions, Window checks,
 Run workflow; the field there takes the names of only some checks, and a tick adds every language). `[baseline]` in the message also runs them on `main`, to tell what a change broke from what was broken before.
 
+- **Questions.** A check closes an alert by clicking one of its buttons (`run.answer`), never by taking its `isPresented` back: AppKit crashed in three of ten runs of Trips when a sheet was
+  closed in code in the middle of a layout. The app itself never takes a question back in code, and should not begin to.
 - **Reading a run.** A group is red when one of its checks has a `false` line, crashed or was stopped (`check.sh` ends with an error), but never for the code of `main`.
   The job summary lists for each check how many lines are true, every `false` line, and `the app crashed` or `stopped after`: whatever came after those two was never looked at. After a crash the check build prints the functions the crashed thread was in (`CrashWords`), and `check.sh` adds what macOS wrote down about it, where it wrote anything: GitHub's Macs do not. Every
   line is meant to be true there, so a `false` is a finding: mend the app or the check, never leave a line that is false now and then. The pictures and the whole logs are in the

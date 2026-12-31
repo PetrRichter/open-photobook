@@ -123,7 +123,7 @@ import BookCore
         // Its chapters: another name, and one more.
         let four = model.year
         shelf.showChapters(); await run.wait(0.8); await run.real("19-chapters"); await run.dark(true); await run.real("19-chapters-dark"); await run.dark(false)
-        shelf.ask(toRenameChapter: 1); await run.wait(0.4); shelf.isRenamingChapter = false; await run.wait(0.4); shelf.newName = "First Days"; shelf.renameChapter(); await run.settle()
+        shelf.ask(toRenameChapter: 1); await run.answer(); shelf.newName = "First Days"; shelf.renameChapter(); await run.settle()
         run.expect("the chapter has its new name, also on its first page", model.year.name(1) == "First Days" && model.year.month(1)?.pages.first?.title == "First Days")
         shelf.addChapters(); await run.wait(0.5)
         if let third = trips.first { shelf.pick(third) }
@@ -163,18 +163,18 @@ import BookCore
         model.edit { $0.cover.title = "Made Here"; return [] }; await run.settle()
 
         shelf.folder = books.appending(path: "Nothing"); shelf.bringIn()
-        run.expect("an empty folder is explained", model.problem?.contains("no books") == true); model.problem = nil; await run.wait(0.5)
+        run.expect("an empty folder is explained", model.problem?.contains("no books") == true); await run.answer(); await run.wait(0.3)
         shelf.toggle(); await run.wait(0.5); await run.real("14b-shelf-before")
         shelf.folder = books.appending(path: "Other"); shelf.bringIn(); await run.wait(0.8)
         run.expect("it asks about the year only", shelf.isReplacing && shelf.differing == "“2025”")
-        shelf.isReplacing = false; await run.wait(0.4); shelf.bringIn(replacing: false); await opened("2019")
+        await run.answer("Keep Mine"); await opened("2019")
         run.expect("the new ones are here, and the shelf has folded away", model.years == [2025, 2024, 2019] && model.books.contains(own) && !shelf.isOpen)
         stage.changeYear(2025); await opened("2025")
         run.expect("mine was kept", model.year.cover.title == "Made Here" && model.canUndo)
-        shelf.bringIn(); await run.wait(0.8); shelf.isReplacing = false; await run.wait(0.4); shelf.bringIn(replacing: true)
+        shelf.bringIn(); await run.wait(0.8); await run.answer("Replace")
         await run.until("theirs is on the stage") { model.year.cover.title == "From the Other App" }; await run.settle(); fits("theirs"); run.shot("15-brought-in")
         run.expect("undo knows nothing of the old one", !model.canUndo)
-        shelf.bringIn(); run.expect("a second time there is nothing to do", model.problem?.contains("already") == true); model.problem = nil; await run.wait(0.5)
+        shelf.bringIn(); run.expect("a second time there is nothing to do", model.problem?.contains("already") == true); await run.answer(); await run.wait(0.3)
         stage.changeYear(own.number); await opened("Lake Days"); run.expect("the book has its photos", !model.loose.isEmpty); run.shot("16-lake-days")
         run.expect("what was replaced is a version", BookStore(folder: books).versions(of: 2025).contains { $0.name != nil })
 
@@ -183,7 +183,7 @@ import BookCore
         try? FileManager.default.removeItem(at: file)
         try? FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
         model.edit { $0.cover.subtitle = "Not on the disk"; return [] }
-        run.expect("it says so", model.problem != nil && model.isUnsaved); model.problem = nil; await run.wait(0.6)
+        run.expect("it says so", model.problem != nil && model.isUnsaved); await run.answer(); await run.wait(0.4)
         run.shot("18-not-saved"); await run.dark(true); run.shot("18-not-saved-dark"); await run.dark(false)
         run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.wait(0.6); run.shot("18-not-saved-small"); run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.wait(0.4)
         try? FileManager.default.removeItem(at: file)
@@ -208,8 +208,8 @@ import BookCore
         model.fill(3); await run.until("March is filled", within: 25) { model.fills.isEmpty }; await run.settle(); run.shot("12-march-by-date")
         // Started over, and back.
         let filled = model.year
-        shelf.ask(toStartOver: 2024); run.expect("it asks before a year is started over", shelf.isStartingOver); await run.wait(0.4); shelf.isStartingOver = false; await run.wait(0.4)
-        shelf.startOver(); await run.until("the year is empty") { model.year.pages.isEmpty }; await run.settle(); run.shot("12b-started-over")
+        shelf.ask(toStartOver: 2024); run.expect("it asks before a year is started over", shelf.isStartingOver); await run.answer("Start Over")
+        await run.until("the year is empty") { model.year.pages.isEmpty }; await run.settle(); run.shot("12b-started-over")
         shelf.toggle(); await run.wait(1); run.expect("it waits with the other years, and its versions are there", !shelf.started.contains(2024) && shelf.kept.contains(2024)); await run.real("12c-shelf"); shelf.close()
         model.undo(); await run.settle(); run.expect("one undo brings all of it back", model.year.isLike(filled))
         stage.show(.live); await run.settle(); run.shot("13-year-by-date-live")

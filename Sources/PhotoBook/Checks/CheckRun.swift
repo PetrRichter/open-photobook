@@ -74,6 +74,23 @@ import QuartzCore
     }
     /// Like `expect`, for what may take a moment.
     func expectSoon(_ what: String, within seconds: Double = 3, _ isTrue: () -> Bool) async { if await until(what, within: seconds, isTrue) { expect(what, true) } }
+    /// Answers the question that is open by clicking one of its buttons, as a person does: the one with this name, else Cancel, else the only one.
+    /// Taking a question back in code is something only a check can do, and AppKit crashed now and then when its sheet was closed
+    /// that way in the middle of a layout (three of ten runs of Trips).
+    func answer(_ name: String? = nil) async {
+        guard await until("the question is there", within: 5, { window?.attachedSheet != nil }) else { return }
+        await wait(0.5)  // it has come in
+        func buttons(_ view: NSView) -> [NSButton] {
+            let own: [NSButton] = (view as? NSButton).map { [$0] } ?? []
+            return own + view.subviews.flatMap(buttons)
+        }
+        let all: [NSButton] = window?.attachedSheet?.contentView.map(buttons) ?? []
+        var wanted: NSButton?
+        if let name { wanted = all.first { $0.title == name } } else { wanted = all.first { $0.keyEquivalent == "\u{1b}" } ?? all.last }
+        guard let wanted else { return expect("the question has the button “\(name ?? "Cancel")” among \(all.map(\.title))", false) }
+        wanted.performClick(nil)
+        await until("the question is gone", within: 5) { window?.attachedSheet == nil }
+    }
     /// A time this Mac should keep to.
     func quick(_ what: String, _ milliseconds: Double, under limit: Double) {
         if Self.isSlow { print("\(clock)\(what): \(String(format: "%.1f", milliseconds)) of \(Int(limit)) ms, not judged here") } else { expect(what, milliseconds < limit) }
