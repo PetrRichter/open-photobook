@@ -201,7 +201,7 @@ import BookCore
     await run.until("the price is known") { shop.price != nil }
     shop.offer(); await run.wait(0.5); run.shot("\(size)-offer"); await shop.restore(); await run.wait(0.4); run.shot("\(size)-nothing-to-restore"); shop.close()
     // The longest one: why the offer comes, and a note.
-    shop.offer(because: BookShelf.oneIsFree); await shop.restore(); await run.wait(0.4); run.shot("\(size)-second-book")
+    shop.offer(because: BookShelf.oneIsFree); await run.until("the offer is there again") { shop.door.shown != nil }; await shop.restore(); await run.wait(0.4); run.shot("\(size)-second-book")
     await shop.buy(); await run.wait(0.4); run.shot("\(size)-thank-you"); shop.close()
     PretendCashier.owned = false; await shop.look()
 }

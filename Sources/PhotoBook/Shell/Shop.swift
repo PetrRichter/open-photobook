@@ -34,7 +34,9 @@ struct ExtraName: View {
 @MainActor @Observable final class Shop {
     private let cashier: Cashier?
     private var owned = false
-    private(set) var isOpen = false
+    private(set) var isOpen = false { didSet { if isOpen != oldValue { door.set(isOpen ? true : nil, .smooth(duration: 0.22)) } } }
+    /// What the window shows of it.
+    let door = Doorway<Bool>()
     private(set) var isBusy = false
     private(set) var price: String?
     private(set) var note: String?
@@ -117,8 +119,9 @@ struct ShopPanel: View {
     var body: some View {
         let shop = stage.shop
         ZStack {
-            if shop.isOpen {
-                Button { shop.close() } label: { Color.black.opacity(0.22).contentShape(.rect) }.buttonStyle(.plain).focusable(false).accessibilityHidden(true).transition(.opacity)
+            if shop.door.shown != nil {
+                Button { shop.close() } label: { Color.black.opacity(0.22).contentShape(.rect) }.buttonStyle(.plain).focusable(false).accessibilityHidden(true)
+                    .through(shop.door).id(shop.door.openings).transition(.opacity)
                 VStack(spacing: 16) { if shop.isThanking { thanks } else { offer } }
                 .padding(24).frame(width: ui(360)).glassEffect(.regular, in: .rect(cornerRadius: 28))
                 .focusable().focusEffectDisabled().focused($hasKeys)
@@ -126,11 +129,10 @@ struct ShopPanel: View {
                 .onAppear { hasKeys = true }
                 .onDisappear { stage.takeKeysBack() }
                 .accessibilityElement(children: .contain).accessibilityLabel("All Extras").accessibilityAddTraits(.isModal)
-                .transition(stage.reduceMotion ? .opacity : .scale(scale: 0.95).combined(with: .opacity))
+                .through(shop.door).id(shop.door.openings).transition(stage.reduceMotion ? .opacity : .scale(scale: 0.95).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.smooth(duration: 0.22), value: shop.isOpen)
     }
 
     @ViewBuilder private var offer: some View {

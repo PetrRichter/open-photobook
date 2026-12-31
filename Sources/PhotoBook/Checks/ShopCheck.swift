@@ -51,7 +51,8 @@ import BookCore
     run.press("\u{1b}", code: 53); await run.wait(0.4)
     run.expect("Escape closes the offer", !shop.isOpen)
 
-    tools.keep(.look(.forest)); await run.wait(0.4)
+    // It waits until the one before has left the window, and a click must not come sooner.
+    tools.keep(.look(.forest)); await run.until("the offer is there again") { shop.door.shown != nil }; await run.wait(0.4)
     // Beside the panel: the page under it must not take the click.
     run.realClick(CGPoint(x: 200, y: 450)); await run.wait(0.4)
     run.expect("a click beside it only closes the offer", !shop.isOpen && stage.focused.page == page)
@@ -85,9 +86,11 @@ import BookCore
     await run.expectSoon("and its form is there") { run.control("Make Book") != nil }
     run.shot("06-bought"); await run.real("06b-bought-real")
     // Closed and opened again at once, and closed while it still comes.
-    shelf.close(); shelf.open(); await run.wait(1.5)
-    run.expect("opened again at once, the form is there", shelf.isOpen && run.control("Make Book") != nil)
-    shelf.close(); await run.wait(0.8); shelf.open(); await run.wait(0.1); shelf.close()
+    shelf.close(); shelf.open(); await run.wait(1.5)  // by then the old one has left
+    await run.expectSoon("opened again at once, the form is there") { shelf.isOpen && run.control("Make Book") != nil }; await run.real("06c-opened-at-once")
+    shelf.close(); await run.wait(0.08); shelf.open(); await run.wait(1.5)
+    await run.expectSoon("opened again while it was still leaving, the form is there") { shelf.isOpen && run.control("Make Book") != nil }
+    shelf.close(); await run.wait(0.8); shelf.open(); await run.until("the form is on its way") { shelf.door.shown != nil }; await run.wait(0.1); shelf.close()
     await run.expectSoon("closed while it was still coming, it is gone") { run.control("Make Book") == nil }
     await run.wait(1); await run.real("07-closed-again")
     // Bought from the menu, where nothing else was wanted.

@@ -251,6 +251,10 @@ private final class Drawer: PhotoLibrary {
         await wish.count()
         #expect((wish.likely?.pages ?? 99) < 26, "twelve photos do not come to it, and it says so")
         wish.close()
+        // Asked again while it was still leaving, it waits until it is gone.
+        wish.ask(.month(7)); wish.door.came(wish.door.openings); wish.close(); wish.ask(.month(7))
+        #expect(wish.isOpen && wish.door.shown == nil)
+        wish.close()
     }
     private func tooFew(_ desk: Desk) async -> PrintProblem? {
         for _ in 0..<400 {

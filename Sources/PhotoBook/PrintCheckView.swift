@@ -8,13 +8,8 @@ import UniformTypeIdentifiers
 @MainActor @Observable final class PrintDesk {
     enum Panel { case problems, sizes, ordering, saved, proof }
     private(set) var panel: Panel?
-    /// What the window shows of it. Only `set` changes the two: one that is opened again waits here until the old one has left the window.
-    private(set) var shown: Panel? { didSet { if shown != nil, oldValue == nil { openings += 1 } } }
-    /// How often it came into the window. Each time it is a new view.
-    private(set) var openings = 0
-    /// The opening whose panel is in the window, from the moment it comes until its way out has ended.
-    @ObservationIgnored private var inWindow: Int?
-    @ObservationIgnored private var coming: Task<Void, Never>?
+    /// What the window shows of it. Only `set` changes the two.
+    let door = Doorway<Panel>()
     /// Without those that somebody said are fine; `accepted` counts them.
     private(set) var problems: [PrintProblem] = []
     private(set) var accepted = 0
@@ -106,23 +101,7 @@ import UniformTypeIdentifiers
     /// One panel at a time: the side bar stands at the same edge, and the bookshelf would lie over this one.
     private func open(_ new: Panel) { stage.tools?.finish(); (stage.tools as? Tools)?.show(nil); stage.shelf.close(); going?.cancel(); note = nil; place(); selected = nil; if new == .problems { checkPhotos() }; set(new, .smooth(duration: 0.22)); if new == .problems { markSeen() } }
     func close() { if panel != nil { set(nil, .smooth(duration: 0.18)) } }
-    /// SwiftUI now and then leaves out a panel that comes back while the old one is still leaving, also under another id, and it stays out until it is closed and
-    /// opened once more. So the new one comes when the old one is gone.
-    private func set(_ new: Panel?, _ animation: Animation?) {
-        let way = stage.reduceMotion ? nil : animation
-        coming?.cancel(); coming = nil
-        panel = new
-        guard new != nil, shown == nil, inWindow != nil else { return withAnimation(way) { shown = new } }
-        coming = Task { [weak self] in
-            let end = ContinuousClock.now + .seconds(1)  // better a try than none
-            while self?.inWindow != nil, ContinuousClock.now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(15)) }
-            guard let self, !Task.isCancelled else { return }
-            withAnimation(way) { self.shown = new }
-        }
-    }
-    /// The panel tells of itself. One that leaves late says nothing about the one that came after it.
-    func came(_ opening: Int) { inWindow = opening }
-    func left(_ opening: Int) { if inWindow == opening { inWindow = nil } }
+    private func set(_ new: Panel?, _ animation: Animation?) { panel = new; door.set(new, stage.reduceMotion ? nil : animation) }
     /// The files are there. The panel takes the keys, so whoever is in the middle of something hears of it afterwards.
     private func tell(_ new: Panel) {
         guard isThere(new) else { return }
@@ -587,8 +566,7 @@ struct PrintPanel: View {
     var body: some View {
         let desk = stage.desk
         GeometryReader { window in
-            if let panel = desk.shown {
-                let opening = desk.openings
+            if let panel = desk.door.shown {
                 Group {
                     switch panel {
                     case .problems: problems(desk, room: window.size.height - ui(312) - Self.printer)
@@ -608,12 +586,12 @@ struct PrintPanel: View {
                     desk.show(problem); return .handled
                 }
                 .onExitCommand { desk.close() }
-                .onAppear { desk.came(opening); hasKeys = true }
-                .onDisappear { desk.left(opening); stage.takeKeysBack() }
+                .through(desk.door).onAppear { hasKeys = true }
+                .onDisappear { stage.takeKeysBack() }
                 .onChange(of: stage.shop.isOpen) { if !stage.shop.isOpen { hasKeys = true } }
                 .accessibilityElement(children: .contain).accessibilityLabel("Check for Printing")
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 18).padding(.top, max(58, ui(TopBar.height) + 18))
-                .id(opening).transition(stage.reduceMotion ? .opacity : .scale(scale: 0.94, anchor: UnitPoint(x: 0.9, y: 0.08)).combined(with: .opacity))
+                .id(desk.door.openings).transition(stage.reduceMotion ? .opacity : .scale(scale: 0.94, anchor: UnitPoint(x: 0.9, y: 0.08)).combined(with: .opacity))
             }
         }
     }

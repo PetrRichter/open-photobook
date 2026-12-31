@@ -952,14 +952,14 @@ private final class NoLibrary: PhotoLibrary {
     /// SwiftUI once left out a panel that came back while it was leaving, and once left one standing that was closed while it was coming.
     @Test func aPanelThatOpensAgainIsANewOne() async {
         let desk = await Desk(), stage = desk.stage, list = stage.desk, shelf = stage.shelf
-        list.toggle(); let first = list.openings
+        list.toggle(); let first = list.door.openings
         list.toggleSizes()
-        #expect(list.panel == .sizes && list.openings == first, "another part of the same panel")
+        #expect(list.panel == .sizes && list.door.openings == first, "another part of the same panel")
         list.close(); list.toggle()
-        #expect(list.panel == .problems && list.openings == first + 1)
-        shelf.toggle(); let second = shelf.openings
+        #expect(list.panel == .problems && list.door.openings == first + 1)
+        shelf.toggle(); let second = shelf.door.openings
         shelf.close(); shelf.toggle()
-        #expect(shelf.isOpen && shelf.openings == second + 1)
+        #expect(shelf.isOpen && shelf.door.openings == second + 1)
         // A while after it was closed the window gets a new shelf, and not before.
         shelf.close(); let sweeps = shelf.sweeps
         for _ in 0..<1000 where shelf.sweeps == sweeps { try? await Task.sleep(for: .milliseconds(10)) }
@@ -969,19 +969,19 @@ private final class NoLibrary: PhotoLibrary {
     /// Coming in while the old one was still on its way out, the print panel now and then stayed out of the window.
     @Test(.timeLimit(.minutes(5))) func thePrintPanelComesBackOnceTheOldOneHasLeft() async {
         let desk = await Desk(), list = desk.stage.desk
-        list.toggle(); let first = list.openings; list.came(first)
+        list.toggle(); let first = list.door.openings; list.door.came(first)
         list.close(); list.toggle()
-        #expect(list.panel == .problems && list.shown == nil, "open, and waiting")
+        #expect(list.panel == .problems && list.door.shown == nil, "open, and waiting")
         list.close()
-        #expect(list.panel == nil && list.shown == nil)
-        list.toggle(); list.left(first)
-        for _ in 0..<1000 where list.shown == nil { try? await Task.sleep(for: .milliseconds(10)) }
-        let second = list.openings
-        #expect(list.shown == .problems && second == first + 1)
+        #expect(list.panel == nil && list.door.shown == nil)
+        list.toggle(); list.door.left(first)
+        for _ in 0..<1000 where list.door.shown == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        let second = list.door.openings
+        #expect(list.door.shown == .problems && second == first + 1)
         // Word of the old one that comes late is not about the new one.
-        list.came(second); list.left(first)
+        list.door.came(second); list.door.left(first)
         list.close(); list.toggle()
-        #expect(list.shown == nil)
+        #expect(list.door.shown == nil)
         desk.stage.desk.close()  // the desk has to last until here
     }
 

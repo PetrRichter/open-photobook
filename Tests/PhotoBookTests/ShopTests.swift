@@ -77,6 +77,29 @@ private final class NoLibrary: PhotoLibrary {
         #expect(shelf.isOpen && !desk.shop.isOpen && !desk.shop.isSelling && !shelf.isNewLocked, "what was wanted goes on by itself")
     }
 
+    /// Coming back while the old one was still leaving, the form for a new book now and then stayed out of the window, as the print panel did. The offer goes the same way.
+    @Test(.timeLimit(.minutes(5))) func theFormAndTheOfferComeBackOnceTheOldOneHasLeft() async {
+        let desk = await Desk(), shelf = desk.stage.shelf, shop = desk.shop
+        shelf.open(); let first = shelf.door.openings
+        #expect(shelf.isOpen && shelf.door.shown != nil)
+        // All books take the place of the form: for a moment both are there, and then one of them still is.
+        shelf.door.came(first); shelf.showAll(); shelf.door.came(first); shelf.door.left(first)
+        shelf.close(); shelf.open()
+        #expect(shelf.hasForm && shelf.door.shown == nil, "open, and waiting")
+        shelf.door.left(first)
+        for _ in 0..<1000 where shelf.door.shown == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(shelf.door.shown != nil && shelf.door.openings == first + 1)
+        shelf.close()
+        #expect(!shelf.isOpen && shelf.door.shown == nil)
+
+        shop.offer(); shop.door.came(shop.door.openings); shop.close(); shop.offer()
+        #expect(shop.isOpen && shop.door.shown == nil)
+        // Without a word of the old one it comes all the same after a while.
+        for _ in 0..<1000 where shop.door.shown == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(shop.door.shown != nil)
+        desk.stage.closePanels()  // the desk has to last until here
+    }
+
     @Test func whatIsLockedSaysSoEverywhereUntilItIsBought() async {
         let desk = await Desk(), tools = desk.tools, shelf = desk.stage.shelf
         func spoken() -> [String] {

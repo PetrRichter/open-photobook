@@ -4,7 +4,10 @@ import SwiftUI
 /// The question how many pages a month or the whole book shall have. It also comes before pages are made again, because those there are go.
 @MainActor @Observable final class PageWish {
     enum Target: Hashable { case month(Int), book }
-    private(set) var target: Target?
+    /// Another question in place of an open one comes without a move.
+    private(set) var target: Target? { didSet { door.set(target, (target == nil) == (oldValue == nil) ? nil : .smooth(duration: 0.22)) } }
+    /// What the window shows of it.
+    let door = Doorway<Target>()
     var isOpen: Bool { target != nil }
     /// nil makes as many as the photos need.
     var length: Int?
@@ -89,14 +92,14 @@ struct PageWishPanel: View {
     var body: some View {
         let wish = stage.wish
         ZStack {
-            if let target = wish.target {
-                Button { wish.close() } label: { Color.black.opacity(0.22).contentShape(.rect) }.buttonStyle(.plain).focusable(false).accessibilityHidden(true).transition(.opacity)
-                PageQuestion(model: model, stage: stage, target: target, isAgain: wish.isAgain).id(wish.number)
+            if let target = wish.door.shown {
+                Button { wish.close() } label: { Color.black.opacity(0.22).contentShape(.rect) }.buttonStyle(.plain).focusable(false).accessibilityHidden(true)
+                    .through(wish.door).id(wish.door.openings).transition(.opacity)
+                PageQuestion(model: model, stage: stage, target: target, isAgain: wish.isAgain).through(wish.door).id(wish.number)
                     .transition(stage.reduceMotion ? .opacity : .scale(scale: 0.95).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.smooth(duration: 0.22), value: wish.isOpen)
         // While it fades out it still lies over the whole window, and took the next click for itself.
         .allowsHitTesting(wish.isOpen)
     }
