@@ -26,6 +26,17 @@ extension Page {
         across = nil
         for i in placed.indices { placed[i].focus = nil }
     }
+    /// The same for a photo that does not lie across any more, because the pages have changed: it will not do so again by itself. Every crop stays.
+    public mutating func forgetAcross() { across = nil }
+}
+
+extension MonthBook {
+    /// The photo that lies over this page and the one beside it.
+    func across(on pageID: UUID) -> String? {
+        let pages = yearPages([self])
+        guard let at = pages.firstIndex(where: { $0.id == pageID }) else { return nil }
+        return laidAcross(pages[at - at % 2], pages[at - at % 2 + 1])?.left.across
+    }
 }
 
 /// Two pages that lie open together, as they show while the left one's photo lies across; nil when it does not. That takes a photo that was laid so, alone on
@@ -100,7 +111,7 @@ extension YearBook {
     @discardableResult
     public mutating func layAcross(_ photoID: String, of pageID: UUID) -> Set<UUID> {
         guard let (left, right) = openPages(with: pageID), laidAcross(left, right) == nil, var mine = page(pageID)?.placed.first(where: { $0.id == photoID }) else { return [] }
-        let others = (left.placed + right.placed).filter { $0.id != photoID }.map(\.photo), isAlone = left.placed.map(\.id) == [photoID]
+        let others = (left.placed + right.placed).filter { $0.id != photoID }, isAlone = left.placed.map(\.id) == [photoID]
         mine.focus = nil  // chosen for a place of another shape
         if !isAlone { mine.slot = .none; mine.captionHeight = nil }
         change(left.id) { page in
@@ -109,8 +120,16 @@ extension YearBook {
             page.fitAtOnce()
         }
         if !right.placed.isEmpty { change(right.id) { $0.placed = [] } }
-        if !others.isEmpty { edit(monthOf: left.id) { $0.aside += others } }
+        if !others.isEmpty { edit(monthOf: left.id) { $0.putAside(others) } }
         return page(left.id)?.needsLayout == true ? [left.id] : []
+    }
+    /// A visible part that was chosen for both pages fits no place on one: photos that lay across in `old` and do not any more show whole again, or as the app chooses.
+    /// Only where they still have the same crop; one that was chosen since stays.
+    public mutating func forgetCrops(since old: YearBook) {
+        for before in old.months.lazy.flatMap(\.pages) {
+            guard let id = before.across, let focus = before.placed.first?.focus, old.isAcross(before.id), let now = page(of: id), !isAcross(now.id) else { continue }
+            edit(monthOf: now.id) { month in if month.page(of: id)?.placed.first(where: { $0.id == id })?.focus == focus { month.setFocus(id, nil) } }
+        }
     }
     /// The photo goes back to the left page. `pageID` is either of the two.
     @discardableResult

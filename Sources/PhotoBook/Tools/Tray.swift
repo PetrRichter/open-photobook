@@ -48,6 +48,12 @@ struct LooseTray: View {
         .padding(.leading, 12).padding(.trailing, 15).frame(height: ui(46))
     }
 
+    @ViewBuilder private func deeds(_ photo: Photo) -> some View {
+        Button("Put on Page", systemImage: "plus") { tools.putOnPage(photo) }
+        Button("Look Closer", systemImage: "plus.magnifyingglass") { tools.lookCloser(at: photo) }
+        if tools.canRemoveFromBook(photo) { Button("Remove from Book", systemImage: "trash") { tools.removeFromBook(photo) } }
+    }
+
     private func row(_ photos: [Photo], _ stage: Stage, room: Double) -> some View {
         // On one line with the bar in the middle, so that it never lies on the page.
         let height = 36.0, width = photos.map { height * $0.aspect + 6 }.reduce(12, +)
@@ -62,6 +68,7 @@ struct LooseTray: View {
                             if held != nil { stage.moveDrag(to: drag.location) }
                         }.onEnded { _ in held = nil; stage.drop() })
                         .onTapGesture { tools.putOnPage(photo) }
+                        .contextMenu { deeds(photo) }
                         .focusable(interactions: .activate).onKeyPress(keys: [.return, .space], phases: .down) { _ in tools.putOnPage(photo); return .handled }
                         .accessibilityElement().accessibilityLabel(tools.model.day(of: photo).map { String(localized: "Photo, \($0), in the tray") } ?? String(localized: "Loose photo")).accessibilityValue(tools.model.favourites.contains(photo.id) ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(.isButton).accessibilityAction { tools.putOnPage(photo) }.help("Put on Page")
                 }

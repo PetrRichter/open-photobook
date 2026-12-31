@@ -22,8 +22,8 @@ extension Tools {
         var cover = year.cover
         switch choice {
         case .layout(let template):
-            // A photo across both pages is alone on its page then.
-            return Outcome(pages: page.map { var page = $0; if isAcross { page.endAcross() }; return [settled(page.arranged(template), asking: !quickly)] } ?? [])
+            // A photo across both pages is alone on its page then, also one that only waits to lie across again.
+            return Outcome(pages: page.map { var page = $0; if isAcross { page.endAcross() } else { page.forgetAcross() }; return [settled(page.arranged(template), asking: !quickly)] } ?? [])
         case .across(let isOn):
             guard let id = page?.id, let open = year.openPages(with: id) else { return Outcome() }
             var new = year
@@ -104,6 +104,8 @@ extension Tools {
             stopTrying()
             return stage.shop.offer { if self.stage.focused.page == page { self.keep(choice) } }
         }
+        endCloser()
+        if side == nil, isRefused(stage.focused.page) { return stopTrying() }
         endCrop(keep: true)  // its frame may get another shape
         if case .across(let isOn) = choice { tried = nil; trial = nil; return setAcross(isOn) }
         let new = outcome(choice)
@@ -120,8 +122,10 @@ extension Tools {
     /// Photos of the open chapter that are on no page.
     var free: [Photo] {
         guard let month else { return [] }
-        var seen: Set<String> = []
-        return ((model.loose[month] ?? []) + (model.offered[month] ?? []).filter { model.year.page(of: $0.id) == nil }).filter { seen.insert($0.id).inserted }
+        // Also asked for the menu bar, so it has to be quick.
+        var known = Set(model.year.months.flatMap { $0.pages.flatMap { $0.placed.map(\.id) } })
+        let loose = (model.loose[month] ?? []).filter { known.insert($0.id).inserted }
+        return loose + (model.offered[month] ?? []).filter { known.insert($0.id).inserted }
     }
     private func put(_ new: Outcome, into year: inout YearBook) -> Set<UUID> {
         // The empty page at the end of a month follows by itself.

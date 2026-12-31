@@ -35,6 +35,10 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 - One panel at a time: each `open` closes the others. What opens or takes the book away calls `StageTools.finish` first, which keeps the typed text and the crop. Only Escape in a crop throws it away.
 - A panel that closes calls `Stage.takeKeysBack`; one that takes the keys has to be asked for there, or the keys go to the book behind it.
 - What is selected must be what one sees: `look` lets go of a page when another double page is under the eye, in Flow `Tools.follow` does once the scrolling has come to rest.
+- While the pages of a month are made its old ones take nothing. `BookModel.edit` refuses, and `Stage.refuse` is the one place that says so: a beep, and words over the bar at the bottom. A new tool
+  asks `Tools.isRefused(page)` before it begins or says what it has done; what only shows whether something is possible asks `isBeingMade`.
+- The open side bar hides pages that run on under it: whatever takes a point of the window for a page has to compare it with `stage.size.width` first, as `Stage.moveDrag` does.
+- Every command on a page or a photo calls `endCloser` first, or it works behind the large photo.
 
 ## VoiceOver
 

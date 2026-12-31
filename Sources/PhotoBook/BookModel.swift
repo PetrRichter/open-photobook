@@ -42,6 +42,8 @@ import UniformTypeIdentifiers
     private(set) var gone: Set<String> = []
     /// The library knows not one photo of the open book: it is another one than its pages were made from, and all it has would count as new.
     @ObservationIgnored private var isElsewhere = false
+    /// What the months offer says something about the photos of this book. Not while the folder or its disk is away, or when the library is another one: then every photo looks like a stranger.
+    var knowsItsPhotos: Bool { !isElsewhere && offered.values.contains { !$0.isEmpty } }
     /// Counts what came from the library while the app ran, so that lists of photos know they are out of date.
     private(set) var arrivals = 0
     private var history = YearHistory()
@@ -509,6 +511,7 @@ import UniformTypeIdentifiers
     func edit(typing field: String? = nil, _ change: (inout YearBook) -> Set<UUID>) {
         var new = year
         let pages = change(&new)
+        new.forgetCrops(since: year)
         // A cover that cannot be read is not replaced on the disk, so a change to the plain one shown in its place would be lost.
         let isRefused = new.unreadable.contains(.cover) && new.cover != year.cover
         if isRefused { new.cover = year.cover }
@@ -517,7 +520,7 @@ import UniformTypeIdentifiers
         let parts = new.changes(since: year)
         if parts.isEmpty { if isRefused { _ = refusesCover() }; return }
         // A month that is being filled is about to be replaced.
-        if parts.contains(where: { if case .month(let month) = $0 { isFilling(month) } else { false } }) { return NSSound.beep() }
+        if parts.contains(where: { if case .month(let month) = $0 { isFilling(month) } else { false } }) { return refuses() }
         let isRestyled = new.changedPages(since: year) > Self.many
         if new.pageHeight != year.pageHeight && !year.pages.isEmpty || isRestyled && !isRestyling { keepByItself() }
         isRestyling = isRestyled
@@ -538,6 +541,8 @@ import UniformTypeIdentifiers
     func laidOut(_ page: Page) async throws -> Page { try await page.laidOut(by: layouter, favourites: favourites) }
     /// What a tool holds that is not in the book yet is taken back first; true when there was something.
     @ObservationIgnored var takesBack: () -> Bool = { false }
+    /// Says that a change came to nothing, because the pages of its month are being made.
+    @ObservationIgnored var refuses: () -> Void = { NSSound.beep() }
     /// Hears in words what was done without a pointer.
     @ObservationIgnored var says: (String) -> Void = { _ in }
     func drop(_ photo: Photo, on target: DropTarget) { edit { $0.drop(photo, on: target) } }

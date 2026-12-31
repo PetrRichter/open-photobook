@@ -201,7 +201,7 @@ private final class NoLibrary: PhotoLibrary {
     @Test func pagesAndDoublePagesMoveAndLayoutsChange() async {
         let desk = await Desk(), before = desk.model.year, ids = desk.pages.map(\.id)
         func element(_ key: VoiceOver.Key) -> Spoken { desk.elements().first { $0.key == key }! }
-        #expect(desk.names(element(.spread(ids[0]))) == ["Move Double Page Forward"])
+        #expect(desk.names(element(.spread(ids[0]))) == ["Move Double Page Forward", "Add Empty Double Page", "Remove Double Page"])
         desk.act("Move Double Page Forward", on: element(.spread(ids[0])))
         #expect(desk.pages.map(\.id) == [ids[2], ids[3], ids[0], ids[1], ids[4], ids[5]] && desk.stage.focused.spread == ids[0] && desk.stage.view.voice.said == "Now pages 3 and 4")
         desk.model.undo(); #expect(desk.model.year == before)

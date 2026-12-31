@@ -72,16 +72,10 @@ extension Tools {
         let k = place.rect.height / sheet.trimmed.height
         for (id, board) in [(Self.backID, sheet.trimmedBack), (Self.spineID, sheet.trimmedSpine)] {
             let rect = CGRect(x: place.rect.minX + (board.x - sheet.trimmedFront.x) * k, y: place.rect.minY, width: board.width * k, height: place.rect.height)
-            let words = cover.items(on: sheet).compactMap { item -> Cover.Item? in
-                guard case .text(let string, let font, let size, let s, let turned) = item, s.x >= board.x, s.x < board.x + board.width else { return nil }
-                return .text(string, font: font, size: size, Slot(x: s.x - board.x, y: s.y - board.y, width: s.width, height: s.height), turned: turned)
-            }
-            scene.pages.append(PageSpot(id: id, side: .front, paper: cover.look.paper, ink: cover.look.ink, words: words, width: board.width, month: nil, spread: spread,
-                                        place: Place(rect: rect, opacity: place.opacity, depth: place.depth - 1)))  // the front lies on top while it moves
-            if id == Self.backID, let placed = cover.placed(.back, on: sheet) {
-                let (inner, crop) = placedPhoto(placed, inside: board, rect: rect)
-                scene.photos.append(PhotoSpot(id: PhotoNames.cover(.back, placed.id), photo: placed.photo, home: .cover(.back), place: Place(rect: inner, opacity: place.opacity, depth: place.depth - 1), crop: crop))
-            }
+            // The front lies on top while it moves.
+            let new = year.boardSpots(id == Self.backID ? .back : .spine, at: Place(rect: rect, opacity: place.opacity, depth: place.depth - 1), spread: spread)
+            scene.pages.append(new.page)
+            if let photo = new.photo { scene.photos.append(photo) }
         }
     }
     /// Where the front lies once the cover is opened: where it was if there is room beside it, otherwise the whole cover is in the middle of the window.
@@ -104,6 +98,21 @@ extension Tools {
             self?.openCover(true); self?.select(.back)
             act()
         }
+    }
+}
+
+extension YearBook {
+    /// The back or the spine of the opened cover, lying there.
+    func boardSpots(_ side: Cover.Side, at place: Place, spread: UUID) -> (page: PageSpot, photo: PhotoSpot?) {
+        let sheet = self.sheet, board = side == .back ? sheet.trimmedBack : sheet.trimmedSpine
+        let words = cover.items(on: sheet).compactMap { item -> Cover.Item? in
+            guard case .text(let string, let font, let size, let s, let turned) = item, s.x >= board.x, s.x < board.x + board.width else { return nil }
+            return .text(string, font: font, size: size, Slot(x: s.x - board.x, y: s.y - board.y, width: s.width, height: s.height), turned: turned)
+        }
+        let page = PageSpot(id: side == .back ? Tools.backID : Tools.spineID, side: .front, paper: cover.look.paper, ink: cover.look.ink, words: words, width: board.width, month: nil, spread: spread, place: place)
+        guard side == .back, let placed = cover.placed(.back, on: sheet) else { return (page, nil) }
+        let (inner, crop) = placedPhoto(placed, inside: board, rect: place.rect)
+        return (page, PhotoSpot(id: PhotoNames.cover(.back, placed.id), photo: placed.photo, home: .cover(.back), place: Place(rect: inner, opacity: place.opacity, depth: place.depth), crop: crop))
     }
 }
 

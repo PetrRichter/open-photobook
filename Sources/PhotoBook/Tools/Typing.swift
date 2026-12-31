@@ -75,8 +75,9 @@ extension Tools {
 
     func type(_ field: Field, at point: CGPoint? = nil) {
         if isLocked(field) { return stage.shop.offer { if self.stage.focused.page == field.page { self.type(field) } } }
+        if isRefused(field.page) { return }
         if [.coverTitle, .subtitle, .spine, .back].contains(field), model.refusesCover() { return }
-        endTyping(); endCrop(keep: true); stopTrying()
+        endTyping(); endCrop(keep: true); endCloser(); stopTrying()
         if field == .spine || field == .back, !isCoverOpen { openCover(true) }
         let page: UUID? = switch field { case .title(let id), .text(let id), .caption(let id, _), .note(let id, _): id; case .back: Self.backID; case .spine: Self.spineID; default: coverID }
         stage.select(nil, page: page)

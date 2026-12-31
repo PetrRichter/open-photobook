@@ -68,6 +68,9 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   layout, two photos at a time; only the files for printing wait for it. Each batch changes `year` and saves once, so do not count on `year` staying equal while `isLooking`:
   `year.isLike(before)` says whether a person changed anything, and is what tools, drags and checks have to ask.
 - How a text is set is `TextStyle` (nil: as the look says) and reaches the drawing as `Lettering`. `Page.words` and `Cover.items` are drawn over the photos.
+- What leaves a page goes to the tray through `MonthBook.putAside`, never by `aside.append`: it keeps the caption and the crop (`MonthBook.kept`), and `lift` gives them back to the page the photo comes to.
+  `kept` follows `aside` by itself. A crop made for both pages goes with neither: `BookModel.edit` lets go of it (`forgetCrops`) as soon as the photo shows on one page.
+- Once a month has pages only its tray is shown beside them, and what is in no file counts as new. So whoever makes the first page of a month puts its photos into the tray in the same step (`YearBook.begin`).
 - Page numbers (`PageNumbers`) are a choice of the book (`Cover.pageNumbers`, like its printer) and no part of a page: whoever draws one calls `Page.words(with:)` with
   `year.pageNumbers?[place]`. They stand in the 10 mm that every page with a border keeps free, so `photoArea` and `needsLayout` know nothing of them and no photo moves. Where something
   covers that spot there is none. At printers with an empty first page our first is 2: name pages by `Spread.leftNumber` and `YearBook.firstNumber`, never by `number * 2 - 1`.

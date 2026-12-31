@@ -57,10 +57,18 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     @ObservationIgnored var asked: Set<Page> = []
     /// Photos from another album that a choice here has brought into the book. One that is replaced again leaves nothing behind.
     @ObservationIgnored var brought: Set<String> = []
+    /// The book they were brought into.
+    @ObservationIgnored var broughtInto: Int?
     /// The photo that is looked at closely, as large as the window.
     var closer: PhotoID?
     func look(at photo: PhotoID) { closer = photo; stage.toolsChanged() }
-    func endCloser() { if closer != nil { closer = nil; stage.toolsChanged() } }
+    func endCloser() {
+        if closer == nil { return }
+        closer = nil
+        // Book does not show the photos of the tray on its stage, so nothing unseen stays selected.
+        if stage.kind.hasTray, selectedPhoto?.home.isLoose == true { stage.select(nil, page: nil) }
+        stage.toolsChanged()
+    }
 
     init(model: BookModel, stage: Stage) { self.model = model; self.stage = stage }
 
@@ -85,7 +93,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
 
     // MARK: What they work on
 
-    static let backID = UUID(), spineID = UUID()
+    nonisolated static let backID = UUID(), spineID = UUID()
 
     enum Subject { case note(Field, PageSpot), text(Field, PageSpot), photo(PhotoSpot), page(PageSpot) }
     /// nil while the camera flies, from far away, and when nothing is selected.
@@ -128,7 +136,21 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     var sheet: CoverSheet { model.year.sheet }
     /// Not the empty page that fills up a month: that one is worked out.
     var canRemovePage: Bool { canRemove(stage.focused.page) }
-    func canRemove(_ id: UUID?) -> Bool { id.map { id in model.year.months.contains { $0.pages.contains { $0.id == id } } } ?? false }
+    func canRemove(_ id: UUID?) -> Bool { !isBeingMade(id) && isKept(id) }
+    /// It is in the book, not only worked out.
+    func isKept(_ id: UUID?) -> Bool { id.map { id in model.year.months.contains { $0.pages.contains { $0.id == id } } } ?? false }
+
+    /// The pages of this page's month are being made, and take the place of those that are there: whatever is changed on it now would be gone.
+    func isBeingMade(_ page: UUID?) -> Bool {
+        guard let month = stage.page(page)?.month else { return false }
+        return model.isFilling(month)
+    }
+    /// The same for whoever is about to change it, who hears and sees why nothing happens.
+    func isRefused(_ page: UUID?) -> Bool {
+        guard isBeingMade(page) else { return false }
+        stage.refuse()
+        return true
+    }
 
     // MARK: The side bar
 
@@ -206,6 +228,9 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     /// Called when the scene, the selection or the book changed: whatever has lost its place ends, the rest follows.
     func follow() {
         guard hands != nil else { return }
+        // Its month is being made again: letters and crops would come to nothing.
+        if let typing, isBeingMade(typing.page) { endTyping() }
+        if let cropping, isBeingMade(cropping.home.page) { endCrop(keep: false) }
         if closer != nil, closer != stage.focused.photo { closer = nil; stage.toolsChanged() }
         letGoOfWhatIsGone()
         if stage.isMoving { stopTrying() } else if let tried, let of = trial?.of, of != model.year {

@@ -225,6 +225,7 @@ struct BookCommands: Commands {
             Button("Zoom In") { stage.zoomStep(0.5) }.keyboardShortcut("+").disabled(stage.bookWaits)
             Button("Zoom Out") { stage.zoomStep(-0.5) }.keyboardShortcut("-").disabled(stage.bookWaits)
             Button("Whole Book") { stage.fly(to: .all) }.keyboardShortcut("0").disabled(stage.bookWaits)
+            Button("Go to Page…") { stage.askForPage() }.keyboardShortcut("g", modifiers: [.command, .option]).disabled(stage.bookWaits || model.year.pages.isEmpty)
             Divider()
             Toggle("Larger Text and Buttons", isOn: Bindable(Reading.shared).isLarge)
             Divider()
@@ -243,7 +244,8 @@ struct BookCommands: Commands {
             let month = stage.month
             if let month {
                 let isFilled = model.year.month(month)?.pages.isEmpty == false
-                Button(isFilled ? "Make Pages for \(model.year.name(month)) Again" : "Make Pages for \(model.year.name(month))") { if !isFilled || BookModel.confirmPagesAgain(model.year.name(month)) { model.fill(month) } }.disabled(!model.canFill(month))
+                Button(isFilled ? "Make Pages for \(model.year.name(month)) Again" : "Make Pages for \(model.year.name(month))") { (stage.tools as? Tools)?.makePages(of: month) }.disabled(!model.canFill(month))
+                if let tools = stage.tools as? Tools, !isFilled { Button("Add Empty Page") { tools.begin(month) }.disabled(!tools.canBegin(month)) }
                 Button("Bring Back the Pages from Before") { model.bringBackPrevious(month) }.disabled(model.isFilling(month) || !model.hasPrevious(month))
                 Button("Make Pages for New Photos") { model.fillLate(month) }.disabled(model.late[month] == nil || !model.canFill(month))
                 Divider()

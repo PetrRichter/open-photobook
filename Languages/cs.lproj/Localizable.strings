@@ -54,6 +54,11 @@
 "Zoom In" = "Zvětšit";
 "Zoom Out" = "Zmenšit";
 "Whole Book" = "Celá kniha";
+"Go to Page…" = "Přejít na stránku…";
+"Go to Page" = "Přejít na stránku";
+"Page Number" = "Číslo stránky";
+"Go" = "Přejít";
+"Pages %lld to %lld" = "Stránky %lld až %lld";
 "Larger Text and Buttons" = "Větší text a tlačítka";
 "Show Me How It Works" = "Ukázat průvodce";
 "Show the Intro Again" = "Znovu ukázat úvod";
@@ -68,6 +73,7 @@
 "Make Pages Again" = "Vytvořit znovu";
 "Make Pages for New Photos" = "Vytvořit stránky z nových fotek";
 "Bring Back the Pages from Before" = "Vrátit předchozí stránky";
+"These pages are being made. A moment, please." = "Tyto stránky se právě vytvářejí. Okamžik, prosím.";
 "Make Pages for All Empty Months" = "Vytvořit stránky pro všechny prázdné měsíce";
 "Make Pages for All Empty Chapters" = "Vytvořit stránky pro všechny prázdné kapitoly";
 
@@ -201,6 +207,10 @@
 "Move Back" = "Posunout zpět";
 "Move Forward" = "Posunout dál";
 "Remove Page" = "Odstranit stránku";
+"Double Page" = "Dvojstrana";
+"Add Empty Double Page" = "Přidat prázdnou dvojstranu";
+"Remove Double Page" = "Odstranit dvojstranu";
+"Pages stay in their chapter" = "Stránky zůstávají ve své kapitole";
 "Page Numbers" = "Čísla stránek";
 "Page Numbers in the Whole Book" = "Čísla stránek v celé knize";
 "At the foot of the page, on the outer side, where no photo or text covers it" = "Dole na stránce, u vnějšího okraje, kde není fotka ani text";
@@ -236,11 +246,13 @@
 "Replace…" = "Nahradit…";
 "Replace Photo…" = "Nahradit fotku…";
 "Look Closer" = "Prohlédnout zblízka";
+"Show on Its Page" = "Ukázat na její stránce";
 "Put on Page" = "Dát na stránku";
 "Put Photo on Page" = "Dát fotku na stránku";
 "Take Off" = "Odebrat";
 "Take off the Page" = "Odebrat ze stránky";
 "Take off the Cover" = "Odebrat z obálky";
+"Remove from Book" = "Odebrat z knihy";
 "Take Photo off the Page" = "Odebrat fotku ze stránky";
 "Take Photo off the Cover" = "Odebrat fotku z obálky";
 "Not Sharp" = "Neostrá";
@@ -594,6 +606,7 @@
 
 /* All books, how many photos, and what the views are for */
 "Photos on this page" = "Fotky na této stránce";
+"Photos on This Page" = "Fotky na této stránce";
 "Photos on this page: %lld" = "Fotky na této stránce: %lld";
 "No other photos are left here. Add some from Photos." = "Žádné další fotky tu nezbývají. Přidejte je v části „Fotky“.";
 "Photos still left here: %lld. Add others from Photos." = "Tolik fotek tu ještě zbývá: %lld. Další najdete v části „Fotky“.";
@@ -655,6 +668,7 @@
 "Text on the spine: %@" = "Text na hřbetu: %@";
 "Text on the back: %@" = "Text na zadní straně: %@";
 "In the tray" = "V odkladišti";
+"In the tray, and still on the cover" = "V odkladišti, a pořád na obálce";
 "Too small for its place" = "Na své místo příliš malá";
 "Out of sight. Press to go there." = "Mimo okno. Stisknutím tam přejdete.";
 "The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Šipky fotku posouvají, plus a minus ji přibližují a oddalují, Return ji ponechá.";
@@ -665,8 +679,11 @@
 "Now pages %lld and %lld" = "Teď strany %lld a %lld";
 "Now on the cover" = "Teď na obálce";
 "Taken off the cover" = "Odebráno z obálky";
+"Removed from the book" = "Odebráno z knihy";
 "Page added" = "Stránka přidána";
 "Page removed" = "Stránka odstraněna";
+"Double page added" = "Dvojstrana přidána";
+"Double page removed" = "Dvojstrana odstraněna";
 "Move Photo to Page Before" = "Přesunout fotku na předchozí stránku";
 "Move Photo to Next Page" = "Přesunout fotku na další stránku";
 "Swap with Photo Before" = "Vyměnit s předchozí fotkou";

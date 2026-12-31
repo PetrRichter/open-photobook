@@ -54,6 +54,11 @@
 "Zoom In" = "Ampliar";
 "Zoom Out" = "Reducir";
 "Whole Book" = "Libro entero";
+"Go to Page…" = "Ir a la página…";
+"Go to Page" = "Ir a la página";
+"Page Number" = "Número de página";
+"Go" = "Ir";
+"Pages %lld to %lld" = "Páginas %lld a %lld";
 "Larger Text and Buttons" = "Texto y botones más grandes";
 "Show Me How It Works" = "Mostrar la visita guiada";
 "Show the Intro Again" = "Volver a ver la introducción";
@@ -68,6 +73,7 @@
 "Make Pages Again" = "Crear otra vez";
 "Make Pages for New Photos" = "Crear páginas con las fotos nuevas";
 "Bring Back the Pages from Before" = "Recuperar las páginas de antes";
+"These pages are being made. A moment, please." = "Estas páginas se están creando. Un momento, por favor.";
 "Make Pages for All Empty Months" = "Crear páginas para todos los meses vacíos";
 "Make Pages for All Empty Chapters" = "Crear páginas para todos los capítulos vacíos";
 
@@ -201,6 +207,10 @@
 "Move Back" = "Mover atrás";
 "Move Forward" = "Mover adelante";
 "Remove Page" = "Eliminar página";
+"Double Page" = "Doble página";
+"Add Empty Double Page" = "Añadir doble página vacía";
+"Remove Double Page" = "Eliminar doble página";
+"Pages stay in their chapter" = "Las páginas se quedan en su capítulo";
 "Page Numbers" = "Números de página";
 "Page Numbers in the Whole Book" = "Números de página en todo el libro";
 "At the foot of the page, on the outer side, where no photo or text covers it" = "Al pie de la página, en el lado exterior, donde no hay foto ni texto";
@@ -236,11 +246,13 @@
 "Replace…" = "Reemplazar…";
 "Replace Photo…" = "Reemplazar foto…";
 "Look Closer" = "Ver de cerca";
+"Show on Its Page" = "Mostrar en su página";
 "Put on Page" = "Poner en la página";
 "Put Photo on Page" = "Poner foto en la página";
 "Take Off" = "Quitar";
 "Take off the Page" = "Quitar de la página";
 "Take off the Cover" = "Quitar de la cubierta";
+"Remove from Book" = "Quitar del libro";
 "Take Photo off the Page" = "Quitar foto de la página";
 "Take Photo off the Cover" = "Quitar foto de la cubierta";
 "Not Sharp" = "Borrosa";
@@ -594,6 +606,7 @@
 
 /* All books, how many photos, and what the views are for */
 "Photos on this page" = "Fotos en esta página";
+"Photos on This Page" = "Fotos en esta página";
 "Photos on this page: %lld" = "Fotos en esta página: %lld";
 "No other photos are left here. Add some from Photos." = "Aquí no quedan más fotos. Añade algunas desde “Fotos”.";
 "Photos still left here: %lld. Add others from Photos." = "Fotos que aún quedan aquí: %lld. Añade otras desde “Fotos”.";
@@ -655,6 +668,7 @@
 "Text on the spine: %@" = "Texto del lomo: %@";
 "Text on the back: %@" = "Texto de contraportada: %@";
 "In the tray" = "En la bandeja";
+"In the tray, and still on the cover" = "En la bandeja, y todavía en la cubierta";
 "Too small for its place" = "Muy pequeña para su sitio";
 "Out of sight. Press to go there." = "Fuera de la vista. Pulsa para ir allí.";
 "The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Las flechas mueven la foto, más y menos cambian el zoom, Retorno lo confirma.";
@@ -665,8 +679,11 @@
 "Now pages %lld and %lld" = "Ahora páginas %lld y %lld";
 "Now on the cover" = "Ahora en la cubierta";
 "Taken off the cover" = "Quitada de la cubierta";
+"Removed from the book" = "Quitada del libro";
 "Page added" = "Página añadida";
 "Page removed" = "Página eliminada";
+"Double page added" = "Doble página añadida";
+"Double page removed" = "Doble página eliminada";
 "Move Photo to Page Before" = "Mover foto a la página anterior";
 "Move Photo to Next Page" = "Mover foto a la página siguiente";
 "Swap with Photo Before" = "Intercambiar con la foto anterior";
