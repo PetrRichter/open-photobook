@@ -39,6 +39,23 @@ import Testing
         #expect(wide.count <= 3, "\(wide)")
     }
 
+    /// Always the same two cells beside each other, the first of this height.
+    private struct TwoCells: PageLayouter {
+        let height: Double
+        func slots(aspects: [Double], width: Double, height: Double) async throws -> [Slot] { [Slot(x: 0, y: 0, width: 60, height: self.height), Slot(x: 64, y: 0, width: 100, height: self.height)] }
+    }
+    /// Its words need less paper than was planned: what is left may not push the photo clearly below the one beside it.
+    @Test func aPhotoWithACaptionBeginsBesideItsNeighbour() async throws {
+        var page = Page(photos: (0..<2).map { Photo(id: "\($0)", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_750_000_000 + Double($0))) })
+        page.placed[0].caption = "The boat"
+        for height in [54.0, 70, 120] {
+            let made = try await page.laidOut(by: TwoCells(height: height)), low = made.placed[0].slot.y - made.placed[1].slot.y
+            #expect(low > -1e-9 && low <= 3, "\(height) mm: \(low)")
+            let words = try #require(made.captionArea(0))
+            #expect(words.y + words.height <= made.placed[1].slot.y + height + 1e-6)
+        }
+    }
+
     @Test(arguments: [1, 2, 3, 4, 5, 7, 9, 12, 13, 20, 21]) func photosAreWholeApartAndInTheMiddle(count: Int) async throws {
         for (width, height) in [(250.0, 250.0), (276, 120)] {
             let aspects = Self.aspects(count, from: count)

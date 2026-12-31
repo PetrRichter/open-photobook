@@ -217,15 +217,24 @@ extension Page {
         func filled(_ page: Page) -> Double { page.placed.reduce(0) { $0 + $1.slot.width * $1.slot.height } }
         let first = try await slots(placed.map { _ in share })
         page.set(first, in: area)
+        var cells = first
         // A photo much narrower than that has its words on more lines than its cell has room for, and got smaller. Once more, now that its width is known.
         let lost = loss(page, first)
         if lost > 2 {
             var other = page
             let second = try await slots(page.placed.map(\.slot.width))
             other.set(second, in: area)
-            if loss(other, second) < lost - 1, filled(other) > filled(page) * 0.95 { page = other }
+            if loss(other, second) < lost - 1, filled(other) > filled(page) * 0.95 { page = other; cells = second }
         }
+        page.raise(in: cells)
         return page
+    }
+
+    /// A photo wider than was planned needs fewer lines for its words, and in the middle of its cell it would lie clearly lower than the photo beside it:
+    /// then the paper that is left goes under its words. A little is not seen, and a photo alone on its page has nothing beside it.
+    private mutating func raise(in cells: [Slot]) {
+        guard placed.count > 1 else { return }
+        for (i, cell) in cells.enumerated() where placed[i].captionHeight != nil && placed[i].slot.y - cell.y > 3 { placed[i].slot.y = cell.y }
     }
 
     private var chosenTemplate: LayoutTemplate? { template == nil ? nil : LayoutTemplate.all(for: placed.count).first { $0.id == template } }
