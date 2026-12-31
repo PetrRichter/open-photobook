@@ -35,11 +35,11 @@ where_it_crashed() {
 import glob, json, os, time
 folder = os.path.expanduser("~/Library/Logs/DiagnosticReports")
 found = None
-for _ in range(30):  # macOS takes a moment to write it
+for _ in range(8):  # macOS takes a moment to write it, and on some Macs never does
     new = [f for f in glob.glob(folder + "/PhotoBook*.ips") if time.time() - os.path.getmtime(f) < 120]
     if new: found = max(new, key=os.path.getmtime); break
     time.sleep(1)
-if not found: print("macOS wrote no report of the crash"); raise SystemExit
+if not found: print("macOS wrote no report of the crash; the lines before the crash name the functions it was in"); raise SystemExit
 text = open(found, errors="replace").read()
 body = json.loads(text[text.index("\n") + 1:])
 images = body.get("usedImages", [])

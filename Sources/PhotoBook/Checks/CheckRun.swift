@@ -20,6 +20,7 @@ import QuartzCore
         let env = ProcessInfo.processInfo.environment
         guard let name = env["PB_ONLY"], let shots = env["PB_SHOTS"] else { return }
         setvbuf(stdout, nil, _IONBF, 0)
+        CrashWords.listen()
         guard let check = checks[name] else { print("no check called \(name); there are", checks.keys.sorted()); exit(1) }
         // Behind other windows macOS would slow the check's clock down.
         let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "check")
