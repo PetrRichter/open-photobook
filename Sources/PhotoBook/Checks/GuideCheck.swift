@@ -59,11 +59,13 @@ import BookCore
     if model.year.isLike(before) { tools.removePhoto() }
     await run.until("it notices the other photo", within: 3) { guide.isDone }
     if stage.notice != nil {
-        // The words are no wider than the bar: a card beside the bar leaves them free.
+        // Beside the card the words are no wider than the bar; over the bar the card says them itself, and grows by them.
         let bar: Double = (Double(stage.windowSize.width) - stage.inset - stage.barWidth) / 2, isBeside = Double(guide.card.maxX) < bar
-        run.expect("what the app says for a moment does not lie under the card", isBeside || guide.overTheBar > 100)
+        run.expect("what the app says for a moment does not lie under the card", isBeside || guide.overTheBar > 100 && guide.notice == stage.notice)
+        await run.wait(0.4)
+        if tools.selectedPhoto != nil, let bar = guide.frames[.photo], !Reading.shared.isLarge { run.expect("nor does the card lie over the photo's bar", !guide.card.intersects(bar)) }
     }
-    await run.wait(0.3); run.shot("10-well-done")
+    await run.wait(0.3); run.shot("10-well-done"); await run.dark(true); run.shot("10-well-done-dark"); await run.dark(false)
     await at(.title); card("Text"); run.shot("11-title"); await run.dark(true); run.shot("11-title-dark"); await run.dark(false)
     await press("Text"); await run.settle(); await run.wait(0.6); card("the text's side bar"); run.shot("12-text")
     guard let page = tools.page else { return run.expect("a page is selected for its title", false) }

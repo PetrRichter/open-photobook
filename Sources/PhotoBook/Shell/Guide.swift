@@ -12,11 +12,12 @@ import SwiftUI
     static let offered = "guideOffered"
     static let sides = [Beside.below, .above, .leading, .trailing]
     static var cardWidth: Double { 350 * Reading.shared.scale }
-    /// Where the card may stand beside the bar at the bottom. In a narrow window it has no room there: over the middle of the bar it would hide the very month that is to be
-    /// clicked in Canvas, so there it may also stand at the window's edge.
-    static func places(for step: Step?, bar: CGRect, inside: CGRect, gap: Double) -> [Beside] {
-        let isNarrow = Double(bar.minX) - gap - cardWidth < Double(inside.minX)
-        return step == .canvas && isNarrow ? [.leading, .above, .aboveAtEdge] : [.leading, .above]
+    /// Where the card, so wide, may stand: beside the bar at the bottom, or above it. Without room beside the bar that place is not offered at all: pushed back into the window the
+    /// card would lie over the first views. Over the middle of the bar it would hide the very month that is to be clicked in Canvas, so there it may also stand at the window's edge.
+    static func places(for step: Step?, bar: CGRect, inside: CGRect, gap: Double, card width: Double) -> [Beside] {
+        let isNarrow = Double(bar.minX) - gap - width < Double(inside.minX)
+        guard isNarrow else { return [.leading, .above] }
+        return step == .canvas ? [.above, .aboveAtEdge] : [.above]
     }
 
     @ObservationIgnored private unowned let stage: Stage
@@ -58,6 +59,9 @@ import SwiftUI
         guard isInSight else { return 0 }
         return Self.reach(of: card, over: stage.barWidth, window: stage.windowSize, inset: stage.inset)
     }
+    /// What the app says for a moment (`Stage.notice`), when the card says it itself. That goes for the finished card over the bar: between it and the bar of the photo that was just
+    /// changed is no room for more words. Everywhere else they stand over the bar or over the card, see `BottomBar`.
+    var notice: String? { isDone && overTheBar > 0 ? stage.notice : nil }
     static func reach(of card: CGRect, over width: Double, window: CGSize, inset: Double) -> Double {
         let middle: Double = (Double(window.width) - inset) / 2, isBeside = Double(card.maxX) < middle - width / 2 || Double(card.minX) > middle + width / 2
         // At the top of the window it is in nobody's way.
@@ -249,7 +253,10 @@ import SwiftUI
             // The button lies at the right end of the row over the photos.
             guard let month = emptyMonth, let row = stage.rect(of: stage.placement.makePages(month).at) else { return nil }
             // It is as wide as its words, which are fewer in a small window. Before it is there, about its usual place.
-            if let button = stage.view.pins.first(where: { $0.pin.id == "make \(month)" && !$0.host.isHidden })?.host.frame { return button.insetBy(dx: -8, dy: -7) }
+            if let button = stage.view.pins.first(where: { $0.pin.id == "make \(month)" && !$0.host.isHidden })?.host.frame {
+                // Only as high as the row: the button is higher than its words, and the light would reach over the photos.
+                return CGRect(x: button.minX, y: row.minY, width: button.width, height: row.height).insetBy(dx: -8, dy: -7)
+            }
             let width = min(row.width, 118 * Reading.shared.scale)
             return CGRect(x: row.maxX - width, y: row.minY, width: width, height: row.height).insetBy(dx: -8, dy: -7)
         case .chapter:
@@ -405,7 +412,7 @@ struct GuideLayer: View {
             }
             if isShown || offers {
                 let bar = Guide.bar(stage.window, inset: stage.inset, width: stage.barWidth, isLarge: Reading.shared.isLarge), inside = Guide.inside(stage.window), gap: Double = stage.inset > 0 ? 9 : 16
-                PlacedBeside(thing: guide.isBesideThing ? guide.thing! : bar, sides: guide.isBesideThing ? Guide.sides : Guide.places(for: guide.step, bar: bar, inside: inside, gap: gap), window: stage.window,
+                PlacedBeside(thing: guide.isBesideThing ? guide.thing! : bar, sides: guide.isBesideThing ? Guide.sides : Guide.places(for: guide.step, bar: bar, inside: inside, gap: gap, card: Guide.cardWidth), window: stage.window,
                              gap: gap, avoiding: guide.avoiding, inside: inside, bar: bar) {
                     GuideCard(guide: guide).accessibilityFocused($isRead)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { guide.card = $0 }
@@ -416,6 +423,7 @@ struct GuideLayer: View {
         .ignoresSafeArea()
         .animation(.smooth(duration: 0.3), value: guide.title + guide.text)
         .animation(.smooth(duration: 0.3), value: guide.thing)
+        .animation(.smooth(duration: 0.3), value: guide.notice)
         .animation(.smooth(duration: 0.3), value: stage.isMoving)
         .animation(.smooth(duration: 0.3), value: isShown || offers)
         .onChange(of: guide.now) { guide.look() }
@@ -453,6 +461,7 @@ private struct GuideCard: View {
                 Text(guide.title).font(.ui(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
             }
             Text(guide.text).font(.ui(size: 15)).lineSpacing(2).padding(.top, 6)
+            if let notice = guide.notice { Text(verbatim: notice).font(.ui(size: 13)).foregroundStyle(.secondary).padding(.top, 6).transition(.opacity) }
             HStack(spacing: 8) {
                 if guide.step != .print { Button { guide.leave() } label: { Text(guide.isOffering ? "Not Now" : "Stop") }.buttonStyle(Quiet()) }
                 Spacer(minLength: 0)

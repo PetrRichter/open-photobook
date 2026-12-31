@@ -96,6 +96,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
   with `guideMark`. `PB_DEMO=<few photos> ./check.sh Guide` tries a small book.
   All its texts are in `Guide.text`. They grow easily: each must fit the card in the smallest window with larger text, in German and French (`Languages`, `PART=Guide`). A month it sends
   somebody to has pages and is named, for a click on an empty one leads out of the guide. "Well done" for the first pages waits until the stage has played how they fill.
+  A control without room beside something must not be offered that side (`Guide.places`): `corner` pushes it back into the window, over the thing, and with much in the way that can be the cheapest place.
+  What the app says for a moment (`Stage.notice`) stands over the bar or above the card; the finished card over the bar says it itself (`Guide.notice`), for above it is the photo's own bar.
 
 ## The turning page
 

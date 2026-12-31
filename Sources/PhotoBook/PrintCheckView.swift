@@ -775,7 +775,7 @@ struct PrintPanel: View {
         let book = model.written ?? model.year, isRefused = !book.cover.format.takes(pages: book.pages.count)
         return VStack(alignment: .leading, spacing: 0) {
             ready("Two Files Are Ready", model.saved.first?.deletingLastPathComponent(), desk, model.isWrittenOld ? .worthALook : isRefused ? .mustFix : .fine)
-            if model.isWrittenOld { changed { desk.save() } } else if isRefused { refused(book.cover.format.product, desk) }
+            if model.isWrittenOld { changed(hasSign: false) { desk.save() } } else if isRefused { refused(book.cover.format.product, desk) }
             // What to know for the upload waits until the files are saved again. So the panel, which stays open beside the work, grows no longer.
             ordering(book, desk, hasNotes: !model.isWrittenOld, isProminent: !model.isWrittenOld && !isRefused)
         }
@@ -847,10 +847,11 @@ struct PrintPanel: View {
     }
     /// The files are not the book any more: that has to be seen before they are uploaded, so saving again is the next step then.
     /// Without `save` where something else has to be done first.
-    private func changed(_ save: (() -> Void)?) -> some View {
+    /// Without its sign where the heading right above already has the same.
+    private func changed(hasSign: Bool = true, _ save: (() -> Void)?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Sign(kind: .worthALook)
+                if hasSign { Sign(kind: .worthALook) }
                 Text("You have changed the book since. What was saved does not have these changes.").font(.ui(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
             }
             if let save { Button(action: save) { Text("Save Again…").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true, height: 28)) }
