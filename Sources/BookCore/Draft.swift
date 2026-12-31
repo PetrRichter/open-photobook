@@ -10,7 +10,9 @@ public struct Source: Sendable {
         self.photos = photos.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
     }
     /// Everything of a month, not a trip; without a name it comes from the library by date.
-    public var isCameraRoll: Bool { ["", "camera roll"].contains(name.lowercased()) }
+    public var isCameraRoll: Bool { name.isEmpty || Self.isCameraRoll(name) }
+    /// Also the title of its first page.
+    public static func isCameraRoll(_ name: String) -> Bool { name.lowercased() == "camera roll" }
     func filter(_ isWanted: (Photo) -> Bool) -> Source { Source(name: name, photos: photos.filter(isWanted), clocks: clocks) }
     /// Without photos that have no date.
     fileprivate func dates(_ photos: [Photo]) -> [Date] { photos.filter { $0.date != .distantPast }.map(clocks.date) }
