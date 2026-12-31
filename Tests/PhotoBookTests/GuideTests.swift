@@ -183,6 +183,16 @@ private final class NoPhotos: PhotoLibrary {
         #expect(!tour.guide.isOn)
     }
 
+    /// The open side bar moves the views to the left, and there is still room for the card beside them.
+    @Test func theCardLeavesTheViewsFreeBesideTheOpenSideBar() {
+        let window = CGSize(width: 1440, height: 900), inside = Guide.inside(window)
+        #expect(Guide.bar(window, inset: 0, width: 344) == PlacedBeside.bottomBar(window))
+        let bar = Guide.bar(window, inset: 358, width: 344), size = CGSize(width: 350, height: 130)
+        let card = CGRect(origin: corner(of: size, beside: bar, on: [.leading, .above], inside: inside, avoiding: [bar], gap: 9), size: size)
+        #expect(!card.intersects(bar) && inside.contains(card) && card.maxY > 800, "\(card)")
+        #expect(window.width - inside.maxX == 18, "like the bar at the top")
+    }
+
     @Test func theCardStaysInTheWindowAndOffItsThing() {
         for window in [CGSize(width: 820, height: 560), CGSize(width: 1440, height: 900)] {
             for thing in [CGRect(x: 20, y: 300, width: 200, height: 100), CGRect(x: window.width - 200, y: 12, width: 180, height: 40), CGRect(x: window.width - 64, y: 100, width: 52, height: 200), CGRect(x: 300, y: window.height - 64, width: 90, height: 40)] {

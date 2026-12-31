@@ -393,7 +393,7 @@ import simd
         }
         let isFrontOpen = leaves.front >= .pi, isBackOpen = leaves.back >= .pi
         let flips = !isBackOpen, angle = flips ? leaves.back : leaves.front, open = angle / .pi
-        let front = hasCase && grown > 0 && !flips && open < 1 ? coverTexture(stage, textures, work) : nil, sheet = small?.cover.flatMap(textures.wrap)
+        let front = hasCase && grown > 0 && !flips && open < 1 ? coverTexture(stage, textures, work) : nil, sheet = small?.cover.flatMap { textures.sheet($0, work) }
 
         let pass = MTLRenderPassDescriptor()
         let colour = pass.colorAttachments[0]!

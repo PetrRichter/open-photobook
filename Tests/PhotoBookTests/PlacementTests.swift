@@ -334,6 +334,20 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         #expect(tray.allSatisfy { $0.place.rect.minY * camera.zoom > (canvas.wall!.spreads.first { $0.spread.id == spread.id }!.rect.maxY) * camera.zoom + 10 })
     }
 
+    /// With the side bar open in the smallest window the row is still a row, in the order the photos were taken, and not a pile.
+    @Test func theOpenTrayIsARowBesideTheSideBar() async throws {
+        var (year, _) = try await demoYear()
+        year.edit(month: 7) { $0.aside = Self.photos(20) }
+        let loose = [7: year.month(7)!.aside], canvas = CanvasPlacement(), spread = year.spreads.first { $0.month == 7 }!, window = CGSize(width: 462, height: 560)
+        canvas.inset = 358
+        let camera = canvas.camera(for: .spread(spread.id), year, loose: loose, size: window, from: Camera())
+        let scene = canvas.scene(year, loose: loose, camera: camera, size: window, focus: Focused(spread: spread.id, isClose: true))
+        let tray = scene.photos.filter { $0.home.isLoose && $0.place.depth >= 4 }.sorted { ($0.photo.date, $0.photo.id) < ($1.photo.date, $1.photo.id) }.map { camera.toScreen($0.place.rect, window) }
+        #expect(tray.count == 20)
+        for (a, b) in zip(tray, tray.dropFirst()) { #expect(b.midX - a.midX > 10) }
+        #expect(tray.allSatisfy { $0.minX > 0 && $0.maxX < window.width })
+    }
+
     @Test func aFullTrayDoesNotMakeTheWallSmall() {
         #expect(WallShape.places(spreads: 0, placed: 0, loose: 100) == WallShape.places(spreads: 7, placed: 80, loose: 20), "a usual fill")
         #expect(WallShape.places(spreads: 5, placed: 60, loose: 330) <= 12)
@@ -371,6 +385,36 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
             let labels = view.scene(year, loose: loose, camera: camera, size: size, focus: Focused()).labels.filter { $0.place.opacity > 0 && camera.toScreen($0.place.rect, size).minY < 76 - 0.01 }
             #expect(labels.isEmpty, "\(morph): \(labels.map(\.text))")
         }
+    }
+
+    /// Wherever a flight to a double page ends, the names at the top stand beside or below each other, and the month before is gone.
+    @Test(arguments: [CGSize(width: 1440, height: 900), CGSize(width: 820, height: 560), CGSize(width: 1700, height: 860), CGSize(width: 1440, height: 700)], shapes)
+    func aDoublePageComesToRestBelowWholeNames(window: CGSize, product: PrintProduct) async throws {
+        var (year, loose) = try await demoYear(product)
+        let july = year.spreads.filter { $0.month == 7 }, later = try #require(july.first { $0.trip != july[0].trip })
+        // So that photos lie under it: they were why it came to rest higher.
+        let photo = try #require([later.left, later.right].compactMap { $0 }.flatMap(\.placed).first?.photo)
+        year.drop(photo, on: .loose(7)); loose[7] = year.month(7)!.aside
+        for spread in [july[0], later, july[1]] {
+            let view = FlowPlacement(), camera = view.camera(for: .spread(spread.id), year, loose: loose, size: window, from: Camera(morph: 1))
+            let labels = view.scene(year, loose: loose, camera: camera, size: window, focus: Focused()).labels.filter { $0.place.opacity > 0.01 }
+            let places: [CGRect] = labels.map { camera.toScreen($0.place.rect, window) }
+            let inSight: [CGRect] = places.filter { $0.minY < window.height }.sorted { $0.minY < $1.minY }
+            for (a, b) in zip(inSight, inSight.dropFirst()) {
+                let isBeside: Bool = b.minY - a.minY < 8, isBelow: Bool = b.minY >= a.maxY
+                #expect(isBeside || isBelow, "\(a) \(b)")
+            }
+            #expect(!labels.contains { $0.goal == .month(5) }, "\(spread.number)")
+        }
+    }
+
+    /// A small book with one chapter: two rows show nearly the whole photos, one would be tall strips of them.
+    @Test func aFewPhotosInALargeCellAreNoStrips() {
+        let cell = CGRect(x: 0, y: 400, width: 1440, height: 511)
+        func rows(_ aspects: [Double], _ cell: CGRect) -> Int { Set(FlowWall.mosaic(aspects, in: cell).map(\.minY)).count }
+        #expect(rows([1.33, 1.33, 0.75, 1.5, 1.33, 1.33], cell) == 2)
+        #expect(rows(Array(repeating: 0.56, count: 6), cell) == 1, "upright ones are cut less in one row")
+        #expect(rows([1.33, 1.33, 0.75], cell) == 1)
     }
 
     /// In the smallest window: the book below the buttons, the months above the bar.

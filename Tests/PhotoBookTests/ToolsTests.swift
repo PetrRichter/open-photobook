@@ -509,6 +509,24 @@ private final class NoLibrary: PhotoLibrary {
         #expect(tools.pageAtHand == nil, "far away none is meant")
     }
 
+    /// Flow shows a month without pages: the nearest pages lie outside the window, and nothing may happen to them there.
+    @Test func thePageMenuLeavesPagesOutOfSightAlone() async {
+        let desk = await Desk(isCalm: true), tools = desk.tools, stage = desk.stage
+        let photos: [Photo] = (0..<120).map { Photo(id: "a\($0)", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_754_500_000 + Double($0))) }
+        desk.model.edit { year in
+            var august = MonthBook(year: year.year, month: 8)
+            august.aside = photos
+            year.put(august)
+            return []
+        }
+        stage.refresh(); stage.show(.flow); desk.settle()
+        stage.fly(to: .month(8)); desk.settle()
+        stage.select(nil, page: nil)
+        #expect(stage.focused.isClose && tools.pageAtHand == nil && !tools.canMovePage(1) && !tools.canRemove(tools.pageAtHand))
+        stage.fly(to: .spread(desk.model.year.spreads.first { $0.month == 7 }!.id)); desk.settle()
+        #expect(tools.pageAtHand != nil)
+    }
+
     @Test func theCoverHasItsWordsBeforeItIsSelected() async {
         let desk = await Desk(), tools = desk.tools
         #expect(!tools.isAtCover)

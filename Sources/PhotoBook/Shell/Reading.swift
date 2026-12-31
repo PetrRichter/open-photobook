@@ -23,12 +23,12 @@ struct LeastWindow: ViewModifier {
 
 /// A symbol with its name under it. The name is part of the button's label already, so VoiceOver does not hear it twice.
 struct NamedIcon: View {
-    let name: LocalizedStringResource, icon: String, isOn: Bool
-    /// `isOn`: the symbol may have the accent colour, its small name is too hard to read in it.
-    init(_ name: LocalizedStringResource, _ icon: String, isOn: Bool = false) { self.name = name; self.icon = icon; self.isOn = isOn }
+    let name: LocalizedStringResource, icon: String, isOn: Bool, sign: Color?
+    /// `isOn`: the symbol may have the accent colour, its small name is too hard to read in it. `sign`: the symbol is a warning in this colour.
+    init(_ name: LocalizedStringResource, _ icon: String, isOn: Bool = false, sign: Color? = nil) { self.name = name; self.icon = icon; self.isOn = isOn; self.sign = sign }
     var body: some View {
         VStack(spacing: 1) {
-            Image(systemName: icon).font(.ui(size: 13, weight: .medium)).frame(height: ui(17))
+            Image(systemName: icon).font(.ui(size: 13, weight: .medium)).foregroundStyle(sign.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.foreground)).frame(height: ui(17))
             // `Color.primary` and not `.primary`: that would be the first step of the colour around it.
             Text(name).font(.ui(size: 10, weight: .medium)).foregroundStyle(isOn ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.foreground)).opacity(isOn ? 1 : 0.7).lineLimit(1).fixedSize()
         }

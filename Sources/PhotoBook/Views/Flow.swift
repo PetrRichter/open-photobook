@@ -17,7 +17,8 @@ final class FlowPlacement: Placement {
     private struct Sheet {
         let year: YearBook, loose: [Int: [Photo]], size: CGSize, side: Double
         var photos: [Way] = [], pages: [Leaf] = [], names: [Name] = []
-        var spreads: [(id: UUID, row: CGRect, page: CGRect, hasLoose: Bool)] = [], stops: [Stop] = []
+        typealias Leaves = (id: UUID, row: CGRect, page: CGRect, hasLoose: Bool, rest: ClosedRange<Double>)
+        var spreads: [Leaves] = [], stops: [Stop] = []
         var months: [Int: (row: Double, page: Double)] = [:], cells: [Int: CGRect] = [:], isFilled: Set<Int> = []
         var rowsHeight = 0.0, pagesHeight = 0.0
         /// Kept for the ends, where only names depend on the camera.
@@ -25,6 +26,9 @@ final class FlowPlacement: Placement {
         func height(_ stand: Stand) -> Double { switch stand { case .rows: rowsHeight; case .pages: pagesHeight; case .wall: size.height } }
     }
     private var sheet: Sheet?
+    /// Where in the window the top of a double page may come to rest, so that the names around it are whole: below those that stay at the top;
+    /// under a later trip's name so far down that the name stands at its own place; and first in its month so high that the month before is gone.
+    private static let rest = (below: 90.0...Double.infinity, trip: 134.0...Double.infinity, month: 0.0...126.0)
     static let dimmed = 0.42
 
     /// Set by the stage: the open side bar has room of its own, the folded one stands beside the pages.
@@ -83,7 +87,7 @@ final class FlowPlacement: Placement {
         new.pages.append(Leaf(spot: cover.page, row: shrunk.page.place.rect, wall: shut.page.place.rect))
         for (photo, before) in zip(cover.photos, shrunk.photos) { new.photos.append(Way(spot: photo, row: before.place.rect, month: 0, wall: shut.photos[0].place.rect)) }
         new.stops.append(Stop(spread: year.spreads[0], month: nil, name: String(localized: "Cover"), photos: 0, row: 0, page: 0))
-        new.spreads.append((cover.page.spread, shrunk.page.place.rect, cover.page.place.rect, false))
+        new.spreads.append((cover.page.spread, shrunk.page.place.rect, cover.page.place.rect, false, 0...Double.infinity))
         page += big + 44; row += small + 20
 
         for month in year.numbers {
@@ -148,7 +152,8 @@ final class FlowPlacement: Placement {
                     }
                     new.stops.append(Stop(spread: spread, month: month, name: year.name(month), photos: 0, row: box.isNull ? row : box.midY, page: page + high / 2))
                     let place = CGRect(x: left, y: page, width: 2 * side, height: high), under = beside[spread.id] ?? []
-                    new.spreads.append((spread.id, box.isNull ? CGRect(x: 0, y: row, width: size.width, height: 1) : box, place, !under.isEmpty))
+                    let rest = spread.id != group.first?.id ? Self.rest.below : at == 0 ? Self.rest.month : spread.trip != nil ? Self.rest.trip : Self.rest.below
+                    new.spreads.append((spread.id, box.isNull ? CGRect(x: 0, y: row, width: size.width, height: 1) : box, place, !under.isEmpty, rest))
                     page += high
                     if under.isEmpty { page += 54 } else {
                         page += 34
@@ -350,13 +355,17 @@ final class FlowPlacement: Placement {
             if let next = sheet.months.filter({ $0.key > number }).min(by: { $0.key < $1.key })?.value { c.y = min(c.y, inRows ? next.row - 45 : next.page - 51) }
         case .spread(let id), .around(let id):
             guard let spread = sheet.spreads.first(where: { $0.id == id }) else { break }
-            c.y = (inRows ? spread.row.midY : spread.page.midY) + 14
-            // Loose photos below come out from under the bar, as far as the page stays below the names.
-            let top: Double = size.height / 2 - 14 - spread.page.height / 2
-            if !inRows, spread.hasLoose { c.y += clamp(top - 90, 0, 30) }
+            c.y = inRows ? spread.row.midY + 14 : Self.landing(spread, size)
         }
         c.y = Self.limits(Self.content(sheet, c), size).clamped(c.y)
         return c
+    }
+
+    /// The height of the camera that shows this double page.
+    private static func landing(_ spread: Sheet.Leaves, _ size: CGSize) -> Double {
+        // Loose photos below come out from under the bar, as far as the page stays below the names.
+        let top: Double = size.height / 2 - 14 - spread.page.height / 2, higher: Double = spread.hasLoose ? min(top, max(top - 30, 90)) : top
+        return spread.page.midY + 14 + top - clamp(higher, spread.rest.lowerBound, spread.rest.upperBound)
     }
 
     private static func limits(_ content: CGRect, _ size: CGSize) -> ClosedRange<Double> {
@@ -440,8 +449,10 @@ final class FlowPlacement: Placement {
         let a = rect(anchor, from), b = rect(anchor, to), basis = from == .wall || to == .wall ? anchor.wall : anchor.row
         c.rows = b.midY - a.midY
         if isFirst { c.y += c.rows }
-        let other = isFirst ? to : from, page = anchor.spot.home.page.flatMap { id in sheet.pages.first { $0.spot.id == id }?.spot.place.rect } ?? anchor.spot.place.rect
-        let wanted: Double = stays || other == .rows && now == .pages ? c.y : other == .pages ? page.midY + 14 : b.midY
+        let other = isFirst ? to : from, spread = anchor.spot.home.page.flatMap { id in sheet.pages.first { $0.spot.id == id }?.spot.spread }
+        let open = spread.flatMap { id in sheet.spreads.first { $0.id == id } }
+        let onPages: Double = open.map { Self.landing($0, size) } ?? Double(anchor.spot.place.rect.midY) + 14
+        let wanted: Double = stays || other == .rows && now == .pages ? c.y : other == .pages ? onPages : b.midY
         let end = Self.limits(CGRect(x: 0, y: isFirst ? 0 : c.rows, width: 1, height: sheet.height(other)), size).clamped(wanted)
         way = isFirst ? (low, c.y, end, c.y) : (low, end, c.y, c.y)
         c.anchorX = basis.midX; c.anchorY = basis.midY
@@ -701,7 +712,7 @@ final class FlowPlacement: Placement {
         switch stage.hit(point) {
         case .photo(let photo) where photo.home.isLoose || pointed == nil: morph(to: 0, at: sheet?.photos.first { $0.spot.id == photo.id }?.wall.middle, stage: stage)
         case .photo(let photo): morph(to: 1, at: sheet?.photos.first { $0.spot.id == photo.id }?.wall.middle, stage: stage)  // its page was to be seen
-        case .page(let page): stage.select(nil, page: nil); if let y = sheet?.spreads.first(where: { $0.id == page.spread })?.page.midY { morph(to: 1, at: point, landing: y + 14, stage: stage) }
+        case .page(let page): stage.select(nil, page: nil); if let open = sheet?.spreads.first(where: { $0.id == page.spread }) { morph(to: 1, at: point, landing: Self.landing(open, stage.size), stage: stage) }
         case .label(let label): if case .month(let month) = label.goal { stage.fly(to: .month(month)) }
         case nil: break
         }

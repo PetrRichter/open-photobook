@@ -27,6 +27,8 @@ func corner(of size: CGSize, beside thing: CGRect, on sides: [Beside], inside: C
 struct PlacedBeside: Layout {
     let thing: CGRect, sides: [Beside], window: CGSize
     var gap = 10.0, avoiding: [CGRect] = []
+    /// Where it may stand, and the bar at the bottom, if they are not the usual ones.
+    var inside: CGRect?, bar: CGRect?
 
     /// The window without its edges and the bar at the top.
     static func inside(_ window: CGSize) -> CGRect { CGRect(x: 6, y: 56, width: max(window.width - 12, 10), height: max(window.height - 68, 10)) }
@@ -37,7 +39,7 @@ struct PlacedBeside: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
-            let at = corner(of: size, beside: thing, on: sides, inside: Self.inside(window), avoiding: [Self.bottomBar(window)] + avoiding, gap: gap)
+            let at = corner(of: size, beside: thing, on: sides, inside: inside ?? Self.inside(window), avoiding: [bar ?? Self.bottomBar(window)] + avoiding, gap: gap)
             view.place(at: CGPoint(x: bounds.minX + at.x, y: bounds.minY + at.y), proposal: ProposedViewSize(size))
         }
     }

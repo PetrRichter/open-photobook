@@ -57,6 +57,13 @@ private let size = CGSize(width: 1440, height: 900)
         #expect(last >= year.spreads.count - 3)
     }
 
+    /// The first row would lie under the buttons of the window otherwise.
+    @Test func theFirstPagesOpenAtTheVeryTop() async throws {
+        let (year, loose) = try await demoYear(), view = LivePlacement()
+        #expect(view.camera(for: .spread(year.spreads[1].id), year, loose: loose, size: size, from: Camera()).y == size.height / 2)
+        #expect(view.camera(for: .spread(year.spreads[5].id), year, loose: loose, size: size, from: Camera()).y > size.height / 2 + 50)
+    }
+
     @Test func theDividerSnaps() {
         #expect(LiveFrame.snapped(0.1, speed: 0) == 0 && LiveFrame.snapped(0.8, speed: 0) == 1)
         #expect(LiveFrame.snapped(0.36, speed: 0) == LiveFrame.normal && LiveFrame.snapped(0.47, speed: 0) == 0.5)

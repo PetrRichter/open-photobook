@@ -619,6 +619,7 @@
 "Brought in, but not with all versions: %@. They are still in the folder they come from." = "Importato, ma non con tutte le versioni: %@. Sono ancora nella cartella da cui provengono.";
 "Your last change could not be saved. Keep the app open, and make room if the disk is full. Then click “Not Saved” at the top to try again. (%@)" = "Non è stato possibile salvare la tua ultima modifica. Lascia aperta l’app e libera spazio se il disco è pieno. Poi fai clic su “Non salvato” in alto per riprovare. (%@)";
 "Not Saved" = "Non salvato";
+"Your last change is not saved. Click to try again." = "La tua ultima modifica non è salvata. Fai clic per riprovare.";
 "The pages from before could not be brought back. Your pages are as they were. (%@)" = "Impossibile recuperare le pagine di prima. Le tue pagine sono rimaste com’erano. (%@)";
 "A page could not be arranged. Undo, or choose a ready-made layout for it. (%@)" = "Impossibile disporre una pagina. Annulla, o scegli per lei un layout già pronto. (%@)";
 "The pages for %@ could not be made. (%@)" = "Impossibile creare le pagine: %@. (%@)";

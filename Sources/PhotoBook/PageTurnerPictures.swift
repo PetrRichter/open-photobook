@@ -120,6 +120,7 @@ import Metal
         init(_ source: Source, _ page: PageSpot, _ photos: [PhotoSpot], _ width: Int, _ height: Int) { self.source = source; self.page = page; self.photos = photos; self.width = width; self.height = height }
     }
     private var kept: [UUID: Entry] = [:], wrapped: [ObjectIdentifier: (surface: IOSurface, texture: MTLTexture)] = [:], clock = 0
+    private var soft: (surface: IOSurface, texture: MTLTexture)?
     private static let most = 8
     let kit: TurnerKit
     /// White paper.
@@ -130,7 +131,7 @@ import Metal
         blank.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt8](repeating: 255, count: 4), bytesPerRow: 4)
     }
 
-    func forget() { kept = [:]; wrapped = [:] }
+    func forget() { kept = [:]; wrapped = [:]; soft = nil }
     /// Once a frame.
     func tick() {
         clock += 1
@@ -144,6 +145,20 @@ import Metal
         guard let texture = texture(of: surface) else { return nil }
         if wrapped.count > 24 { wrapped = [:] }
         wrapped[id] = (surface, texture)
+        return texture
+    }
+    /// The cover sheet with smaller versions of itself, or the words on the spine, only a few pixels wide there, break up into specks.
+    func sheet(_ surface: IOSurface, _ work: MTLCommandBuffer) -> MTLTexture? {
+        if let soft, soft.surface === surface { return soft.texture }
+        guard let whole = wrap(surface) else { return nil }
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: whole.width, height: whole.height, mipmapped: true)
+        d.usage = [.renderTarget, .shaderRead]; d.storageMode = .private
+        guard let texture = kit.device.makeTexture(descriptor: d), let copy = work.makeBlitCommandEncoder() else { return whole }
+        let origin = MTLOrigin(x: 0, y: 0, z: 0), size = MTLSize(width: whole.width, height: whole.height, depth: 1)
+        copy.copy(from: whole, sourceSlice: 0, sourceLevel: 0, sourceOrigin: origin, sourceSize: size, to: texture, destinationSlice: 0, destinationLevel: 0, destinationOrigin: origin)
+        copy.generateMipmaps(for: texture)
+        copy.endEncoding()
+        soft = (surface, texture)
         return texture
     }
     private func texture(of surface: IOSurface) -> MTLTexture? {

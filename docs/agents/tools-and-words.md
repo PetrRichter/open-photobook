@@ -24,7 +24,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   that fills the window needs `window`, everything about the book `size`. Bar and book move with the same spring (`Rail.spring`, `StageView.springs[4]`).
 - Nobody chooses the whole book unseen: `showLooks` from far away sets `scope`, and the next part of the side bar sets it back unless the person chose it. In Layouts the scope belongs to the border alone.
 - `Tools.markedPage` is the page the open side bar works on; `StageView.outline` draws a line around it on the stage only, so it is in no picture of a page. Commands that need a page and may have none go
-  through `pageAtHand` and `atHand`.
+  through `pageAtHand` and `atHand`. In Flow it is a page in sight or none: beside a month without pages the nearest one lies outside the window.
 - `StageScene.lay` shows a tried page as it would be kept: photos that leave are unseen, those that join come from the tray, and `PhotoSpot.edge` goes with them.
 - `Tools.thumb` loads six at a time, the newest wish first, and forgets what was scrolled past: whatever is in sight asks again when the next picture arrives.
 - A photo from the side bar that is nowhere on the stage is dragged as `Drag.new`; it joins the book only with the drop.

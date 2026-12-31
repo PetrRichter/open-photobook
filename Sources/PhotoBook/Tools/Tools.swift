@@ -179,7 +179,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         browser.onlyNew = true
         if open != .photos { show(.photos) }
     }
-    /// While the side bar is open there is always a page it works on.
+    /// While the side bar is open and a page is in sight there is always one it works on.
     private func selectSomething() {
         guard open != nil, stage.focused.page == nil, stage.focused.photo == nil, stage.drag == nil, let page = pageAtHand else { return }
         stage.select(nil, page: page)
@@ -187,11 +187,15 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     private var openPages: [PageSpot] { stage.scene.pages.filter { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 } }
     /// The selected page, or as long as there is none the one of the open pages that is meant.
     var pageAtHand: UUID? {
-        _ = stage.sceneNumber
+        // Scrolling makes no new scene: what is in sight is looked at again when it begins and ends.
+        _ = stage.sceneNumber; _ = stage.isMoving
         if let page = stage.focused.page { return page }
         guard stage.focused.isClose else { return nil }
         // An empty page beside a full one is rarely meant.
-        let pages = openPages, last = pages.first { $0.id == lastPage }, full = pages.first { !(model.year.page($0.id)?.placed.isEmpty ?? true) }
+        // Beside a month without pages, Flow's nearest ones may lie outside the window: nothing is done to what nobody sees.
+        let isFlow = stage.kind == .flow
+        let pages: [PageSpot] = openPages.filter { !isFlow || isInSight($0.place.rect) }
+        let last = pages.first { $0.id == lastPage }, full = pages.first { !(model.year.page($0.id)?.placed.isEmpty ?? true) }
         return (last ?? full ?? pages.first)?.id
     }
     /// Does something with that page, which is selected then.

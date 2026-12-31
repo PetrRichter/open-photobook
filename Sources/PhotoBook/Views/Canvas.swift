@@ -6,7 +6,8 @@ import SwiftUI
 /// A page is 100 units wide, and `Wall.high` high. How a month fills itself, how a spread is carried and the small map are in files of their own.
 final class CanvasPlacement: Placement {
     struct Block {
-        let month: Int, name: String, nameHeight: Double, isEmpty: Bool, pages: Int, spreads: [Spread], loose: [Photo]
+        /// `nameWidth` is for a height of one.
+        let month: Int, name: String, nameHeight: Double, nameWidth: Double, isEmpty: Bool, pages: Int, spreads: [Spread], loose: [Photo]
         let rect: CGRect, columns: Int, rows: Int, gap: Double, high: Double
 
         func cell(_ i: Int) -> CGRect {
@@ -30,7 +31,7 @@ final class CanvasPlacement: Placement {
         func block(_ month: Int?) -> Block? { blocks.first { $0.month == month } }
     }
     private(set) var wall: Wall?
-    private var last: (wall: Double, year: YearBook, loose: [Int: [Photo]], focus: Focused, tray: Double, scene: StageScene)?
+    private var last: (wall: Double, year: YearBook, loose: [Int: [Photo]], focus: Focused, size: CGSize, scene: StageScene)?
 
     // What the view does by itself; see the files next to this one.
     var fills: [FillShow] = [], seen: UUID?
@@ -72,7 +73,8 @@ final class CanvasPlacement: Placement {
                     let width = Double(columns) * (WallShape.wide + gap) - gap, list = spreads[month] ?? []
                     // A long name of a chapter gets smaller, then shorter.
                     let name = year.name(month), nameHeight = 34 * clamp((width + 32) / PagePainter.nameWidth(name, height: 34), 0.62, 1)
-                    let block = Block(month: month, name: PagePainter.fitted(name, width: width + 32, height: nameHeight), nameHeight: nameHeight, isEmpty: list.isEmpty, pages: list.count * 2, spreads: list, loose: loose[month] ?? [],
+                    let shown = PagePainter.fitted(name, width: width + 32, height: nameHeight)
+                    let block = Block(month: month, name: shown, nameHeight: nameHeight, nameWidth: PagePainter.nameWidth(shown, height: 1), isEmpty: list.isEmpty, pages: list.count * 2, spreads: list, loose: loose[month] ?? [],
                                       rect: CGRect(x: x, y: y, width: width, height: WallShape.title + WallShape.height(rows, new.high)), columns: columns, rows: rows, gap: gap, high: new.high)
                     new.blocks.append(block)
                     for (i, spread) in list.enumerated() { new.spreads.append((spread, block.cell(i))) }
@@ -122,10 +124,10 @@ final class CanvasPlacement: Placement {
         if !key.isClose { key.spread = nil }
         if !isFar(camera) { key.hoveredSpread = nil }
         var scene: StageScene
-        if let last, last.wall == wall.shape, last.focus == key, last.tray == close, last.year == year, last.loose == loose { scene = last.scene }
+        if let last, last.wall == wall.shape, last.focus == key, last.size == size, last.year == year, last.loose == loose { scene = last.scene }
         else {
             scene = arranged(wall, close: close, size, key)
-            last = (wall.shape, year, loose, key, close, scene)
+            last = (wall.shape, year, loose, key, size, scene)
         }
         scene.labels = labels(wall, camera, size, key)
         place = (wall, camera, scene.labels)
@@ -189,7 +191,7 @@ final class CanvasPlacement: Placement {
             // What comes next below the open pages; the row stays above it.
             let left = open.rect.midX - size.width / 2 / close, right = open.rect.midX + size.width / 2 / close
             let below = (wall.spreads.map(\.rect) + wall.blocks.map(\.rect)).filter { $0.minY >= open.rect.maxY && $0.maxX > left && $0.minX < right }.map(\.minY).min()
-            for (i, place) in zip(mine, Self.tray(mine.map { scene.photos[$0].photo }, under: open.rect, above: below ?? .infinity, zoom: close, size)) { scene.photos[i].place = place }
+            for (i, place) in zip(mine, Self.tray(mine.map { scene.photos[$0].photo }, under: open.rect, above: below ?? .infinity, zoom: close, room: rowWidth(size, hasRest: loose.count > Self.mostInTray))) { scene.photos[i].place = place }
         } else if let pointed = wall.spreads.first(where: { $0.spread.id == focus.hoveredSpread }) {
             // Under the pointer a spread comes closer, but never out of the wall.
             let cell = pointed.rect, k = Self.raise, big = cell.scaled(k)
@@ -208,11 +210,17 @@ final class CanvasPlacement: Placement {
 
     /// More than these would lie so close together that none could be picked; the others stay in their place on the wall.
     static let mostInTray = 25
+    /// How much of the window the row may take: it keeps clear of the small map, or where there is none of the folded side bar.
+    private func rowWidth(_ size: CGSize, hasRest: Bool) -> Double {
+        let beside: Double = Self.showsMap(size, hasRest: hasRest) ? Self.mapSize(size).width + 44 : inset > 0 ? 16 : Rail.room + 8
+        let room: Double = Double(size.width) - 2 * beside - 90
+        return clamp(room, 150, 1040)
+    }
     /// Close up, a month's loose photos lie in a row under the open pages, and above what comes next on the wall.
-    private static func tray(_ photos: [Photo], under spread: CGRect, above next: Double, zoom: Double, _ size: CGSize) -> [Place] {
+    private static func tray(_ photos: [Photo], under spread: CGRect, above next: Double, zoom: Double, room wide: Double) -> [Place] {
         // In points on screen: under the page numbers, as high as there is room.
         let number = 22.0, room = (next - spread.maxY) * zoom - number, high = clamp((room - 4) / 1.1, 48, 82), middle = min(76, number + max(room, high) / 2), shift = clamp(room - 4 - high * 1.1, 0, 12) / zoom
-        let height = high / zoom, step = min(94, min(size.width - 2 * (CanvasPlacement.mapSize(size).width + 44) - 90, 1040) / Double(max(photos.count, 1))) / zoom
+        let height = high / zoom, step = min(94, wide / Double(max(photos.count, 1))) / zoom
         return photos.enumerated().map { i, photo in
             let long = height * (0.94 + steady(photo.id, 3) * 0.12), w = photo.aspect > 1 ? long * 1.05 : long * photo.aspect, h = w / photo.aspect
             return Place(rect: CGRect(x: spread.midX + (Double(i) - Double(photos.count - 1) / 2) * step - w / 2, y: spread.maxY + middle / zoom + (steady(photo.id, 2) - 0.5) * shift - h / 2, width: w, height: h),
@@ -233,13 +241,26 @@ final class CanvasPlacement: Placement {
     /// How far what stands beside a month's name may go: the gap to the next name is there for it, and after the last one the rest of the window.
     private static func reach(of block: Block, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> Double {
         let next = wall.blocks.filter { $0.rect.minY == block.rect.minY && $0.rect.minX > block.rect.minX }.map(\.rect.minX).min()
-        return max(block.rect.maxX, (next ?? camera.visible(size).maxX) - 12 / camera.zoom)
+        let window: Double = camera.visible(size).maxX, end: Double = next.map { Double($0) - 12 / camera.zoom } ?? window - 4 / camera.zoom
+        return max(block.rect.maxX, end)
     }
     /// A name with its detail at this height, as wide as the stage draws it.
     private static func width(_ name: String, _ detail: String, _ height: Double) -> Double {
         PagePainter.width(of: .label(name, detail: detail, weight: NSFont.Weight.bold.rawValue, dark: false)) * height
     }
-    private static let button = String(localized: "Make Pages")
+    private static let button = String(localized: "Make Pages"), shortButton = String(localized: "Pages")
+    /// How high a month's name is. In a small window it is no smaller than the button beside it, where there is room; and it gives way a little
+    /// when that leaves the button its short word, or one month would have only the symbol.
+    private static func title(of block: Block, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> Double {
+        let z = camera.zoom, plain = min(block.nameHeight, 60 / z)
+        let button: Double = (PagePainter.nameWidth(shortButton, height: ui(12)) + ui(16) + 24) / z  // with its symbol and the air in it, see `MakePages`
+        let left: Double = block.rect.minX, room: Double = reach(of: block, wall, camera, size) - left - button, fitting: Double = room / max(block.nameWidth, 0.1)
+        if fitting >= plain { return min(max(plain, min(ui(13) / z, 46)), fitting) }
+        guard block.isEmpty else { return plain }
+        // Where that would be too small it helps nothing, and the name comes back to its own height without a jump.
+        let part = fitting / plain
+        return plain * (part >= 0.8 ? part : min(1.6 - part, 1))
+    }
     /// The longest detail that leaves the next name alone, and the words of the button that may stand beside this one.
     private func detail(of block: Block, _ title: Double, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> String {
         var choice: [String] = [], end = block.rect.maxX + 20
@@ -262,7 +283,7 @@ final class CanvasPlacement: Placement {
         var labels: [LabelSpot] = []
         for block in wall.blocks {
             let isEmpty = block.isEmpty, isBroken = wall.year.unreadable.contains(.month(block.month))
-            let title = min(block.nameHeight, 60 / z)
+            let title = Self.title(of: block, wall, camera, size)
             let detail = isBroken ? String(localized: "cannot be read") : z > 0.85 || focus.isClose ? self.detail(of: block, title, wall, camera, size) : ""
             labels.append(LabelSpot(id: "month \(block.month)", text: block.name, detail: detail, weight: .bold, goal: .month(block.month),
                                     place: Place(rect: CGRect(x: block.rect.minX, y: block.rect.minY + WallShape.title - above - title, width: 0, height: title), opacity: quiet * (isEmpty && !isBroken ? 0.7 : 0.94), depth: 0.5)))

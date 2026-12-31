@@ -106,7 +106,7 @@ private struct AllBooks: View {
                 if let gone = model.canBringBack { Button("Bring Back “\(gone.name)”") { shelf.bringBack() }.lineLimit(1).disabled(!model.canChange) }
                 Spacer(minLength: 0)
             }
-            .buttonStyle(PanelButton(isProminent: false, height: 30)).padding(.horizontal, 16).padding(.top, 12)
+            .buttonStyle(PanelButton(isProminent: false, height: 30)).padding(.horizontal, 20).padding(.top, 12)
             Text("Your books are saved by themselves on this Mac.").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 12)
         }
