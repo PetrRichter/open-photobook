@@ -268,6 +268,10 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
         }
         return nil
     }
+    #if CHECKS
+    /// Whatever is in sight has its small picture.
+    var hasAllThumbs: Bool { loading.isEmpty && waiting.isEmpty }
+    #endif
     private func loadThumbs() {
         while loading.count < 6, let photo = waiting.popLast() {
             loading.insert(photo.id)

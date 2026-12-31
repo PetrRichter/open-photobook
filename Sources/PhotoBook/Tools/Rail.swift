@@ -1,3 +1,4 @@
+import AppKit
 import BookCore
 import SwiftUI
 
@@ -7,6 +8,10 @@ struct Rail: View {
     /// As wide as the longest word under a symbol with its ground, "Disposition" in French, and a little air at both sides.
     static var width: Double { ui(76) }
     static var content: Double { ui(264) }
+    /// What a part of the side bar has between its edges.
+    static var inner: Double { content - 24 }
+    /// What a scroll bar takes that always shows, as with a mouse. The others float, and take nothing.
+    static var scroller: Double { NSScroller.preferredScrollerStyle == .legacy ? Double(NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)) : 0 }
     /// What the folded bar needs beside the book.
     static var room: Double { width + edge }
     /// The spring of the stage while it makes room (`StageView.springs[4]`), so that bar and book move as one.
@@ -24,7 +29,8 @@ struct Rail: View {
         HStack(spacing: 0) {
             if let open {
                 // It is as wide as ever from the start, and comes into sight behind the symbols.
-                content(open).padding(12).frame(width: Self.content).frame(maxHeight: .infinity).frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing).clipped()
+                content(open).padding(12).frame(width: Self.content).frame(maxHeight: .infinity).frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
+                    .clipShape(Rectangle().inset(by: -max(Self.scroller - 12, 0)))  // a scroll bar reaches over the free strip, see `besideItsBar`
                     .transition(.opacity)
             }
             symbols(open).frame(width: Self.width)
@@ -122,6 +128,13 @@ struct Missing: View {
     var body: some View { Text(text).font(.ui(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: .infinity) }
 }
 
+extension View {
+    /// What a list in the side bar holds: as wide as the controls above it, also when a scroll bar takes room. It goes with `besideItsBar`.
+    func asWideAsTheRest() -> some View { frame(width: Rail.inner).frame(maxWidth: .infinity, alignment: .leading) }
+    /// A list in the side bar, whose scroll bar stands in the free strip at its right.
+    func besideItsBar() -> some View { padding(.trailing, -Rail.scroller) }
+}
+
 /// Small pages in two columns, each with the real photos and words of the page it is for.
 private struct PageGrid<Content: View>: View {
     static var side: Double { 104 }
@@ -129,8 +142,8 @@ private struct PageGrid<Content: View>: View {
     static var air: Double { 5 }
     @ViewBuilder let content: Content
     var body: some View {
-        ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.side + 10), spacing: 4, alignment: .top), count: 2), spacing: 6) { content }.padding(Self.air) }
-            .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity)
+        ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.side + 10), spacing: 4, alignment: .top), count: 2), spacing: 6) { content }.padding(Self.air).asWideAsTheRest() }
+            .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity).besideItsBar()
     }
 }
 
@@ -154,8 +167,12 @@ struct LayoutsTab: View {
                 if tools.isAcross, page.placed.isEmpty { Missing("A photo lies across both pages.") } else if page.placed.isEmpty { Missing("Put photos on this page, and their layouts are here.") } else {
                     PageGrid {
                         VStack(spacing: 2) {
-                            choice(.layout(nil), String(localized: "Automatic"), page, help: String(localized: "The app arranges the photos, in the order they were taken.")).overlay(alignment: .topLeading) { Image(systemName: "sparkles").font(.ui(size: 10, weight: .bold)).foregroundStyle(.white).padding(4).background(.tint, in: .circle).padding(8).allowsHitTesting(false) }
-                            Text("Automatic").font(.ui(size: 11, weight: .medium)).foregroundStyle(.secondary).accessibilityHidden(true)
+                            choice(.layout(nil), String(localized: "Automatic"), page, help: String(localized: "The app arranges the photos, in the order they were taken."))
+                            HStack(spacing: 4) {
+                                Image(systemName: "sparkles").font(.ui(size: 10, weight: .bold)).foregroundStyle(.tint)
+                                Text("Automatic").font(.ui(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                            }
+                            .accessibilityHidden(true)
                         }
                         ForEach(Array(LayoutTemplate.all(for: page.placed.count).enumerated()), id: \.element.id) { i, template in choice(.layout(template), String(localized: "Layout \(i + 1)"), page).accessibilityValue(template.words) }
                     }

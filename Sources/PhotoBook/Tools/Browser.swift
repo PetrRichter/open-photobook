@@ -123,11 +123,11 @@ struct PhotosTab: View {
             }
             ZStack(alignment: .top) {
                 if browser.isChoosing {
-                    ScrollView { LazyVStack(spacing: 0) { ForEach(browser.shown, id: \.row.id) { PlaceRow(row: $0.row, depth: $0.depth, browser: browser) } } }
+                    ScrollView { LazyVStack(spacing: 0) { ForEach(browser.shown, id: \.row.id) { PlaceRow(row: $0.row, depth: $0.depth, browser: browser) } }.asWideAsTheRest() }
                         .scrollEdgeEffectStyle(.soft, for: .all).transition(tools.stage.reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                 } else { grid(photos, pages).transition(.opacity) }
             }
-            .frame(maxHeight: .infinity).clipped()
+            .frame(maxHeight: .infinity).clipped().besideItsBar()
             PhotosHint(tools: tools, pages: pages)
         }
         .task(id: Asked(place: browser.place, book: year.year, arrivals: tools.model.arrivals)) { await browser.load() }
@@ -138,15 +138,15 @@ struct PhotosTab: View {
     @ViewBuilder private func grid(_ photos: [Photo], _ pages: [String: Int]) -> some View {
         if photos.isEmpty {
             Group { if browser.isLoading { ProgressView().controlSize(.small) } else { Text(browser.photos.isEmpty ? "No photos here" : "All of them are in the book").font(.ui(size: 13)).foregroundStyle(.secondary) } }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.trailing, Rail.scroller)
         } else {
-            let air = 4.0, side = (Rail.content - 24 - 8 - 2 * air) / 3  // air: a photo grows under the pointer, and a list cuts off what reaches over its edge
+            let air = 4.0, side = (Rail.inner - 8 - 2 * air) / 3  // air: a photo grows under the pointer, and a list cuts off what reaches over its edge
             ScrollViewReader { scroll in
                 ScrollView {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(side), spacing: 4), count: 3), spacing: 4) {
                         ForEach(photos) { BrowserPhoto(tools: tools, photo: $0, page: pages[$0.id], side: side) }
                     }
-                    .padding(air)
+                    .padding(air).asWideAsTheRest()
                 }
                 .disabled(browser.isOld).opacity(browser.isOld ? 0.35 : 1).overlay { if browser.isOld { ProgressView().controlSize(.small) } }.animation(.easeInOut(duration: 0.2), value: browser.isOld)
                 .scrollIndicators(.automatic).scrollEdgeEffectStyle(.soft, for: .all)

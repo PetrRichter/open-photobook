@@ -270,6 +270,8 @@ import BookCore
             return show(.frame(visible(rect), fold: isAcross ? rect.midX : nil), in: visible(rect).insetBy(dx: -10, dy: -10))
         }
         guard let field = tools.typing else { return placeNote() }
+        // The page shows other words than the typed ones: no cursor, no hint and no marks belong there.
+        if case .words(let other, _)? = tools.tried, other == field { return show(nil, in: .zero) }
         guard !stage.isMoving, let (line, page) = tools.line(field), let caret = caretOnScreen else { return show(nil, in: .zero) }
         let picked = input.selectedRange(), rect = tools.onScreen(page.place.rect), k = rect.width / page.width
         let marks = input.string.isEmpty || picked.length == 0 ? [] : line.flow.marks(picked.location..<picked.location + picked.length).map { tools.onScreen($0, on: page) }

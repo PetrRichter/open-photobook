@@ -48,6 +48,8 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   `BookModel.glance`, which loads them without opening them.
 - `SizeChooser` is the one list of printers and sizes: in the form for a new book (`BookShelf.isChoosingSize`) and in the print panel (`PrintDesk.Panel.sizes`), which a book without pages
   opens with “Size” at the top. `BookShelf.size` is nil while only the shape is decided; the book is Saal's then, as ever.
+- A scroll bar that always shows (with a mouse, or the setting; GitHub's Macs have it) takes some 17 points from a list. In the side bar what a list holds is `asWideAsTheRest` and the
+  list stands `besideItsBar`, so that its bar lies in the free strip beside the symbols. A list inside such a list shows no bar of its own.
 - What grows under the pointer in a list needs air around the list (`PageGrid.air`): a scroll view cuts off what reaches over its edge.
 - "Across Both Pages" is `Choice.across`, `Tools.setAcross` for menu, keys and VoiceOver. The others of both pages go to the tray in the same step. Any chosen layout or number of photos ends it.
   Dropping on it replaces or swaps the photo; a photo added to the empty right page by a click lets both show on their pages again. Title and text wait, so `Tools.fields(of:)` leaves them out.

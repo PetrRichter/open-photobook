@@ -50,8 +50,11 @@ struct LooseTray: View {
 
     private func row(_ photos: [Photo], _ stage: Stage, room: Double) -> some View {
         // On one line with the bar in the middle, so that it never lies on the page.
-        let height = 36.0, width = photos.map { height * $0.aspect + 6 }.reduce(12, +)
-        let isLong = width + 12 > room, bar = isLong && NSScroller.preferredScrollerStyle == .legacy ? 15.0 : 0  // one that takes room of its own
+        // A scroll bar that takes room of its own (a mouse, or the setting) gets it from the photos; if they fit when they are a little smaller, there is none.
+        let whole = 46.0, count = Double(photos.count), shapes: Double = photos.map(\.aspect).reduce(0, +)
+        let fitting: Double = (room - 24 - 6 * count) / max(shapes, 0.01), takesRoom = NSScroller.preferredScrollerStyle == .legacy
+        let isLong = fitting < (takesRoom ? 25 : 36), bar: Double = isLong && takesRoom ? Rail.scroller : 0
+        let height: Double = takesRoom ? clamp(fitting, 25, 36) : 36, width: Double = shapes * height + 6 * count + 12
         let row = ScrollView(.horizontal) {
             LazyHStack(spacing: 6) {
                 ForEach(photos) { photo in
@@ -66,9 +69,9 @@ struct LooseTray: View {
                         .accessibilityElement().accessibilityLabel(tools.model.day(of: photo).map { String(localized: "Photo, \($0), in the tray") } ?? String(localized: "Loose photo")).accessibilityValue(tools.model.favourites.contains(photo.id) ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(.isButton).accessibilityAction { tools.putOnPage(photo) }.help("Put on Page")
                 }
             }
-            .padding(.horizontal, 9)
+            .padding(.horizontal, 9).frame(height: whole - bar)
         }
-        .scrollIndicators(isLong ? .automatic : .never).frame(width: min(width + 12, room), height: 46 + bar)
+        .scrollIndicators(isLong ? .automatic : .never).frame(width: min(width + 12, room), height: whole)
         // A long row opens at the photos taken with those on the open pages.
         return ScrollViewReader { scroll in
             row.onChange(of: stage.focused.spread, initial: true) {

@@ -61,7 +61,7 @@ import SwiftUI
         root.addSublayer(papers.layer); root.addSublayer(world)
         for layer in [selection, landing] { layer.isHidden = true; layer.zPosition = 990; world.addSublayer(layer) }
         veil.opacity = 0; veil.zPosition = 18; world.addSublayer(veil)
-        edge.locations = [0, 0.6, 1]; edge.opacity = 0; edge.zPosition = 45; world.addSublayer(edge)
+        edge.locations = [0, 0.68, 1]; edge.opacity = 0; edge.zPosition = 45; world.addSublayer(edge)
         glow = Glow(in: world, pictures.library) { [weak self] in self?.wake() }
         pictures.arrived = { [weak self] _ in self?.picturesChanged = true; self?.arrivals += 1; self?.wake() }
         painter.arrived = { [weak self] in self?.textChanged = true; self?.arrivals += 1; self?.wake() }
@@ -118,7 +118,8 @@ import SwiftUI
     private func paint() {
         surface.layer!.backgroundColor = Self.ground(isDark)
         veil.backgroundColor = surface.layer!.backgroundColor
-        edge.colors = [1, 0.9, 0].map { surface.layer!.backgroundColor!.copy(alpha: $0)! }
+        // Nothing shows through behind the names that stay at the top: in dark mode the edge of a page ran through their letters.
+        edge.colors = [1, 1, 0].map { surface.layer!.backgroundColor!.copy(alpha: $0)! }
         effectiveAppearance.performAsCurrentDrawingAppearance { accent = NSColor.controlAccentColor.cgColor }
     }
     private func textAgain() {

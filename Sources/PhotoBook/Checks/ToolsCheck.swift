@@ -199,7 +199,13 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     tools.scope = .page; tools.keep(.look(.night)); stage.select(nil, page: right.id); tools.keep(.border(.none))
     await run.until("the page is arranged") { !model.year.page(right.id)!.needsLayout }; await run.settle(); run.shot("Numbers-4-night-and-borderless")
     tools.show(.layouts); await run.settle(); await run.wait(0.4); run.shot("Numbers-4c-borderless-layouts")
-    tools.scope = .book; await run.wait(0.4); run.shot("Numbers-4a-covered"); run.expect("the side bar says it when there is no number", tools.isPageNumberCovered != shown(right.id, spread.rightNumber)); tools.scope = .page
+    // A layout that fills the page to its edges leaves no room for the number.
+    let bare = model.year.page(right.id)!, at = model.year.pages.firstIndex { $0.id == right.id }!, number = model.year.pageNumbers?[at]
+    let covering = LayoutTemplate.all(for: bare.placed.count).first { let page = bare.arranged($0); return page.words(with: number).count == page.words.count }
+    guard let covering else { return run.expect("a layout covers the number", false) }
+    tools.keep(.layout(covering)); tools.show(.text); tools.scope = .book; await run.settle(); await run.wait(0.4)
+    run.expect("the number is covered, and the side bar says it", tools.isPageNumberCovered && !shown(right.id, spread.rightNumber))
+    run.shot("Numbers-4a-covered"); tools.scope = .page
     run.expect("the number has the look's ink on the left", shown(left.id, spread.leftNumber))
     tools.show(nil); await run.settle(); await zoom(to: left.id); run.shot("Numbers-4b-night-corner")
     stage.fly(to: .spread(spread.id)); await run.settle(); stage.select(nil, page: nil); await run.settle()
@@ -207,7 +213,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     await run.dark(true); run.shot("Numbers-6-Book-dark"); await run.dark(false); stage.view.point(to: CGPoint(x: 330, y: 884)); await run.settle()
     await run.same("pages with numbers", turner, CGRect(origin: .zero, size: stage.size))
     run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.45); run.shot("Numbers-7-turning"); await run.settle()
-    await undo(run, "the numbers", to: before, steps: 3)
+    await undo(run, "the numbers", to: before, steps: 4)
 }
 
 /// Another photo for the selected one: from the side bar, by click and by hand.
@@ -227,8 +233,8 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     run.expect("\(name): the book lies beside the side bar", stage.rect(of: .page(spread.right!.id))!.maxX < stage.window.width - stage.inset)
     await run.press(control: "Photos from"); await run.wait(0.5); browser.unfolded = ["book", "dates"]; await run.wait(0.5); run.shot("\(name)-0c-places")
     if let year = model.years?.min() { browser.choose(.year(year)) }
-    await run.until("\(name): a whole year is listed") { browser.photos.count > (model.offered[7]?.count ?? 0) }; await run.wait(1); run.shot("\(name)-0d-year")
-    browser.onlyNew = true; await run.wait(0.8); run.shot("\(name)-0e-not-in-the-book")
+    await run.until("\(name): a whole year is listed") { browser.photos.count > (model.offered[7]?.count ?? 0) }; await run.wait(0.8); await run.until("\(name): the small pictures are there") { tools.hasAllThumbs }; await run.wait(0.2); run.shot("\(name)-0d-year")
+    browser.onlyNew = true; await run.wait(0.8); await run.until("\(name): and those that are not in the book") { tools.hasAllThumbs }; await run.wait(0.2); run.shot("\(name)-0e-not-in-the-book")
     if run.window?.isKeyWindow == true { await run.press(run.photoNotInTheBook, "a photo that is not in the book") } else {
         print("the click in the side bar was left out: SwiftUI only takes a tap while the app is in front")
         tools.use(browser.photos.first { model.year.page(of: $0.id) == nil }!)
@@ -506,6 +512,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     // On the controls, or everything but the book would leave.
     stage.view.point(to: CGPoint(x: 330, y: 884)); await run.wait(0.3)
     run.shot("Book-40-pile"); tools.isTrayOpen = true; await run.wait(0.8); run.shot("Book-41-tray")
+    run.expect("the open tray is on one line with the bar", run.photoInTheTray.map { $0.minY >= stage.size.height - 66 && $0.maxY <= stage.size.height - 20 } == true)
     if let photo = model.loose[7]?.first {
         tools.putOnPage(photo); await run.settle()
         run.expect("a loose photo from the tray is on the page", model.year.page(of: photo.id) != nil)

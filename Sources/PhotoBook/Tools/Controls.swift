@@ -13,14 +13,14 @@ struct ToolsLayer: View {
     }
 
     var body: some View {
-        let isCalm = stage.reduceMotion
+        let isCalm = stage.reduceMotion, isPrinting = stage.desk.panel != nil
         ZStack(alignment: .topLeading) {
             Color.clear.allowsHitTesting(false)
             switch tools.subject {
             case .photo(let photo):
                 let thing = tools.withItsWords(photo), isTrying = tools.tried != nil
                 let fade: Animation = isTrying ? .easeOut(duration: 0.12) : .easeOut(duration: 0.18).delay(0.3)
-                PlacedBeside(thing: thing, sides: [.below, .above, .trailing, .leading], window: stage.size) {
+                PlacedBeside(thing: thing, sides: [.below, .above, .trailing, .leading], window: stage.size, avoiding: tools.looseUnder(photo)) {
                     // Out of the way of what is tried on. It comes back a moment later, or it would blink between two thumbnails.
                     PhotoControl(tools: tools, photo: photo).allowsHitTesting(!isTrying)
                         .animation(fade) { $0.opacity(isTrying ? 0 : 1) }
@@ -37,7 +37,8 @@ struct ToolsLayer: View {
             case .page, nil: EmptyView()
             }
             if stage.kind.hasTray { LooseTray(tools: tools).padding(.trailing, stage.inset).opacity(stage.isQuiet ? 0 : 1) }
-            if tools.hasRail { Rail(tools: tools).opacity(stage.isQuiet ? 0 : 1).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
+            // The print panel hangs down over the folded side bar, which waits meanwhile.
+            if tools.hasRail { Rail(tools: tools).opacity(stage.isQuiet || isPrinting ? 0 : 1).allowsHitTesting(!isPrinting).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
         }
         .coordinateSpace(.named("stage"))
         .ignoresSafeArea()
@@ -45,6 +46,7 @@ struct ToolsLayer: View {
         .animation(stage.barSpring, value: tools.hasRail)
         .animation(stage.barSpring, value: stage.inset)
         .animation(.easeInOut(duration: stage.isQuiet ? 0.6 : 0.18), value: stage.isQuiet)
+        .animation(.easeInOut(duration: 0.18), value: isPrinting)
         .animation(.snappy(duration: 0.26), value: stage.isMoving)
         .animation(.snappy(duration: 0.26), value: stage.focused)
         .animation(.snappy(duration: 0.26), value: tools.typing)
@@ -84,6 +86,12 @@ extension Tools {
             top = min(top, box.minY); bottom = max(bottom, box.maxY)
         }
         return CGRect(x: rect.minX, y: top, width: rect.width, height: bottom - top)
+    }
+
+    /// Under a photo across both pages begins the row of loose photos at once: its bar goes above, where there is room.
+    func looseUnder(_ photo: PhotoSpot) -> [CGRect] {
+        guard let page = photo.home.page, model.year.isAcross(page) else { return [] }
+        return stage.scene.photos.filter { $0.home.isLoose && $0.place.opacity > 0.1 }.map { onScreen($0.place.rect) }
     }
 
     /// What the way to a text's font stands beside: in the margin beside the line, so that it covers neither the words nor the photos.

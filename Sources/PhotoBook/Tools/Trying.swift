@@ -91,9 +91,9 @@ extension Tools {
             guard !stage.isMoving, cropping == nil else { return }
             tried = choice; trial = (outcome(choice), model.year)
         } else if tried == choice { tried = nil; trial = nil } else { return }
-        stage.toolsChanged(); if note != nil { hands.place() }
+        stage.toolsChanged(); if note != nil || typing != nil { hands.place() }
     }
-    func stopTrying() { if tried != nil { tried = nil; trial = nil; stage.toolsChanged() } }
+    func stopTrying() { if tried != nil { tried = nil; trial = nil; stage.toolsChanged(); if typing != nil { hands.place() } } }
 
     /// A look or a caption that belongs to the extras can be tried on, but not kept.
     func isLocked(_ choice: Choice) -> Bool { switch choice { case .look(let look): !stage.shop.extras.allows(look, in: model.year); case .words(let field, _): isLocked(field); default: false } }
