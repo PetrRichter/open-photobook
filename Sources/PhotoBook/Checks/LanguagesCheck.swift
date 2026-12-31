@@ -39,17 +39,37 @@ import BookCore
     guard let tools = stage.tools as? Tools, let spread = model.year.spreads.first(where: { $0.month == 7 && $0.left?.placed.isEmpty == false && $0.right?.placed.isEmpty == false }) else { return run.expect("a double page with photos", false) }
     for kind in [ViewKind.canvas, .flow, .live, .book] {
         stage.show(kind); await run.settle()
-        stage.pointedView = kind; await run.wait(0.3); run.shot("\(size)-view-\(kind.name)"); stage.pointedView = nil
+        if kind == .book {
+            // By now the controls have left, and the words with them. The pointer moves and rests on their line, where they stay.
+            stage.view.point(to: CGPoint(x: 330, y: stage.size.height - 16)); await run.until("\(size): the controls of Book are back") { !stage.isQuiet }
+        }
+        stage.pointedView = kind; await run.wait(0.3); run.shot("\(size)-view-\(kind.name)")
+        run.expect("\(size): the controls of \(kind.name) are in the picture", !stage.isQuiet)
+        stage.pointedView = nil; stage.view.point(to: nil)
     }
     stage.show(.flow); await run.settle()
     let flow = stage.placement(for: .flow) as! FlowPlacement
     flow.morph(to: -1, stage: stage); await run.settle(); run.shot("\(size)-view-flow-wall"); flow.morph(to: 1, stage: stage); await run.settle()
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
-    func bar(_ tab: Tools.Tab, _ name: String) async { tools.show(tab); await run.settle(); await run.wait(0.3); run.shot("\(size)-bar-\(name)") }
+    func bar(_ tab: Tools.Tab, _ name: String) async {
+        tools.show(tab); await run.settle(); await run.wait(0.3)
+        await run.until("\(size): the small pictures in the side bar are there") { tools.hasAllThumbs }; await run.wait(0.2); run.shot("\(size)-bar-\(name)")
+    }
     let page = spread.right!, photo = stage.scene.photos.first { $0.home.page == page.id }
     stage.select(photo?.id, page: page.id); await run.settle(); await run.wait(0.3); run.shot("\(size)-photo")
-    // Zoomed in until it is not sharp: the bar is at its widest then, and has the least room beside the open side bar.
-    func crop(_ name: String) async { tools.startCrop(); tools.zoomCrop(to: 4); await run.settle(); await run.wait(0.4); run.shot("\(size)-crop\(name)"); tools.endCrop(keep: false); await run.settle() }
+    // Zoomed in until it is not sharp: the warning takes the place of the symbol at the end of the slider. Of a photo with many pixels a small part is still
+    // sharp, so it is the one of this double page with the fewest on an inch, as in `printCheck`.
+    let seats: [(page: Page, placed: Placed)] = [spread.left!, page].flatMap { page in page.placed.map { (page: page, placed: $0) } }
+    let soft = seats.min { $0.placed.dpi < $1.placed.dpi }!
+    func crop(_ name: String) async {
+        func spot() -> PhotoSpot? { stage.scene.photos.first { $0.photo.id == soft.placed.id && $0.home == .page(soft.page.id) } }
+        stage.select(spot()?.id, page: soft.page.id); await run.settle()
+        tools.startCrop(); tools.zoomCrop(to: 4); await run.settle(); await run.wait(0.4)
+        let dpi = spot().flatMap { tools.seat(of: $0)?.dpi } ?? .infinity
+        run.expect("\(size): zoomed in, the photo is not sharp", tools.cropping != nil && dpi < PrintProduct.softDpi * model.year.cover.format.sharpness)
+        run.shot("\(size)-crop\(name)"); tools.endCrop(keep: false)
+        stage.select(photo?.id, page: page.id); await run.settle()
+    }
     await crop("")
     for (i, tab) in Tools.Tab.allCases.enumerated() { await bar(tab, "\(i)") }
     await crop("-beside-bar")

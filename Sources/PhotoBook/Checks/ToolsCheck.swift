@@ -589,7 +589,8 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
         await run.wait(0.4); run.shot("Book-46-look"); tools.show(nil); await run.settle()
         tools.type(.title(page.id)); await run.settle(); await run.wait(0.5); run.shot("Book-47-title"); tools.endTyping()
         // Hardly any room: Live fills the window.
-        stage.show(.live); await run.settle(); stage.select(nil, page: page.id); await run.wait(0.6); run.shot("Live-48-page")
+        // Where the pointer was for Book lie photos in Live, and one under it shows its double page.
+        stage.show(.live); stage.view.point(to: nil); await run.settle(); stage.select(nil, page: page.id); await run.wait(0.6); run.shot("Live-48-page")
         await run.frames("Live: the side bar unfolds") { tools.show(.photos); await run.settle() }
         await run.wait(0.6); run.shot("Live-49-photos"); tools.show(nil); await run.settle()
     } else { run.expect("July has loose photos", false) }
