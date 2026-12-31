@@ -58,7 +58,11 @@ import BookCore
     if model.year.isLike(before), let other = tools.browser.photos.first(where: { model.year.page(of: $0.id) == nil }) { tools.use(other) }  // SwiftUI takes the tap only while the app is in front
     if model.year.isLike(before) { tools.removePhoto() }
     await run.until("it notices the other photo", within: 3) { guide.isDone }
-    if stage.notice != nil { run.expect("what the app says for a moment goes above the card", guide.overTheBar > 100) }
+    if stage.notice != nil {
+        // The words are no wider than the bar: a card beside the bar leaves them free.
+        let bar: Double = (Double(stage.windowSize.width) - stage.inset - stage.barWidth) / 2, isBeside = Double(guide.card.maxX) < bar
+        run.expect("what the app says for a moment does not lie under the card", isBeside || guide.overTheBar > 100)
+    }
     await run.wait(0.3); run.shot("10-well-done")
     await at(.title); card("Text"); run.shot("11-title"); await run.dark(true); run.shot("11-title-dark"); await run.dark(false)
     await press("Text"); await run.settle(); await run.wait(0.6); card("the text's side bar"); run.shot("12-text")
