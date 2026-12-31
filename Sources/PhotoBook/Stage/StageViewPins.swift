@@ -43,7 +43,7 @@ extension StageView {
             case .trailing: CGPoint(x: r.maxX + 12, y: r.midY - size.height / 2)
             case .end: CGPoint(x: max(r.maxX - size.width, r.minX - 8), y: r.midY - size.height / 2)
             case .hint: CGPoint(x: clamp(max(r.maxX, r.minX + 20) - size.width + 20, 12, max(bounds.width - size.width - 12, 12)), y: r.midY + 14)
-            case .inside: CGPoint(x: clamp(r.midX - size.width / 2, 12, right), y: clamp(r.maxY - size.height - 10, 60, bounds.height - size.height - 76))
+            case .inside: CGPoint(x: clamp(r.midX - size.width / 2, 12, right), y: Self.top(inside: r, high: size.height, window: bounds.height, isPhoto: pin.isAtPhoto))
             case .top: CGPoint(x: clamp(r.midX - size.width / 2, 12, right), y: clamp(r.minY + 10, 60, bounds.height - size.height - 76))
             }
             let frame = CGRect(origin: CGPoint(x: at.x.rounded(), y: at.y.rounded()), size: size)
@@ -61,6 +61,18 @@ extension StageView {
             let alpha = wave?.controls ?? 1
             if host.alphaValue != alpha { host.alphaValue = alpha }
         }
+    }
+
+    /// Where a note begins that lies on the lower edge of something. A photo that is hardly higher than the note would be hidden: there it stands above the photo, or under
+    /// the photo's own bar.
+    static func top(inside thing: CGRect, high: Double, window: Double, isPhoto: Bool) -> Double {
+        let from = Double(thing.minY), to = Double(thing.maxY)
+        let usual: Double = clamp(to - high - 10, 60, window - high - 76), end: Double = to + 10 + ui(48)  // the lower edge of `PhotoControl`
+        // Near the bottom of the window that bar stands above the photo itself.
+        if !isPhoto || to - from > 2.5 * high || end > window - ui(72) { return usual }
+        let above: Double = from - 10 - high, below: Double = end + 8
+        if above >= ui(TopBar.height) + 20 { return above }
+        return below <= window - high - 76 ? below : usual
     }
 
     /// How far a control may reach to the right: to the side bar, open or folded, or to the window's edge.

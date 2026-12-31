@@ -219,9 +219,11 @@ import UniformTypeIdentifiers
         let accept: (() -> Void)? = !isSolved && canAccept(note.problem) ? { [unowned self] in self.accept(note.problem) } : nil
         let view = PrintNote(problem: note.problem, detail: note.problem.detail(at: format), fix: isSolved ? nil : note.fix, isSolved: isSolved, solve: { [unowned self] in solve() }, accept: accept,
                              next: others ? { [unowned self] in next() } : nil, close: { [unowned self] in _ = back() })
-        // Where the end of a text is missing, the end has to be seen.
-        var edge = Pin.Side.inside
-        if case .textIsCut = note.problem.kind { edge = .top }
+        // Where the end of a text is missing, the end has to be seen; and a face under the title is low on the photo, for the title is.
+        let edge: Pin.Side = switch note.problem.kind {
+        case .textIsCut, .faceUnderTitle, .coverTextIsCut(.front), .coverTextIsCut(.back): .top
+        default: .inside
+        }
         stage.setPins([Pin(id: "print", anchor: anchor, side: edge, staysInDrag: true) { _ in AnyView(view) }], for: "print")
     }
 
@@ -601,7 +603,7 @@ struct PrintPanel: View {
     /// A list that is higher than its room ends in the middle of a row, so that everybody sees that it goes on. `isRow` is false for a heading.
     static func cut(_ parts: [(height: Double, isRow: Bool)], room: Double) -> Double {
         let all = parts.reduce(0) { $0 + $1.height }
-        if all <= room { return all }
+        if all <= room + 8 { return all }  // so much is always free under the panel, and better than half a row with nothing behind it
         var top = 0.0, best = room
         for part in parts {
             if part.isRow {
@@ -611,6 +613,17 @@ struct PrintPanel: View {
             top += part.height
         }
         return best
+    }
+    /// How high the list is, and whether it is tight: in the smallest window the remarks about the book and the way to the order would push the panel over the bar
+    /// with the four views, so there they are part of the list. They come after the problems, which are what the panel is for.
+    static func list(_ parts: [(height: Double, isRow: Bool)], remarks: [Double], order: Double, room: Double) -> (isTight: Bool, height: Double) {
+        let all: Double = parts.reduce(0) { $0 + $1.height }, left: Double = room - remarks.reduce(0, +) - order
+        let isTight = !parts.isEmpty && left < min(ui(150), all)
+        if !isTight { return (false, cut(parts, room: max(left, 96))) }
+        var whole = parts
+        for remark in remarks where remark > 0 { whole.append((remark, true)) }
+        if order > 0 { whole.append((order, false)) }
+        return (true, cut(whole, room: max(room, 96)))
     }
     static var row: Double { ui(50) }
     static var heading: Double { ui(30) }
@@ -627,16 +640,14 @@ struct PrintPanel: View {
         // Months or chapters whose photos nobody has made pages of.
         let bare = model.empty.count, bareHeight = bare > 0 ? ui(38) : 0
         let order = must.isEmpty && desk.canOrder ? ui(30) : 0
-        var parts: [(height: Double, isRow: Bool)] = asks ? [(SizesForm.height(product), false)] : []
+        var parts: [(height: Double, isRow: Bool)] = asks ? SizesForm.parts(product) : []
         for group in [must, look] where !group.isEmpty {
             parts.append((Self.heading, false))
             for problem in group { parts.append((Self.height(of: problem, hasButton: button(for: problem, desk) != nil), true)) }
         }
         if desk.accepted > 0 { parts.append((ui(34), false)) }
-        // In the smallest window these lines would push the panel over the bar with the four views, so there they are part of the list.
-        let isTight = !parts.isEmpty && room - open - bareHeight - order < 96
-        if isTight { parts.insert((bareHeight + open, false), at: 0); parts.append((order, false)) }
-        let list = Self.cut(parts, room: max(isTight ? room : room - open - bareHeight - order, 96))
+        // With the form the room counts as if the way to the order were there already: it comes with the last field, and the fields may not move while someone types.
+        let (isTight, list) = Self.list(parts, remarks: [bareHeight, open], order: asks && desk.canOrder ? ui(30) : order, room: room)
         return VStack(spacing: 0) {
             HStack(spacing: 10) {
                 if desk.problems.isEmpty { Sign(kind: .fine, size: 28) }
@@ -660,8 +671,6 @@ struct PrintPanel: View {
                 ScrollViewReader { reader in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            if bare > 0, isTight { bareLine(bare, height: bareHeight).padding(.horizontal, 10) }
-                            if desk.lacksPrinter, isTight { openLine(height: open).padding(.horizontal, 10) }
                             if asks { SizesForm(desk: desk, sizes: model.year.cover.format.sizes, pages: pages).id("\(product.id) \(pages)").padding(.horizontal, 10).padding(.bottom, 8) }
                             LazyVStack(alignment: .leading, spacing: 0) { section("Must Fix", must, desk); section("Worth a Look", look, desk) }
                             if desk.accepted > 0 {
@@ -672,6 +681,8 @@ struct PrintPanel: View {
                                 }
                                 .font(.ui(size: 12)).padding(.horizontal, 10).frame(height: ui(34))
                             }
+                            if bare > 0, isTight { bareLine(bare, height: bareHeight).padding(.horizontal, 10) }
+                            if desk.lacksPrinter, isTight { openLine(height: open).padding(.horizontal, 10) }
                             if order > 0, isTight { orderLink(desk, height: order) }
                         }
                     }
@@ -859,6 +870,16 @@ struct PrintPanel: View {
 /// it can be right.
 private struct SizesForm: View {
     static func height(_ product: PrintProduct) -> Double { ui((product.shape == .square ? 266 : 297) + (product.page == nil ? 0 : 88)) }
+    /// The same for `PrintPanel.cut`: a list that is too long ends inside a field, not between two of them.
+    static func parts(_ product: PrintProduct) -> [(height: Double, isRow: Bool)] {
+        let count = product.shape == .square ? 5 : 6, field: Double = ui(26), hasButton = product.page != nil
+        let head: Double = ui(22) + 5 + (hasButton ? ui(28 + 45) + 10 : 0), foot: Double = ui(58)
+        let rest: Double = height(product) - head - Double(count) * (field + 5) - foot, above: Double = max((rest - 8) / 2, 0)  // it lies in the middle of its height
+        var parts: [(height: Double, isRow: Bool)] = [(above + head, false)]
+        for _ in 0..<count { parts.append((field, true)); parts.append((5, false)) }
+        parts.append((foot + rest - above, false))
+        return parts
+    }
     private static let fields = [String(localized: "Page width"), String(localized: "Cover width"), String(localized: "Cover height"), String(localized: "Cover bleed"), String(localized: "Spine width"), String(localized: "Page height")]
     /// In the order of `fields`, as they are shown: a square page has no height of its own.
     private var shown: [Int] { desk.product.shape == .square ? [0, 1, 2, 3, 4] : [0, 5, 1, 2, 3, 4] }

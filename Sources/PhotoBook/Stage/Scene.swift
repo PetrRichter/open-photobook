@@ -165,6 +165,7 @@ struct Pin: Identifiable {
     let view: (_ isSmall: Bool) -> AnyView
     /// With fewer words, for those at the `end`: all of them have the same form, or some would look like another control.
     var short: (() -> AnyView)?
+    var isAtPhoto: Bool { if case .photo = anchor { true } else { false } }
     enum Form { case whole, short, icon }
     func view(_ form: Form) -> AnyView { form == .short ? short?() ?? view(true) : view(form == .icon) }
 }
