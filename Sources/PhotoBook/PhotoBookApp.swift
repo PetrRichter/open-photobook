@@ -146,7 +146,7 @@ private struct StaysOpen: ViewModifier {
             // Whatever the old book still writes would lie over what is done in the new one.
             while model.isArranging { try? await Task.sleep(for: .milliseconds(50)) }
             guard model.canChange, model.saveAll() else { return }
-            model.stopLooking()
+            model.leave()
             PhotoSource.remember(place, in: settings)
             let new = makeModel()
             model = new

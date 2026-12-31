@@ -53,4 +53,4 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 - What grows under the pointer in a list needs air around the list (`PageGrid.air`): a scroll view cuts off what reaches over its edge.
 - "Across Both Pages" is `Choice.across`, `Tools.setAcross` for menu, keys and VoiceOver. The others of both pages go to the tray in the same step. Any chosen layout or number of photos ends it.
   Dropping on it replaces or swaps the photo; a photo added to the empty right page by a click lets both show on their pages again. Title and text wait, so `Tools.fields(of:)` leaves them out.
-- "Photos on this page" is `Choice.count`: the smallest photos go to the tray, favourites last, the nearest in time join (`YearBook.setCount`).
+- "Photos on This Page" is `Choice.count`: the smallest photos go to the tray, favourites last, the nearest in time join (`YearBook.setCount`).

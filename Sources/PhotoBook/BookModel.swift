@@ -137,9 +137,14 @@ import UniformTypeIdentifiers
     /// The book that was chosen last: one that takes longer to load does not open over it.
     @ObservationIgnored private var asked: Int?
 
+    /// Another place for the photos was chosen, and a new model opens the books. This one may still be at its first look, which can take minutes:
+    /// a book it opened then would be saved, and remembered as the last one, over what the new one does.
+    @ObservationIgnored private var isLeft = false
+    func leave() { isLeft = true; stopLooking() }
+
     func open(_ number: Int) async {
         asked = number
-        guard fills.isEmpty, exporting == nil, !isOpen(number) else { return }
+        guard !isLeft, fills.isEmpty, exporting == nil, !isOpen(number) else { return }
         let store = store, own = books.first { $0.number == number }
         let read = opened[number] == nil ? await Task.detached { store.load(year: number, own: own) }.value : nil
         await readFavourites()
@@ -148,7 +153,7 @@ import UniformTypeIdentifiers
         // The year that closes could be changed until this moment; pages being made belong to it, so then it stays open.
         // The year that opens may have been opened and changed meanwhile too, so what is known of it counts, not what was read. A book may
         // have been deleted meanwhile.
-        guard asked == number, fills.isEmpty, exporting == nil, !isOpen(number), own == nil || books.contains(where: { $0.number == number }), let next = opened[number] ?? read.map({ ($0, YearHistory(), []) }) else { return }
+        guard !isLeft, asked == number, fills.isEmpty, exporting == nil, !isOpen(number), own == nil || books.contains(where: { $0.number == number }), let next = opened[number] ?? read.map({ ($0, YearHistory(), []) }) else { return }
         if years != nil { opened[year.year] = (year, history, unsaved); unfinished[year.year] = wanted.union(missed) }
         opened[number] = nil
         stopLooking()

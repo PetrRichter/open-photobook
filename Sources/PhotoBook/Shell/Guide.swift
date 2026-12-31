@@ -36,7 +36,7 @@ import SwiftUI
     init(_ stage: Stage) {
         self.stage = stage
         // These pages are not somebody's first ones. The guide is still in the Help menu.
-        if stage.model.hasSavedPages { UserDefaults.standard.set(true, forKey: Self.offered) }
+        if !UserDefaults.standard.bool(forKey: Self.offered), stage.model.hasSavedPages { UserDefaults.standard.set(true, forKey: Self.offered) }
     }
 
     var isOn: Bool { step != nil }
@@ -165,11 +165,12 @@ import SwiftUI
     }
     @ObservationIgnored private var isWatching = false
     /// The pages are in the book, but the stage still plays how the photos fly there. "These are your first pages" waits until they can be seen.
+    /// In another view nothing plays, and whoever went there is not kept waiting.
     private func praiseOnceSeen() {
         if isWatching { return }
         isWatching = true
-        Task {
-            repeat { try? await Task.sleep(for: .seconds(0.2)) } while isStillFlying
+        Task { [stage] in  // it may be another one before this is over, see `Workbench`
+            repeat { try? await Task.sleep(for: .seconds(0.2)) } while stage.kind == .canvas && isStillFlying
             isWatching = false
             if step == .pages, !isDone, !model.year.pages.isEmpty, model.fills.isEmpty { praise() }
         }
@@ -179,7 +180,7 @@ import SwiftUI
         // Nobody is interrupted in the middle of a sentence that is read aloud, or on the way to a button: "Next" goes on.
         if NSWorkspace.shared.isVoiceOverEnabled || NSWorkspace.shared.isSwitchControlEnabled { return }
         let step = step
-        Task {
+        Task { [stage] in
             try? await Task.sleep(for: .seconds(5))
             while self.step == step, isDone, stage.drag != nil || tools?.typing != nil || tools?.cropping != nil || isCovered { try? await Task.sleep(for: .seconds(0.5)) }
             if self.step == step, isDone { next() }
