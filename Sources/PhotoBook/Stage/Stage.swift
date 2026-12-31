@@ -542,7 +542,7 @@ import SwiftUI
             new.title = year.name(month)
             let spread = spreads.first { $0.id == focused.spread }
             if focused.isClose || kind != .canvas, let spread, spread.month == month {
-                new.detail = "\(spread.leftNumber)–\(spread.rightNumber)" + (spread.trip.map { "  ·  " + $0.components(separatedBy: " · ")[0] } ?? "")
+                new.detail = String(localized: "pages \(spread.leftNumber)–\(spread.rightNumber)") + (spread.trip.map { "  ·  " + $0.components(separatedBy: " · ")[0] } ?? "")
             } else {
                 let count = year.month(month).map { yearPages([$0]).count } ?? 0
                 let left = loose[month]?.count ?? 0

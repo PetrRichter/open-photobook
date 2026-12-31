@@ -248,6 +248,7 @@
 "This photo has too few pixels to be sharp at this size" = "Fotka má příliš málo pixelů, aby byla v této velikosti ostrá";
 "Add Note on Photo" = "Přidat poznámku na fotku";
 "%lld in Tray" = "V odkladišti: %lld";
+"pages %lld–%lld" = "strany %lld–%lld";
 "Photos that are on no page. They are not printed." = "Fotky, které nejsou na žádné stránce. Nevytisknou se.";
 "Loose photo" = "Volná fotka";
 "Loose photos, %lld" = "Volné fotky, %lld";
@@ -460,7 +461,7 @@
 "Solved" = "Vyřešeno";
 "Next Problem" = "Další problém";
 "Two Files Are Ready" = "Soubory jsou připravené";
-"You have changed the book since, and these changes are not in it." = "Knihu jste mezitím změnili a tyto změny v souborech nejsou.";
+"You have changed the book since. What was saved does not have these changes." = "Knihu jste mezitím změnili a tyto změny v souborech nejsou.";
 "Save Again…" = "Uložit znovu…";
 "Choose at %@" = "Vyberte u %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Nahrajte tam oba soubory a před objednáním si je prohlédněte v náhledu %@.";

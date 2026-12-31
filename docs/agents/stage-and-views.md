@@ -34,6 +34,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
   book does too. The print panel is not among them: the book beside it can be worked on, and only Command-Delete is left to its number fields.
 - One panel at a time: each `open` closes the others. What opens or takes the book away calls `StageTools.finish` first, which keeps the typed text and the crop. Only Escape in a crop throws it away.
 - A panel that closes calls `Stage.takeKeysBack`; one that takes the keys has to be asked for there, or the keys go to the book behind it.
+- A panel gets a new `id` with each opening (`openings`), and the closed bookshelf is made anew after a second (`sweeps`): SwiftUI lost a panel that was closed and opened in one go, and left one
+  standing that was closed while it still came in. The state was right both times, so a check asks for a control of the panel (`run.control`), not only for the state.
 - What is selected must be what one sees: `look` lets go of a page when another double page is under the eye, in Flow `Tools.follow` does once the scrolling has come to rest.
 
 ## VoiceOver

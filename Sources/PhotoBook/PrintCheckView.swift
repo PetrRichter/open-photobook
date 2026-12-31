@@ -7,7 +7,9 @@ import UniformTypeIdentifiers
 /// clicked is looked at in the current view, where a small note offers to solve it.
 @MainActor @Observable final class PrintDesk {
     enum Panel { case problems, sizes, saved, proof }
-    private(set) var panel: Panel?
+    private(set) var panel: Panel? { didSet { if panel != nil, oldValue == nil { openings += 1 } } }
+    /// How often it was opened. Each time it is a new view: SwiftUI once left out one that came back while it was still leaving.
+    private(set) var openings = 0
     private(set) var problems: [PrintProblem] = []
     var mustFix: [PrintProblem] { problems.filter(\.isMustFix) }
     var worthALook: [PrintProblem] { problems.filter { !$0.isMustFix } }
@@ -250,6 +252,9 @@ import UniformTypeIdentifiers
     private var lacksPhotos: Bool { problems.contains { switch $0.kind { case .missingPhoto, .missingCover, .missingPhotos: true; default: false } } }
     /// Whether files can be made: without the sizes there is no telling how large.
     var canSave: Bool { model.canExport && !lacksPhotos && !model.year.cover.format.lacksSizes(pages: model.year.pages.count) }
+
+    /// A proof needs no sizes, but every photo.
+    var canSaveProof: Bool { model.canExport && !lacksPhotos }
 
     /// Asks where to and makes the two files. What must be fixed is shown first; from there it is saved anyway.
     func save(anyway: Bool = false) {
@@ -503,7 +508,7 @@ struct PrintPanel: View {
                 .onChange(of: stage.shop.isOpen) { if !stage.shop.isOpen { hasKeys = true } }
                 .accessibilityElement(children: .contain).accessibilityLabel("Check for Printing")
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 18).padding(.top, max(58, ui(TopBar.height) + 18))
-                .transition(stage.reduceMotion ? .opacity : .scale(scale: 0.94, anchor: UnitPoint(x: 0.9, y: 0.08)).combined(with: .opacity))
+                .id(desk.openings).transition(stage.reduceMotion ? .opacity : .scale(scale: 0.94, anchor: UnitPoint(x: 0.9, y: 0.08)).combined(with: .opacity))
             }
         }
     }
@@ -554,7 +559,7 @@ struct PrintPanel: View {
                 .buttonStyle(PanelButton(isProminent: must.isEmpty)).disabled(!desk.canSave)
                 .padding(.horizontal, 14).padding(.top, 10)
             Button { desk.saveProof() } label: { Text("Save a Proof…").frame(maxWidth: .infinity) }
-                .buttonStyle(PanelButton(isProminent: false)).disabled(!model.canExport)
+                .buttonStyle(PanelButton(isProminent: false)).disabled(!desk.canSaveProof)
                 .help("One small PDF of the whole book, to look at on a screen and to send. It is not for printing.")
                 .padding(.horizontal, 14).padding(.top, 8)
             Text("To look at on a screen, not for printing").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
@@ -605,7 +610,7 @@ struct PrintPanel: View {
             Text("Upload both files there and look at them in \(product.printer)’s preview before you order.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
             HStack(spacing: 8) {
                 Button { desk.show(model.saved) } label: { Text("Show Files").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false))
-                Button { desk.open(product.shop(in: Locale.current.region?.identifier).upload) } label: { Text("Open \(product.printer)’s Page").fixedSize().frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true)).help("The page to upload both files to")
+                Button { desk.open(product.shop(in: Locale.current.region?.identifier).upload) } label: { Text("Open \(product.printer)’s Page").fixedSize().frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: !model.isWrittenOld)).help("The page to upload both files to")
             }
             .lineLimit(1).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
         }
@@ -617,19 +622,19 @@ struct PrintPanel: View {
             ready("The Proof Is Ready", model.proof, desk)
             if model.isWrittenOld { changed { desk.saveProof() } }
             Text("Send it to your family and let them leaf through it before you order. It is only for the screen, not for printing.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 12)
-            Button { desk.show([model.proof].compactMap { $0 }) } label: { Text("Show File").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true)).padding(.top, 16)
+            Button { desk.show([model.proof].compactMap { $0 }) } label: { Text("Show File").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: !model.isWrittenOld)).padding(.top, 16)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 18).padding([.trailing, .vertical], 14)
     }
-    /// The files are not the book any more: that has to be seen before they are uploaded.
+    /// The files are not the book any more: that has to be seen before they are uploaded, so saving again is the next step then.
     private func changed(_ save: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 Sign(kind: .worthALook)
-                Text("You have changed the book since, and these changes are not in it.").font(.ui(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                Text("You have changed the book since. What was saved does not have these changes.").font(.ui(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
             }
-            Button(action: save) { Text("Save Again…").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false, height: 28))
+            Button(action: save) { Text("Save Again…").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true, height: 28))
         }
         .padding(.top, 14)
     }

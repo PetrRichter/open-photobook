@@ -7,7 +7,11 @@ import SwiftUI
     private let model: BookModel
     private unowned let stage: Stage
 
-    private(set) var isOpen = false
+    private(set) var isOpen = false { didSet { if isOpen, !oldValue { openings += 1 } } }
+    /// How often it was opened. Each time it is a new view: SwiftUI once left out one that came back while it was still leaving.
+    private(set) var openings = 0
+    /// Goes up when it has been closed for a second, and the window then has a new, empty shelf: one that was closed while it was still coming was once left standing.
+    private(set) var sweeps = 0
     /// The form for a new book, in place of all books.
     private(set) var isNew = false
     /// The form is open, whose name field has the keys.
@@ -53,7 +57,15 @@ import SwiftUI
         if model.canChange { makeWay(); started = model.started; move { isNew = false; showsVersions = false; isOpen = true } }
     }
     func showAll() { started = model.started; move { isNew = false; showsVersions = false } }
-    func close() { if isOpen { move { isOpen = false } } }
+    func close() {
+        guard isOpen else { return }
+        move { isOpen = false }
+        let last = openings
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            if let self, !self.isOpen, self.openings == last { self.sweeps += 1 }
+        }
+    }
     /// One panel at a time, and nothing half done in the book behind it.
     private func makeWay() { stage.tools?.finish(); stage.desk.close() }
     private func move(_ change: () -> Void) { withAnimation(stage.reduceMotion ? nil : Rail.spring, change) }

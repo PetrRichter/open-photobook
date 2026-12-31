@@ -883,6 +883,23 @@ private final class NoLibrary: PhotoLibrary {
         #expect(stage.intro.scene == .first && stage.desk.panel == nil)
     }
 
+    /// SwiftUI once left out a panel that came back while it was leaving, and once left one standing that was closed while it was coming.
+    @Test func aPanelThatOpensAgainIsANewOne() async {
+        let desk = await Desk(), stage = desk.stage, list = stage.desk, shelf = stage.shelf
+        list.toggle(); let first = list.openings
+        list.toggleSizes()
+        #expect(list.panel == .sizes && list.openings == first, "another part of the same panel")
+        list.close(); list.toggle()
+        #expect(list.panel == .problems && list.openings == first + 1)
+        shelf.toggle(); let second = shelf.openings
+        shelf.close(); shelf.toggle()
+        #expect(shelf.isOpen && shelf.openings == second + 1)
+        // A while after it was closed the window gets a new shelf, and not before.
+        shelf.close(); let sweeps = shelf.sweeps
+        for _ in 0..<1000 where shelf.sweeps == sweeps { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(!shelf.isOpen && shelf.sweeps == sweeps + 1)
+    }
+
     @Test func commandDeleteInAFieldLeavesThePage() async {
         let desk = await Desk(), stage = desk.stage, tools = desk.tools, menu = ToolCommands(model: desk.model, stage: stage)
         #expect(menu.canRemovePage(tools), "the page is selected")

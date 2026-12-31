@@ -248,6 +248,7 @@
 "This photo has too few pixels to be sharp at this size" = "Dieses Foto hat zu wenige Pixel, um in dieser Größe scharf zu sein";
 "Add Note on Photo" = "Notiz auf dem Foto hinzufügen";
 "%lld in Tray" = "%lld in der Ablage";
+"pages %lld–%lld" = "Seiten %lld–%lld";
 "Photos that are on no page. They are not printed." = "Fotos, die auf keiner Seite sind. Sie werden nicht gedruckt.";
 "Loose photo" = "Loses Foto";
 "Loose photos, %lld" = "Lose Fotos, %lld";
@@ -460,7 +461,7 @@
 "Solved" = "Gelöst";
 "Next Problem" = "Nächstes Problem";
 "Two Files Are Ready" = "Zwei Dateien sind bereit";
-"You have changed the book since, and these changes are not in it." = "Du hast das Buch seither geändert, und diese Änderungen sind nicht dabei.";
+"You have changed the book since. What was saved does not have these changes." = "Du hast das Buch seither geändert, und diese Änderungen sind nicht dabei.";
 "Save Again…" = "Noch einmal sichern …";
 "Choose at %@" = "Wähle bei %@";
 "Upload both files there and look at them in %@’s preview before you order." = "Lade dort beide Dateien hoch, und sieh sie dir in der Vorschau von %@ an, bevor du bestellst.";

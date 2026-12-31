@@ -45,7 +45,7 @@ import BookCore
     run.expect("a click beside it only closes the offer", !shop.isOpen && stage.focused.page == page)
 
     if let photo = model.year.page(page)?.placed.first {
-        tools.show(.text); tools.choose(.captions); await run.wait(0.4); run.shot("04b-captions")
+        tools.show(.text); tools.choose(.captions); await run.settle(); await run.wait(0.4); run.shot("04b-captions")
         tools.type(.caption(page, photo.id)); await run.wait(0.4)
         run.expect("words under a photo are offered, not taken", shop.isOpen && tools.typing == nil)
         run.press("\u{1b}", code: 53); await run.wait(0.4); tools.show(nil); await run.settle()
@@ -65,8 +65,18 @@ import BookCore
     run.expect("the card for a new book says that it is an extra", run.control("New Book, an extra") != nil)
     await run.real("04c-shelf"); shelf.close(); await run.wait(0.4)
     shelf.open(); await run.wait(0.4)
-    run.expect("the second book is offered", !shelf.isOpen && shop.isOpen); run.shot("05-second-book")
+    run.expect("the second book is offered", !shelf.isOpen && shop.isOpen)
+    await run.expectSoon("the form of the book that was made is gone") { run.control("Make Book") == nil }
+    run.shot("05-second-book"); await run.real("05b-second-book-real")
     await shop.buy(); await run.wait(0.5)
-    run.expect("after the purchase the new book goes on by itself", shelf.isOpen && !shop.isOpen && !shop.isSelling); run.shot("06-bought")
+    run.expect("after the purchase the new book goes on by itself", shelf.isOpen && !shop.isOpen && !shop.isSelling)
+    await run.expectSoon("and its form is there") { run.control("Make Book") != nil }
+    run.shot("06-bought"); await run.real("06b-bought-real")
+    // Closed and opened again at once, and closed while it still comes.
+    shelf.close(); shelf.open(); await run.wait(1.5)
+    run.expect("opened again at once, the form is there", shelf.isOpen && run.control("Make Book") != nil)
+    shelf.close(); await run.wait(0.8); shelf.open(); await run.wait(0.1); shelf.close()
+    await run.expectSoon("closed while it was still coming, it is gone") { run.control("Make Book") == nil }
+    await run.wait(1); await run.real("07-closed-again")
 }
 #endif
