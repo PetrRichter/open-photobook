@@ -42,26 +42,36 @@ struct Shell: View {
             model.saveAgain()  // somebody may have made room on the disk meanwhile
             Task { if intro.scene != nil { await intro.lookAgain() } else { await stage.lookAgain() } }
         }
+        // "Connect its disk" may be done without leaving the app.
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
+            Task { if intro.scene != nil { await intro.lookAgain() } else { await stage.lookAgain() } }
+        }
         .shelfQuestions(model, stage.shelf)
         .alert("Open Photobook", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {} message: { Text(model.problem ?? "") }
     }
 }
 
-/// Before the first book is there. The first look at a large folder takes minutes, and says how far it is.
+/// Before the first book is there. The first look at a large folder takes minutes, and says how far it is; Apple Photos does not tell how far.
 private struct Waiting: View {
     let model: BookModel
     @State private var look: FolderPhotos.Look?
+    @State private var isLong = false
 
     var body: some View {
         ProgressView().controlSize(.small)
             .overlay(alignment: .top) {
-                if let look {
-                    Group { if let all = look.all { Text("Looking at your folder… \(look.done) of \(all)") } else { Text("Looking at your folder…") } }
+                if look != nil || isLong && model.access == true {
+                    Group {
+                        if let look, let all = look.all { Text("Looking at your folder… \(look.done) of \(all)") }
+                        else if look != nil || model.photoFolder != nil { Text("Looking at your folder…") }
+                        else { Text("Looking through your photos…") }
+                    }
                         .font(.ui(size: 13)).monospacedDigit().foregroundStyle(.secondary).fixedSize().padding(.top, ui(34))
                 }
             }
             .task {
                 try? await Task.sleep(for: .seconds(1))
+                isLong = true
                 while !Task.isCancelled { look = model.looking; try? await Task.sleep(for: .milliseconds(250)) }
             }
     }
@@ -85,7 +95,8 @@ struct TopBar: View {
             }
             if stage.isHome {
                 Button { stage.shelf.toggle() } label: { title.contentShape(.capsule) }
-                    .buttonStyle(.plain).disabled(!model.canChange).help("Your books, and new ones").accessibilityLabel("Your Books").accessibilityValue(model.year.title)
+                    .buttonStyle(.plain).disabled(!model.canChange).help(model.fills.isEmpty ? Text("Your books, and new ones") : Self.later)
+                    .accessibilityLabel("Your Books").accessibilityValue(model.year.title).accessibilityHint(model.fills.isEmpty ? Text(verbatim: "") : Self.later)
             } else { title }
             Spacer()
             GlassEffectContainer(spacing: 8) {
@@ -96,6 +107,12 @@ struct TopBar: View {
                         // The names are the first to go: a bar wider than the window would push everything in it aside.
                         ViewThatFits(in: .horizontal) { steps(named: true); steps(named: false) }
                         .buttonStyle(.plain).padding(.horizontal, ui(3)).glassEffect(.regular.interactive(), in: .capsule)
+                    }
+                    // For the whole book, so it stands there only while the whole book is in sight.
+                    if stage.kind == .canvas, stage.isHome {
+                        if model.fills.count > 1 { GlassButton("Stop Making Pages", "xmark", word: "Cancel") { model.cancelFills() } }
+                        // One step at a time: the guide has just asked for the pages of one month.
+                        else if model.fills.isEmpty, stage.guide.step != .pages, model.empty.count > 1 { GlassButton("Make All Pages", "sparkles", word: "All Pages") { model.fillEmpty() } }
                     }
                     // Before the first page is the best moment: later all pages are laid out anew.
                     if model.year.pages.isEmpty, model.fills.isEmpty, !model.year.unreadable.contains(.cover) { GlassButton("Size and Printer", "ruler", word: "Size") { stage.desk.toggleSizes() } }
@@ -113,6 +130,9 @@ struct TopBar: View {
         .animation(stage.reduceMotion ? nil : .smooth(duration: 0.3), value: model.hasUndo)
         .animation(stage.reduceMotion ? nil : .smooth(duration: 0.3), value: model.hasRedo)
     }
+
+    /// Why the bookshelf and Save are off while pages are being made.
+    static let later = Text("Pages are being made. This is possible again afterwards.")
 
     private func steps(named: Bool) -> some View {
         HStack(spacing: 0) {
@@ -139,12 +159,12 @@ struct TopBar: View {
 }
 
 struct GlassButton: View {
-    let name: LocalizedStringResource, icon: String, word: LocalizedStringResource?, action: () -> Void
-    /// `word` stands under the symbol where the whole name is too long for it.
-    init(_ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil, action: @escaping () -> Void) { self.name = name; self.icon = icon; self.word = word; self.action = action }
+    let name: LocalizedStringResource, icon: String, word: LocalizedStringResource?, hint: Text?, action: () -> Void
+    /// `word` stands under the symbol where the whole name is too long for it. `hint` says more than the name, for example why the button is off.
+    init(_ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil, hint: Text? = nil, action: @escaping () -> Void) { self.name = name; self.icon = icon; self.word = word; self.hint = hint; self.action = action }
     var body: some View {
         Button(action: action) { NamedIcon(word ?? name, icon).padding(.horizontal, ui(3)).frame(height: ui(TopBar.height)).contentShape(.capsule) }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).accessibilityLabel(Text(name)).help(Text(name))
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).accessibilityLabel(Text(name)).accessibilityHint(hint ?? Text(verbatim: "")).help(hint ?? Text(name))
     }
 }
 
@@ -247,14 +267,14 @@ struct MakePages: View {
                     if !isSmall { Image(systemName: "xmark").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary) }
                 } else {
                     Image(systemName: "sparkles")
-                    if isShort { Text("Pages") } else if !isSmall { Text(saysMonth ? "Make pages for \(model.year.name(month))" : "Make pages") }
+                    if isShort { Text("Pages") } else if !isSmall { Text(saysMonth ? "Make Pages for \(model.year.name(month))" : "Make Pages") }
                 }
             }
             .font(.ui(size: 12, weight: .semibold)).padding(.horizontal, isSmall ? 6 : 9).frame(height: ui(22))
             .background { Capsule().fill(.primary.opacity(isPointed ? 0.12 : 0)) }.contentShape(.capsule)
         }
         .buttonStyle(.plain).foregroundStyle(isPointed || fill != nil ? .primary : .secondary).fixedSize().onHover { isPointed = $0 }
-        .accessibilityLabel(fill == nil ? "Make pages for \(model.year.name(month))" : "Stop making pages for \(model.year.name(month))").accessibilityValue(fill?.text ?? "").help(fill == nil ? "Make pages for \(model.year.name(month))" : "Stop")
+        .accessibilityLabel(fill == nil ? "Make Pages for \(model.year.name(month))" : "Stop making pages for \(model.year.name(month))").accessibilityValue(fill?.text ?? "").help(fill == nil ? "Make Pages for \(model.year.name(month))" : "Stop")
     }
 }
 

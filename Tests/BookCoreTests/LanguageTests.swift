@@ -55,7 +55,7 @@ import Testing
     @Test func frenchSentences() throws {
         let words = try bundle("fr"), name = "Juillet", page = 1, least = 26
         #expect(String(localized: "Delete “\(name)”?", bundle: words) == "Supprimer «\u{A0}Juillet\u{A0}»\u{A0}?")
-        #expect(String(localized: "Make pages for \(name)", bundle: words) == "Créer les pages\u{A0}: Juillet", "a name stands after a colon")
+        #expect(String(localized: "Make Pages for \(name)", bundle: words) == "Créer les pages\u{A0}: Juillet", "a name stands after a colon")
         #expect(String(localized: "All of \(name)", bundle: words) == "Tout\u{A0}: Juillet")
         #expect(String(localized: "\(page) of \(least) pages", bundle: words) == "1 sur 26 pages", "the noun belongs to the second number")
     }
@@ -67,7 +67,7 @@ import Testing
     @Test func italianSentences() throws {
         let words = try bundle("it"), name = "Luglio", page = 1, least = 26
         #expect(String(localized: "Delete “\(name)”?", bundle: words) == "Eliminare “Luglio”?")
-        #expect(String(localized: "Make pages for \(name)", bundle: words) == "Crea pagine: Luglio")
+        #expect(String(localized: "Make Pages for \(name)", bundle: words) == "Crea pagine: Luglio")
         #expect(String(localized: "All of \(name)", bundle: words) == "Tutto: Luglio")
         #expect(String(localized: "\(page) of \(least) pages", bundle: words) == "1 su 26 pagine", "the noun belongs to the second number")
     }
@@ -79,7 +79,7 @@ import Testing
     @Test func spanishSentences() throws {
         let words = try bundle("es"), name = "Julio"
         #expect(String(localized: "Delete “\(name)”?", bundle: words) == "¿Eliminar “Julio”?")
-        #expect(String(localized: "Make pages for \(name)", bundle: words) == "Crear páginas: Julio")
+        #expect(String(localized: "Make Pages for \(name)", bundle: words) == "Crear páginas: Julio")
         #expect(String(localized: "All of \(name)", bundle: words) == "Todo: Julio")
     }
 }

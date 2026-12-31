@@ -104,10 +104,10 @@ extension Tools {
 
 /// A symbol on glass, large enough to hit.
 struct ToolButton: View {
-    let name: LocalizedStringResource, icon: String, word: LocalizedStringResource?, isOn: Bool, isLocked: Bool, action: () -> Void
-    /// `word` stands under the symbol. `isLocked`: it belongs to the extras and leads to their offer.
-    init(_ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil, isOn: Bool = false, isLocked: Bool = false, action: @escaping () -> Void) {
-        self.name = name; self.icon = icon; self.word = word; self.isOn = isOn; self.isLocked = isLocked; self.action = action
+    let name: LocalizedStringResource, icon: String, word: LocalizedStringResource?, isOn: Bool, isLocked: Bool, hint: Text?, action: () -> Void
+    /// `word` stands under the symbol. `isLocked`: it belongs to the extras and leads to their offer. `hint` says more than the name.
+    init(_ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil, isOn: Bool = false, isLocked: Bool = false, hint: Text? = nil, action: @escaping () -> Void) {
+        self.name = name; self.icon = icon; self.word = word; self.isOn = isOn; self.isLocked = isLocked; self.hint = hint; self.action = action
     }
     @State private var isHovered = false
     var body: some View {
@@ -120,7 +120,7 @@ struct ToolButton: View {
             .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
             .overlay { if isLocked { SmallLock(size: 7).offset(x: ui(13), y: ui(-13)) } }  // at the upper right of the symbol
         }
-        .buttonStyle(.plain).onHover { isHovered = $0 }.help(Text(name)).accessibilityLabel(asExtra(String(localized: name), isLocked)).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.plain).onHover { isHovered = $0 }.help(hint ?? Text(name)).accessibilityLabel(asExtra(String(localized: name), isLocked)).accessibilityHint(hint ?? Text(verbatim: "")).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -256,7 +256,7 @@ struct PhotoControl: View {
         if isSoft { softness }
         if let field = tools.caption { ToolButton(tools.string(field).isEmpty ? "Add Caption" : "Edit Caption", "text.below.photo", word: "Caption", isLocked: tools.isLocked(field)) { tools.type(field) } }
         if tools.side == nil { ToolButton("Add Note on Photo", "character.textbox", word: "Note", isLocked: tools.hasLockedWords) { tools.addWordsOnPhoto() } }
-        ToolButton(tools.side == nil ? "Take off the Page" : "Take off the Cover", "minus.circle", word: "Take Off") { tools.removePhoto() }
+        ToolButton(tools.side == nil ? "Take off the Page" : "Take off the Cover", "minus.circle", word: "Take Off", hint: tools.side == nil ? Text("Take off the page. The photo goes to the tray.") : nil) { tools.removePhoto() }
     }
 
     /// Nothing in it changes its width while the slider is held, or the slider would move away under the pointer.

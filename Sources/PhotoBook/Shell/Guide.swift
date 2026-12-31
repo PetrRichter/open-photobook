@@ -36,7 +36,7 @@ import SwiftUI
     init(_ stage: Stage) {
         self.stage = stage
         // These pages are not somebody's first ones. The guide is still in the Help menu.
-        if stage.model.hasSavedBooks { UserDefaults.standard.set(true, forKey: Self.offered) }
+        if stage.model.hasSavedPages { UserDefaults.standard.set(true, forKey: Self.offered) }
     }
 
     var isOn: Bool { step != nil }
@@ -44,8 +44,9 @@ import SwiftUI
     var isCovered: Bool { stage.desk.panel != nil || stage.shelf.isOpen || stage.shop.isOpen || stage.intro.scene != nil }
     /// The card is there to be seen, so Escape is meant for it. The offer waits until the whole Canvas is open.
     var isInSight: Bool { !isCovered && (isOn || isOffering && stage.kind == .canvas && !stage.focused.isClose) }
-    /// The pages are being made.
-    var isWaiting: Bool { step == .pages && !isDone && !model.fills.isEmpty }
+    /// The pages are being made, or still fly to their places.
+    var isWaiting: Bool { step == .pages && !isDone && (!model.fills.isEmpty || !model.year.pages.isEmpty) }
+    private var isStillFlying: Bool { (stage.placement(for: .canvas) as? CanvasPlacement)?.fills.isEmpty == false }
     var number: Int { (step ?? first).rawValue - first.rawValue + 1 }
     var count: Int { Step.allCases.count - first.rawValue }
 
@@ -59,7 +60,7 @@ import SwiftUI
     func offer() {
         guard !isOn, !model.year.pages.isEmpty, !UserDefaults.standard.bool(forKey: Self.offered) else { return }
         Task {
-            while (stage.placement(for: .canvas) as? CanvasPlacement)?.fills.isEmpty == false { try? await Task.sleep(for: .seconds(0.2)) }  // the month still fills itself
+            while isStillFlying { try? await Task.sleep(for: .seconds(0.2)) }  // the month still fills itself
             guard !isOn, !UserDefaults.standard.bool(forKey: Self.offered) else { return }
             UserDefaults.standard.set(true, forKey: Self.offered)
             isOffering = true
@@ -110,10 +111,11 @@ import SwiftUI
         if step == .title, let page = pages.first(where: { !$0.placed.isEmpty }) { stage.select(nil, page: page.id) }
         look()
     }
-    /// The month and the double page to show things on: where the person was, or the first with enough on it.
+    /// The month and the double page to show things on: where the person was, or the first with enough on it, in the month they have gone to.
     private func choosePlace() {
-        let spreads = model.year.spreads.filter { $0.month != nil }
-        if spreads.contains(where: { $0.id == spread }) { return }
+        let all = model.year.spreads.filter { $0.month != nil }
+        if all.contains(where: { $0.id == spread }) { return }
+        let here = all.filter { $0.month == month }, spreads = here.isEmpty ? all : here
         func photos(_ spread: Spread) -> Int { [spread.left, spread.right].compactMap { $0?.placed.count }.reduce(0, +) }
         let best = spreads.first { $0.left?.placed.isEmpty == false && $0.right?.placed.isEmpty == false } ?? spreads.max { photos($0) < photos($1) }
         spread = best?.id; month = best?.month
@@ -142,26 +144,43 @@ import SwiftUI
             let spread = model.year.spreads.first { $0.id == stage.focused.spread }
             switch step {
             case .canvas, .chapter:
-                if stage.kind == .canvas, stage.focused.isClose, let spread, spread.month != nil { follow(to: .photo, spread) }
+                if stage.kind == .canvas, stage.focused.isClose, let spread, spread.month != nil { follow(to: .photo, spread.month, spread) }
                 else if step == .canvas, stage.kind == .canvas, !stage.isHome, let here = stage.month, model.year.month(here)?.pages.isEmpty == false {
-                    follow(to: .chapter, spread?.month == here ? spread : model.year.spreads.first { $0.month == here })
+                    // Which pages lie in the middle of the window is chance: often the last ones, with an empty side.
+                    follow(to: .chapter, here, nil)
                 }
             case .flow, .live, .book: if stage.kind != step.kind, let new = Step.allCases.first(where: { $0.kind == stage.kind && $0.kind != .canvas }) { self.step = new }
             default: break
             }
         }
-        if !isDone, stage.drag == nil, Self.isDone(step, before, model.year), model.fills.isEmpty, tools?.typing == nil, tools?.cropping == nil { praise() }
+        if !isDone, stage.drag == nil, Self.isDone(step, before, model.year), model.fills.isEmpty, tools?.typing == nil, tools?.cropping == nil {
+            if step == .pages { praiseOnceSeen() } else { praise() }
+        }
         if !isDone, goal != nil || !moves { thing = isAway ? nil : place() }
     }
-    private func follow(to new: Step, _ spread: Spread?) {
+    private func follow(to new: Step, _ month: Int?, _ spread: Spread?) {
         step = new; before = model.year
-        if let spread { self.spread = spread.id; month = spread.month }
+        self.month = month; self.spread = spread?.id
+        choosePlace()
+    }
+    @ObservationIgnored private var isWatching = false
+    /// The pages are in the book, but the stage still plays how the photos fly there. "These are your first pages" waits until they can be seen.
+    private func praiseOnceSeen() {
+        if isWatching { return }
+        isWatching = true
+        Task {
+            repeat { try? await Task.sleep(for: .seconds(0.2)) } while isStillFlying
+            isWatching = false
+            if step == .pages, !isDone, !model.year.pages.isEmpty, model.fills.isEmpty { praise() }
+        }
     }
     private func praise() {
         isDone = true
+        // Nobody is interrupted in the middle of a sentence that is read aloud, or on the way to a button: "Next" goes on.
+        if NSWorkspace.shared.isVoiceOverEnabled || NSWorkspace.shared.isSwitchControlEnabled { return }
         let step = step
         Task {
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(5))
             while self.step == step, isDone, stage.drag != nil || tools?.typing != nil || tools?.cropping != nil || isCovered { try? await Task.sleep(for: .seconds(0.5)) }
             if self.step == step, isDone { next() }
         }
@@ -204,6 +223,8 @@ import SwiftUI
     private func place() -> CGRect? {
         switch step {
         case .pages:
+            // The month needs the room while it fills itself, and the card goes to its usual place.
+            if isWaiting { return nil }
             // The button lies at the right end of the row over the photos.
             guard let month = emptyMonth, let row = stage.rect(of: stage.placement.makePages(month).at) else { return nil }
             // Beside a long name it reaches over that end.
@@ -233,7 +254,16 @@ import SwiftUI
         return onScreen(union(stage.scene.pages.filter { $0.spread == open && $0.place.opacity > 0.5 }.map(\.place.rect)))?.insetBy(dx: -8, dy: -8)
     }
     /// What the card should rather not cover.
-    var avoiding: [CGRect] { _ = stage.sceneNumber; return (step == .canvas ? stage.scene.pages.map { stage.camera.toScreen($0.place.rect, stage.size) } : [openPages].compactMap { $0 }) + [frames[.sideBar]].compactMap { $0 } }
+    var avoiding: [CGRect] {
+        _ = stage.sceneNumber
+        guard step == .canvas || step == .pages else { return [openPages, frames[.sideBar]].compactMap { $0 } }
+        // The name that is to be clicked counts like the pages.
+        let name = month.flatMap { stage.rect(of: .label("month \($0)")) }
+        // So does the month that fills itself: nobody should miss that.
+        let filling = model.fills.keys.compactMap { stage.rect(of: .loose($0)) }
+        let pages = stage.scene.pages.map { stage.camera.toScreen($0.place.rect, stage.size) }
+        return pages + filling + [name, frames[.sideBar]].compactMap { $0 }
+    }
 
     // MARK: What it says
 
@@ -254,14 +284,20 @@ import SwiftUI
         }
     }
     var text: String {
-        if isOffering { return String(localized: "Shall we show you how to change them? It takes two minutes, and you can stop at any time.") }
+        if isOffering { return String(localized: "Shall we show you how to change them? It takes two minutes, and you can stop at any time. You also find it in the Help menu.") }
         switch step {
         case .pages:
-            if isDone { return String(localized: "These are your first pages.") }
-            if !model.fills.isEmpty { return String(localized: "Your photos are being looked at and arranged. This takes a moment.") }
-            return emptyMonth.map { String(localized: "Click “Make pages” beside \(model.year.name($0)), and its photos are arranged for you.") } ?? ""
+            if isDone { return hasLeftOut ? String(localized: "These are your first pages. Photos that look almost the same were left out and wait in the tray under the pages.") : String(localized: "These are your first pages.") }
+            if isWaiting { return String(localized: "Your photos are being looked at and arranged. This takes a moment.") }
+            guard let emptyMonth else { return "" }
+            return [String(localized: "Click “Make Pages” beside \(model.year.name(emptyMonth)), and its photos are arranged for you."), size].joined(separator: "\n\n")
         case .canvas:
-            return model.year.own == nil ? String(localized: "Canvas shows everything at once. Click a month to go closer.") : String(localized: "Canvas shows everything at once. Click a chapter to go closer.")
+            var words = [String(localized: "Scroll or pinch to zoom, drag the empty ground to move.")]
+            // A month without pages would lead out of the guide, so the card names one that has some.
+            if let month { words.insert(String(localized: "Canvas shows everything at once. Click “\(model.year.name(month))” to go closer."), at: 0) }
+            // Whoever has a book of their own has found the bookshelf.
+            if model.year.own == nil { words.append(String(localized: "Another year, or a trip? Click “\(model.year.title)” at the top left.")) }
+            return words.joined(separator: "\n\n")
         case .chapter: return String(localized: "Click two pages to open them. “Back”, at the top left, leads out again.")
         case .photo:
             if isDone { return String(localized: "“Undo”, at the top right, takes it back.") }
@@ -270,7 +306,7 @@ import SwiftUI
             if stage.focused.photo != nil { return String(localized: "Click “Replace”, or drag the photo onto another one.") }
             return String(localized: "Click any photo on these two pages.")
         case .title:
-            if isDone { return String(localized: "Pages can have a title, a text, and words under each photo.") }
+            if isDone { return stage.shop.extras.allowsCaptions(in: model.year) ? String(localized: "Pages can have a title, a text, and words under each photo.") : String(localized: "Pages can have a title and a text. Words under your photos are an extra.") }
             if let field = tools?.typing { return field.isShort ? String(localized: "Type a few words, then press Return.") : String(localized: "Type what you like, then click beside the pages.") }
             if tools?.open == .text {
                 if case .title = tools?.field, let field = tools?.field, tools?.string(field).isEmpty == true { return String(localized: "Click “Add Title” in the side bar, then type.") }
@@ -278,12 +314,25 @@ import SwiftUI
             }
             return String(localized: "Click “Text” at the right.")
         case .flow: return String(localized: "One row after the other, from beginning to end. Scroll to move through it.")
-        case .live: return String(localized: "All your photos stand beside the open book. Click one, and it is on the page.")
+        case .live: return String(localized: "All your photos stand beside the open book. Click one without a sign, and it is on the page. A small book means it is already in: a click shows where.")
         case .book: return String(localized: "Turn the pages as in the printed book: drag a corner, or press the arrow keys.")
-        case .print: return String(localized: "“Save” makes the files for the print shop. The number of pages beside it shows what still needs a look.\n\nYou find this guide again in the Help menu.")
+        case .print:
+            var words = [String(localized: "“Save” makes the files for the printer: \(stage.desk.product.printer). Click the number of pages beside it to see what is missing, or to choose another printer or size."), String(localized: "You find this guide again in the Help menu.")]
+            if !model.empty.isEmpty { words.insert(model.year.own == nil ? String(localized: "Make the pages of the other months the same way.") : String(localized: "Make the pages of the other chapters the same way."), at: 0) }
+            return words.joined(separator: "\n\n")
         case nil: return ""
         }
     }
+    /// What the book is made for. Before the first page is the best moment to change it: "Size" stands in the bar only until then.
+    private var size: String {
+        let product = stage.desk.product
+        return switch product.shape {
+        case .square: String(localized: "Your book is square, for \(product.printer). “Size”, at the top right, chooses another shape or printer.")
+        case .landscape: String(localized: "Your book is landscape, for \(product.printer). “Size”, at the top right, chooses another shape or printer.")
+        case .portrait: String(localized: "Your book is portrait, for \(product.printer). “Size”, at the top right, chooses another shape or printer.")
+        }
+    }
+    private var hasLeftOut: Bool { model.lastFill?.events.contains { if case .leftOut = $0 { true } else { false } } ?? false }
     var nextName: String {
         switch step {
         case .pages where !isDone: String(localized: "Make Pages")
@@ -325,7 +374,11 @@ struct GuideLayer: View {
         .animation(.smooth(duration: 0.3), value: isShown || offers)
         .onChange(of: guide.now) { guide.look() }
         .onChange(of: stage.model.fills.isEmpty) { if stage.model.fills.isEmpty { guide.offer() } }
-        .onChange(of: guide.title + guide.text) { if isShown || offers { AccessibilityNotification.Announcement(guide.title + " " + guide.text).post() } }
+        .onChange(of: guide.title + guide.text) {
+            if isShown || offers { AccessibilityNotification.Announcement(guide.title + " " + guide.text).post() }
+            // New words are a new card: whoever was reading the old one goes on in this one.
+            if isRead { isRead = false; Task { isRead = guide.isOn } }
+        }
         .onChange(of: guide.step) { isRead = guide.isOn }
     }
 }

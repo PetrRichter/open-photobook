@@ -464,7 +464,7 @@ struct PrintButton: View {
             .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
                 .accessibilityLabel("Stop saving").help(model.photoFolder == nil ? "Stop saving. Large photos may first have to come from iCloud." : "Stop Saving")
         } else {
-            GlassButton("Save for Printing", "square.and.arrow.up", word: "Save") { stage.desk.save() }.disabled(!model.canExport)
+            GlassButton("Save for Printing", "square.and.arrow.up", word: "Save", hint: model.fills.isEmpty ? nil : TopBar.later) { stage.desk.save() }.disabled(!model.canExport)
         }
     }
 }

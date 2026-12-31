@@ -279,7 +279,7 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         let loose = [1: Self.photos(6)], canvas = CanvasPlacement(), camera = canvas.camera(for: .all, year, loose: loose, size: size, from: Camera())
         _ = canvas.scene(year, loose: loose, camera: camera, size: size, focus: Focused())
         let room = canvas.rect(of: "room 1", size: size)
-        #expect(room?.width ?? 0 > PagePainter.nameWidth("Make pages", height: 12) + 35 && room?.maxX ?? .infinity <= size.width, "\(String(describing: room))")
+        #expect(room?.width ?? 0 > PagePainter.nameWidth("Make Pages", height: 12) + 35 && room?.maxX ?? .infinity <= size.width, "\(String(describing: room))")
     }
     private static func photos(_ count: Int, _ month: Int = 7) -> [Photo] {
         (0..<count).map { i -> Photo in

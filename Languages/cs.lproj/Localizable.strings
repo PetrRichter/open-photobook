@@ -34,8 +34,6 @@
 "Pages %lld and %lld" = "Strany %lld a %lld";
 "%lld of %lld" = "%lld z %lld";
 "cannot be read" = "nelze přečíst";
-"Make pages" = "Vytvořit stránky";
-"Make pages for %@" = "Vytvořit stránky: %@";
 "Stop making pages for %@" = "Přestat vytvářet stránky: %@";
 "Waiting…" = "Čekání…";
 "Looking…" = "Prohlížení…";
@@ -70,6 +68,10 @@
 "Bring Back the Pages from Before" = "Vrátit předchozí stránky";
 "Make Pages for All Empty Months" = "Vytvořit stránky pro všechny prázdné měsíce";
 "Make Pages for All Empty Chapters" = "Vytvořit stránky pro všechny prázdné kapitoly";
+"Make All Pages" = "Vytvořit všechny stránky";
+"All Pages" = "Všechny stránky";
+"Stop Making Pages" = "Zastavit vytváření stránek";
+"Pages are being made. This is possible again afterwards." = "Právě se vytvářejí stránky. Potom to půjde znovu.";
 
 /* Books: new, renamed, deleted, from another copy of the app */
 "Bring Back “%@”" = "Vrátit „%@“";
@@ -123,6 +125,7 @@
 "Open Apple Photos" = "Otevřít aplikaci Fotky";
 "Your photos stay on this Mac. Your library is never changed." = "Fotky zůstávají v tomto Macu. Vaše knihovna se nikdy nemění.";
 "Click %@ to arrange the photos of %@." = "Kliknutím na %@ uspořádáte fotky: %@.";
+"Another year, or a trip? Click “%@” at the top left." = "Jiný rok, nebo výlet? Klikněte vlevo nahoře na „%@“.";
 "Hint" = "Tip";
 
 /* The guide */
@@ -131,7 +134,7 @@
 "Take Me There" = "Přejít tam";
 "Make Pages" = "Vytvořit stránky";
 "Your first pages are ready." = "Vaše první stránky jsou hotové.";
-"Shall we show you how to change them? It takes two minutes, and you can stop at any time." = "Máme vám ukázat, jak je změnit? Trvá to dvě minuty a kdykoli můžete skončit.";
+"Shall we show you how to change them? It takes two minutes, and you can stop at any time. You also find it in the Help menu." = "Máme vám ukázat, jak je změnit? Trvá to dvě minuty a kdykoli můžete skončit. Průvodce najdete i v nabídce Nápověda.";
 "Well done." = "Výborně.";
 "First, the pages." = "Nejdřív stránky.";
 "This is your whole book." = "Tohle je celá vaše kniha.";
@@ -143,10 +146,14 @@
 "Book is for leafing through." = "Book je na listování.";
 "And then print it." = "A pak ji vytiskněte.";
 "These are your first pages." = "Tohle jsou vaše první stránky.";
+"These are your first pages. Photos that look almost the same were left out and wait in the tray under the pages." = "Tohle jsou vaše první stránky. Fotky, které vypadají skoro stejně, zůstaly stranou a čekají v odkladišti pod stránkami.";
 "Your photos are being looked at and arranged. This takes a moment." = "Vaše fotky se prohlížejí a uspořádávají. Chvilku to potrvá.";
-"Click “Make pages” beside %@, and its photos are arranged for you." = "Klikněte vedle „%@“ na „Vytvořit stránky“ a fotky se uspořádají za vás.";
-"Canvas shows everything at once. Click a month to go closer." = "Canvas ukazuje všechno najednou. Kliknutím na měsíc se přiblížíte.";
-"Canvas shows everything at once. Click a chapter to go closer." = "Canvas ukazuje všechno najednou. Kliknutím na kapitolu se přiblížíte.";
+"Click “Make Pages” beside %@, and its photos are arranged for you." = "Klikněte vedle „%@“ na „Vytvořit stránky“ a fotky se uspořádají za vás.";
+"Your book is square, for %@. “Size”, at the top right, chooses another shape or printer." = "Vaše kniha je čtvercová, pro %@. Jiný formát nebo tiskárnu vyberete vpravo nahoře pod „Velikost“.";
+"Your book is landscape, for %@. “Size”, at the top right, chooses another shape or printer." = "Vaše kniha je na šířku, pro %@. Jiný formát nebo tiskárnu vyberete vpravo nahoře pod „Velikost“.";
+"Your book is portrait, for %@. “Size”, at the top right, chooses another shape or printer." = "Vaše kniha je na výšku, pro %@. Jiný formát nebo tiskárnu vyberete vpravo nahoře pod „Velikost“.";
+"Canvas shows everything at once. Click “%@” to go closer." = "Canvas ukazuje všechno najednou. Kliknutím na „%@“ se přiblížíte.";
+"Scroll or pinch to zoom, drag the empty ground to move." = "Posouváním nebo roztažením prstů měníte zvětšení, tažením za prázdné místo se pohybujete.";
 "Click two pages to open them. “Back”, at the top left, leads out again." = "Kliknutím na dvě stránky je otevřete. „Zpět“ vlevo nahoře vás vrátí.";
 "“Undo”, at the top right, takes it back." = "„Odvolat“ vpravo nahoře to vrátí zpět.";
 "Drag the photo in its frame. Press Return when it looks right." = "Posuňte fotku v rámečku. Až bude sedět, stiskněte Return.";
@@ -154,15 +161,19 @@
 "Click “Replace”, or drag the photo onto another one." = "Klikněte na „Nahradit“, nebo přetáhněte fotku na jinou.";
 "Click any photo on these two pages." = "Klikněte na kteroukoli fotku na těchto dvou stránkách.";
 "Pages can have a title, a text, and words under each photo." = "Stránky mohou mít nadpis, text a popisek pod každou fotkou.";
+"Pages can have a title and a text. Words under your photos are an extra." = "Stránky mohou mít nadpis a text. Popisky pod fotkami patří k doplňkům.";
 "Type a few words, then press Return." = "Napište pár slov a pak stiskněte Return.";
 "Type what you like, then click beside the pages." = "Napište, co chcete, a pak klikněte vedle stránek.";
 "Click “Add Title” in the side bar, then type." = "V bočním panelu klikněte na „Přidat nadpis“ a pište.";
 "Click the words in the side bar, then type." = "V bočním panelu klikněte na text a pište.";
 "Click “Text” at the right." = "Klikněte vpravo na „Text“.";
 "One row after the other, from beginning to end. Scroll to move through it." = "Jedna řada za druhou, od začátku do konce. Procházíte ji posouváním.";
-"All your photos stand beside the open book. Click one, and it is on the page." = "Všechny vaše fotky jsou vedle otevřené knihy. Klikněte na některou a je na stránce.";
+"All your photos stand beside the open book. Click one without a sign, and it is on the page. A small book means it is already in: a click shows where." = "Všechny vaše fotky jsou vedle otevřené knihy. Klikněte na některou bez značky a je na stránce. Malá kniha znamená, že už v knize je: kliknutí ukáže kde.";
 "Turn the pages as in the printed book: drag a corner, or press the arrow keys." = "Listujte jako v tištěné knize: potáhněte za roh, nebo stiskněte klávesy se šipkami.";
-"“Save” makes the files for the print shop. The number of pages beside it shows what still needs a look.\n\nYou find this guide again in the Help menu." = "„Uložit“ vytvoří soubory pro tiskárnu. Počet stran vedle ukazuje, na co se ještě podívat.\n\nTohoto průvodce najdete znovu v nabídce Nápověda.";
+"Make the pages of the other months the same way." = "Stránky ostatních měsíců vytvořte stejně.";
+"Make the pages of the other chapters the same way." = "Stránky ostatních kapitol vytvořte stejně.";
+"“Save” makes the files for the printer: %@. Click the number of pages beside it to see what is missing, or to choose another printer or size." = "„Uložit“ vytvoří soubory pro tiskárnu: %@. Kliknutím na počet stran vedle uvidíte, co chybí, a můžete vybrat jinou tiskárnu nebo velikost.";
+"You find this guide again in the Help menu." = "Tohoto průvodce najdete znovu v nabídce Nápověda.";
 
 /* The side bar, the controls at a photo or a text, and the Page menu */
 "Layouts" = "Rozvržení";
@@ -241,6 +252,7 @@
 "Take Off" = "Odebrat";
 "Take off the Page" = "Odebrat ze stránky";
 "Take off the Cover" = "Odebrat z obálky";
+"Take off the page. The photo goes to the tray." = "Odebrat ze stránky. Fotka se přesune do odkladiště.";
 "Take Photo off the Page" = "Odebrat fotku ze stránky";
 "Take Photo off the Cover" = "Odebrat fotku z obálky";
 "Not Sharp" = "Neostrá";
@@ -249,8 +261,7 @@
 "Add Note on Photo" = "Přidat poznámku na fotku";
 "%lld in Tray" = "V odkladišti: %lld";
 "Photos that are on no page. They are not printed." = "Fotky, které nejsou na žádné stránce. Nevytisknou se.";
-"Loose photo" = "Volná fotka";
-"Loose photos, %lld" = "Volné fotky, %lld";
+"Photo in the tray" = "Fotka v odkladišti";
 
 /* Where photos come from */
 "This Book" = "Tato kniha";
@@ -519,6 +530,9 @@
 "The looks Warm, Sky, Forest and Night" = "Vzhledy Teplá, Nebe, Les a Noc";
 "Words under and on your photos" = "Text pod fotkami i na nich";
 "Books you have made always stay yours to change and print" = "Hotové knihy můžete vždy měnit a tisknout";
+"One trip or album book is free, and years always are. To make another, delete that one or unlock all extras." = "Jedna kniha z výletu nebo alba je zdarma, roky vždy. Pro další knihu smažte tu první, nebo odemkněte všechny doplňky.";
+"The price could not be loaded." = "Cenu se nepodařilo načíst.";
+"All extras are unlocked. Thank you." = "Všechny doplňky jsou odemčené. Děkujeme.";
 "Unlock" = "Odemknout";
 "Unlock for %@" = "Odemknout za %@";
 "Restore Purchase" = "Obnovit nákup";
@@ -593,7 +607,7 @@
 "A photo could not be prepared for printing." = "Fotku se nepodařilo připravit pro tisk.";
 
 /* All books, how many photos, and what the views are for */
-"Photos on this page" = "Fotky na této stránce";
+"Photos on This Page" = "Fotky na této stránce";
 "Photos on this page: %lld" = "Fotky na této stránce: %lld";
 "No other photos are left here. Add some from Photos." = "Žádné další fotky tu nezbývají. Přidejte je v části „Fotky“.";
 "Photos still left here: %lld. Add others from Photos." = "Tolik fotek tu ještě zbývá: %lld. Další najdete v části „Fotky“.";
@@ -638,6 +652,7 @@
 "These books take their photos from a folder. Choose it under File, Photos From." = "Tyto knihy berou fotky ze složky. Vyberte ji v nabídce „Soubor“, „Fotky odkud“.";
 "Looking at your folder…" = "Prohlíží se vaše složka…";
 "Looking at your folder… %lld of %lld" = "Prohlíží se vaše složka… %lld z %lld";
+"Looking through your photos…" = "Procházejí se vaše fotky…";
 "Years in your folder" = "Roky ve vaší složce";
 "Everything in your folder" = "Vše ve vaší složce";
 "Choose another photo from your folder" = "Vybrat jinou fotku z vaší složky";
