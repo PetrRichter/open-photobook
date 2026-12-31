@@ -31,7 +31,7 @@ The same checks run on a virtual Mac there (`.github/workflows/checks.yml`): for
 Run workflow; the field there takes the names of only some checks, and a tick adds every language). `[baseline]` in the message also runs them on `main`, to tell what a change broke from what was broken before.
 
 - **Reading a run.** A group is red when one of its checks has a `false` line, crashed or was stopped (`check.sh` ends with an error), but never for the code of `main`.
-  The job summary lists for each check how many lines are true, every `false` line, and `the app crashed` or `stopped after`: whatever came after those two was never looked at. Every
+  The job summary lists for each check how many lines are true, every `false` line, and `the app crashed` or `stopped after`: whatever came after those two was never looked at. After a crash `check.sh` prints what macOS wrote down about it: the thread that crashed and the functions it was in. Every
   line is meant to be true there, so a `false` is a finding: mend the app or the check, never leave a line that is false now and then. The pictures and the whole logs are in the
   artifact `shots-<group>`, kept for 14 days.
 - **Painted pictures.** `.github/demo-photos.swift` paints a year; its comments say what the checks need from it: a July of some 100 photos and some 14 pages, three trips, 14 days with

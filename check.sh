@@ -29,6 +29,36 @@ PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Replace Layouts Across Texts Nu
 # A slow Mac, like the virtual ones at GitHub, needs longer: PB_LIMIT=<seconds>.
 # PB_SLOW=1 goes on to the app: there it waits longer and tells times without judging them.
 CODE=0 LIMIT=${PB_LIMIT:-90}; [ "$NAME" != Languages ] || LIMIT=${PB_LIMIT:-240}
+# What macOS wrote down about a crash: the thread that crashed, with the names of the functions it was in.
+where_it_crashed() {
+  python3 - <<'PY' || true
+import glob, json, os, time
+folder = os.path.expanduser("~/Library/Logs/DiagnosticReports")
+found = None
+for _ in range(30):  # macOS takes a moment to write it
+    new = [f for f in glob.glob(folder + "/PhotoBook*.ips") if time.time() - os.path.getmtime(f) < 120]
+    if new: found = max(new, key=os.path.getmtime); break
+    time.sleep(1)
+if not found: print("macOS wrote no report of the crash"); raise SystemExit
+text = open(found, errors="replace").read()
+body = json.loads(text[text.index("\n") + 1:])
+images = body.get("usedImages", [])
+print("crash report:", os.path.basename(found))
+print("  ", body.get("exception", {}), body.get("termination", {}).get("indicator", ""))
+for thread in body.get("threads", []):
+    if not thread.get("triggered"): continue
+    frames = thread.get("frames", [])
+    print("   the thread that crashed was", len(frames), "functions deep; the innermost:")
+    for frame in frames[:45]:
+        image = images[frame.get("imageIndex", 0)].get("name", "?") if images else "?"
+        print("     ", image, frame.get("symbol", hex(frame.get("imageOffset", 0))), frame.get("sourceLine", ""))
+    if len(frames) > 60:
+        print("   and the outermost:")
+        for frame in frames[-12:]:
+            image = images[frame.get("imageIndex", 0)].get("name", "?") if images else "?"
+            print("     ", image, frame.get("symbol", hex(frame.get("imageOffset", 0))))
+PY
+}
 for P in $PARTS; do
   [ "$PARTS" = all ] || echo "part: $P"
   # After a crash macOS asks at the next start whether to reopen the windows, and every check would wait for that answer.
@@ -40,7 +70,7 @@ for P in $PARTS; do
   kill $TIMER 2>/dev/null || true; wait $TIMER 2>/dev/null || true
   [ $STATUS = 0 ] || CODE=$STATUS
   # Whatever came after that was never looked at.
-  if [ $STATUS = 143 ]; then echo "stopped after $LIMIT s"; elif [ $STATUS -gt 128 ]; then echo "the app crashed (signal $((STATUS - 128))) after the last line above"; fi
+  if [ $STATUS = 143 ]; then echo "stopped after $LIMIT s"; elif [ $STATUS -gt 128 ]; then echo "the app crashed (signal $((STATUS - 128))) after the last line above"; where_it_crashed; fi
 done
 # macOS stops updating Metal layers then, so the turner's picture stays old and the comparisons of Book fail.
 if ioreg -n Root -d1 | grep '"CGSSessionScreenIsLocked"=Yes' >/dev/null; then echo "The screen is locked: do not trust the pictures and times of this run."; fi
