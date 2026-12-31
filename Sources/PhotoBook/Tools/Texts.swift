@@ -136,7 +136,8 @@ struct TextTab: View {
     var body: some View {
         if tools.parts.isEmpty { Missing("Click a page.") } else {
             if tools.scope == .book, tools.side == nil { numbers }
-            HStack(spacing: 2) { ForEach(tools.parts, id: \.self) { part in segment(part) } }.padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
+            // The words for the cover are long in Spanish and Czech: they have less air there, and none is wider than the side bar.
+            ViewThatFits(in: .horizontal) { segments(air: 6); segments(air: 3) }.padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
             if let field = tools.field {
                 // All of it scrolls: in the smallest window with larger text the fonts would have no room of their own.
                 ScrollView {
@@ -163,11 +164,14 @@ struct TextTab: View {
         } else if tools.part == .notes { Missing("Words anywhere on the page, also on its photos.") } else { Missing("Put photos on this page, and words can stand under them.") }
     }
 
-    private func segment(_ part: Field.Part) -> some View {
+    private func segments(air: Double) -> some View {
+        HStack(spacing: 2) { ForEach(tools.parts, id: \.self) { part in segment(part, air: air) } }
+    }
+    private func segment(_ part: Field.Part, air: Double) -> some View {
         let isOn = part == (tools.field?.part ?? tools.part)
         return Button { tools.choose(part) } label: {
             Text(part.name).font(.ui(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary).lineLimit(1).fixedSize()
-                .padding(.horizontal, ui(6)).frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Ground(Capsule(), 0.1) } }.contentShape(.capsule)
+                .padding(.horizontal, ui(air)).frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Ground(Capsule(), 0.1) } }.contentShape(.capsule)
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }
