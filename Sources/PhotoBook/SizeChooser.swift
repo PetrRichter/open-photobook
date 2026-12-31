@@ -109,7 +109,7 @@ private struct SizeRow: View {
                 // One under the other: beside each other two sizes in cm are easily mistaken, and long names have no room.
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(product.centimetres).font(.ui(size: 13, weight: .semibold))
+                        Text(product.centimetres).font(.ui(size: 13, weight: .semibold)).fixedSize()  // where room is short, the count gets smaller
                         Spacer(minLength: 0)
                         if isTooLong { Image(systemName: "exclamationmark.triangle.fill").font(.ui(size: 9)).foregroundStyle(Sign.red) }
                         Text(counts).font(.ui(size: 11)).foregroundStyle(isTooLong ? AnyShapeStyle(Sign.red) : AnyShapeStyle(.secondary)).minimumScaleFactor(0.8)
@@ -130,18 +130,21 @@ private struct SizeRow: View {
 
 /// Which book the files are made for, and the way to all others.
 struct PrintWith: View {
-    let product: PrintProduct?, action: () -> Void
+    let product: PrintProduct?
+    /// The pages have sizes of their own, typed in from a template.
+    var isTyped = false
+    let action: () -> Void
 
     var body: some View {
         let name = product.map { "\($0.printer) \($0.name.withTimes)" } ?? String(localized: "Decide Later")
         // The size was chosen by what is measured, and many printers call it something else.
-        let real = product.flatMap { $0.centimetres == $0.name.withTimes ? nil : String(localized: "Pages of \($0.centimetres)") }
+        let real = product.flatMap { isTyped || $0.centimetres == $0.name.withTimes ? nil : String(localized: "Pages of \($0.centimetres)") }
         Button(action: action) {
             HStack(spacing: 6) {
                 Text("Print With").foregroundStyle(.secondary).fixedSize()
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(name).fontWeight(.medium).truncationMode(.middle)
+                    Text(name).fontWeight(.medium).minimumScaleFactor(0.85).truncationMode(.middle)
                     if let real { Text(real).font(.ui(size: 10)).foregroundStyle(.secondary) }
                 }
                 Image(systemName: "chevron.right").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary)

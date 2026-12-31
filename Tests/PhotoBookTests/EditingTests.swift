@@ -179,7 +179,7 @@ private final class Drawer: PhotoLibrary {
         tools.use(desk.strange("y"))
         #expect(desk.model.year.page(of: "p5") == nil && desk.model.year.month(7)?.aside.map(\.id) == ["p5"])
     }
-    static let still = "The photo is in the tray, and still on the cover."
+    static let still = "The photo from the cover is in the tray, and still on the cover."
     /// By dragging, with its page, and for a photo that takes its place.
     @Test func itIsSaidHoweverThePhotoLeftItsPage() async throws {
         let desk = await Desk(), stage = desk.stage, tools = desk.tools, model = desk.model, cover = model.year.cover

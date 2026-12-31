@@ -294,7 +294,7 @@
 "Choose Visible Part" = "Scegli la parte visibile";
 "Choose Visible Part of Photo" = "Scegli la parte visibile della foto";
 "Zoom" = "Zoom";
-"Reset" = "Ripristina";
+"Reset" = "Reimposta";
 "Back to the automatic part" = "Torna al ritaglio automatico";
 "Choose another photo from Apple Photos" = "Scegli un’altra foto dall’app Foto";
 "Replace…" = "Sostituisci…";
@@ -311,7 +311,7 @@
 "Take Photo off the Page" = "Togli foto dalla pagina";
 "Take Photo off the Cover" = "Togli foto dalla copertina";
 "Not Sharp" = "Sfocata";
-"Soft in print" = "Sfocata in stampa";
+"Not sharp in print" = "Sfocata in stampa";
 "This photo has too few pixels to be sharp at this size" = "Questa foto ha troppo pochi pixel per essere nitida a queste dimensioni";
 "Add Note on Photo" = "Aggiungi nota sulla foto";
 "%lld in Tray" = "%lld nel vassoio";
@@ -512,7 +512,7 @@
 "A note is too long" = "Una nota è troppo lunga";
 "The text is cut off" = "Il testo è tagliato";
 "The cover text is too long" = "Testo di copertina troppo lungo";
-"This photo will look soft" = "Questa foto risulterà sfocata";
+"This photo will not be sharp" = "Questa foto risulterà sfocata";
 "This photo is missing" = "Questa foto manca";
 "A face is cut off" = "Un volto è tagliato";
 "A face is under the title" = "Un volto è sotto il titolo";
@@ -556,7 +556,7 @@
 "What to choose at %@, and the page to upload both files to" = "Che cosa scegliere su %@, e la pagina in cui caricare i due file";
 "Number of pages: %lld" = "Numero di pagine: %lld";
 "Number of pages: %lld (your %lld and an empty one at each end)" = "Numero di pagine: %lld (le tue %lld e una vuota all’inizio e una alla fine)";
-"%@ has no book with this number of pages and will not print it." = "%@ non ha libri con questo numero di pagine e non lo stamperà.";
+"%@ has no book with this number of pages and will not print it." = "%@ non fa libri con questo numero di pagine e non stamperà il tuo.";
 "See What to Do" = "Vedi che cosa fare";
 "Upload both files there and look at them in %@’s preview before you order." = "Carica lì i due file e guardali nell’anteprima di %@ prima di ordinare.";
 "Show Files" = "Mostra i file";
@@ -766,7 +766,7 @@
 "Text on the spine: %@" = "Testo sul dorso: %@";
 "Text on the back: %@" = "Testo sul retro: %@";
 "In the tray" = "Nel vassoio";
-"The photo is in the tray, and still on the cover." = "La foto è nel vassoio, e ancora sulla copertina.";
+"The photo from the cover is in the tray, and still on the cover." = "La foto della copertina è nel vassoio, e ancora sulla copertina.";
 "Too small for its place" = "Troppo piccola per il suo posto";
 "Out of sight. Press to go there." = "Fuori vista. Premi per andarci.";
 "The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "I tasti freccia spostano la foto, più e meno la ingrandiscono e riducono, Invio conferma.";

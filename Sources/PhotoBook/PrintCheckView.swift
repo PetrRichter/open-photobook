@@ -409,7 +409,7 @@ extension PrintProblem {
         case .noteIsCut: String(localized: "A note is too long")
         case .textIsCut: String(localized: "The text is cut off")
         case .coverTextIsCut: String(localized: "The cover text is too long")
-        case .softPhoto, .softCover: String(localized: "This photo will look soft")
+        case .softPhoto, .softCover: String(localized: "This photo will not be sharp")
         case .cutFace, .cutCoverFace: String(localized: "A face is cut off")
         case .onFold(_, _, let isFace): isFace ? String(localized: "A face lies in the fold") : String(localized: "The main thing lies in the fold")
         case .emptyPage: String(localized: "This page is empty")
@@ -652,7 +652,7 @@ struct PrintPanel: View {
             if bare > 0, !isTight { bareLine(bare, height: bareHeight).padding(.horizontal, 18) }
             VStack(spacing: 8) {
                 ShapePicker(chosen: product.shape, choose: desk.choose, remakes: pages > 0).disabled(!desk.canReshape)
-                PrintWith(product: desk.lacksPrinter ? nil : product) { desk.toggleSizes() }.disabled(!desk.canChoose)
+                PrintWith(product: desk.lacksPrinter ? nil : product, isTyped: desk.format.isTyped) { desk.toggleSizes() }.disabled(!desk.canChoose)
             }
             .padding(.horizontal, 14).frame(height: Self.printer, alignment: .top)
             if desk.lacksPrinter, !isTight { openLine(height: open).padding(.horizontal, 18) }
@@ -761,17 +761,17 @@ struct PrintPanel: View {
         // What the files are made for, also when another size was chosen since.
         let book = model.written ?? model.year, isRefused = !book.cover.format.takes(pages: book.pages.count)
         return VStack(alignment: .leading, spacing: 0) {
-            ready("Two Files Are Ready", model.saved.first?.deletingLastPathComponent(), desk, isRefused ? .mustFix : .fine)
+            ready("Two Files Are Ready", model.saved.first?.deletingLastPathComponent(), desk, model.isWrittenOld ? .worthALook : isRefused ? .mustFix : .fine)
             if model.isWrittenOld { changed { desk.save() } } else if isRefused { refused(book.cover.format.product, desk) }
             // What to know for the upload waits until the files are saved again. So the panel, which stays open beside the work, grows no longer.
-            ordering(book, desk, isWhole: !model.isWrittenOld, isProminent: !model.isWrittenOld && !isRefused)
+            ordering(book, desk, hasNotes: !model.isWrittenOld, isProminent: !model.isWrittenOld && !isRefused)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 18).padding([.trailing, .vertical], 14)
     }
     /// The same words without the files: ordering takes a while in the browser, and somebody may only want to look what a book costs.
     private func ordering(_ desk: PrintDesk) -> some View {
-        let format = model.year.cover.format, isRefused = !format.takes(pages: model.year.pages.count)
+        let state = OrderState(model)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Button { desk.showProblems() } label: { Image(systemName: "chevron.left").font(.ui(size: 13, weight: .semibold)).frame(width: ui(28), height: ui(28)).contentShape(.rect) }
@@ -781,8 +781,9 @@ struct PrintPanel: View {
                 CloseButton { desk.close() }
             }
             .padding(.leading, -8)
-            if isRefused { refused(format.product, desk) }
-            ordering(model.year, desk, isWhole: true, isProminent: !isRefused)
+            if state.isOld { changed(state.savesAgain ? { desk.save() } : nil) }
+            if state.isRefused { refused(model.year.cover.format.product, desk) }
+            ordering(model.year, desk, hasNotes: true, hasFiles: state.hasFiles, isProminent: state.isReady)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 18).padding(.trailing, 14).padding(.top, 12).padding(.bottom, 14)
@@ -792,18 +793,19 @@ struct PrintPanel: View {
         let empty = product.emptyPages
         return empty > 0 ? String(localized: "Number of pages: \(pages + empty) (your \(pages) and an empty one at each end)") : String(localized: "Number of pages: \(pages)")
     }
-    /// What to choose at the printer for this book, how many pages it has there, and the ways on.
-    @ViewBuilder private func ordering(_ book: YearBook, _ desk: PrintDesk, isWhole: Bool, isProminent: Bool) -> some View {
+    /// What to choose at the printer for this book, how many pages it has there, and the ways on. A number of pages nobody prints cannot be chosen there,
+    /// and files that are older than the book are not to be uploaded: neither is asked for.
+    @ViewBuilder private func ordering(_ book: YearBook, _ desk: PrintDesk, hasNotes: Bool, hasFiles: Bool = true, isProminent: Bool) -> some View {
         let format = book.cover.format, product = format.product, pages = book.pages.count, region = Locale.current.region?.identifier
         Text("Choose at \(product.printer)").font(.ui(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 16)
         Text(format.choice).font(.ui(size: 13, weight: .medium)).padding(.top, 3).textSelection(.enabled)
-        Text(Self.count(product, pages: pages)).font(.ui(size: 13, weight: .medium)).monospacedDigit().padding(.top, 5).textSelection(.enabled)
-        if isWhole {
-            Text(product.notes(in: region)).font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
+        if format.takes(pages: pages) { Text(Self.count(product, pages: pages)).font(.ui(size: 13, weight: .medium)).monospacedDigit().padding(.top, 5).textSelection(.enabled) }
+        if hasNotes { Text(product.notes(in: region)).font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5) }
+        if !model.isWrittenOld {
             Text("Upload both files there and look at them in \(product.printer)’s preview before you order.").font(.ui(size: 12)).foregroundStyle(.secondary).padding(.top, 5)
         }
         HStack(spacing: 8) {
-            if !model.saved.isEmpty, model.written?.year == book.year { Button { desk.show(model.saved) } label: { Text("Show Files").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false)) }
+            if hasFiles, !model.saved.isEmpty, model.written?.year == book.year { Button { desk.show(model.saved) } label: { Text("Show Files").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: false)) }
             Button { desk.open(product.shop(in: region).upload) } label: { Text("Open \(product.printer)’s Page").fixedSize().frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: isProminent)).help("The page to upload both files to")
         }
         .lineLimit(1).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
@@ -831,13 +833,14 @@ struct PrintPanel: View {
         .padding(.leading, 18).padding([.trailing, .vertical], 14)
     }
     /// The files are not the book any more: that has to be seen before they are uploaded, so saving again is the next step then.
-    private func changed(_ save: @escaping () -> Void) -> some View {
+    /// Without `save` where something else has to be done first.
+    private func changed(_ save: (() -> Void)?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 Sign(kind: .worthALook)
                 Text("You have changed the book since. What was saved does not have these changes.").font(.ui(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
             }
-            Button(action: save) { Text("Save Again…").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true, height: 28))
+            if let save { Button(action: save) { Text("Save Again…").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true, height: 28)) }
         }
         .padding(.top, 14)
     }
@@ -853,6 +856,23 @@ struct PrintPanel: View {
             CloseButton { desk.close() }
         }
     }
+}
+
+/// How far the book is for "How to Order", which can be read at any time: before anything was saved, and long after.
+struct OrderState {
+    /// The printer has no book with this number of pages.
+    let isRefused: Bool
+    /// There are files, and the book was changed since.
+    let isOld: Bool
+    @MainActor init(_ model: BookModel) {
+        isRefused = !model.year.cover.format.takes(pages: model.year.pages.count)
+        isOld = model.isWrittenOld
+    }
+    /// With a wrong number of pages, saving would only lead to the list of what to do.
+    var savesAgain: Bool { isOld && !isRefused }
+    var hasFiles: Bool { !isOld }
+    /// Nothing comes before the printer's page.
+    var isReady: Bool { !isOld && !isRefused }
 }
 
 /// What the printer's own template shows, for a product whose sizes nobody publishes and for books from before the app knew them. It is kept as soon as all of
@@ -885,9 +905,9 @@ private struct SizesForm: View {
     var body: some View {
         let isWrong = typed.map { !desk.product.takes($0) } ?? false, printer = desk.product.printer
         VStack(alignment: .leading, spacing: 5) {
-            // One click for nearly everybody, so it comes before the six fields.
+            // One click for nearly everybody, so it comes before the six fields. Once they are filled in it is only another way.
             if desk.product.page != nil {
-                Button { desk.choose(desk.product) } label: { Text("Use the Sizes the App Knows").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: true, height: 28)).disabled(!desk.canReshape)
+                Button { desk.choose(desk.product) } label: { Text("Use the Sizes the App Knows").frame(maxWidth: .infinity) }.buttonStyle(PanelButton(isProminent: desk.format.lacksSizes(pages: pages), height: 28)).disabled(!desk.canReshape)
                 Text("The app knows \(printer)’s sizes for standard paper by now. Your pages follow them, and nothing has to be typed.")
                     .font(.ui(size: 11)).foregroundStyle(.secondary).minimumScaleFactor(0.85).frame(maxWidth: .infinity, alignment: .leading).frame(height: ui(45), alignment: .topLeading)
             }

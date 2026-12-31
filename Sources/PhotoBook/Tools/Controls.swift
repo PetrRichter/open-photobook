@@ -323,6 +323,6 @@ private struct Softness: View {
             else { Image(systemName: "exclamationmark.triangle").font(.ui(size: 13, weight: .medium)).frame(width: ui(28), height: ui(40)) }
         }
         .foregroundStyle(.orange).contentShape(.rect)
-        .accessibilityElement(children: .ignore).accessibilityLabel("Soft in print").help("This photo has too few pixels to be sharp at this size")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Not sharp in print").help("This photo has too few pixels to be sharp at this size")
     }
 }

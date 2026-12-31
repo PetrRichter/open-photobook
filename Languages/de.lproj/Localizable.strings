@@ -311,7 +311,7 @@
 "Take Photo off the Page" = "Foto von der Seite nehmen";
 "Take Photo off the Cover" = "Foto vom Einband nehmen";
 "Not Sharp" = "Unscharf";
-"Soft in print" = "Im Druck unscharf";
+"Not sharp in print" = "Im Druck unscharf";
 "This photo has too few pixels to be sharp at this size" = "Dieses Foto hat zu wenige Pixel, um in dieser Größe scharf zu sein";
 "Add Note on Photo" = "Notiz auf dem Foto hinzufügen";
 "%lld in Tray" = "%lld in der Ablage";
@@ -407,7 +407,7 @@
 "Paper" = "Zettel";
 "Bubble" = "Blase";
 "Words anywhere on the page, also on photos" = "Text irgendwo auf der Seite, auch auf Fotos";
-"Words anywhere on the page, also on its photos." = "Text irgendwo auf der Seite, auch auf ihren Fotos.";
+"Words anywhere on the page, also on its photos." = "Text irgendwo auf der Seite, auch auf den Fotos.";
 "Put photos on this page, and words can stand under them." = "Leg Fotos auf diese Seite, dann kann Text darunter stehen.";
 "Type it on the page" = "Tippe es auf der Seite";
 "Left" = "Links";
@@ -512,7 +512,7 @@
 "A note is too long" = "Eine Notiz ist zu lang";
 "The text is cut off" = "Der Text ist abgeschnitten";
 "The cover text is too long" = "Text auf dem Einband zu lang";
-"This photo will look soft" = "Dieses Foto wird unscharf";
+"This photo will not be sharp" = "Dieses Foto wird unscharf";
 "This photo is missing" = "Dieses Foto fehlt";
 "A face is cut off" = "Ein Gesicht ist angeschnitten";
 "A face is under the title" = "Ein Gesicht ist unter dem Titel";
@@ -766,7 +766,7 @@
 "Text on the spine: %@" = "Text auf dem Rücken: %@";
 "Text on the back: %@" = "Text auf der Rückseite: %@";
 "In the tray" = "In der Ablage";
-"The photo is in the tray, and still on the cover." = "Das Foto liegt in der Ablage und ist noch auf dem Einband.";
+"The photo from the cover is in the tray, and still on the cover." = "Das Foto vom Einband liegt in der Ablage und ist noch auf dem Einband.";
 "Too small for its place" = "Zu klein für seinen Platz";
 "Out of sight. Press to go there." = "Nicht im Fenster. Drücken, um hinzugehen.";
 "The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Die Pfeiltasten verschieben das Foto, Plus und Minus zoomen, die Eingabetaste übernimmt den Ausschnitt.";

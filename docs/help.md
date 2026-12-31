@@ -86,7 +86,7 @@ On your Mac, and nowhere else. They save themselves; there is nothing to do for 
 **“This photo is missing.”** It was deleted, or your books take their photos from another place now: look under **File, Photos From**. If the photos are in a folder on
 another disk, connect it. Otherwise put another photo in its place or take it off the page; until then nothing can be saved for printing.
 
-**“This photo will look soft.”** It has too few pixels for its size on the page. Choose a layout in which it is smaller, or crop it less. If you like it anyway, click **It’s Fine**.
+**“This photo will not be sharp.”** It has too few pixels for its size on the page. Choose a layout in which it is smaller, or crop it less. If you like it anyway, click **It’s Fine**.
 
 **Saving stops at a photo that is only in iCloud.** macOS loads it when you save, so the Mac has to be online for that. The app itself makes no network connections.
 

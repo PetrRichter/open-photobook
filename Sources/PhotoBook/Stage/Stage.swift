@@ -88,7 +88,7 @@ import SwiftUI
     /// The cover does not change with the pages, so a photo that has just left them may still be on it. True when that was so and has been said.
     @discardableResult func tellOfCover(since before: YearBook) -> Bool {
         guard model.year.keepsOnCover(since: before) else { return false }
-        tell(String(localized: "The photo is in the tray, and still on the cover."), for: 4)
+        tell(String(localized: "The photo from the cover is in the tray, and still on the cover."), for: 4)
         return true
     }
     func closePanels() { shop.close(); wish.close(); shelf.close(); desk.close() }

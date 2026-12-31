@@ -113,7 +113,7 @@
 "New chapters come at the end of the book." = "Nové kapitoly se přidají na konec knihy.";
 "Choose Other Photos…" = "Vybrat jiné fotky…";
 "Use These Photos" = "Použít tyto fotky";
-"Its album is gone" = "Jeho album chybí";
+"Its album is gone" = "Album chybí";
 "Replace What You Have Here?" = "Nahradit to, co tu máte?";
 "Replace" = "Nahradit";
 "Keep Mine" = "Ponechat moje";
@@ -311,7 +311,7 @@
 "Take Photo off the Page" = "Odebrat fotku ze stránky";
 "Take Photo off the Cover" = "Odebrat fotku z obálky";
 "Not Sharp" = "Neostrá";
-"Soft in print" = "V tisku neostrá";
+"Not sharp in print" = "V tisku neostrá";
 "This photo has too few pixels to be sharp at this size" = "Fotka má příliš málo pixelů, aby byla v této velikosti ostrá";
 "Add Note on Photo" = "Přidat poznámku na fotku";
 "%lld in Tray" = "V odkladišti: %lld";
@@ -512,7 +512,7 @@
 "A note is too long" = "Poznámka je příliš dlouhá";
 "The text is cut off" = "Text je uříznutý";
 "The cover text is too long" = "Text na obálce je příliš dlouhý";
-"This photo will look soft" = "Tato fotka bude neostrá";
+"This photo will not be sharp" = "Tato fotka bude neostrá";
 "This photo is missing" = "Tato fotka chybí";
 "A face is cut off" = "Obličej je oříznutý";
 "A face is under the title" = "Obličej je pod nadpisem";
@@ -620,7 +620,7 @@
 "All Extras" = "Všechny doplňky";
 "Pay once. No subscription." = "Zaplatíte jednou. Žádné předplatné.";
 "As many trip and album books as you like" = "Tolik knih z výletů a alb, kolik chcete";
-"The looks Warm, Sky, Forest and Night" = "Vzhledy Teplá, Nebe, Les a Noc";
+"The looks Warm, Sky, Forest and Night" = "Vzhledy „Teplá“, „Nebe“, „Les“ a „Noc“";
 "Words under and on your photos" = "Text pod fotkami i na nich";
 "Books you have made always stay yours to change and print" = "Hotové knihy můžete vždy měnit a tisknout";
 "One trip or album book is free, and years always are. To make another, delete that one or unlock all extras." = "Jedna kniha z výletu nebo alba je zdarma, roky vždy. Pro další knihu smažte tu první, nebo odemkněte všechny doplňky.";
@@ -766,7 +766,7 @@
 "Text on the spine: %@" = "Text na hřbetu: %@";
 "Text on the back: %@" = "Text na zadní straně: %@";
 "In the tray" = "V odkladišti";
-"The photo is in the tray, and still on the cover." = "Fotka je v odkladišti a pořád i na obálce.";
+"The photo from the cover is in the tray, and still on the cover." = "Fotka z obálky je v odkladišti a pořád i na obálce.";
 "Too small for its place" = "Na své místo příliš malá";
 "Out of sight. Press to go there." = "Mimo okno. Stisknutím tam přejdete.";
 "The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Šipky fotku posouvají, plus a minus ji přibližují a oddalují, Return ji ponechá.";
