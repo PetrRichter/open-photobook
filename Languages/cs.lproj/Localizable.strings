@@ -38,7 +38,7 @@
 "Waiting…" = "Čekání…";
 "Looking…" = "Prohlížení…";
 "Making…" = "Vytváření…";
-"Make Pages for Them" = "Vytvořit z nich stránky";
+"Make Pages for Them" = "Vytvořit z nich stránky";
 "Leave Them in the Tray" = "Nechat v odkladišti";
 "See everything at once" = "Všechno najednou";
 "One row after the other, to tell the story" = "Řada za řadou, jak šel příběh";
@@ -90,7 +90,7 @@
 "Rename Chapter" = "Přejmenovat kapitolu";
 "Delete “%@”?" = "Smazat „%@“?";
 "Delete" = "Smazat";
-"The book goes to the Trash. Until you quit the app you can bring it back at the bottom of “Your Books”, and later from the Trash in Finder. Your photos stay where they are." = "Kniha se přesune do koše. Dokud aplikaci neukončíte, můžete ji vrátit dole v části „Vaše knihy“, později z koše ve Finderu. Vaše fotky zůstanou tam, kde jsou.";
+"The book goes to the Trash. Until you quit the app you can bring it back at the bottom of “Your Books”, and later from the Trash in Finder. Your photos stay where they are." = "Kniha se přesune do koše. Dokud aplikaci neukončíte, můžete ji vrátit dole v části „Vaše knihy“, později z koše ve Finderu. Vaše fotky zůstanou tam, kde jsou.";
 "Start Over…" = "Začít znovu…";
 "Start “%@” Over?" = "Začít „%@“ znovu?";
 "Start Over" = "Začít znovu";
@@ -431,14 +431,14 @@
 "Close Suggestions" = "Zavřít návrhy";
 "Click to put it on the page" = "Kliknutím to dáte na stránku";
 "These were all for now." = "To je prozatím vše.";
-"There is nothing to suggest yet. It takes photos with a date or a place." = "Zatím není co navrhnout. Jsou k tomu potřeba fotky s datem nebo místem.";
-"Turn on Apple Intelligence in System Settings for more ideas." = "Pro více nápadů zapněte Apple Intelligence v Nastavení systému.";
+"There is nothing to suggest yet. It takes photos with a date or a place." = "Zatím není co navrhnout. Jsou k tomu potřeba fotky s datem nebo místem.";
+"Turn on Apple Intelligence in System Settings for more ideas." = "Pro více nápadů zapněte Apple Intelligence v Nastavení systému.";
 "Apple Intelligence is still loading. Later there will be more ideas." = "Apple Intelligence se ještě načítá. Později bude nápadů víc.";
 "Ideas from the place, the date and what is in the photos. Nothing leaves this Mac." = "Nápady podle místa, data a toho, co je na fotkách. Nic neopustí tento Mac.";
 "Add Place" = "Přidat místo";
 "There is no place to add" = "Není tu žádné místo, které by šlo přidat";
-"The place is already in the text" = "Místo už v textu je";
-"Add “%@”, nearest to where the photos were taken" = "Přidat „%@“, nejbližší místo k tomu, kde fotky vznikly";
+"The place is already in the text" = "Místo už v textu je";
+"Add “%@”, nearest to where the photos were taken" = "Přidat „%@“, nejbližší místo k tomu, kde fotky vznikly";
 
 /* Checking and saving for printing */
 "Save for Printing" = "Uložit pro tisk";
@@ -624,7 +624,7 @@
 "A page could not be arranged. Undo, or choose a ready-made layout for it. (%@)" = "Stránku se nepodařilo uspořádat. Odvolejte změnu, nebo pro ni vyberte hotové rozvržení. (%@)";
 "The pages for %@ could not be made. (%@)" = "Stránky se nepodařilo vytvořit: %@. (%@)";
 "Its photos were not found. The book stays as it is." = "Fotky pro ně nebyly nalezeny. Kniha zůstává, jak je.";
-"All its photos are in the book already." = "Všechny fotky pro ně už v knize jsou.";
+"All its photos are in the book already." = "Všechny fotky pro ně už v knize jsou.";
 "Untitled" = "Bez názvu";
 "A photo is no longer in Apple Photos." = "Jedna fotka už není v aplikaci Fotky.";
 "A photo is no longer there: %@. Replace it or take it off, then save again." = "Jedna fotka už není k dispozici: %@. Nahraďte ji nebo odeberte a pak uložte znovu.";
