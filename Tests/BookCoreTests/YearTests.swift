@@ -532,6 +532,7 @@ private func temporaryStore() -> BookStore { BookStore(folder: FileManager.defau
         let all = Source(name: "Ski", photos: trip.photos + late), distance = { (a: Photo, b: Photo) -> Double? in Set([a.id, b.id]) == ["s2", "s2 by Ann"] ? 0 : 1 }
         let more = year.fillMore(month: 2, Set(late.map(\.id)), from: [all], quality: ["s2 by Ann": 5], distance: distance)
         #expect(more.aside.map(\.id) == ["s2 by Ann"], "what is on a page stays there")
+        #expect(year.countLate(late, in: 2) == late.count && year.countLate(late, in: 3) == 0 && year.countLate(year.month(2)!.aside, in: 2) == 0)
         #expect(more.pages.first?.title == "Ski · 5 July" && more.pages.allSatisfy { $0.look == .night && $0.style == .normal })
         year.drop(late[0], on: .loose(3))  // while the pages were being arranged
         let old = year

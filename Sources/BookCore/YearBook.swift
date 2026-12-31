@@ -300,6 +300,12 @@ public struct YearBook: Hashable, Sendable {
         book.fit(pageHeight)
         return book
     }
+    /// How many of the photos that lie beside a month's pages came after those were made: its tray does not know them.
+    public func countLate(_ loose: [Photo], in number: Int) -> Int {
+        guard let month = month(number), !month.pages.isEmpty else { return 0 }
+        let tray = Set(month.aside.map(\.id))
+        return loose.count { !tray.contains($0.id) }
+    }
     /// Puts pages for photos that came later behind those of their month. What was placed anywhere meanwhile stays there.
     @discardableResult
     public mutating func add(_ new: MonthBook) -> Set<UUID> {

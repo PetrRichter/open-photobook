@@ -240,16 +240,18 @@ final class CanvasPlacement: Placement {
         PagePainter.width(of: .label(name, detail: detail, weight: NSFont.Weight.bold.rawValue, dark: false)) * height
     }
     private static let button = String(localized: "Make pages")
-    /// The longest detail that leaves the next name alone, and beside a month without pages the words of "Make pages".
+    /// The longest detail that leaves the next name alone, and the words of the button that may stand beside this one.
     private func detail(of block: Block, _ title: Double, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> String {
         var choice: [String] = [], end = block.rect.maxX + 20
+        /// The symbol, the gaps and a little air; see `MakePages` and `NewPhotos`.
+        func before(_ button: String) -> Double { Self.reach(of: block, wall, camera, size) - (PagePainter.nameWidth(button, height: ui(12)) + ui(18) + 30) / camera.zoom }
         if block.isEmpty {
             choice = [String(localized: "\(block.loose.count) photos")]
-            // The symbol, the gaps and a little air; see `MakePages`.
-            end = Self.reach(of: block, wall, camera, size) - (PagePainter.nameWidth(Self.button, height: ui(12)) + ui(18) + 30) / camera.zoom
+            end = before(Self.button)
         } else {
             let pages = String(localized: "\(block.pages) pages")
-            if wall.year.hasLate(block.loose, in: block.month) { end = Self.reach(of: block, wall, camera, size) - (ui(60) + 30) / camera.zoom }  // the short form of `NewPhotos` has to fit
+            let late = wall.year.countLate(block.loose, in: block.month)
+            if late > 0 { end = before(String(localized: "\(late) new photos")) }
             choice = block.loose.isEmpty ? [pages] : [pages + "  ·  " + String(localized: "\(block.loose.count) in Tray"), pages]
         }
         return choice.first { block.rect.minX + Self.width(block.name, $0, title) <= end } ?? ""

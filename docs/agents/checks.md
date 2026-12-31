@@ -34,7 +34,7 @@ Run workflow). `[baseline]` in the message also runs them on `main`, to tell wha
   The job summary lists for each check how many lines are true, every `false` line, and `the app crashed` or `stopped after`: whatever came after those two was never looked at. Every
   line is meant to be true there, so a `false` is a finding: mend the app or the check, never leave a line that is false now and then. The pictures and the whole logs are in the
   artifact `shots-<group>`, kept for 14 days.
-- **Painted pictures.** `.github/demo-photos.swift` paints a year; its comments say what the checks need from it: a July of some 100 photos and 17 pages, three trips, 14 days with
+- **Painted pictures.** `.github/demo-photos.swift` paints a year; its comments say what the checks need from it: a July of some 100 photos and some 14 pages, three trips, 14 days with
   photos up to the 24th. Change it together with a check that needs something else. Painted pictures have no faces, no favourites and no places of their own, nothing of Apple Photos
   is there, and how the app chooses among them (twins, the opening photo) says nothing about real photos.
   A check that needs a face tells the book of one with `see`.

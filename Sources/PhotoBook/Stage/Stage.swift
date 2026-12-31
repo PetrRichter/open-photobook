@@ -588,7 +588,7 @@ import SwiftUI
         let places = (months + late).map { placement.makePages($0).at }
         if pinned.map({ $0 != (months, late, kind, places) }) ?? true {
             pinned = (months, late, kind, places)
-            let make = months.map { month in
+            let make: [Pin] = months.map { month in
                 // While pages are made again, the old ones stay in sight.
                 let place = year.month(month)?.pages.isEmpty ?? true ? placement.makePages(month) : (.label("month \(month)"), .trailing)
                 var pin = Pin(id: "make \(month)", anchor: place.at, side: place.side) { AnyView(MakePages(model: model, month: month, isSmall: $0, saysMonth: kind == .live)) }
@@ -596,7 +596,7 @@ import SwiftUI
                 pin.short = { AnyView(MakePages(model: model, month: month, isSmall: false, isShort: true)) }
                 return pin
             }
-            let news = late.map { month in
+            let news: [Pin] = late.map { month in
                 let place = placement.makePages(month)
                 var pin = Pin(id: "new \(month)", anchor: place.at, side: place.side) { AnyView(NewPhotos(model: model, month: month, isSmall: $0)) }
                 pin.room = .own("room \(month)")
