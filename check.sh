@@ -12,7 +12,7 @@ REGION=()
 case "$PB_LANG" in de) REGION=(-AppleLocale de_DE);; cs) REGION=(-AppleLocale cs_CZ);; fr) REGION=(-AppleLocale fr_FR);; it) REGION=(-AppleLocale it_IT);; es) REGION=(-AppleLocale es_ES);; en-US) REGION=(-AppleLocale en_US);; esac
 DEMO=${PB_DEMO:-$(cd .. && pwd)/demo-12}
 BOOKS="$PWD/.build/check-books/$NAME" SHOTS="$PWD/.build/shots/$NAME${PB_LANG:+-$PB_LANG}${PB_LARGE:+-large}"
-[ -d "$DEMO" ] || { echo "No demo photos at $DEMO"; exit 1; }
+[ -d "$DEMO" ] || { echo "No demo photos at $DEMO. How to get some: README.md, \"By hand\"."; exit 1; }
 if [ -z "$BUILT" ]; then
   LOG=$(./make-app.sh check 2>&1) || { echo "$LOG" | grep -A3 "error:"; exit 1; }
   # One window at a time, also when several worktrees check at once: they would slow each other down.

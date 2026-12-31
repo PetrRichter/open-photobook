@@ -1,7 +1,7 @@
 # Seeing the app work without touching it
 
-- `./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery>` checks the real window without a person: a folder of real photos in
-  `PB_DEMO` (else `../demo-12`), books in `.build/check-books/<Name>`, pictures and frame times in `.build/shots/<Name>`.
+- `./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery>` checks the real window without a person: a folder of photos in
+  `PB_DEMO` (else `../demo-12`; `README.md`, "By hand", has the two commands that paint one), books in `.build/check-books/<Name>`, pictures and frame times in `.build/shots/<Name>`.
   It opens a window for at most 90 s, or `PB_LIMIT=<seconds>`. `KEEP=1` keeps the books of the last run, which skips the filling.
   Tools, Trips, Shapes and Guide open several windows in turn; `PART=Replace|Layouts|Across|Texts|Numbers|Canvas|Flow|Words|Cover`, `PART=Albums|Dates|Year|Others`,
   `PART=Landscape|Portrait|New|Sizes` or `PART=Tour|Others|Familiar` picks one.

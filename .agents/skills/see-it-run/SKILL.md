@@ -8,9 +8,10 @@ description: See Open Photobook work, or prove that a change works in its real w
 The app can play itself: `check.sh` builds a version that only knows a folder of photos and throwaway books, clicks and drags in the real window, prints `what: true|false`
 lines and saves pictures. Apple Photos and the person's real books are never opened.
 
-1. **Photos.** The repo holds none, and the app never shows made-up ones. Ask the person for a folder of their own, exported from Apple Photos as
-   `<year>/<number>-<Month>/<Album>/<photo>.jpeg` with about 40 photos a month, outside the repo, and pass it as `PB_DEMO`. Until there is one, `./test.sh` is the proof, and the person can look
-   for themselves: build with `./make-app.sh`, they open it and allow Apple Photos. Or let the checks run at GitHub, see below.
+1. **Photos.** The repo holds none. Paint a year of pictures beside it, where `check.sh` looks for one:
+   `mkdir -p .build && swiftc -O .github/demo-photos.swift -o .build/demo-photos && .build/demo-photos ../demo-12`. Painted pictures have no faces and no favourites. For those, and for the
+   show, ask the person for a folder of their own, outside the repo, and pass it as `PB_DEMO`: `<year>/<number>-<Month>/<Album>/<photo>.jpeg`, about 40 a month and in July about 100, in three albums and
+   a "Camera Roll"; with fewer, checks that want six double pages in July stop early. Files must end in `.jpeg` and carry the date they were taken. Without a Mac let the checks run at GitHub, see below.
 2. **Tests first:** `./test.sh`. Done when it says that all tests passed and all texts are there.
 3. **Choose the checks** your change can break:
 
@@ -18,11 +19,12 @@ lines and saves pictures. Apple Photos and the person's real books are never ope
    |---|---|
    | a view | `Canvas`, `Flow`, `Live` or `Book` |
    | dragging, the camera, layers | `Stage`, `Hands` |
-   | side bar, crop, layouts, text | `Tools` (`PART=Replace`, `Layouts`, `Texts`, `Canvas`, `Flow`, `Words`, `Cover` for one of them) |
+   | side bar, crop, layouts, text | `Tools` (`PART=Replace`, `Layouts`, `Across`, `Texts`, `Numbers`, `Canvas`, `Flow`, `Words`, `Cover` for one of them) |
    | notes, suggestions, guide, intro | `Notes`, `Suggest`, `Guide`, `Intro` |
    | page shapes, printing | `Shapes`, `Print` |
    | the automatic layout | `Gallery`, before and after; look at its sheets and `diff` its `gallery.txt` |
    | trips and albums | `Trips` |
+   | extras, the purchase | `Shop` |
    | any visible word | `PB_LANG=de ./check.sh Languages`, then `cs`, `fr`, `it` and `es` |
 
    One window runs at a time, 90 s at most each. Tell the person a window will open. `KEEP=1` keeps the last books and skips filling them.
@@ -40,4 +42,4 @@ They show no faces, no favourites and nothing of Apple Photos, and times are not
 mean nothing; run it again uncovered. A frame time alone, while something else was compiling, is no finding either. With few photos a check may miss a photo it
 wants; compare with the same check before your change.
 
-**To show the app to someone:** `PB_DEMO=<folder> ./show.command` plays its best moments for about two minutes and then leaves the window to them.
+**To show the app to someone:** `PB_DEMO=<folder> ./show.command` plays its best moments for a minute or two and then leaves the window to them.

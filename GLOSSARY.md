@@ -38,5 +38,6 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Cover, front, back, spine:** the outside of the book. *(Einband, Vorderseite, Rückseite, Rücken · obálka, přední strana, zadní strana, hřbet · couverture, première de couverture, quatrième de couverture (short: arrière), dos · copertina, fronte, retro, dorso · cubierta, portada, contraportada, lomo)*
 - **Border:** the paper around the photos of a page. *(Rand · okraj · marge · margine · margen)*
 - **Print:** the button at the top right, which makes the files for the printer. Not "Save": the book saves itself. *(Drucken · Tisknout · Imprimer · Stampa · Imprimir)*
+- **Check for Printing:** the list of what is wrong before the book is printed; there the printer and the size are changed too. *(Für den Druck prüfen · Zkontrolovat pro tisk · Vérifier pour l’impression · Controlla per la stampa · Revisar para imprimir)*
 - **Proof:** one small PDF of the whole book, for the screen and the family, before it is ordered. Never for the printer. *(Korrekturabzug · nátisk · épreuve · bozza · prueba)*
 - **Bleed, template:** the printer's words for the paper that is cut off, and for the file with a book's sizes. *(Beschnitt, Vorlage · spadávka, šablona · fond perdu, modèle · abbondanza, modello · sangrado, plantilla)*
