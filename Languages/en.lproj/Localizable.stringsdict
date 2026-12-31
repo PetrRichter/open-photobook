@@ -34,6 +34,72 @@
       <key>other</key><string>%lld photos</string>
     </dict>
   </dict>
+  <key>About %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>About %lld page</string>
+      <key>other</key><string>About %lld pages</string>
+    </dict>
+  </dict>
+  <key>The whole book: about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>The whole book: about %lld page</string>
+      <key>other</key><string>The whole book: about %lld pages</string>
+    </dict>
+  </dict>
+  <key>There are only photos for about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>There are only photos for about %lld page</string>
+      <key>other</key><string>There are only photos for about %lld pages</string>
+    </dict>
+  </dict>
+  <key>About %lld photos will wait in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>About %lld photo will wait in the tray</string>
+      <key>other</key><string>About %lld photos will wait in the tray</string>
+    </dict>
+  </dict>
+  <key>%lld receipts and documents are in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld receipt or document is in the tray</string>
+      <key>other</key><string>%lld receipts and documents are in the tray</string>
+    </dict>
+  </dict>
+  <key>%lld photos had no room on these pages and are in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld photo had no room on these pages and is in the tray</string>
+      <key>other</key><string>%lld photos had no room on these pages and are in the tray</string>
+    </dict>
+  </dict>
   <key>%lld new photos</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

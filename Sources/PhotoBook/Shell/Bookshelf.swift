@@ -16,7 +16,7 @@ struct Bookshelf: View {
                 Color.black.opacity(0.08).contentShape(.rect).onTapGesture { shelf.close() }.id(shelf.openings).transition(.opacity).accessibilityHidden(true)
                 Group {
                     if shelf.isNew, shelf.isChoosingSize { NewBookSize(stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
-                    else if shelf.isNew { NewBook(model: model, stage: stage, isLow: high < ui(720)).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
+                    else if shelf.isNew { NewBook(model: model, stage: stage, isLow: high < ui(760)).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
                     else if shelf.showsVersions { Versions(model: model, stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
                     else if shelf.showsChapters { Chapters(model: model, stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
                     else if let use = shelf.use { ChapterPhotos(model: model, stage: stage, use: use).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
@@ -467,6 +467,7 @@ private struct PlanWords: View {
             Text(summary).font(.ui(size: 13)).monospacedDigit()
             // Its line is always there, so that nothing jumps while photos are counted.
             Text(verbatim: names.isEmpty ? " " : names).font(.ui(size: 11)).truncationMode(.tail).help(Text(verbatim: names)).accessibilityHidden(names.isEmpty)
+            if let left = shelf.use == nil ? shelf.likely?.left : nil, left > 0 { Text("About \(left) photos will wait in the tray").font(.ui(size: 12)).monospacedDigit() }
             if let limit { Text(limit).font(.ui(size: 12, weight: .semibold)).foregroundStyle(Color.primary).monospacedDigit() }
             Text(shelf.kind == .dates ? "Videos and screenshots are left out." : "Videos are left out.").font(.ui(size: 11))
         }
@@ -480,12 +481,14 @@ private struct PlanWords: View {
             return shelf.kind == .albums && shelf.picked.isEmpty ? shelf.takesOne ? "Choose one album" : "Choose one album or more" : "No photos there"
         }
         // It is only an estimate, and should not look like a count.
-        let pages = plan.pages < 40 ? plan.pages : Int((Double(plan.pages) / 10).rounded()) * 10
+        // A wish is no estimate, unless the photos do not come to it.
+        let isWished = shelf.use == nil && shelf.length != nil, count = isWished ? shelf.likely?.pages ?? shelf.length ?? plan.pages : plan.pages
+        let pages = count < 40 || isWished ? count : Int((Double(count) / 10).rounded()) * 10
         return "\(plan.chapters.count) chapters, \(plan.photos) photos, about \(pages) pages"
     }
     /// What the chosen printer prints, when the book will hardly fit.
     private var limit: LocalizedStringKey? {
-        guard shelf.use == nil, let size = shelf.size, let plan = shelf.plan, !plan.chapters.isEmpty, !size.ownPages.contains(plan.pages) else { return nil }
+        guard shelf.use == nil, let size = shelf.size, let plan = shelf.plan, !plan.chapters.isEmpty, shelf.length != nil || !size.ownPages.contains(plan.pages) else { return nil }
         return "For \(size.printer): \(size.ownPages.lowerBound) to \(size.ownPages.upperBound) pages"
     }
 }
@@ -513,12 +516,14 @@ private struct NewBook: View {
                 cover(shelf)
                 PhotoChoice(model: model, shelf: shelf)
             }
+            LengthPicker(length: Bindable(shelf).length, usual: shelf.plan.flatMap { $0.chapters.isEmpty ? nil : $0.pages }) { shelf.make() }.padding(.horizontal, 4)
             PlanWords(model: model, shelf: shelf)
             Button { shelf.make() } label: { Text("Make Book").frame(maxWidth: .infinity) }
                 .buttonStyle(PanelButton(isProminent: true, height: 40)).disabled(!shelf.canMake)
         }
         .padding(.leading, 20).padding(.trailing, 16).padding(.top, 14).padding(.bottom, 18)
         .task(id: shelf.toCount) { await shelf.count() }
+        .task(id: shelf.wished) { await shelf.countWish() }
         .onAppear { hasKeys = true }
         .onDisappear { stage.takeKeysBack() }
         .onChange(of: stage.shop.isOpen) { if !stage.shop.isOpen { hasKeys = true } }

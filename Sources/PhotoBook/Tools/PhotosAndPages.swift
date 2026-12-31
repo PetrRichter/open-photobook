@@ -175,8 +175,8 @@ extension Tools {
 
     /// The pages of a month, made for the first time or, after a question, again.
     func makePages(of month: Int) {
-        let isAgain = model.year.month(month)?.pages.isEmpty == false
-        guard model.canFill(month), !isAgain || BookModel.confirmPagesAgain(model.year.name(month)) else { return }
+        guard model.canFill(month) else { return }
+        if model.year.month(month)?.pages.isEmpty == false { return stage.wish.ask(.month(month)) }
         finish(); endCloser()
         model.fill(month)
     }

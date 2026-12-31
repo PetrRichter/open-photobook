@@ -159,6 +159,9 @@ import UniformTypeIdentifiers
     func show(_ problem: PrintProblem) {
         going?.cancel()
         note = nil; place()
+        // A number of pages lies nowhere to be looked at: it is solved for the whole book.
+        stage.wish.close()
+        if let length = wanted(by: problem), stage.wish.can(.book) { return stage.wish.ask(.book, length: length) }
         let fix = model.year.fixing(problem)?.fix
         // Only the user can help here, but can also say that it is fine. What is about the whole book has no place for a note.
         let hasNote = problem.spread != nil && (fix != nil || canAccept(problem))
@@ -193,6 +196,10 @@ import UniformTypeIdentifiers
             place()
             AccessibilityNotification.Announcement("\(problem.title), \(problem.detail(at: format))").post()
         }
+    }
+    /// The fewest or the most pages the printer takes, when there are not enough or too many.
+    private func wanted(by problem: PrintProblem) -> Int? {
+        switch problem.kind { case .tooFewPages: format.ownPages.lowerBound; case .tooManyPages: format.ownPages.upperBound; default: nil }
     }
     private var places: [PrintProblem] { problems.filter { $0.spread != nil } }
 

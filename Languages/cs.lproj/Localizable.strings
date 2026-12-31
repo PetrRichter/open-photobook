@@ -70,6 +70,16 @@
 "Make the Pages Again?" = "Vytvořit stránky znovu?";
 "New pages take the place of those of “%@”: their titles, captions, notes and layouts go. Photos in the tray stay there. “Bring Back the Pages from Before” in the same menu returns everything." = "Nové stránky nahradí ty z kapitoly „%@“: jejich nadpisy, popisky, poznámky a rozvržení zmizí. Fotky v odkladišti tam zůstanou. „Vrátit předchozí stránky“ ve stejné nabídce vrátí všechno zpět.";
 "Make Pages Again" = "Vytvořit znovu";
+"How Many Pages?" = "Kolik stránek?";
+"How Many Pages…" = "Kolik stránek…";
+"How Many Pages in the Whole Book…" = "Kolik stránek v celé knize…";
+"For the whole book" = "Pro celou knihu";
+"New pages take the place of all pages of the book: their titles, captions, notes and layouts go. Undo brings everything back, and the book as it is now stays under Versions." = "Nové stránky nahradí všechny stránky knihy: jejich nadpisy, popisky, poznámky a rozvržení zmizí. Příkazem Odvolat se vše vrátí a nynější podoba knihy zůstane mezi verzemi.";
+"Number of Pages" = "Počet stránek";
+"Fewer Pages" = "Méně stránek";
+"More Pages" = "Více stránek";
+"As many pages as the photos need" = "Tolik stránek, kolik fotky potřebují";
+"Receipt or document" = "Účtenka nebo dokument";
 "Make Pages for New Photos" = "Vytvořit stránky z nových fotek";
 "Bring Back the Pages from Before" = "Vrátit předchozí stránky";
 "These pages are being made. A moment, please." = "Tyto stránky se právě vytvářejí. Okamžik, prosím.";

@@ -70,6 +70,16 @@
 "Make the Pages Again?" = "Recréer les pages ?";
 "New pages take the place of those of “%@”: their titles, captions, notes and layouts go. Photos in the tray stay there. “Bring Back the Pages from Before” in the same menu returns everything." = "De nouvelles pages remplacent celles de « %@ » : leurs titres, légendes, notes et dispositions disparaissent. Les photos en réserve y restent. « Rétablir les pages précédentes », dans le même menu, ramène tout.";
 "Make Pages Again" = "Recréer les pages";
+"How Many Pages?" = "Combien de pages ?";
+"How Many Pages…" = "Combien de pages…";
+"How Many Pages in the Whole Book…" = "Combien de pages dans tout le livre…";
+"For the whole book" = "Pour tout le livre";
+"New pages take the place of all pages of the book: their titles, captions, notes and layouts go. Undo brings everything back, and the book as it is now stays under Versions." = "De nouvelles pages remplacent toutes celles du livre : leurs titres, légendes, notes et dispositions disparaissent. Annuler ramène tout, et le livre tel qu’il est maintenant reste parmi les versions.";
+"Number of Pages" = "Nombre de pages";
+"Fewer Pages" = "Moins de pages";
+"More Pages" = "Plus de pages";
+"As many pages as the photos need" = "Autant de pages que les photos en demandent";
+"Receipt or document" = "Reçu ou document";
 "Make Pages for New Photos" = "Créer des pages avec les nouvelles photos";
 "Bring Back the Pages from Before" = "Rétablir les pages précédentes";
 "These pages are being made. A moment, please." = "Ces pages sont en cours de création. Un instant, s’il vous plaît.";

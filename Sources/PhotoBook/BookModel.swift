@@ -94,6 +94,13 @@ import UniformTypeIdentifiers
     /// More news than one at once: the first is not lost under the second, and none is said twice.
     func tell(_ news: String) { problem = problem.map { $0 == news ? $0 : "\($0)\n\n\(news)" } ?? news }
 
+    /// The one switch for leaving receipts and documents in the tray where photos come by date. false puts everything on a page.
+    nonisolated static let leavesOutUseful = true
+    /// Which photos those are; a test or a check has its own answer.
+    @ObservationIgnored var isUseful: @Sendable (_ photoID: String, PhotoAnalysis?) -> Bool = { _, analysis in analysis?.isUseful ?? false }
+    /// Hears in words what is worth knowing for a moment, and is no mistake.
+    @ObservationIgnored var informs: (String) -> Void = { _ in }
+
     init(library: PhotoLibrary, store: BookStore, layouter: PageLayouter) {
         self.library = library; self.store = store; self.layouter = layouter
         year = YearBook(cover: Cover(year: bookCalendar.component(.year, from: .now), months: []))
@@ -241,6 +248,26 @@ import UniformTypeIdentifiers
         return sources
     }
 
+    /// The same with the trips of a month by date: short albums, which get pages and titles of their own. Only what makes pages asks for them. For the photos that are offered it
+    /// makes no difference, and all albums have to be read.
+    private func withTrips(_ sources: [Source]) async -> [Source] {
+        guard year.own == nil, sources.count == 1, let month = sources.first, month.name.isEmpty, !month.photos.isEmpty else { return sources }
+        let albums: [(name: String, photos: [Photo])]
+        if let short { albums = short } else {
+            var found: [(name: String, photos: [Photo])] = [], seen: Set<String> = []
+            for album in folders.flatMap(\.albums) where seen.insert(album.id).inserted {
+                let photos = await library.photos(in: album.id)
+                if Task.isCancelled { return sources }
+                // Apple's own album of the favourites is no trip, also when it is a small one.
+                if isTrip(album.name, photos), Set(photos.map(\.id)) != favourites { found.append((album.name, photos)) }
+            }
+            albums = found; short = found
+        }
+        return BookCore.withTrips(month, albums)
+    }
+    /// The albums that can be a trip, with their photos. Known until all pages are made that were asked for: a year has twelve months.
+    @ObservationIgnored private var short: [(name: String, photos: [Photo])]?
+
     /// Asks where the photos were taken, for their days.
     @discardableResult func learnClocks(of photos: [Photo]) async -> Clocks {
         let new = await library.clocks(photos)
@@ -288,6 +315,7 @@ import UniformTypeIdentifiers
         let start = Date.now
         defer { isRefreshing = false; refreshed = (.now, Date.now.timeIntervalSince(start)) }
         guard await isFolderThere() else { return [] }
+        short = nil
         let folders = await library.albums()
         if folders != self.folders { self.folders = folders; albums = Self.months(in: folders); arrivals += 1 }
         // The open one stays, also when its last photo has gone.
@@ -425,14 +453,15 @@ import UniformTypeIdentifiers
     private func sortBooks() { books.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
 
     /// Makes a book and returns its number, to open it. `isChosen`: somebody wants this product, not only its shape. `front` is the photo its cover was shown with.
-    func make(_ name: String, _ chapters: [OwnBook.Chapter], for product: PrintProduct = .saal28, isChosen: Bool = false, front: Photo? = nil) -> Int? {
+    func make(_ name: String, _ chapters: [OwnBook.Chapter], for product: PrintProduct = .saal28, isChosen: Bool = false, front: Photo? = nil, length: Int? = nil) -> Int? {
         let book = OwnBook(number: store.freeNumber(), name: name, chapters: chapters)
         do {
             try store.save(book)
-            if product != .saal28 || isChosen || front != nil {
+            if product != .saal28 || isChosen || front != nil || length != nil {
                 var cover = Cover(year: book.number, name: name)
                 cover.choose(product, forNow: !isChosen)
                 cover.setPhoto(front, on: .front)
+                cover.length = length
                 do { try store.save(cover) } catch { _ = try? store.delete(book.number); throw error }  // or it would come back as a square one
             }
         } catch { problem = String(localized: "The book could not be made. (\(error.localizedDescription))"); return nil }
@@ -812,6 +841,66 @@ import UniformTypeIdentifiers
 
     /// Makes the pages of a month. One month at a time; the others wait in line.
     func fill(_ month: Int) { line(up: month, onlyLate: false) }
+    /// The same with so many pages, or, nil, with as many as the photos need. The month remembers it for the next time.
+    func fill(_ month: Int, length: Int?) {
+        guard canFill(month) else { return }
+        wishes[month] = .some(length)
+        fill(month)
+    }
+    @ObservationIgnored private var wishes: [Int: Int?] = [:]
+
+    /// The months whose pages are made when all of them are made anew.
+    var fillable: [Int] { let empty = empty; return empty + year.numbers.filter { !empty.contains($0) && canFill($0) } }
+    /// All pages of the book anew, so that it has about `length` of them; nil makes as many as the photos need. One step to undo: nothing changes before the last one is there.
+    func fillAll(length: Int?) {
+        let months = fillable
+        guard canChange, !months.isEmpty, !year.unreadable.contains(.cover) else { return }
+        whole = Whole(length: length, months: Set(months), book: year)
+        whole?.book.cover.length = length
+        for month in months { whole?.book.edit(month: month) { $0.length = nil } }
+        months.forEach(fill)
+    }
+    private struct Whole {
+        let length: Int?, months: Set<Int>
+        /// As it will be. The months that are made already are in it.
+        var book: YearBook
+        var made: [MonthBook] = [], sources: [Int: [Source]] = [:]
+    }
+    @ObservationIgnored private var whole: Whole?
+
+    /// How many photos there are for each month or chapter. One that several albums share counts in the first.
+    var counts: [Int: Int] {
+        var seen: Set<String> = [], counts: [Int: Int] = [:]
+        for month in year.numbers {
+            let count = (offered[month] ?? []).count { seen.insert($0.id).inserted }
+            if count > 0 { counts[month] = count }
+        }
+        return counts
+    }
+    /// How many pages a month will have by the wishes there are, its own or that for the whole book. nil: as many as its photos need.
+    private func length(of month: Int, in book: YearBook) -> Int? { book.lengths(photos: counts)[month] }
+
+    /// What the photos of these months are now, with their trips, for saying beforehand how many pages there will be.
+    func listed(_ months: [Int]) async -> [Int: [Source]] {
+        let number = year.year, sorted = await sorted(in: number)
+        var all: [Int: [Source]] = [:]
+        for month in months {
+            all[month] = await withTrips(photos(of: month, in: number, sorted: sorted))
+            if Task.isCancelled || number != year.year { return [:] }
+        }
+        return all
+    }
+    /// About what these would come to. `isWhole`: the wish is for all of the book, else for this one month.
+    func likely(_ sources: [Int: [Source]], length: Int?, isWhole: Bool) async -> Likely {
+        var book = year
+        if isWhole {
+            book.cover.length = length
+            for month in sources.keys { book.edit(month: month) { $0.length = nil } }
+        } else { for month in sources.keys { book.edit(month: month) { $0.length = length } } }
+        // A month without pages is not in the book yet, so its wish has to be told.
+        let wishes = isWhole ? book.lengths(photos: counts) : length.map { wish in sources.mapValues { _ in wish } } ?? book.lengths(photos: counts), new = book, favourites = favourites
+        return await Task.detached { sources.reduce(.nothing) { $0 + new.likely(month: $1.key, from: $1.value, favourites: favourites, length: wishes[$1.key]) } }.value
+    }
     /// The whole book at one click.
     func fillEmpty() { empty.forEach(fill) }
     /// Makes pages for photos that came later, behind those the month has.
@@ -828,6 +917,9 @@ import UniformTypeIdentifiers
         fillNext()
     }
     func cancelFill(_ month: Int) {
+        // Without one of them the book would not be as long as it should.
+        if let all = whole?.months, all.contains(month) { whole = nil; all.forEach(cancelFill); return }
+        wishes[month] = nil
         waiting.removeAll { $0 == month }
         fills[month] = nil
         if filling?.month == month { filling?.work.cancel() }
@@ -841,8 +933,12 @@ import UniformTypeIdentifiers
             defer { ProcessInfo.processInfo.endActivity(awake) }
             do { if addsOnly.contains(month) { try await addPages(month) } else { try await makePages(month) } }
             catch { if !Task.isCancelled { problem = String(localized: "The pages for \(year.name(month)) could not be made. (\(error.localizedDescription))") } }
-            if !Task.isCancelled { fills[month] = nil }
+            if !Task.isCancelled {
+                if whole?.months.contains(month) != true { fills[month] = nil }
+                wishes[month] = nil
+            }
             filling = nil
+            if waiting.isEmpty { putWhole(); short = nil; tellLeftOut() }
             fillNext()
         })
     }
@@ -851,8 +947,9 @@ import UniformTypeIdentifiers
     private func sources(for month: Int) async throws -> [Source] {
         guard await isFolderThere() else { throw LibraryError(errorDescription: awayText) }  // or nothing could be looked at, and all near-identical photos would be in
         fills[month]?.text = String(localized: "Looking…")  // no longer than "Make Pages": it stands in the same room beside the month's name
-        let number = year.year, sources = await photos(of: month, in: number, sorted: sorted(in: number))
+        let number = year.year
         await readFavourites()
+        let sources = await withTrips(photos(of: month, in: number, sorted: sorted(in: number)))
         // The album was deleted or emptied since the book was opened.
         if sources.allSatisfy(\.photos.isEmpty) { throw LibraryError(errorDescription: String(localized: "Its photos were not found. The book stays as it is.")) }
         return sources
@@ -869,16 +966,26 @@ import UniformTypeIdentifiers
         let sources = try await sources(for: month)
         let analysed = try await analyse(Set(sources.flatMap(\.photos)).sorted { ($0.date, $0.id) < ($1.date, $1.id) }) { done in self.fills[month]?.progress = done * Fill.looking }
         fills[month]?.text = String(localized: "Making…")
-        let now = year, quality = analysed.mapValues(\.quality), favourites = favourites
+        let now = whole?.book ?? year, quality = analysed.mapValues(\.quality), favourites = favourites, useful = useful(sources, analysed)
+        let own: Int? = wishes[month] ?? now.month(month)?.length
+        var asked = now
+        if own == nil { asked.edit(month: month) { $0.length = nil } }
+        let length = own ?? length(of: month, in: asked)
         var (book, events) = try await aside {
-            now.fill(month: month, from: sources, quality: quality, favourites: favourites) { a, b in
+            now.fill(month: month, from: sources, quality: quality, favourites: favourites, useful: useful, length: length) { a, b in
                 guard let x = analysed[a.id], let y = analysed[b.id] else { return nil }
                 return x.distance(to: y)
             }
         }
         // They lie in other months, or were taken off by hand. A title page and nothing else is no chapter.
         if !book.pages.contains(where: { !$0.placed.isEmpty }) { throw LibraryError(errorDescription: String(localized: "All its photos are in the book already.")) }
+        book.length = own
         try await arrange(&book, for: month)
+        if whole?.months.contains(month) == true {
+            whole?.book.put(book); whole?.made.append(book); whole?.sources[month] = sources
+            fills[month] = Fill(text: String(localized: "Waiting…"), progress: 1)
+            return
+        }
         // Only a tray is nothing to bring back, and must not take the place of real pages.
         if let old = year.month(month), !old.pages.isEmpty {
             keepByItself()
@@ -889,7 +996,51 @@ import UniformTypeIdentifiers
         fills[month] = nil
         lastFill = (month, events)
         edit { $0.put(book) }
+        note(book)
         says(String(localized: "Pages made: \(year.name(month))"))
+    }
+    /// All months are made, and the book changes in one step.
+    private func putWhole() {
+        guard let done = whole else { return }
+        whole = nil
+        for month in done.months { fills[month] = nil }
+        if done.made.isEmpty { return }
+        if !year.pages.isEmpty { keepByItself() }
+        for book in done.made {
+            if let old = year.month(book.month), !old.pages.isEmpty, (try? store.savePrevious(old)) != nil { previous[book.month] = true }
+            if let sources = done.sources[book.month] { offer(sources, for: book.month) }
+        }
+        edit { year in
+            year.cover.length = done.length
+            for book in done.made { year.put(book) }
+            return Set(year.pages.filter(\.needsLayout).map(\.id))
+        }
+        done.made.forEach(note)
+        says(String(localized: "Pages made: \(year.title)"))
+    }
+    /// Receipts and documents among these photos.
+    private func useful(_ sources: [Source], _ analysed: [String: PhotoAnalysis]) -> Set<String> {
+        guard Self.leavesOutUseful else { return [] }
+        let isUseful = isUseful
+        return Set(sources.flatMap(\.photos).map(\.id).filter { isUseful($0, analysed[$0]) })
+    }
+
+    /// What the app left in the tray by itself since pages were asked for.
+    @ObservationIgnored private var leftOut: (months: [Int], useful: Int, weaker: Int) = ([], 0, 0)
+    private func note(_ book: MonthBook) {
+        guard let left = book.leftOut else { return }
+        leftOut.months.append(book.month); leftOut.useful += left.useful?.count ?? 0; leftOut.weaker += left.weaker?.count ?? 0
+    }
+    /// Once for all months that were made one after the other.
+    private func tellLeftOut() {
+        let left = leftOut
+        leftOut = ([], 0, 0)
+        guard left.useful + left.weaker > 0 else { return }
+        let place = left.months.count > 3 ? year.title : left.months.sorted().map(year.name).formatted()
+        var words = [place]
+        if left.useful > 0 { words.append(String(localized: "\(left.useful) receipts and documents are in the tray")) }
+        if left.weaker > 0 { words.append(String(localized: "\(left.weaker) photos had no room on these pages and are in the tray")) }
+        informs(words.joined(separator: "\n"))
     }
     /// The same only for what came later. The month keeps its pages, so nothing has to be brought back.
     private func addPages(_ month: Int) async throws {
@@ -899,9 +1050,9 @@ import UniformTypeIdentifiers
         let near = here.filter { photo in late.contains { abs($0.date.timeIntervalSince(photo.date)) < 180 } }
         let analysed = try await analyse(Set(late + near).sorted { ($0.date, $0.id) < ($1.date, $1.id) }) { done in self.fills[month]?.progress = done * Fill.looking }
         fills[month]?.text = String(localized: "Making…")
-        let now = year, quality = analysed.mapValues(\.quality), favourites = favourites
+        let now = year, quality = analysed.mapValues(\.quality), favourites = favourites, useful = useful(sources, analysed)
         var book = try await aside {
-            now.fillMore(month: month, new, from: sources, quality: quality, favourites: favourites) { a, b in
+            now.fillMore(month: month, new, from: sources, quality: quality, favourites: favourites, useful: useful) { a, b in
                 guard let x = analysed[a.id], let y = analysed[b.id] else { return nil }
                 return x.distance(to: y)
             }
@@ -910,6 +1061,7 @@ import UniformTypeIdentifiers
         offer(sources, for: month)
         fills[month] = nil
         edit { $0.add(book) }
+        note(book)
         says(String(localized: "Pages made: \(year.name(month))"))
     }
     /// What was read for its pages is what there is, or photos that came or went meanwhile would count as new.

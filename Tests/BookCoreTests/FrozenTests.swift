@@ -43,6 +43,15 @@ private let chosenCover = """
 {"design":"full","isChosen":true,"look":"white","spine":"2025","subtitle":"","text":"","title":"2025","year":2025}
 """
 
+/// Saved after somebody could wish for a number of pages, and the app left photos in the tray by itself.
+private let wishedMonth = """
+{"aside":[{"date":773053200,"height":3000,"id":"tray","width":4000},{"date":773053200,"height":3000,"id":"bill","width":4000}],"byHand":["b"],"leftOut":{"useful":["bill"],"weaker":["tray"]},\
+"length":12,"month":3,"pages":[],"year":2025}
+"""
+private let wishedCover = """
+{"design":"full","length":120,"look":"white","spine":"2025","subtitle":"","text":"","title":"2025","year":2025}
+"""
+
 /// What a book on somebody's disk holds must be read by every later version of the app, and written again as it was.
 @Suite struct FrozenFiles {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -102,6 +111,13 @@ private let chosenCover = """
         let data = Data(laterMonth.utf8), book = try JSONDecoder().decode(MonthBook.self, from: data)
         #expect(book.kept?["tray"]?.caption == "Lunch" && book.kept?["tray"]?.focus == Focus(x: 0.25, y: 0.5, zoom: 1.5))
         #expect(try sorted(JSONEncoder().encode(book)) == sorted(data))
+    }
+
+    @Test func theNumberOfPagesAndWhatTheAppLeftOutAreThere() throws {
+        let month = try JSONDecoder().decode(MonthBook.self, from: Data(wishedMonth.utf8)), cover = try JSONDecoder().decode(Cover.self, from: Data(wishedCover.utf8))
+        #expect(month.length == 12 && month.byHand == ["b"] && month.leftOut?.useful == ["bill"] && month.leftOut?.weaker == ["tray"] && cover.length == 120)
+        #expect(try sorted(JSONEncoder().encode(month)) == sorted(Data(wishedMonth.utf8)))
+        #expect(try sorted(JSONEncoder().encode(cover)) == sorted(Data(wishedCover.utf8)))
     }
 
     @Test func everythingOnTheCoverIsThere() throws {

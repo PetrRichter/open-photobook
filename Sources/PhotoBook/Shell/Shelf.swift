@@ -41,10 +41,26 @@ import SwiftUI
 
     /// What the choice would make; nil while that is worked out.
     struct Plan { let choice: Choice, name: String, chapters: [OwnBook.Chapter], photos: Int, first: Photo?
-        /// About how many pages it will have.
+        /// About how many pages it will have when nobody wishes for a number.
         let pages: Int
+        /// The photos of each chapter, for counting its pages again.
+        let parts: [[Photo]], clocks: Clocks
     }
     private(set) var plan: Plan?
+    /// How many pages the new book shall have; nil makes as many as its photos need.
+    var length: Int?
+    /// What comes of the wish; nil without one, and until it is counted.
+    private(set) var likely: Likely?
+    struct Wished: Equatable { let choice: Choice?, length: Int? }
+    var wished: Wished { Wished(choice: plan?.choice, length: length) }
+    func countWish() async {
+        likely = nil
+        guard let plan, let length, !plan.chapters.isEmpty else { return }
+        try? await Task.sleep(for: .milliseconds(150))  // the next digit
+        if Task.isCancelled { return }
+        let new = await Task.detached { BookCore.likely(plan.chapters, photos: plan.parts, clocks: plan.clocks, length: length) }.value
+        if !Task.isCancelled { likely = new }
+    }
 
     var isRenaming = false
     var isDeleting = false
@@ -290,24 +306,25 @@ import SwiftUI
             }
             let clocks = await model.library.clocks(albums.flatMap(\.photos)), chapters = OwnBook.chapters(of: albums, clocks: clocks, dividesOne: asked.use == nil)
             let photos = Dictionary(albums.map { ($0.id, $0.photos) }) { a, _ in a }
-            let pages = await Self.pages(chapters, clocks) { $0.album.flatMap { photos[$0] } ?? [] }
-            new = Plan(choice: asked, name: name(of: asked.picked), chapters: chapters, photos: Set(albums.flatMap(\.photos).map(\.id)).count, first: albums.first?.photos.first, pages: pages)
+            let parts = await Self.parts(chapters, clocks) { $0.album.flatMap { photos[$0] } ?? [] }, pages = await Self.pages(chapters, parts, clocks)
+            new = Plan(choice: asked, name: name(of: asked.picked), chapters: chapters, photos: Set(albums.flatMap(\.photos).map(\.id)).count, first: albums.first?.photos.first, pages: pages, parts: parts, clocks: clocks)
         case .dates:
             let calendar = Calendar.current, first = calendar.startOfDay(for: min(asked.from, asked.to)), last = calendar.startOfDay(for: max(asked.from, asked.to))
             let end = calendar.date(byAdding: .day, value: 1, to: last) ?? last
             let photos = await model.library.photos(from: first, to: end), clocks = await model.library.clocks(photos), name = OwnBook.name(from: first, to: last)
             var chapters = OwnBook.chapters(byDate: photos, from: first, to: end, clocks: clocks)
             if case .chapter = asked.use, !chapters.isEmpty { chapters = [OwnBook.Chapter(name: name, album: nil, from: first, to: end)] }
-            let pages = await Self.pages(chapters, clocks) { _ in photos }
-            new = Plan(choice: asked, name: name, chapters: chapters, photos: photos.count, first: photos.first, pages: pages)
+            let parts = await Self.parts(chapters, clocks) { _ in photos }, pages = await Self.pages(chapters, parts, clocks)
+            new = Plan(choice: asked, name: name, chapters: chapters, photos: photos.count, first: photos.first, pages: pages, parts: parts, clocks: clocks)
         }
         if !Task.isCancelled, asked == choice { plan = new }
     }
     /// Away from the main thread: a year has many thousands of photos.
-    private static func pages(_ chapters: [OwnBook.Chapter], _ clocks: Clocks, _ photos: (OwnBook.Chapter) -> [Photo]) async -> Int {
+    private static func parts(_ chapters: [OwnBook.Chapter], _ clocks: Clocks, _ photos: (OwnBook.Chapter) -> [Photo]) async -> [[Photo]] {
         let all = chapters.map(photos)
-        return await Task.detached { likelyPages(chapters, photos: zip(chapters, all).map { chapter, photos in photos.filter { chapter.takes($0, clocks: clocks) } }, clocks: clocks) }.value
+        return await Task.detached { zip(chapters, all).map { chapter, photos in photos.filter { chapter.takes($0, clocks: clocks) } } }.value
     }
+    private static func pages(_ chapters: [OwnBook.Chapter], _ parts: [[Photo]], _ clocks: Clocks) async -> Int { await Task.detached { likelyPages(chapters, photos: parts, clocks: clocks) }.value }
     /// The folder or the albums that were chosen, for a book without a name.
     private func name(of picked: Set<String>) -> String {
         func all(_ albums: [Album]) -> [Album] { albums.flatMap { [$0] + all($0.children ?? []) } }
@@ -337,9 +354,10 @@ import SwiftUI
         guard canMake, let plan else { return }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         // The photo that was seen on its cover stays there.
-        guard let number = model.make(name.isEmpty ? plan.name : name, plan.chapters, for: product, isChosen: size != nil, front: plan.first) else { return }
+        guard let number = model.make(name.isEmpty ? plan.name : name, plan.chapters, for: product, isChosen: size != nil, front: plan.first, length: length) else { return }
         close()
         self.name = ""
+        length = nil
         picked = []
         settings.set(size?.id, forKey: Self.lastSize)
         shape = .square; size = nil; left = [:]; hasBegun = false

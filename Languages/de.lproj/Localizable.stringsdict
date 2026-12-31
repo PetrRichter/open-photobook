@@ -34,6 +34,72 @@
       <key>other</key><string>%lld Fotos</string>
     </dict>
   </dict>
+  <key>About %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Etwa %lld Seite</string>
+      <key>other</key><string>Etwa %lld Seiten</string>
+    </dict>
+  </dict>
+  <key>The whole book: about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Das ganze Buch: etwa %lld Seite</string>
+      <key>other</key><string>Das ganze Buch: etwa %lld Seiten</string>
+    </dict>
+  </dict>
+  <key>There are only photos for about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Die Fotos reichen nur für etwa %lld Seite</string>
+      <key>other</key><string>Die Fotos reichen nur für etwa %lld Seiten</string>
+    </dict>
+  </dict>
+  <key>About %lld photos will wait in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Etwa %lld Foto wartet in der Ablage</string>
+      <key>other</key><string>Etwa %lld Fotos warten in der Ablage</string>
+    </dict>
+  </dict>
+  <key>%lld receipts and documents are in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld Beleg oder Dokument liegt in der Ablage</string>
+      <key>other</key><string>%lld Belege und Dokumente liegen in der Ablage</string>
+    </dict>
+  </dict>
+  <key>%lld photos had no room on these pages and are in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld Foto hatte auf diesen Seiten keinen Platz und liegt in der Ablage</string>
+      <key>other</key><string>%lld Fotos hatten auf diesen Seiten keinen Platz und liegen in der Ablage</string>
+    </dict>
+  </dict>
   <key>%lld new photos</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

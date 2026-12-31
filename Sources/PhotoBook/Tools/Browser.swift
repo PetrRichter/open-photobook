@@ -156,11 +156,12 @@ struct PhotosTab: View {
             Group { if browser.isLoading { ProgressView().controlSize(.small) } else { Text(browser.photos.isEmpty ? "No photos here" : "All of them are in the book").font(.ui(size: 13)).foregroundStyle(.secondary) } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.trailing, Rail.scroller)
         } else {
+            let papers = Set(tools.model.year.months.flatMap { $0.leftOut?.useful ?? [] })
             let air = 4.0, side = (Rail.inner - 8 - 2 * air) / 3  // air: a photo grows under the pointer, and a list cuts off what reaches over its edge
             ScrollViewReader { scroll in
                 ScrollView {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(side), spacing: 4), count: 3), spacing: 4) {
-                        ForEach(photos) { BrowserPhoto(tools: tools, photo: $0, page: pages[$0.id], side: side) }
+                        ForEach(photos) { BrowserPhoto(tools: tools, photo: $0, page: pages[$0.id], isPaper: papers.contains($0.id), side: side) }
                     }
                     .padding(air).asWideAsTheRest()
                 }
@@ -191,13 +192,14 @@ private struct PhotosHint: View {
 }
 
 private struct BrowserPhoto: View {
-    let tools: Tools, photo: Photo, page: Int?, side: Double
+    let tools: Tools, photo: Photo, page: Int?, isPaper: Bool, side: Double
     @State private var isHovered = false
     @State private var isHeld = false
 
     var body: some View {
         let isSelected = tools.stage.focused.photo?.photo == photo.id, isFavourite = tools.model.favourites.contains(photo.id)
-        SmallPhoto(tools: tools, photo: photo, width: side, height: side).heart(isFavourite).clipShape(.rect(cornerRadius: 6))
+        let mark: Text = isFavourite ? Text("Favourite") : isPaper ? Text("Receipt or document") : Text(verbatim: "")
+        SmallPhoto(tools: tools, photo: photo, width: side, height: side).heart(isFavourite).paper(isPaper && !isFavourite).clipShape(.rect(cornerRadius: 6))
             .overlay(alignment: .bottomTrailing) {
                 if let page { Text("\(page)").font(.ui(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(height: 16).background(.black.opacity(0.55), in: .capsule).padding(4) }
             }
@@ -215,7 +217,7 @@ private struct BrowserPhoto: View {
             .onTapGesture { tools.use(photo) }
             .contextMenu { toItsPage }
             .focusable(interactions: .activate).onKeyPress(keys: [.return, .space], phases: .down) { _ in tools.use(photo); return .handled }
-            .accessibilityElement().accessibilityLabel(name).accessibilityValue(isFavourite ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.use(photo) }
+            .accessibilityElement().accessibilityLabel(name).accessibilityValue(mark).accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.use(photo) }
             .accessibilityActions { toItsPage }
             .help(name)
     }

@@ -195,6 +195,11 @@ import BookCore
     model.edit { new in new = good; new.edit(month: 7) { $0.pages = Array($0.pages.prefix(4)) }; return [] }
     await run.until("too few pages") { has(.tooFewPages(missing: 22)) }
     await run.settle(); run.shot("13-growing")
+    if let few = desk.problems.first(where: { $0.kind == .tooFewPages(missing: 22) }) { desk.show(few) }
+    await run.until("it is counted") { stage.wish.likely != nil }
+    run.expect("too few pages lead to the question how many", stage.wish.target == .book && stage.wish.length == 26 && desk.panel == nil)
+    run.shot("13b-more-pages"); await run.dark(true); run.shot("13b-more-pages-dark"); await run.dark(false)
+    stage.wish.close(); await run.wait(0.4)
     let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-print-\(ProcessInfo.processInfo.processIdentifier)/Photo Book 2025")
     desk.folder = folder
     run.realClick(save()); await run.wait(0.4)

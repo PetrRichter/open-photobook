@@ -65,9 +65,12 @@ extension YearBook {
             return other
         }
         for m in months.indices {
-            let kept = months[m].kept ?? [:]
+            let kept = months[m].kept ?? [:], left = months[m].leftOut, hand = months[m].byHand
+            func now(_ ids: [String]?) -> [String] { (ids ?? []).map { photos[$0] ?? $0 } }
             months[m].aside = months[m].aside.map(new)
             for (id, one) in kept { months[m].keep(one, for: photos[id] ?? id) }
+            if left != nil { months[m].leaveOut(weaker: now(left?.weaker), useful: now(left?.useful)) }
+            if hand != nil { months[m].byHand = now(hand) }
             for p in months[m].pages.indices {
                 for i in months[m].pages[p].placed.indices { months[m].pages[p].placed[i].photo = new(months[m].pages[p].placed[i].photo) }
                 if let id = months[m].pages[p].across, let other = photos[id] { months[m].pages[p].across = other }

@@ -7,6 +7,8 @@
 - **Any book:** a trip, a few albums, a span of days, or a whole year with its months as chapters; square, landscape or portrait.
 - **It makes the first version.** Near-identical shots are found and the best one stays, the rest are grouped by trip and date and laid out on pages.
   Your favourites in Apple Photos always stay and get the larger places. Whatever is left out waits beside the book, nothing is lost.
+  In a year by date, short albums become trips with pages and titles of their own, and receipts and documents wait beside the book too.
+- **As long as you like.** Say how many pages a month or the whole book shall have, and see what your printer binds. With fewer pages the best photos of every day stay.
 - **From Apple Photos or a folder.** A folder's sub-folders are its albums. All books take their photos from one of the two at a time; change it under File, Photos From.
   A folder named after a year, with sub-folders such as *7-July*, says itself what each month holds; months without such a folder take their photos by date.
 - **Any photo, any layout.** Click a photo and take another one from all your albums, try dozens of layouts with your own photos in them, choose font, size and

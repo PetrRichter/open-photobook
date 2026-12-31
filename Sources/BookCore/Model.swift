@@ -151,10 +151,18 @@ public struct MonthBook: Codable, Hashable, Sendable {
     public let month: Int
     public var pages: [Page] = []
     /// The tray: photos left out of the book that can be put back.
-    public var aside: [Photo] = [] { didSet { if kept != nil { keepOnly(aside) } } }
+    public var aside: [Photo] = [] { didSet { if kept != nil { keepOnly(aside) }; if leftOut != nil || byHand != nil { trayChanged() } } }
     /// What photos of the tray had on their page, by their ids: they have it again when they are put back. nil when none had anything, as in books saved before there was this.
     public internal(set) var kept: [String: Kept]?
     public struct Kept: Codable, Hashable, Sendable { public var caption: String?; public var focus: Focus? }
+    /// How many pages somebody wished for this chapter alone; nil leaves it to the photos, or to the wish for the whole book (`Cover.length`).
+    public var length: Int?
+    /// Photos of the tray that the app left there by itself, by their ids, and why. nil when there are none, as in books saved before there was this.
+    public internal(set) var leftOut: LeftOut?
+    /// `weaker`: the pages that were wished for had no room; they come back when more are. `useful`: receipts, documents and the like.
+    public struct LeftOut: Codable, Hashable, Sendable { public internal(set) var weaker, useful: [String]? }
+    /// Photos that a hand put on their page: a wish for fewer pages leaves them there. nil when there are none, as in books saved before there was this.
+    public internal(set) var byHand: [String]?
 
     public init(year: Int, month: Int) { self.year = year; self.month = month }
 
@@ -185,6 +193,23 @@ public struct MonthBook: Codable, Hashable, Sendable {
         let ids = Set(photos.map(\.id)), rest = old.filter { ids.contains($0.key) }
         if rest.count != old.count { kept = rest.isEmpty ? nil : rest }
     }
+
+    /// What left the tray is there no longer because of the app, and what lies in it is on no page.
+    private mutating func trayChanged() {
+        let ids = Set(aside.map(\.id))
+        leaveOut(weaker: leftOut?.weaker ?? [], useful: leftOut?.useful ?? [])
+        if let hand = byHand, hand.contains(where: ids.contains) { let rest = hand.filter { !ids.contains($0) }; byHand = rest.isEmpty ? nil : rest }
+    }
+    /// Remembers of the tray's photos those that the app left there by itself.
+    mutating func leaveOut(weaker: [String], useful: [String]) {
+        let ids = Set(aside.map(\.id)), new = LeftOut(weaker: weaker.filter(ids.contains), useful: useful.filter(ids.contains))
+        func some(_ all: [String]?) -> [String]? { all.flatMap { $0.isEmpty ? nil : $0 } }
+        let kept = LeftOut(weaker: some(new.weaker), useful: some(new.useful))
+        leftOut = kept.weaker == nil && kept.useful == nil ? nil : kept
+    }
+    /// A hand has put it on one of these pages.
+    mutating func putByHand(_ id: String) { if page(of: id) != nil, byHand?.contains(id) != true { byHand = (byHand ?? []) + [id] } }
+    mutating func forgetHand(_ id: String) { if let hand = byHand, hand.contains(id) { byHand = hand.count == 1 ? nil : hand.filter { $0 != id } } }
 
     // Every edit returns the pages whose photos need a new layout.
 

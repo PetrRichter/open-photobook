@@ -141,6 +141,7 @@ extension Tools {
             let name = model.year.name(month)
             if model.year.month(month)?.pages.isEmpty ?? true {
                 add(String(localized: "Make Pages for \(name)"), "sparkles", isOn: model.canFill(month)) { self.makePages(of: month) }
+                add(String(localized: "How Many Pages…"), "number", isOn: model.canFill(month)) { self.stage.wish.ask(.month(month)) }
                 add(String(localized: "Add Empty Page"), "plus", isOn: canBegin(month)) { self.begin(month) }
             } else {
                 add(String(localized: "Make Pages for \(name) Again"), "sparkles", isOn: model.canFill(month)) { self.makePages(of: month) }

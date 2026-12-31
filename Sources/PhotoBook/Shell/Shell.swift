@@ -24,6 +24,7 @@ struct Shell: View {
                     PrintPanel(model: model, stage: stage).ignoresSafeArea()
                     // Out of the window with the intro, and a new one after each closing: closed quickly, the form for a new book was once left standing there.
                     if intro.scene == nil { Bookshelf(model: model, stage: stage).ignoresSafeArea().id(stage.shelf.sweeps).transition(.identity) }
+                    PageWishPanel(model: model, stage: stage).ignoresSafeArea()
                     ShopPanel(stage: stage).ignoresSafeArea()
                     GuideLayer(stage: stage)
                 }
@@ -237,7 +238,7 @@ struct BottomBar: View {
     }
 }
 
-/// Why nothing has changed just now. No wider than the bar below it, so that it fits beside the open side bar too.
+/// Why nothing has changed just now, or what else is worth knowing. No wider than the bar below it, so that it fits beside the open side bar too.
 private struct Refusal: View {
     let words: String
     var body: some View {

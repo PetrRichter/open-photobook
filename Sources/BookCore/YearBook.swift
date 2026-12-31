@@ -58,7 +58,7 @@ public struct YearBook: Hashable, Sendable {
     private var plainCover: Cover {
         var plain = Cover(year: year, name: own?.name, months: months)
         // Where it is printed, and with which numbers, is no change to the cover.
-        plain.product = cover.product; plain.template = cover.template; plain.knowsHeight = cover.knowsHeight; plain.isChosen = cover.isChosen; plain.pageNumbers = cover.pageNumbers; plain.accepted = cover.accepted
+        plain.product = cover.product; plain.template = cover.template; plain.knowsHeight = cover.knowsHeight; plain.isChosen = cover.isChosen; plain.pageNumbers = cover.pageNumbers; plain.length = cover.length; plain.accepted = cover.accepted
         return plain
     }
     /// Nor is what the photo on it shows.
@@ -204,12 +204,13 @@ public struct YearBook: Hashable, Sendable {
             guard let page = page(id), !page.placed.contains(where: { $0.id == photo.id }) else { return [] }
             let old = lift(photo.id)
             change(id) { $0.placed.append(Placed(photo: photo, slot: .none, focus: old.placed?.focus, caption: old.placed?.caption, subject: old.placed?.subject)); $0.arrangeAtOnce(keepingOrder: false) }
+            edit(monthOf: id) { $0.putByHand(photo.id) }
             return old.pages.union([id])
         case .replace(let other):
             guard photo.id != other, let page = page(of: other), let theirs = page.placed.first(where: { $0.id == other }) else { return [] }
             let lay = isAcross(page.id), old = lift(photo.id), copies = lift(other, except: page.id).pages
             change(page.id) { $0.exchange([other: Placed(photo: photo, slot: .none, focus: old.placed?.focus, caption: old.placed?.caption, subject: old.placed?.subject)]) }
-            edit(monthOf: page.id) { $0.putAside([theirs], across: lay ? other : nil) }
+            edit(monthOf: page.id) { $0.putAside([theirs], across: lay ? other : nil); $0.putByHand(photo.id) }
             return old.pages.union(copies).union([page.id])
         case .swap(let other):
             guard photo.id != other, let there = page(of: other), let theirs = there.placed.first(where: { $0.id == other }) else { return [] }
@@ -217,6 +218,9 @@ public struct YearBook: Hashable, Sendable {
                   let mine = here.placed.first(where: { $0.id == photo.id }) else { return move(photo, to: .replace(other)) }
             let copies = lift(photo.id, except: here.id).pages.union(lift(other, except: there.id).pages)
             for id in Set([here.id, there.id]) { change(id) { $0.exchange([photo.id: theirs, other: mine]) } }
+            // The other one was not chosen for its new place. In another month its mark would be a stranger's.
+            for id in [here.id, there.id] { edit(monthOf: id) { month in for one in [photo.id, other] where month.page(of: one) == nil { month.forgetHand(one) } } }
+            edit(monthOf: there.id) { $0.putByHand(photo.id) }
             return copies.union([here.id, there.id])
         }
     }
@@ -270,6 +274,7 @@ public struct YearBook: Hashable, Sendable {
                 placed = months[m].pages[p].placed.remove(at: at)
                 if lay { placed?.focus = nil }
                 if months[m].pages[p].across == id { months[m].pages[p].across = nil }
+                months[m].forgetHand(id)
                 pages.insert(months[m].pages[p].id)
             }
             guard let photo = months[m].aside.first(where: { $0.id == id }) else { continue }
@@ -297,13 +302,17 @@ public struct YearBook: Hashable, Sendable {
 
     /// A new version of a month, not in the book yet: arrange its pages, then `put` it there.
     /// A photo another month already has, on a page or loose, stays there and is left out of this one without an event. So is what was taken off this month's pages: `put` leaves it in the tray.
-    /// `favourites` are the ids of the photos marked as such in Apple Photos: they stay, and one of them opens the month.
-    public func fill(month number: Int, from sources: [Source], quality: [String: Double], favourites: Set<String> = [],
+    /// `favourites` are the ids of the photos marked as such in Apple Photos: they stay, and one of them opens the month. `useful` are those of receipts, documents and the like: where the
+    /// photos come by date they wait in the tray. `length`: so many pages are wished for, see `Length.swift`; nil makes as many as the photos need.
+    public func fill(month number: Int, from sources: [Source], quality: [String: Double], favourites: Set<String> = [], useful: Set<String> = [], length: Int? = nil,
                      distance: (Photo, Photo) -> Double?) -> (book: MonthBook, events: [FillEvent]) {
-        let elsewhere = photos(outside: number), here = sources.map { $0.filter { !elsewhere.contains($0.id) } }
-        let left = leftOut(of: number, here.flatMap(\.photos), favourites, distance), sources = here.map { $0.filter { !left.contains($0.id) } }
-        let twins = twins(in: sources, quality: quality, favourites: favourites, distance: distance), aside = Set(twins.keys)
-        var book = draft(year: year, month: number, part: part(number), sources: sources, aside: aside, opener: chooseOpener(sources, aside: aside, quality: quality, favourites: favourites, tall: tall))
+        let sources = offered(for: number, sources, favourites, distance), stay = staying(number, favourites)
+        let papers = papers(number, sources, useful, stay), rest = papers.isEmpty ? sources : sources.map { $0.filter { !papers.contains($0.id) } }
+        var twins = twins(in: rest, quality: quality, favourites: favourites, distance: distance)
+        if length != nil { for id in stay { twins[id] = nil } }
+        let aside = papers.union(twins.keys), opener = chooseOpener(sources, aside: aside, quality: quality, favourites: favourites, tall: tall)
+        var book = draft(year: year, month: number, part: part(number), sources: sources, aside: aside, opener: opener, wish: length.map { Wish(pages: $0, stay: stay, quality: quality) })
+        if !papers.isEmpty { book.leaveOut(weaker: book.leftOut?.weaker ?? [], useful: book.aside.map(\.id).filter(papers.contains)) }
         dress(&book.pages, for: number)
         book.fit(pageHeight)
         let offered = Dictionary(sources.flatMap(\.photos).map { ($0.id, $0) }) { first, _ in first }
@@ -311,14 +320,28 @@ public struct YearBook: Hashable, Sendable {
         return (book, looked.map { .lookedAt($0) } + looked.compactMap { photo in twins[photo.id].map { .leftOut(photo, twinOf: $0) } }
             + book.pages.flatMap { page in page.placed.map { .placed($0.photo, page: page.id) } })
     }
-    /// The tray of a month that has photos on its pages: what a hand took off stays off. Only what became a favourite since comes back, in the place of
+    /// What there is for a month's pages.
+    func offered(for number: Int, _ sources: [Source], _ favourites: Set<String>, _ distance: (Photo, Photo) -> Double?) -> [Source] {
+        let elsewhere = photos(outside: number), here = sources.map { $0.filter { !elsewhere.contains($0.id) } }
+        let left = leftOut(of: number, here.flatMap(\.photos), favourites, distance)
+        return here.map { $0.filter { !left.contains($0.id) } }
+    }
+    /// Receipts, documents and the like among photos that nobody chose: they came by date, not from an album. None when there is nothing else.
+    private func papers(_ number: Int, _ sources: [Source], _ useful: Set<String>, _ stay: Set<String>) -> Set<String> {
+        if useful.isEmpty { return [] }
+        let isByDate = part(number)?.isByDate, dated = sources.filter { isByDate ?? $0.name.isEmpty }, chosen = Set(sources.filter { !(isByDate ?? $0.name.isEmpty) }.flatMap(\.photos).map(\.id))
+        let papers = Set(dated.flatMap(\.photos).map(\.id)).intersection(useful).subtracting(stay).subtracting(chosen)
+        return sources.contains { $0.photos.contains { !papers.contains($0.id) } } ? papers : []
+    }
+    /// The tray of a month that has photos on its pages: what a hand took off stays off. What only had no room in the pages that were wished for is offered again. Only what became a favourite since comes back, in the place of
     /// the near-identical one that was better before.
     private func leftOut(of number: Int, _ photos: [Photo], _ favourites: Set<String>, _ distance: (Photo, Photo) -> Double?) -> Set<String> {
         guard let old = month(number), old.pages.contains(where: { !$0.placed.isEmpty }) else { return [] }
-        let tray = Set(old.aside.map(\.id)), rest = photos.filter { !tray.contains($0.id) }
+        let weaker = Set(old.leftOut?.weaker ?? []), loved = Set(old.leftOut?.useful ?? []).intersection(favourites)
+        let tray = Set(old.aside.map(\.id)).subtracting(weaker).subtracting(loved), rest = photos.filter { !tray.contains($0.id) }
         return tray.subtracting(photos.filter { photo in tray.contains(photo.id) && favourites.contains(photo.id) && rest.contains { areTwins($0, photo, distance) } }.map(\.id))
     }
-    private func part(_ number: Int) -> Part? { own.map { $0.chapters.indices.contains(number - 1) ? Part($0.chapters[number - 1]) : Part(name: name(number)) } }
+    func part(_ number: Int) -> Part? { own.map { $0.chapters.indices.contains(number - 1) ? Part($0.chapters[number - 1]) : Part(name: name(number)) } }
 
     /// New pages look like those of their month, or else of the nearest month that has any. The border is what most of those have: one photo to the edge is no wish for all.
     private func dress(_ pages: inout [Page], for number: Int) {
@@ -330,11 +353,13 @@ public struct YearBook: Hashable, Sendable {
 
     /// Pages only for these photos, which came after the month's pages were made; `add` puts them behind those. Near-identical ones are left out, also when their twin is on a page:
     /// what is there stays.
-    public func fillMore(month number: Int, _ new: Set<String>, from sources: [Source], quality: [String: Double], favourites: Set<String> = [], distance: (Photo, Photo) -> Double?) -> MonthBook {
+    public func fillMore(month number: Int, _ new: Set<String>, from sources: [Source], quality: [String: Double], favourites: Set<String> = [], useful: Set<String> = [], distance: (Photo, Photo) -> Double?) -> MonthBook {
         let elsewhere = photos(outside: number), sources = sources.map { $0.filter { new.contains($0.id) && !elsewhere.contains($0.id) } }
         let here = month(number)?.pages.flatMap { $0.placed.map(\.photo) } ?? [], known = Set(here.map(\.id)), old = month(number)?.pages.count ?? 0
-        let twins = twins(in: sources + [Source(name: "on its pages", photos: here)], quality: quality.merging(known.map { ($0, 100) }) { $1 }, favourites: favourites.union(known), distance: distance)
-        var book = draftMore(year: year, month: number, part: part(number), sources: sources, aside: Set(twins.keys).subtracting(known), others: old)
+        let papers = papers(number, sources, useful, favourites), rest = papers.isEmpty ? sources : sources.map { $0.filter { !papers.contains($0.id) } }
+        let twins = twins(in: rest + [Source(name: "on its pages", photos: here)], quality: quality.merging(known.map { ($0, 100) }) { $1 }, favourites: favourites.union(known), distance: distance)
+        var book = draftMore(year: year, month: number, part: part(number), sources: sources, aside: papers.union(twins.keys).subtracting(known), others: old)
+        if !papers.isEmpty { book.leaveOut(weaker: [], useful: book.aside.map(\.id).filter(papers.contains)) }
         dress(&book.pages, for: number)
         book.fit(pageHeight)
         return book
@@ -353,7 +378,10 @@ public struct YearBook: Hashable, Sendable {
         var pages = new.pages
         for i in pages.indices { pages[i].placed.removeAll { known.contains($0.id) } }
         pages.removeAll { $0.placed.isEmpty }
-        edit(month: new.month) { $0.pages += pages; $0.aside += new.aside.filter { !known.contains($0.id) } }
+        edit(month: new.month) { month in
+            month.pages += pages; month.aside += new.aside.filter { !known.contains($0.id) }
+            if let left = new.leftOut { month.leaveOut(weaker: month.leftOut?.weaker ?? [], useful: (month.leftOut?.useful ?? []) + (left.useful ?? [])) }
+        }
         return Set(pages.filter(\.needsLayout).map(\.id))
     }
 
@@ -367,6 +395,12 @@ public struct YearBook: Hashable, Sendable {
             new.aside += old.aside.filter { known.insert($0.id).inserted }
             for page in old.pages { new.putAside(page.placed.filter { known.insert($0.id).inserted }, across: old.across(on: page.id)) }
             for (id, kept) in old.kept ?? [:] where new.kept?[id] == nil { new.keep(kept, for: id) }
+            // Why a photo lies in the tray, and what a hand has put on a page, stays known for as long as it is so.
+            if let left = old.leftOut {
+                func both(_ mine: [String]?, _ theirs: [String]?) -> [String] { (mine ?? []) + (theirs ?? []).filter { mine?.contains($0) != true } }
+                new.leaveOut(weaker: both(new.leftOut?.weaker, left.weaker), useful: both(new.leftOut?.useful, left.useful))
+            }
+            for id in old.byHand ?? [] { new.putByHand(id) }
         }
         let taken = photos(outside: new.month)
         for p in new.pages.indices { new.pages[p].placed.removeAll { taken.contains($0.id) } }
@@ -472,7 +506,7 @@ public struct YearBook: Hashable, Sendable {
         }
         func seen(_ cover: Cover) -> Cover {
             var cover = cover
-            cover.product = nil; cover.template = nil; cover.knowsHeight = nil; cover.pageNumbers = nil; cover.accepted = nil; cover.front?.subject = nil; cover.back?.subject = nil
+            cover.product = nil; cover.template = nil; cover.knowsHeight = nil; cover.pageNumbers = nil; cover.length = nil; cover.accepted = nil; cover.front?.subject = nil; cover.back?.subject = nil
             return cover
         }
         if seen(cover) != seen(old.cover) || tall != old.tall { places.append(all[0].id) }

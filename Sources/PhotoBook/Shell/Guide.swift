@@ -41,7 +41,7 @@ import SwiftUI
 
     var isOn: Bool { step != nil }
     /// A panel needs the window for itself.
-    var isCovered: Bool { stage.desk.panel != nil || stage.shelf.isOpen || stage.shop.isOpen || stage.intro.scene != nil }
+    var isCovered: Bool { stage.desk.panel != nil || stage.shelf.isOpen || stage.shop.isOpen || stage.wish.isOpen || stage.intro.scene != nil }
     /// The card is there to be seen, so Escape is meant for it. The offer waits until the whole Canvas is open.
     var isInSight: Bool { !isCovered && (isOn || isOffering && stage.kind == .canvas && !stage.focused.isClose) }
     /// The pages are being made, or still fly to their places.
