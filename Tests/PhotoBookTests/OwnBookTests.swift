@@ -208,20 +208,23 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
             return model.year.year
         }
         let square = try await make(.square)
-        #expect(try model.year.cover.product == nil && desk.store.cover(year: square) == nil, "a square book is saved as ever")
+        #expect(try model.year.cover.product == nil && model.year.cover.leavesPrinterOpen && desk.store.cover(year: square)?.front?.photo.id == "l1", "the photo from the form is on its cover")
 
         let tall = try await make(.portrait)
-        #expect(tall != square && model.year.cover.format.product == .saal21x28 && !model.canUndo && shelf.shape == .square)
+        #expect(tall != square && model.year.cover.format.product == .saal21x28 && model.year.cover.leavesPrinterOpen && !model.canUndo && shelf.shape == .square)
         #expect(desk.store.load(year: tall, own: model.year.own) == model.year)
         model.fill(1)
         while model.isFilling(1) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
         #expect(!model.year.pages.isEmpty && model.year.pages.allSatisfy { $0.height == model.year.pageHeight && !$0.needsLayout })
-        #expect(model.year.cover.front != nil, "the first fill still makes the cover")
+        #expect(model.year.cover.front?.photo.id == "l1", "the first fill leaves the cover as it was seen")
     }
 
     @Test func aNewBookStartsFromWhatCanBePrinted() async throws {
         let desk = await Desk(), model = desk.model, stage = Stage(model: model), shelf = stage.shelf
         Self.stages.append(stage)
+        let name = UUID().uuidString, settings = try #require(UserDefaults(suiteName: name))
+        defer { settings.removePersistentDomain(forName: name) }
+        shelf.settings = settings
         #expect(shelf.size == nil && shelf.product == .saal28, "nothing is decided")
         shelf.open(); shelf.pick(model.folders[0].children![0]); await shelf.count()
         let plan = shelf.plan
@@ -231,15 +234,110 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         await shelf.count(); #expect(shelf.plan?.choice == plan?.choice && shelf.canMake)
         shelf.choose(.landscape)
         #expect(shelf.size == .ceweLandscape, "the same printer's book of another shape")
+        shelf.choose(.square); #expect(shelf.size == .ceweXL, "and back to the size it was")
+        shelf.choose(.ceweSquare); shelf.choose(.portrait); shelf.choose(.square); #expect(shelf.size == .ceweSquare)
         shelf.decideLater(.portrait)
         #expect(shelf.size == nil && shelf.product == .saal21x28)
         shelf.choose(.ceweLandscape); shelf.make()
         while model.year.own == nil { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(model.year.cover.format == PrintFormat(.ceweLandscape) && !model.canUndo && shelf.size == nil && shelf.shape == .square)
+        #expect(model.year.cover.format == PrintFormat(.ceweLandscape) && !model.year.cover.leavesPrinterOpen && !model.canUndo && shelf.size == nil && shelf.shape == .square)
         #expect(desk.store.load(year: model.year.year, own: model.year.own) == model.year, "with CEWE's own height, also after a new start")
         model.fill(1)
         while model.isFilling(1) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
         #expect(model.year.pages.allSatisfy { abs($0.tall - 205) < 1e-9 && !$0.needsLayout })
+        shelf.open()
+        #expect(shelf.size == .ceweLandscape && shelf.shape == .landscape, "the next one begins like the last")
+        shelf.close()
+    }
+
+    @Test func aPrinterCanBeLeftOpenAndChosen() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), print = stage.desk
+        Self.stages.append(stage)
+        #expect(print.lacksPrinter && print.product == .saal28)
+        print.pick(.saal28)
+        #expect(!print.lacksPrinter && model.canUndo && model.year.cover.product == nil, "Saal's first size is a choice like any other")
+        print.choose(.saal28x19, forNow: true)
+        #expect(print.lacksPrinter && print.product == .saal28x19)
+        print.choose(.portrait)
+        #expect(print.lacksPrinter && print.product == .saal21x28, "another shape decides nothing")
+        print.pick(.saal21x28)
+        #expect(!print.lacksPrinter)
+        let before = model.year
+        print.pick(.saal21x28)
+        #expect(model.year == before)
+    }
+
+    @Test func afterAQuestionTheBookFromBeforeOpensAgain() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), shelf = stage.shelf
+        Self.stages.append(stage)
+        _ = await desk.makeTrip()
+        let trip = try #require(model.year.own)
+        await model.open(2025)
+        func until(_ isDone: () -> Bool) async throws { while !isDone() { try await Task.sleep(for: .milliseconds(5)) } }
+        shelf.ask(toRename: trip); try await until { shelf.isRenaming }
+        #expect(model.year.year == trip.number && shelf.newName == "Trip")
+        shelf.newName = "  "; #expect(shelf.lacksName)
+        shelf.isRenaming = false; shelf.goHome(); try await until { model.year.year == 2025 }
+        #expect(model.books.map(\.name) == ["Trip"])
+
+        shelf.ask(toRename: trip); try await until { shelf.isRenaming }
+        shelf.newName = "Alps"; shelf.isRenaming = false; shelf.rename(); try await until { model.year.year == 2025 }
+        #expect(model.books.map(\.name) == ["Alps"])
+
+        await model.open(2023)
+        shelf.ask(toDelete: trip); try await until { shelf.isDeleting }
+        shelf.isDeleting = false; shelf.delete(); try await until { model.books.isEmpty }
+        #expect(model.year.year == 2023, "not the newest year")
+    }
+
+    @Test func theShelfFoldsAwayWhenBooksWereBroughtIn() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), shelf = stage.shelf
+        Self.stages.append(stage)
+        shelf.toggle(); #expect(shelf.isOpen)
+        let other = BookStore(folder: desk.folder.appending(path: "Other/PhotoBook")) { try FileManager.default.removeItem(at: $0) }
+        try other.save(Cover(year: 2019, months: []))
+        shelf.bringIn(from: other.folder)
+        while model.year.year != 2019 { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!shelf.isOpen, "it would show the years from before")
+    }
+
+    @Test func chaptersAreAddedInTheShelf() async throws {
+        let desk = await Desk(), model = desk.model, stage = Stage(model: model), shelf = stage.shelf
+        Self.stages.append(stage)
+        let number = try #require(model.make("Trip", [OwnBook.Chapter(name: "Sea", album: "sea")]))
+        await model.open(number)
+        shelf.showChapters()
+        #expect(shelf.isOpen && shelf.showsChapters)
+        shelf.addChapters()
+        #expect(shelf.use == .newChapters && shelf.kind == .albums && shelf.picked.isEmpty && !shelf.hasForm)
+        let july = model.folders[0].children![0]
+        shelf.pick(july.children![0]); await shelf.count()
+        #expect(shelf.plan?.chapters.map(\.name) == ["Lake"], "one album is one chapter beside others")
+        shelf.usePhotos()
+        #expect(shelf.showsChapters && model.year.own?.chapters.map(\.name) == ["Sea", "Lake"] && model.canUndo)
+
+        shelf.choosePhotos(for: 1); shelf.pick(july)
+        #expect(shelf.takesOne && shelf.picked.isEmpty, "a chapter takes one album, not a folder")
+        shelf.kind = .dates; shelf.from = TripLibrary.photo("", 2023, 3, 1).date; shelf.to = TripLibrary.photo("", 2023, 5, 31).date
+        await shelf.count()
+        #expect(shelf.plan?.chapters.count == 1 && shelf.plan?.photos == 3)
+        shelf.usePhotos()
+        #expect(model.year.name(1) == "Sea" && model.year.own?.chapters[0].album == nil)
+        shelf.ask(toRenameChapter: 2); shelf.newName = "The Lake"; shelf.renameChapter()
+        #expect(model.year.name(2) == "The Lake")
+        shelf.close()
+        while model.loose[1]?.count != 3 { try await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    @Test func albumsAreFoundInsideClosedFolders() {
+        func album(_ name: String, _ children: [Album]? = nil) -> Album { Album(id: name, name: name, children: children) }
+        let all = [album("2025", [album("7-July", [album("Lake"), album("Sea")]), album("Černá hora")]), album("Lakeside")]
+        func rows(_ words: String, _ open: Set<String> = []) -> [String] {
+            rowsInSight(all, words, name: \.name, inside: { $0.children ?? [] }, isUnfolded: { open.contains($0.id) }).map { "\($0.depth) \($0.item.name)" }
+        }
+        #expect(rows("") == ["0 2025", "0 Lakeside"] && rows("", ["2025"]) == ["0 2025", "1 7-July", "1 Černá hora", "0 Lakeside"])
+        #expect(rows("lake") == ["0 2025", "1 7-July", "2 Lake", "0 Lakeside"])
+        #expect(rows("cerna") == ["0 2025", "1 Černá hora"] && rows("july") == ["0 2025", "1 7-July"] && rows("x").isEmpty)
     }
 
     @Test func aYearGetsItsSizeBeforeItsFirstPage() async throws {

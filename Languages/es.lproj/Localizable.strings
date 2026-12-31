@@ -48,6 +48,7 @@
 "Turn the pages as in the printed book" = "Pasar las páginas como en el libro impreso";
 "New Book…" = "Nuevo libro…";
 "Bring In Books…" = "Importar libros…";
+"Show My Books in Finder" = "Mostrar mis libros en el Finder";
 "All Extras…" = "Todos los extras…";
 "Check for Printing" = "Revisar para imprimir";
 "Save for Printing…" = "Guardar para imprimir…";
@@ -70,14 +71,30 @@
 "Bring Back the Pages from Before" = "Recuperar las páginas de antes";
 "Make Pages for All Empty Months" = "Crear páginas para todos los meses vacíos";
 "Make Pages for All Empty Chapters" = "Crear páginas para todos los capítulos vacíos";
+"Chapters…" = "Capítulos…";
+"Rename Chapter…" = "Renombrar capítulo…";
+"The Album Is Gone: Choose Other Photos…" = "El álbum ya no está: elegir otras fotos…";
 
 /* Books: new, renamed, deleted, from another copy of the app */
 "Bring Back “%@”" = "Recuperar “%@”";
 "Rename Book" = "Renombrar libro";
 "Rename" = "Renombrar";
+"Rename Chapter" = "Renombrar capítulo";
 "Delete “%@”?" = "¿Eliminar “%@”?";
 "Delete" = "Eliminar";
-"The book goes to the Trash. Until you quit the app you can bring it back from the book menu, and later from the Trash in Finder. Your photos stay where they are." = "El libro va a la Papelera. Hasta que salgas de la app puedes recuperarlo desde el menú de libros, y más tarde desde la Papelera en el Finder. Tus fotos se quedan donde están.";
+"The book goes to the Trash. Until you quit the app you can bring it back at the bottom of “Your Books”, and later from the Trash in Finder. Your photos stay where they are." = "El libro va a la Papelera. Hasta que salgas de la app puedes recuperarlo en la parte inferior de “Tus libros”, y más tarde desde la Papelera en el Finder. Tus fotos se quedan donde están.";
+"Start Over…" = "Empezar de nuevo…";
+"Start “%@” Over?" = "¿Empezar “%@” de nuevo?";
+"Start Over" = "Empezar de nuevo";
+"All pages go, and the cover begins anew. The book as it is now is kept under Versions. Your photos stay where they are." = "Se quitan todas las páginas y la cubierta empieza de cero. El libro tal como está ahora se conserva en “Versiones”. Tus fotos se quedan donde están.";
+"Chapters" = "Capítulos";
+"Add Chapters…" = "Añadir capítulos…";
+"Add Chapters" = "Añadir capítulos";
+"New Chapters" = "Capítulos nuevos";
+"New chapters come at the end of the book." = "Los capítulos nuevos van al final del libro.";
+"Choose Other Photos…" = "Elegir otras fotos…";
+"Use These Photos" = "Usar estas fotos";
+"Its album is gone" = "Su álbum ya no está";
 "Replace What You Have Here?" = "¿Reemplazar lo que tienes aquí?";
 "Replace" = "Reemplazar";
 "Keep Mine" = "Conservar los míos";
@@ -100,8 +117,16 @@
 "Make Book" = "Crear libro";
 "Looking at photos…" = "Analizando fotos…";
 "Choose one album or more" = "Elige uno o varios álbumes";
+"Choose one album" = "Elige un álbum";
+"Some albums chosen" = "Algunos álbumes elegidos";
+"Search Albums" = "Buscar álbumes";
+"Clear" = "Borrar";
+"No album has this name" = "Ningún álbum tiene ese nombre";
+"For a trip, choose its first and last day." = "Para un viaje, elige el primer y el último día.";
+"Videos are left out." = "Los vídeos no se incluyen.";
+"Videos and screenshots are left out." = "Los vídeos y las capturas de pantalla no se incluyen.";
 "No photos there" = "Ahí no hay fotos";
-"There are no albums in Apple Photos." = "En la app Fotos no hay álbumes.";
+"There are no albums in Apple Photos. Choose days instead." = "En la app Fotos no hay álbumes. Elige días en su lugar.";
 "Open %@" = "Abrir %@";
 "Close %@" = "Cerrar %@";
 
@@ -394,7 +419,7 @@
 "Stop saving" = "Dejar de guardar";
 "Stop Saving" = "Dejar de guardar";
 "Stop saving. Large photos may first have to come from iCloud." = "Dejar de guardar. Puede que las fotos grandes tengan que llegar antes de iCloud.";
-"Creates a folder with two files: all pages, and the cover." = "Crea una carpeta con dos archivos: todas las páginas y la cubierta.";
+"Creates a folder with two files for %@, %@: all pages, and the cover." = "Crea una carpeta con dos archivos para %@, %@: todas las páginas y la cubierta.";
 "%@ for printing" = "%@ para imprimir";
 "%@ pages.pdf" = "%@ páginas.pdf";
 "%@ cover.pdf" = "%@ cubierta.pdf";
@@ -409,7 +434,8 @@
 "Print With" = "Imprimir con";
 "Size and Printer" = "Tamaño e imprenta";
 "Decide Later" = "Decidir más tarde";
-"Only the shape for now. You can choose the printer at any time." = "De momento, solo el formato. Puedes elegir la imprenta cuando quieras.";
+"Only the shape for now. Until you choose a printer, the book is counted and saved as for Saal." = "De momento, solo el formato. Hasta que elijas una imprenta, el libro se calcula y se guarda como para Saal.";
+"Until you choose a printer, the book is counted and saved as for Saal." = "Hasta que elijas una imprenta, el libro se calcula y se guarda como para Saal.";
 "The real page size, and below it the printer’s name for it" = "El tamaño real de la página y, debajo, el nombre que le da la imprenta";
 "Switzerland only" = "Solo Suiza";
 "%@ × %@ cm" = "%@ × %@ cm";
@@ -533,8 +559,9 @@
 "Keep a Version" = "Conservar una versión";
 "Keep This Version" = "Conservar esta versión";
 "Go Back to This Version" = "Volver a esta versión";
-"A version is your whole book as it is now. The app also keeps one by itself before large changes." = "Una versión es todo tu libro tal como está ahora. La app también conserva una por sí sola antes de los cambios grandes.";
+"A version is your whole book as it was at one moment. When you go back to one, today’s book is kept too. The app also keeps one by itself before large changes." = "Una versión es todo tu libro tal como estaba en un momento dado. Cuando vuelves a una, también se conserva el libro de hoy. La app también conserva una por sí sola antes de los cambios grandes.";
 "No versions yet" = "Aún no hay versiones";
+"Make pages first, then you can keep a version." = "Primero crea páginas y después podrás conservar una versión.";
 "Kept automatically" = "Conservada automáticamente";
 "Before going back" = "Antes de volver atrás";
 "Before bringing in" = "Antes de importar";
@@ -600,7 +627,8 @@
 "Your Books" = "Tus libros";
 "Your books, and new ones" = "Tus libros, y otros nuevos";
 "Years in Apple Photos" = "Años en la app Fotos";
-"Open one, and its book can be made." = "Abre uno para crear su libro.";
+"Click a year to make its book." = "Haz clic en un año para crear su libro.";
+"Your books are saved by themselves on this Mac." = "Tus libros se guardan solos en este Mac.";
 "Books that another copy of this app has saved" = "Libros que ha guardado otra copia de esta app";
 "A trip, albums, any days" = "Viaje, álbumes, fechas";
 "More about “%@”" = "Más sobre “%@”";
@@ -629,7 +657,7 @@
 "Use Folder" = "Usar carpeta";
 "Choose the folder with your photos. It is only read, never changed. All your books take their photos from one place at a time: while it is this folder, those from Apple Photos or another folder are missing." = "Elige la carpeta con tus fotos. Solo se lee, nunca se modifica. Todos tus libros toman las fotos de un único sitio a la vez: mientras sea esta carpeta, faltarán las de la app Fotos o de otra carpeta.";
 "Take All Photos from Apple Photos?" = "¿Tomar todas las fotos de la app Fotos?";
-"All your books take their photos from one place at a time. Those from your folder are missing until you choose it again. Your books and your folder stay as they are." = "Todos tus libros toman las fotos de un único sitio a la vez. Las de tu carpeta faltarán hasta que vuelvas a elegirla. Tus libros y tu carpeta se quedan como están.";
+"All your books take their photos from one place at a time. Those from your folder are missing until you choose it again. Your books and your folder stay as they are. Undo starts anew." = "Todos tus libros toman las fotos de un único sitio a la vez. Las de tu carpeta faltarán hasta que vuelvas a elegirla. Tus libros y tu carpeta se quedan como están. El historial de deshacer empieza de cero.";
 "Your folder\nis not there." = "Tu carpeta\nno está.";
 "“%@” cannot be opened. Connect its disk,\nor choose the folder again if it was moved:\nyour books find their photos in it." = "No se puede abrir “%@”. Conecta su disco\no vuelve a elegir la carpeta si se ha movido:\ntus libros encontrarán en ella sus fotos.";
 "There are no photos in “%@”.\nAdd some, or choose another folder." = "En “%@” no hay fotos.\nAñade algunas o elige otra carpeta.";

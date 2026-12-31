@@ -214,12 +214,15 @@ import UniformTypeIdentifiers
     var product: PrintProduct { format.product }
     var canChoose: Bool { model.exporting == nil && !model.year.unreadable.contains(.cover) }
     /// All pages follow the shape of the new one. A book with typed sizes gets the printer's own when its product is chosen again.
-    func choose(_ product: PrintProduct) {
-        guard canChoose, product != self.product || format.isTyped && product.page != nil else { return }
+    /// `forNow`: only the shape is meant, and the printer stays open.
+    func choose(_ product: PrintProduct, forNow: Bool = false) {
+        guard canChoose, product != self.product || lacksPrinter != forNow || format.isTyped && product.page != nil else { return }
         model.endTyping()
         left[model.year.year, default: [:]][self.product.shape] = self.product
-        model.edit { $0.choose(product) }
+        model.edit { $0.choose(product, forNow: forNow) }
     }
+    /// Nobody has chosen a printer yet.
+    var lacksPrinter: Bool { model.year.cover.leavesPrinterOpen }
     /// From the list of all sizes, and back to what is checked.
     func pick(_ product: PrintProduct) {
         choose(product)
@@ -230,7 +233,7 @@ import UniformTypeIdentifiers
     func choose(_ shape: PrintProduct.Shape) {
         guard canReshape, shape != product.shape else { return }
         let known = left[model.year.year]?[shape].flatMap { $0.printer == product.printer ? $0 : nil }
-        if let new = known ?? product.other(shape) { choose(new) }
+        if let new = known ?? product.other(shape) { choose(new, forNow: lacksPrinter) }
     }
     /// What a book was in another shape, so that going back gives the same size.
     @ObservationIgnored private var left: [Int: [PrintProduct.Shape: PrintProduct]] = [:]
@@ -251,13 +254,13 @@ import UniformTypeIdentifiers
     /// Whether files can be made: without the sizes there is no telling how large.
     var canSave: Bool { model.canExport && !lacksPhotos && !model.year.cover.format.lacksSizes(pages: model.year.pages.count) }
 
-    /// Asks where to and makes the two files. What must be fixed is shown first; from there it is saved anyway.
+    /// Asks where to and makes the two files. What must be fixed is shown first, and once that no printer was chosen; from there it is saved anyway.
     func save(anyway: Bool = false) {
         guard model.canExport else { return }
         Task {
             checkPhotos()
             await checking?.value
-            if !canSave || !anyway && !mustFix.isEmpty { return open(.problems) }
+            if !canSave || !anyway && (!mustFix.isEmpty || lacksPrinter && model.written == nil) { return open(.problems) }
             guard let folder = askForFolder(), model.canExport else { return }
             close()
             model.export(to: folder)
@@ -290,7 +293,7 @@ import UniformTypeIdentifiers
     private func askForFolder() -> URL? {
         let panel = NSSavePanel()
         panel.title = String(localized: "Save for printing")
-        panel.message = String(localized: "Creates a folder with two files: all pages, and the cover.")
+        panel.message = String(localized: "Creates a folder with two files for \(product.printer), \(product.name): all pages, and the cover.")
         panel.nameFieldStringValue = String(localized: "\(model.year.fileName) for printing")
         return panel.runModal() == .OK ? panel.url : nil
     }
@@ -518,6 +521,8 @@ struct PrintPanel: View {
         let asks = desk.format.isTyped && !desk.problems.contains { switch $0.kind { case .tooFewPages, .tooManyPages, .wrongStep: true; default: false } }
         let least = range.lowerBound, most = range.upperBound, step = product.step
         let counts: LocalizedStringKey = step > 2 ? "For \(product.printer): \(least), \(least + step), \(least + 2 * step) … to \(most) pages" : "For \(product.printer): \(least) to \(most) pages"
+        // One line more when the printer is still open.
+        let open = desk.lacksPrinter ? ui(36) : 0
         let height = Double(must.count + look.count) * Self.row + Double((must.isEmpty ? 0 : 1) + (look.isEmpty ? 0 : 1)) * Self.heading
         return VStack(spacing: 0) {
             HStack(spacing: 10) {
@@ -533,9 +538,13 @@ struct PrintPanel: View {
             .monospacedDigit().padding(.leading, 18).padding(.trailing, 12).padding(.top, 14).padding(.bottom, 8)
             VStack(spacing: 8) {
                 ShapePicker(chosen: product.shape, choose: desk.choose).disabled(!desk.canReshape)
-                PrintWith(product: product) { desk.toggleSizes() }.disabled(!desk.canChoose)
+                PrintWith(product: desk.lacksPrinter ? nil : product) { desk.toggleSizes() }.disabled(!desk.canChoose)
             }
             .padding(.horizontal, 14).frame(height: Self.printer, alignment: .top)
+            if desk.lacksPrinter {
+                Text("Until you choose a printer, the book is counted and saved as for Saal.").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).frame(height: open, alignment: .top)
+            }
             if asks || !desk.problems.isEmpty {
                 ScrollViewReader { list in
                     ScrollView {
@@ -545,7 +554,7 @@ struct PrintPanel: View {
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize).scrollEdgeEffectStyle(.soft, for: .all)
-                    .frame(height: min(height + (asks ? SizesForm.height(product) : 0), max(room, 120)))
+                    .frame(height: min(height + (asks ? SizesForm.height(product) : 0), max(room - open, 120)))
                     .onChange(of: desk.selected) { if let id = desk.selected { list.scrollTo(id) } }
                 }
                 .padding(.horizontal, 8)
@@ -564,8 +573,8 @@ struct PrintPanel: View {
 
     /// Another size, or another printer. A book without pages has nothing to check yet, so there the panel is only this.
     private func sizes(_ desk: PrintDesk, room: Double) -> some View {
-        let isEmpty = model.year.pages.isEmpty, saved = model.year.cover.product, product = desk.product
-        let wait: ((PrintProduct.Shape) -> Void)? = isEmpty ? { desk.pick(PrintProduct.saal28.other($0) ?? .saal28) } : nil
+        let isEmpty = model.year.pages.isEmpty, chosen = desk.lacksPrinter ? nil : desk.product
+        let wait: ((PrintProduct.Shape) -> Void)? = isEmpty ? { desk.choose(PrintProduct.saal28.other($0) ?? .saal28, forNow: true) } : nil
         return VStack(spacing: 8) {
             HStack(spacing: 6) {
                 if !isEmpty {
@@ -577,7 +586,7 @@ struct PrintPanel: View {
                 CloseButton { desk.close() }
             }
             .padding(.leading, isEmpty ? 18 : 10).padding(.trailing, 12)
-            SizeChooser(chosen: isEmpty && saved == nil ? nil : product, later: isEmpty && PrintProduct.saal28.other(product.shape) == product ? product.shape : nil, isCalm: stage.reduceMotion,
+            SizeChooser(chosen: chosen, later: chosen == nil ? desk.product.shape : nil, isCalm: stage.reduceMotion,
                         most: max(room - ui(58), 160), choose: { desk.pick($0) }, wait: wait)
                 .disabled(!desk.canReshape).padding(.horizontal, 10)
         }
