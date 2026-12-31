@@ -385,7 +385,8 @@ final class CanvasPlacement: Placement {
             c.x += (home.x - c.x) * e; c.y += (home.y - c.y) * e; c.zoom *= pow(home.zoom / c.zoom, e)
             return c
         }
-        let near = clamp((c.zoom / home.zoom - 1) * 4, 0, 1), e = approach(0.16, dt)
+        // All of it from where `Stage.isHome` ends: in a small book a month is hardly larger than the wall, and one at the edge must not slide back until its neighbour is meant.
+        let near = clamp((c.zoom / home.zoom - 1) * 10, 0, 1), e = approach(0.16, dt)
         let roomX = max(0, content.width / 2 - size.width / c.zoom / 2) + size.width / c.zoom * 0.45 * near
         let roomY = max(0, content.height / 2 - size.height / c.zoom / 2) + size.height / c.zoom * 0.45 * near
         var left: Double = home.x - roomX, right: Double = home.x + roomX, top: Double = home.y - roomY, bottom: Double = home.y + roomY

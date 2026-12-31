@@ -245,7 +245,7 @@ private final class YearLibrary: PhotoLibrary {
         let desk = await Desk(hasPages: false), stage = desk.stage, tools = desk.tools
         #expect(!tools.canStartPages, "over the whole year no month is meant")
         stage.fly(to: .month(8)); desk.settle()
-        #expect(tools.canStartPages)
+        #expect(tools.canStartPages && stage.emptyMonth == 8, "the month at the edge of the wall, not the one beside it")
         tools.addPage(); desk.settle()
         let page = desk.model.year.month(8)?.pages.first?.id
         #expect(page != nil && desk.model.year.month(8)?.pages.count == 1 && stage.focused.page == page && stage.focused.isClose)
