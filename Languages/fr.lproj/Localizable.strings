@@ -177,7 +177,7 @@
 "Take Me There" = "M’y emmener";
 "Make Pages" = "Créer les pages";
 "Your first pages are ready." = "Vos premières pages sont prêtes.";
-"Shall we show you how to change them? It takes two minutes, and you can stop at any time. You also find it in the Help menu." = "Voulez-vous voir comment les modifier ? Cela prend deux minutes, et vous pouvez arrêter à tout moment. La visite guidée est aussi dans le menu Aide.";
+"Shall we show you how to change them? It takes two minutes, and you can stop at any time. You’ll also find it in the Help menu." = "Voulez-vous voir comment les modifier ? Cela prend deux minutes, et vous pouvez arrêter à tout moment. La visite guidée est aussi dans le menu Aide.";
 "Well done." = "Bravo.";
 "First, the pages." = "D’abord, les pages.";
 "This is your whole book." = "Voici tout votre livre.";
@@ -191,7 +191,7 @@
 "These are your first pages." = "Voici vos premières pages.";
 "These are your first pages. Photos that look almost the same were left out and wait in the tray under the pages." = "Voici vos premières pages. Les photos presque identiques ont été laissées de côté et attendent dans la réserve, sous les pages.";
 "Your photos are being looked at and arranged. This takes a moment." = "Vos photos sont analysées et disposées. Cela prend un instant.";
-"Click “Make Pages” beside %@, and its photos are arranged for you." = "À côté de « %@ », cliquez sur « Créer les pages » : les photos sont disposées pour vous.";
+"Click the sparkles beside %@, and its photos are arranged for you." = "À côté de « %@ », cliquez sur les étincelles : les photos sont disposées pour vous.";
 "Your book is square, for %@. “Size”, at the top right, chooses another shape or printer." = "Votre livre est carré, pour %@. « Taille », en haut à droite, permet de choisir un autre format ou un autre imprimeur.";
 "Your book is landscape, for %@. “Size”, at the top right, chooses another shape or printer." = "Votre livre est au format paysage, pour %@. « Taille », en haut à droite, permet de choisir un autre format ou un autre imprimeur.";
 "Your book is portrait, for %@. “Size”, at the top right, chooses another shape or printer." = "Votre livre est au format portrait, pour %@. « Taille », en haut à droite, permet de choisir un autre format ou un autre imprimeur.";
@@ -200,7 +200,7 @@
 "Your book is portrait. “Size”, at the top right, chooses another shape or a printer." = "Votre livre est au format portrait. « Taille », en haut à droite, permet de choisir un autre format ou un imprimeur.";
 "Canvas shows everything at once. Click “%@” to go closer." = "Canvas montre tout à la fois. Cliquez sur « %@ » pour vous approcher.";
 "Move with two fingers, pinch to zoom. With a mouse, drag the empty ground and turn the wheel." = "Déplacez-vous avec deux doigts, pincez pour zoomer. Avec une souris, faites glisser le fond vide et tournez la molette.";
-"Click two pages to open them. “Back”, at the top left, leads out again." = "Cliquez sur une double page pour l’ouvrir. « Retour », en haut à gauche, la referme.";
+"Click a double page to open it. “Back”, at the top left, takes you out again." = "Cliquez sur une double page pour l’ouvrir. « Retour », en haut à gauche, la referme.";
 "“Undo”, at the top right, takes it back." = "« Annuler », en haut à droite, revient en arrière.";
 "Drag the photo in its frame. Press Return when it looks right." = "Faites glisser la photo dans son cadre. Appuyez sur la touche Retour quand elle vous convient.";
 "Click the photo you would rather have." = "Cliquez sur la photo que vous préférez.";
@@ -214,7 +214,7 @@
 "Click the words in the side bar, then type." = "Dans la barre latérale, cliquez sur le texte, puis tapez.";
 "Click “Text” at the right." = "Cliquez sur « Texte » à droite.";
 "One row after the other, from beginning to end. Scroll to move through it." = "Une rangée après l’autre, du début à la fin. Faites défiler pour avancer.";
-"All your photos stand beside the open book. Click one without a sign, and it is on the page. A small book means it is already in: a click shows where." = "Toutes vos photos sont à côté du livre ouvert. Cliquez sur une photo sans signe, et elle est sur la page. Un petit livre veut dire qu’elle y est déjà : un clic montre où.";
+"All your photos stand beside the open book. Click one without a sign, and it is on the page. A small book means it is already in: a click shows where." = "Toutes vos photos sont à côté du livre ouvert. Cliquez sur une photo sans signe pour la mettre sur la page. Un petit livre veut dire qu’elle est déjà dans le livre : un clic montre où.";
 "Turn the pages as in the printed book: drag a corner, or press the arrow keys." = "Tournez les pages comme dans le livre imprimé : tirez un coin, ou appuyez sur les flèches du clavier.";
 "Make the pages of the other months the same way." = "Créez de la même façon les pages des autres mois.";
 "Make the pages of the other chapters the same way." = "Créez de la même façon les pages des autres chapitres.";
@@ -222,7 +222,7 @@
 "“All Pages”, at the top, makes the pages of all other chapters at once." = "« Toutes les pages », en haut, crée d’un coup les pages de tous les autres chapitres.";
 "“Print” makes the files for the printer: %@. Click the number of pages beside it to see what is missing, or to choose another printer or size." = "« Imprimer » crée les fichiers pour l’imprimeur : %@. À côté, cliquez sur le nombre de pages pour voir ce qui manque, ou pour choisir un autre imprimeur ou une autre taille.";
 "Click the number of pages at the top right to choose a printer and a size, and to see what is missing. “Print”, beside it, then makes the files." = "Cliquez sur le nombre de pages, en haut à droite, pour choisir un imprimeur et une taille, et pour voir ce qui manque. À côté, « Imprimer » crée ensuite les fichiers.";
-"You find this guide again in the Help menu." = "Vous retrouverez cette visite guidée dans le menu Aide.";
+"You’ll find this guide in the Help menu." = "Vous retrouverez cette visite guidée dans le menu Aide.";
 
 /* The side bar, the controls at a photo or a text, and the Page menu */
 "Layouts" = "Disposition";
@@ -726,7 +726,7 @@
 "Live is for choosing" = "Live sert à choisir";
 "All your photos stand beside the open book." = "Toutes vos photos sont à côté du livre ouvert.";
 "Book is for leafing through" = "Book sert à feuilleter";
-"Turn the pages, as it will be printed." = "Tournez les pages du livre tel qu’il sera imprimé.";
+"Turn the pages as in the printed book." = "Tournez les pages du livre tel qu’il sera imprimé.";
 "You start in Canvas. Stay in the one you like best:\nyou can change your book in all four." = "Vous commencez dans Canvas. Restez où vous préférez :\nvous pouvez modifier votre livre dans les quatre.";
 
 /* Photos from a folder */

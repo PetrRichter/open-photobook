@@ -177,7 +177,7 @@
 "Take Me There" = "Přejít tam";
 "Make Pages" = "Vytvořit stránky";
 "Your first pages are ready." = "Vaše první stránky jsou hotové.";
-"Shall we show you how to change them? It takes two minutes, and you can stop at any time. You also find it in the Help menu." = "Máme vám ukázat, jak je změnit? Trvá to dvě minuty a kdykoli můžete skončit. Průvodce najdete i v nabídce Nápověda.";
+"Shall we show you how to change them? It takes two minutes, and you can stop at any time. You’ll also find it in the Help menu." = "Máme vám ukázat, jak je změnit? Trvá to dvě minuty a kdykoli můžete skončit. Průvodce najdete i v nabídce Nápověda.";
 "Well done." = "Výborně.";
 "First, the pages." = "Nejdřív stránky.";
 "This is your whole book." = "Tohle je celá vaše kniha.";
@@ -191,7 +191,7 @@
 "These are your first pages." = "Tohle jsou vaše první stránky.";
 "These are your first pages. Photos that look almost the same were left out and wait in the tray under the pages." = "Tohle jsou vaše první stránky. Fotky, které vypadají skoro stejně, zůstaly stranou a čekají v odkladišti pod stránkami.";
 "Your photos are being looked at and arranged. This takes a moment." = "Vaše fotky se prohlížejí a uspořádávají. Chvilku to potrvá.";
-"Click “Make Pages” beside %@, and its photos are arranged for you." = "Klikněte vedle „%@“ na „Vytvořit stránky“ a fotky se uspořádají za vás.";
+"Click the sparkles beside %@, and its photos are arranged for you." = "Klikněte vedle „%@“ na hvězdičky a fotky se uspořádají za vás.";
 "Your book is square, for %@. “Size”, at the top right, chooses another shape or printer." = "Vaše kniha je čtvercová, pro %@. Jiný formát nebo tiskárnu vyberete vpravo nahoře pod „Velikost“.";
 "Your book is landscape, for %@. “Size”, at the top right, chooses another shape or printer." = "Vaše kniha je na šířku, pro %@. Jiný formát nebo tiskárnu vyberete vpravo nahoře pod „Velikost“.";
 "Your book is portrait, for %@. “Size”, at the top right, chooses another shape or printer." = "Vaše kniha je na výšku, pro %@. Jiný formát nebo tiskárnu vyberete vpravo nahoře pod „Velikost“.";
@@ -200,7 +200,7 @@
 "Your book is portrait. “Size”, at the top right, chooses another shape or a printer." = "Vaše kniha je na výšku. Jiný formát nebo tiskárnu vyberete vpravo nahoře pod „Velikost“.";
 "Canvas shows everything at once. Click “%@” to go closer." = "Canvas ukazuje všechno najednou. Kliknutím na „%@“ se přiblížíte.";
 "Move with two fingers, pinch to zoom. With a mouse, drag the empty ground and turn the wheel." = "Dvěma prsty se pohybujete, jejich roztažením přibližujete. S myší táhněte za prázdné místo a otáčejte kolečkem.";
-"Click two pages to open them. “Back”, at the top left, leads out again." = "Kliknutím na dvě stránky je otevřete. „Zpět“ vlevo nahoře vás vrátí.";
+"Click a double page to open it. “Back”, at the top left, takes you out again." = "Kliknutím na dvojstranu ji otevřete. „Zpět“ vlevo nahoře vás vrátí.";
 "“Undo”, at the top right, takes it back." = "„Odvolat“ vpravo nahoře to vrátí zpět.";
 "Drag the photo in its frame. Press Return when it looks right." = "Posuňte fotku v rámečku. Až bude sedět, stiskněte Return.";
 "Click the photo you would rather have." = "Klikněte na fotku, kterou byste tu chtěli raději.";
@@ -222,7 +222,7 @@
 "“All Pages”, at the top, makes the pages of all other chapters at once." = "„Všechny stránky“ nahoře vytvoří najednou stránky všech ostatních kapitol.";
 "“Print” makes the files for the printer: %@. Click the number of pages beside it to see what is missing, or to choose another printer or size." = "„Tisknout“ vytvoří soubory pro tiskárnu: %@. Kliknutím na počet stran vedle uvidíte, co chybí, a můžete vybrat jinou tiskárnu nebo velikost.";
 "Click the number of pages at the top right to choose a printer and a size, and to see what is missing. “Print”, beside it, then makes the files." = "Kliknutím na počet stran vpravo nahoře vyberete tiskárnu a velikost a uvidíte, co chybí. „Tisknout“ vedle pak vytvoří soubory.";
-"You find this guide again in the Help menu." = "Tohoto průvodce najdete znovu v nabídce Nápověda.";
+"You’ll find this guide in the Help menu." = "Tohoto průvodce najdete znovu v nabídce Nápověda.";
 
 /* The side bar, the controls at a photo or a text, and the Page menu */
 "Layouts" = "Rozvržení";
@@ -726,7 +726,7 @@
 "Live is for choosing" = "Live je na vybírání";
 "All your photos stand beside the open book." = "Všechny vaše fotky stojí vedle otevřené knihy.";
 "Book is for leafing through" = "Book je na listování";
-"Turn the pages, as it will be printed." = "Listujte knihou tak, jak se vytiskne.";
+"Turn the pages as in the printed book." = "Listujte knihou tak, jak se vytiskne.";
 "You start in Canvas. Stay in the one you like best:\nyou can change your book in all four." = "Začínáte v Canvasu. Zůstaňte tam, kde se vám líbí:\nknihu můžete měnit ve všech čtyřech.";
 
 /* Photos from a folder */

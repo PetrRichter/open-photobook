@@ -1,6 +1,7 @@
 import SwiftUI
 
-enum Beside { case above, below, leading, trailing }
+/// `aboveAtEdge`: above it, but at the left edge of the window.
+enum Beside { case above, below, leading, trailing, aboveAtEdge }
 
 /// Where a control of this size goes: next to the thing it changes, inside the window, clear of the thing itself and as far as
 /// possible of what else is in the way. The first side that is free wins.
@@ -14,6 +15,7 @@ func corner(of size: CGSize, beside thing: CGRect, on sides: [Beside], inside: C
         case .below: CGPoint(x: target.midX - size.width / 2, y: target.maxY + gap)
         case .leading: CGPoint(x: target.minX - gap - size.width, y: target.midY - size.height / 2)
         case .trailing: CGPoint(x: target.maxX + gap, y: target.midY - size.height / 2)
+        case .aboveAtEdge: CGPoint(x: inside.minX, y: target.minY - gap - size.height)
         }
         let at = CGPoint(x: clamp(wanted.x, inside.minX, max(inside.maxX - size.width, inside.minX)).rounded(), y: clamp(wanted.y, inside.minY, max(inside.maxY - size.height, inside.minY)).rounded())
         let frame = CGRect(origin: at, size: size)
@@ -31,7 +33,10 @@ struct PlacedBeside: Layout {
     var inside: CGRect?, bar: CGRect?
 
     /// The window without its edges and the bar at the top.
-    static func inside(_ window: CGSize) -> CGRect { CGRect(x: 6, y: 56, width: max(window.width - 12, 10), height: max(window.height - 68, 10)) }
+    static func inside(_ window: CGSize) -> CGRect {
+        let top: Double = 16 + 40 * Reading.saved  // `TopBar.height`, and some air
+        return CGRect(x: 6, y: top, width: max(window.width - 12, 10), height: max(window.height - top - 12, 10))
+    }
     /// The bar at the bottom, which is only in the middle.
     static func bottomBar(_ window: CGSize) -> CGRect { let k = Reading.saved; return CGRect(x: window.width / 2 - 330 * k, y: window.height - 72 * k, width: 660 * k, height: 72 * k) }
 

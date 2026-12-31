@@ -193,6 +193,13 @@ private final class YearLibrary: PhotoLibrary {
         #expect(stage.focused.isClose && stage.focused.spread == goal && abs(stage.camera.zoom / there.zoom - 1) < 0.01)
     }
 
+    /// SwiftUI does not notice the size of a view, and the views kept the form of an earlier window.
+    @Test func theWindowSaysThatItHasAnotherSize() async {
+        let desk = await Desk(), stage = desk.stage
+        stage.view.setFrameSize(CGSize(width: 900, height: 592))
+        #expect(stage.windowSize == CGSize(width: 900, height: 592) && stage.roomWidth == 900 - stage.inset)
+    }
+
     @Test func theTitleNamesTheOpenPages() async {
         let desk = await Desk(), stage = desk.stage
         stage.fly(to: .month(7)); desk.settle()

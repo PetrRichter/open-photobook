@@ -58,6 +58,7 @@ import BookCore
     if model.year.isLike(before), let other = tools.browser.photos.first(where: { model.year.page(of: $0.id) == nil }) { tools.use(other) }  // SwiftUI takes the tap only while the app is in front
     if model.year.isLike(before) { tools.removePhoto() }
     await run.until("it notices the other photo", within: 3) { guide.isDone }
+    if stage.notice != nil { run.expect("what the app says for a moment goes above the card", guide.overTheBar > 100) }
     await run.wait(0.3); run.shot("10-well-done")
     await at(.title); card("Text"); run.shot("11-title"); await run.dark(true); run.shot("11-title-dark"); await run.dark(false)
     await press("Text"); await run.settle(); await run.wait(0.6); card("the text's side bar"); run.shot("12-text")
@@ -78,6 +79,9 @@ import BookCore
         // In a small window.
         run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.settle()
         guide.start(); await at(.canvas); card("small, Canvas"); run.shot("20-small-canvas")
+        if let month = model.year.months.first(where: { !$0.pages.isEmpty })?.month, let name = stage.rect(of: .label("month \(month)")), let card = run.control("Guide") {
+            run.expect("small, the month that is to be clicked is not under the card", !card.intersects(name))
+        }
         guide.next(); await at(.chapter); card("small, the chapter"); guide.next(); await at(.photo); card("small, the pages"); run.shot("21-small-photo")
         guide.next(); await at(.title); card("small, Text"); run.shot("22-small-title"); guide.next(); await at(.flow); run.shot("23-small-flow"); guide.next(); await at(.live); run.shot("24-small-live")
         guide.next(); guide.next(); await at(.print); card("small, Save"); run.shot("24-small-print"); guide.back(); guide.back(); await at(.live)

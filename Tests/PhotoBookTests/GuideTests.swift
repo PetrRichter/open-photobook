@@ -196,6 +196,26 @@ private final class NoPhotos: PhotoLibrary {
         #expect(window.width - inside.maxX == 18, "like the bar at the top")
     }
 
+    /// "Click “July”" stood over July's name.
+    @Test func inASmallWindowTheCardLeavesTheMonthFree() {
+        let window = CGSize(width: 820, height: 592), bar = PlacedBeside.bottomBar(window), inside = Guide.inside(window), size = CGSize(width: 350, height: 330)
+        let name = CGRect(x: 500, y: 194, width: 30, height: 14), pages = CGRect(x: 500, y: 212, width: 280, height: 70)
+        let places = Guide.places(for: .canvas, bar: bar, inside: inside, gap: 16)
+        let card = CGRect(origin: corner(of: size, beside: bar, on: places, inside: inside, avoiding: [bar, name, pages], gap: 16), size: size)
+        #expect(inside.contains(card) && !card.intersects(name) && !card.intersects(pages) && !card.intersects(bar), "\(card)")
+        let wide = CGSize(width: 1440, height: 900)
+        #expect(Guide.places(for: .canvas, bar: PlacedBeside.bottomBar(wide), inside: Guide.inside(wide), gap: 16) == [.leading, .above], "the usual place")
+    }
+
+    /// "The photo is in the tray, and still on the cover." came up behind the card.
+    @Test func aNoticeGoesAboveTheCardOverTheBar() {
+        let window = CGSize(width: 1440, height: 900)
+        #expect(Guide.reach(of: CGRect(x: 366, y: 690, width: 350, height: 129), over: 344, window: window, inset: 358) == 210)
+        #expect(Guide.reach(of: CGRect(x: 14, y: 758, width: 350, height: 130), over: 344, window: window, inset: 0) == 0, "beside the bar")
+        #expect(Guide.reach(of: CGRect(x: 700, y: 70, width: 350, height: 200), over: 344, window: window, inset: 0) == 0, "at the top")
+        #expect(Guide.reach(of: .zero, over: 344, window: window, inset: 0) == 0)
+    }
+
     @Test func theCardStaysInTheWindowAndOffItsThing() {
         for window in [CGSize(width: 820, height: 560), CGSize(width: 1440, height: 900)] {
             for thing in [CGRect(x: 20, y: 300, width: 200, height: 100), CGRect(x: window.width - 200, y: 12, width: 180, height: 40), CGRect(x: window.width - 64, y: 100, width: 52, height: 200), CGRect(x: 300, y: window.height - 64, width: 90, height: 40)] {

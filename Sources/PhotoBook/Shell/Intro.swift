@@ -164,7 +164,7 @@ struct IntroView: View {
                     row(ViewKind.canvas.icon, "Canvas is the overview", "See the whole book, and move photos around.")
                     row(ViewKind.flow.icon, "Flow tells the story", "One row after the other, from beginning to end.")
                     row(ViewKind.live.icon, "Live is for choosing", "All your photos stand beside the open book.")
-                    row(ViewKind.book.icon, "Book is for leafing through", "Turn the pages, as it will be printed.")
+                    row(ViewKind.book.icon, "Book is for leafing through", "Turn the pages as in the printed book.")
                 }
                 .padding(.top, isTight ? 20 : 28)
                 Text("You start in Canvas. Stay in the one you like best:\nyou can change your book in all four.").font(.ui(size: 14, weight: .medium)).padding(.top, isTight ? 18 : 22)

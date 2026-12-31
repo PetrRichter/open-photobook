@@ -11,6 +11,13 @@ import SwiftUI
     enum Mark: Hashable { case view(ViewKind), sideBar, tab(Tools.Tab), photo, save }
     static let offered = "guideOffered"
     static let sides = [Beside.below, .above, .leading, .trailing]
+    static var cardWidth: Double { 350 * Reading.shared.scale }
+    /// Where the card may stand beside the bar at the bottom. In a narrow window it has no room there: over the middle of the bar it would hide the very month that is to be
+    /// clicked in Canvas, so there it may also stand at the window's edge.
+    static func places(for step: Step?, bar: CGRect, inside: CGRect, gap: Double) -> [Beside] {
+        let isNarrow = Double(bar.minX) - gap - cardWidth < Double(inside.minX)
+        return step == .canvas && isNarrow ? [.leading, .above, .aboveAtEdge] : [.leading, .above]
+    }
 
     @ObservationIgnored private unowned let stage: Stage
     private var model: BookModel { stage.model }
@@ -24,6 +31,8 @@ import SwiftUI
     /// What the card is about, in the window; nil when it is about all of it, or not in sight.
     private(set) var thing: CGRect?
     var frames: [Mark: CGRect] = [:]
+    /// Where the card stood last.
+    var card = CGRect.zero
     /// The first step this time, for "2 of 8".
     private var first = Step.canvas
     /// The book as the step found it.
@@ -44,6 +53,17 @@ import SwiftUI
     var isCovered: Bool { stage.desk.panel != nil || stage.shelf.isOpen || stage.shop.isOpen || stage.wish.isOpen || stage.intro.scene != nil }
     /// The card is there to be seen, so Escape is meant for it. The offer waits until the whole Canvas is open.
     var isInSight: Bool { !isCovered && (isOn || isOffering && stage.kind == .canvas && !stage.focused.isClose) }
+    /// How far the card reaches up from the lower edge of the window, while it stands over the bar with the views; else 0. What the app says there for a moment goes above it.
+    var overTheBar: Double {
+        guard isInSight else { return 0 }
+        return Self.reach(of: card, over: stage.barWidth, window: stage.windowSize, inset: stage.inset)
+    }
+    static func reach(of card: CGRect, over width: Double, window: CGSize, inset: Double) -> Double {
+        let middle: Double = (Double(window.width) - inset) / 2, isBeside = Double(card.maxX) < middle - width / 2 || Double(card.minX) > middle + width / 2
+        // At the top of the window it is in nobody's way.
+        let isHigh = Double(window.height - card.maxY) > ui(46) + 20 + 40
+        return card.isEmpty || isBeside || isHigh ? 0 : Double(window.height - card.minY)
+    }
     /// The pages are being made, or still fly to their places.
     var isWaiting: Bool { step == .pages && !isDone && (!model.fills.isEmpty || !model.year.pages.isEmpty) }
     private var isStillFlying: Bool { (stage.placement(for: .canvas) as? CanvasPlacement)?.fills.isEmpty == false }
@@ -228,8 +248,8 @@ import SwiftUI
             if isWaiting { return nil }
             // The button lies at the right end of the row over the photos.
             guard let month = emptyMonth, let row = stage.rect(of: stage.placement.makePages(month).at) else { return nil }
-            // Beside a long name it reaches over that end.
-            if let button = stage.view.pins.first(where: { $0.pin.id == "make \(month)" && !$0.host.isHidden })?.host.frame, button.maxX > row.maxX + 1 { return button.insetBy(dx: -8, dy: -7) }
+            // It is as wide as its words, which are fewer in a small window. Before it is there, about its usual place.
+            if let button = stage.view.pins.first(where: { $0.pin.id == "make \(month)" && !$0.host.isHidden })?.host.frame { return button.insetBy(dx: -8, dy: -7) }
             let width = min(row.width, 118 * Reading.shared.scale)
             return CGRect(x: row.maxX - width, y: row.minY, width: width, height: row.height).insetBy(dx: -8, dy: -7)
         case .chapter:
@@ -251,9 +271,10 @@ import SwiftUI
     /// Like the bars at the top, it ends some way from the window's edge.
     static func inside(_ window: CGSize) -> CGRect { let usual = PlacedBeside.inside(window); return CGRect(x: 10, y: usual.minY, width: max(window.width - 28, 10), height: usual.height) }
     /// The bar at the bottom, wide enough for every view's. An open side bar moves it to the left and leaves little room beside it: then it is as wide as it really is.
-    static func bar(_ window: CGSize, inset: Double, width: Double) -> CGRect {
+    /// The same with larger text, where the usual bar would leave no room for the card in any window.
+    static func bar(_ window: CGSize, inset: Double, width: Double, isLarge: Bool = false) -> CGRect {
         let usual = PlacedBeside.bottomBar(window)
-        if inset == 0 || width == 0 { return usual }
+        if inset == 0 && !isLarge || width == 0 { return usual }
         return CGRect(x: (window.width - inset - width) / 2, y: usual.minY, width: width, height: usual.height)
     }
     /// The three other views are what the step is about, so nothing steps back; their button has a ring.
@@ -294,13 +315,13 @@ import SwiftUI
         }
     }
     var text: String {
-        if isOffering { return String(localized: "Shall we show you how to change them? It takes two minutes, and you can stop at any time. You also find it in the Help menu.") }
+        if isOffering { return String(localized: "Shall we show you how to change them? It takes two minutes, and you can stop at any time. You’ll also find it in the Help menu.") }
         switch step {
         case .pages:
             if isDone { return hasLeftOut ? String(localized: "These are your first pages. Photos that look almost the same were left out and wait in the tray under the pages.") : String(localized: "These are your first pages.") }
             if isWaiting { return String(localized: "Your photos are being looked at and arranged. This takes a moment.") }
             guard let emptyMonth else { return "" }
-            return [String(localized: "Click “Make Pages” beside \(model.year.name(emptyMonth)), and its photos are arranged for you."), size].joined(separator: "\n\n")
+            return [String(localized: "Click the sparkles beside \(model.year.name(emptyMonth)), and its photos are arranged for you."), size].joined(separator: "\n\n")
         case .canvas:
             var words = [String(localized: "Move with two fingers, pinch to zoom. With a mouse, drag the empty ground and turn the wheel.")]
             // A month without pages would lead out of the guide, so the card names one that has some.
@@ -308,7 +329,7 @@ import SwiftUI
             // Whoever has a book of their own has found the bookshelf.
             if model.year.own == nil { words.append(String(localized: "Another year, or a trip? Click “\(model.year.title)” at the top left.")) }
             return words.joined(separator: "\n\n")
-        case .chapter: return String(localized: "Click two pages to open them. “Back”, at the top left, leads out again.")
+        case .chapter: return String(localized: "Click a double page to open it. “Back”, at the top left, takes you out again.")
         case .photo:
             if isDone { return String(localized: "“Undo”, at the top right, takes it back.") }
             if tools?.cropping != nil { return String(localized: "Drag the photo in its frame. Press Return when it looks right.") }
@@ -331,7 +352,7 @@ import SwiftUI
             // As long as nobody chose a printer, the book is made for one only in the meantime, and the first click on Print asks for it.
             let files: String = stage.desk.lacksPrinter ? String(localized: "Click the number of pages at the top right to choose a printer and a size, and to see what is missing. “Print”, beside it, then makes the files.")
                 : String(localized: "“Print” makes the files for the printer: \(stage.desk.product.printer). Click the number of pages beside it to see what is missing, or to choose another printer or size.")
-            var words: [String] = [files, String(localized: "You find this guide again in the Help menu.")]
+            var words: [String] = [files, String(localized: "You’ll find this guide in the Help menu.")]
             if rest > 1 { words.insert(isYear ? String(localized: "“All Pages”, at the top, makes the pages of all other months at once.") : String(localized: "“All Pages”, at the top, makes the pages of all other chapters at once."), at: 0) }
             else if rest == 1 { words.insert(isYear ? String(localized: "Make the pages of the other months the same way.") : String(localized: "Make the pages of the other chapters the same way."), at: 0) }
             return words.joined(separator: "\n\n")
@@ -383,10 +404,11 @@ struct GuideLayer: View {
                     .id(thing.integral).transition(.opacity)
             }
             if isShown || offers {
-                let bar = Guide.bar(stage.window, inset: stage.inset, width: stage.barWidth)
-                PlacedBeside(thing: guide.isBesideThing ? guide.thing! : bar, sides: guide.isBesideThing ? Guide.sides : [.leading, .above], window: stage.window, gap: stage.inset > 0 ? 9 : 16, avoiding: guide.avoiding,
-                             inside: Guide.inside(stage.window), bar: bar) {
+                let bar = Guide.bar(stage.window, inset: stage.inset, width: stage.barWidth, isLarge: Reading.shared.isLarge), inside = Guide.inside(stage.window), gap: Double = stage.inset > 0 ? 9 : 16
+                PlacedBeside(thing: guide.isBesideThing ? guide.thing! : bar, sides: guide.isBesideThing ? Guide.sides : Guide.places(for: guide.step, bar: bar, inside: inside, gap: gap), window: stage.window,
+                             gap: gap, avoiding: guide.avoiding, inside: inside, bar: bar) {
                     GuideCard(guide: guide).accessibilityFocused($isRead)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { guide.card = $0 }
                 }
                 .id(guide.title + guide.text).transition(.opacity)
             }
@@ -449,7 +471,7 @@ private struct GuideCard: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 14)
-        .frame(width: 350 * Reading.shared.scale)
+        .frame(width: Guide.cardWidth)
         // Large words need a calm ground, also over photos and the shade. They stand before the glass, not in it, so it cannot change their colour.
         .background { RoundedRectangle(cornerRadius: 24).fill(.background.opacity(0.88)) }
         .background { Color.clear.glassEffect(.regular, in: .rect(cornerRadius: 24)) }
