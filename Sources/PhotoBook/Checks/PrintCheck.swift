@@ -223,7 +223,8 @@ import BookCore
     desk.close(); desk.toggle(); await run.wait(0.8)  // by then the old one would have left
     await run.expectSoon("closed and opened again at once, the list is there") { isListThere() }; await run.real("15c-opened-at-once")
     desk.close(); await run.expectSoon("closed, it is gone") { run.control("Save a Proof…") == nil }
-    desk.toggle(); await run.wait(0.4)
+    desk.toggle(); await run.wait(0.4); desk.close(); await run.wait(0.08); desk.toggle(); await run.wait(0.8)
+    await run.expectSoon("opened again while it was still leaving, the list is there") { isListThere() }
     desk.choose(.saal19); await run.until("the text is small in the small book") { desk.problems.contains { if case .smallText = $0.kind { true } else { false } } }
     await run.settle(); run.expect("the list is open for the small book", isListThere()); run.shot("16-saal-19")
     desk.choose(.ceweXL); await run.until("CEWE has no book of 26 pages") { has(.wrongStep(missing: 6)) }

@@ -7,9 +7,14 @@ import UniformTypeIdentifiers
 /// clicked is looked at in the current view, where a small note offers to solve it.
 @MainActor @Observable final class PrintDesk {
     enum Panel { case problems, sizes, saved, proof }
-    private(set) var panel: Panel? { didSet { if panel != nil, oldValue == nil { openings += 1 } } }
-    /// How often it was opened. Each time it is a new view: SwiftUI once left out one that came back while it was still leaving.
+    private(set) var panel: Panel?
+    /// What the window shows of it. Only `set` changes the two: one that is opened again waits here until the old one has left the window.
+    private(set) var shown: Panel? { didSet { if shown != nil, oldValue == nil { openings += 1 } } }
+    /// How often it came into the window. Each time it is a new view.
     private(set) var openings = 0
+    /// From the moment the panel comes until its way out has ended.
+    @ObservationIgnored fileprivate var isInWindow = false
+    @ObservationIgnored private var coming: Task<Void, Never>?
     private(set) var problems: [PrintProblem] = []
     var mustFix: [PrintProblem] { problems.filter(\.isMustFix) }
     var worthALook: [PrintProblem] { problems.filter { !$0.isMustFix } }
@@ -78,8 +83,22 @@ import UniformTypeIdentifiers
     func toggleSizes() { if panel == .sizes { close() } else { open(.sizes) } }
     func showProblems() { open(.problems) }
     /// One panel at a time: the side bar stands at the same edge, and the bookshelf would lie over this one.
-    private func open(_ new: Panel) { stage.tools?.finish(); (stage.tools as? Tools)?.show(nil); stage.shelf.close(); going?.cancel(); note = nil; place(); selected = nil; if new == .problems { checkPhotos() }; withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.22)) { panel = new } }
-    func close() { if panel != nil { withAnimation(stage.reduceMotion ? nil : .smooth(duration: 0.18)) { panel = nil } } }
+    private func open(_ new: Panel) { stage.tools?.finish(); (stage.tools as? Tools)?.show(nil); stage.shelf.close(); going?.cancel(); note = nil; place(); selected = nil; if new == .problems { checkPhotos() }; set(new, .smooth(duration: 0.22)) }
+    func close() { if panel != nil { set(nil, .smooth(duration: 0.18)) } }
+    /// SwiftUI now and then leaves out a panel that comes back while the old one is still leaving, also under another id, and it stays out until it is closed and
+    /// opened once more. So the new one comes when the old one is gone.
+    private func set(_ new: Panel?, _ animation: Animation?) {
+        let way = stage.reduceMotion ? nil : animation
+        coming?.cancel(); coming = nil
+        panel = new
+        guard new != nil, shown == nil, isInWindow else { return withAnimation(way) { shown = new } }
+        coming = Task { [weak self] in
+            let end = ContinuousClock.now + .seconds(1)  // better a try than none
+            while self?.isInWindow == true, ContinuousClock.now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(15)) }
+            guard let self, !Task.isCancelled else { return }
+            withAnimation(way) { self.shown = new }
+        }
+    }
     /// The files are there. The panel takes the keys, so whoever is in the middle of something hears of it afterwards.
     private func tell(_ new: Panel) {
         guard isThere(new) else { return }
@@ -117,7 +136,7 @@ import UniformTypeIdentifiers
         going?.cancel()
         note = nil; place()
         let fix = model.year.fixing(problem)?.fix
-        if fix != nil { panel = nil; note = Note(problem: problem, at: places.firstIndex { $0.id == problem.id } ?? 0, fix: fix) }
+        if fix != nil { set(nil, nil); note = Note(problem: problem, at: places.firstIndex { $0.id == problem.id } ?? 0, fix: fix) }
         (stage.placement as? FlowPlacement)?.openPages(stage)
         stage.fly(to: problem.spread.map { .spread($0) } ?? problem.month.map { .month($0) } ?? .all)
         let side = side(of: problem)
@@ -490,7 +509,7 @@ struct PrintPanel: View {
     var body: some View {
         let desk = stage.desk
         GeometryReader { window in
-            if let panel = desk.panel {
+            if let panel = desk.shown {
                 Group {
                     switch panel {
                     case .problems: problems(desk, room: window.size.height - ui(312) - Self.printer)
@@ -509,8 +528,8 @@ struct PrintPanel: View {
                     desk.show(problem); return .handled
                 }
                 .onExitCommand { desk.close() }
-                .onAppear { hasKeys = true }
-                .onDisappear { stage.takeKeysBack() }
+                .onAppear { desk.isInWindow = true; hasKeys = true }
+                .onDisappear { desk.isInWindow = false; stage.takeKeysBack() }
                 .onChange(of: stage.shop.isOpen) { if !stage.shop.isOpen { hasKeys = true } }
                 .accessibilityElement(children: .contain).accessibilityLabel("Check for Printing")
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 18).padding(.top, max(58, ui(TopBar.height) + 18))

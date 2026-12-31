@@ -42,6 +42,7 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 - A panel that closes calls `Stage.takeKeysBack`; one that takes the keys has to be asked for there, or the keys go to the book behind it.
 - A panel gets a new `id` with each opening (`openings`), and the closed bookshelf is made anew after a second (`sweeps`): SwiftUI lost a panel that was closed and opened in one go, and left one
   standing that was closed while it still came in. The state was right both times, so a check asks for a control of the panel (`run.control`), not only for the state.
+  For the print panel a new `id` was not enough (lost in one of two runs of the same commit): `PrintDesk.shown` is what the window holds, and lets a panel in only after the old one's `onDisappear`.
 - What is selected must be what one sees: `look` lets go of a page when another double page is under the eye, in Flow `Tools.follow` does once the scrolling has come to rest.
 - While the pages of a month are made its old ones take nothing. `BookModel.edit` refuses, and `Stage.refuse` is the one place that says so: a beep, and words over the bar at the bottom. A new tool
   asks `Tools.isRefused(page)` before it begins or says what it has done; what only shows whether something is possible asks `isBeingMade`.
