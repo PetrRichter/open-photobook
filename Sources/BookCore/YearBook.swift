@@ -58,7 +58,7 @@ public struct YearBook: Hashable, Sendable {
     private var plainCover: Cover {
         var plain = Cover(year: year, name: own?.name, months: months)
         // Where it is printed, and with which numbers, is no change to the cover.
-        plain.product = cover.product; plain.template = cover.template; plain.knowsHeight = cover.knowsHeight; plain.pageNumbers = cover.pageNumbers
+        plain.product = cover.product; plain.template = cover.template; plain.knowsHeight = cover.knowsHeight; plain.isChosen = cover.isChosen; plain.pageNumbers = cover.pageNumbers
         return plain
     }
     /// Nor is what the photo on it shows.
@@ -354,6 +354,12 @@ public struct YearBook: Hashable, Sendable {
         return nil
     }
 
+    /// No pages, and the cover as at the beginning. Printer, size and page numbers stay, and so does what cannot be read.
+    public mutating func startOver() {
+        months = []
+        if !unreadable.contains(.cover) { cover = plainCover }
+    }
+
     // MARK: The printer and the shape
 
     /// How high all pages are, in the app's mm; nil for square ones. When the cover cannot be read, or names a product of a later version,
@@ -367,8 +373,8 @@ public struct YearBook: Hashable, Sendable {
 
     /// Makes the book for another product. In another shape all pages are laid out anew; photos, their order, texts, looks and chosen layouts stay.
     @discardableResult
-    public mutating func choose(_ product: PrintProduct) -> Set<UUID> {
-        cover.choose(product)
+    public mutating func choose(_ product: PrintProduct, forNow: Bool = false) -> Set<UUID> {
+        cover.choose(product, forNow: forNow)
         return fit()
     }
     /// The numbers from the printer's own template. A page of another height than its name says moves the photos a little.
@@ -389,7 +395,8 @@ public struct YearBook: Hashable, Sendable {
     // MARK: Undo and saving
 
     public func changes(since old: YearBook) -> Set<YearPart> {
-        var parts = Set(numbers.filter { month($0) != old.month($0) }.map { YearPart.month($0) })
+        // Of two versions of a book one may have more chapters.
+        var parts = Set((1...max(numbers.upperBound, old.numbers.upperBound)).filter { month($0) != old.month($0) }.map { YearPart.month($0) })
         if cover != old.cover { parts.insert(.cover) }
         if own != old.own { parts.insert(.name) }
         return parts

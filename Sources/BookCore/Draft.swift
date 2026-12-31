@@ -130,12 +130,29 @@ struct Part {
     init(_ chapter: OwnBook.Chapter) { self.init(name: chapter.name, isWhole: chapter.from == nil && chapter.to == nil, isByDate: chapter.album == nil) }
 }
 
+private func photosOnPage(_ count: Int, isByDate: Bool, isCameraRoll: Bool) -> Int { isByDate ? (count > 40 ? 11 : 6) : isCameraRoll ? 11 : 6 }
+
+/// About how many pages `YearBook.fill` will make for these chapters, before a photo was looked at. Of what came over the years about one in twelve is near-identical to
+/// another one. `photos` are those of each chapter; one that several have counts in the first.
+public func likelyPages(_ chapters: [OwnBook.Chapter], photos: [[Photo]], clocks: Clocks = .home) -> Int {
+    var used: Set<String> = [], pages = 0
+    for (chapter, all) in zip(chapters, photos) {
+        let photos = all.filter { used.insert($0.id).inserted }
+        if photos.isEmpty { continue }
+        let source = Source(name: chapter.name, photos: photos, clocks: clocks), dates = source.dates(photos)
+        let time = (dates.max() ?? .distantPast).timeIntervalSince(dates.min() ?? .distantPast), kept = Int((Double(photos.count) * 0.92).rounded())
+        let target = photosOnPage(kept, isByDate: chapter.album == nil && time > 14 * 86_400, isCameraRoll: source.isCameraRoll)
+        let made = 1 + Int((Double(kept) / Double(target)).rounded())
+        pages += made + made % 2  // each chapter begins on a left page
+    }
+    return pages
+}
+
 /// The photos of one album page by page, with a title where one begins. `photos` are those to place, `kept` all that are in the book.
 private func pages(of source: Source, _ photos: [Photo], kept: [Photo], in part: Part?) -> [(title: String, photos: [Photo])] {
     let day = 86_400.0, dates = source.dates(kept), time = (dates.max() ?? .distantPast).timeIntervalSince(dates.min() ?? .distantPast)
     // What was taken over some weeks is no trip, and more goes on a page. A quiet time has more pages instead of crowded ones.
-    let isByDate = part.map { $0.isByDate && time > 14 * day } ?? source.name.isEmpty
-    let target = isByDate ? (photos.count > 40 ? 11 : 6) : source.isCameraRoll ? 11 : 6
+    let isByDate = part.map { $0.isByDate && time > 14 * day } ?? source.name.isEmpty, target = photosOnPage(photos.count, isByDate: isByDate, isCameraRoll: source.isCameraRoll)
     var groups: [(title: String, photos: [Photo])] = []
     if let part, !part.isWhole, time > 31 * day {
         // A whole year in one chapter: its months are the only thing that divides it.

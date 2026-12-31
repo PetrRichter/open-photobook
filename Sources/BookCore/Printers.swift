@@ -153,10 +153,17 @@ extension Cover {
         return PrintFormat(product, isNamed: product.side != nil && product.nominalHigh != nil)
     }
     /// From now on with the printer's own numbers, where it publishes them. Saal's 28 x 28 is not written down, so books that never had a choice keep their file as it is.
-    public mutating func choose(_ product: PrintProduct) {
+    /// `forNow`: only the shape is meant, and the printer stays open.
+    public mutating func choose(_ product: PrintProduct, forNow: Bool = false) {
+        isChosen = forNow ? nil : true
         self.product = product == .saal28 ? nil : product.id
         template = nil
         knowsHeight = product.asked != nil && product.nominalHigh != nil ? true : nil
+    }
+    /// Nobody has chosen a printer yet: the book is counted and saved as for Saal's first one of its shape.
+    public var leavesPrinterOpen: Bool {
+        let now = format.product
+        return isChosen != true && (product == nil || product == now.id && PrintProduct.saal28.other(now.shape) == now)
     }
 }
 

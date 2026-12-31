@@ -34,6 +34,11 @@ private let laterCover = """
 {"design":"full","knowsHeight":true,"look":"white","product":"cewe-portrait","spine":"2025","subtitle":"","text":"","title":"2025","year":2025}
 """
 
+/// Made after a cover said whether somebody chose its printer.
+private let chosenCover = """
+{"design":"full","isChosen":true,"look":"white","spine":"2025","subtitle":"","text":"","title":"2025","year":2025}
+"""
+
 /// What a book on somebody's disk holds must be read by every later version of the app, and written again as it was.
 @Suite struct FrozenFiles {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -99,6 +104,10 @@ private let laterCover = """
         let data = Data(laterCover.utf8), later = try JSONDecoder().decode(Cover.self, from: data)
         #expect(later.knowsHeight == true && later.format == PrintFormat(.cewePortrait))
         #expect(try sorted(JSONEncoder().encode(later)) == sorted(data))
+        #expect(cover.isChosen == nil && !cover.leavesPrinterOpen && later.isChosen == nil && !later.leavesPrinterOpen, "a book from before was made for CEWE")
+        let chosen = try JSONDecoder().decode(Cover.self, from: Data(chosenCover.utf8))
+        #expect(chosen.isChosen == true && !chosen.leavesPrinterOpen && chosen.format == PrintFormat(.saal28))
+        #expect(try sorted(JSONEncoder().encode(chosen)) == sorted(Data(chosenCover.utf8)))
     }
 
     @Test func aVersionIsListedAndGoneBackTo() throws {

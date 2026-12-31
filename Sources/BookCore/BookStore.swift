@@ -164,6 +164,14 @@ public struct BookStore: Sendable {
         if let problem { throw problem }
     }
 
+    /// A year whose pages were all undone away has files, but nothing in them. A month that cannot be read counts.
+    public func hasPages(_ year: Int) -> Bool {
+        saved().contains { file in
+            if file.year != year { return false }
+            do { return try load(year: year, month: file.month)?.pages.isEmpty == false } catch { return true }
+        }
+    }
+
     public func saved() -> [(year: Int, month: Int)] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         return names.sorted().compactMap { name in
