@@ -63,6 +63,7 @@ private final class LateLibrary: PhotoLibrary, @unchecked Sendable {
         let standard = UserDefaults.standard, before = standard.object(forKey: Intro.seen)
         standard.set(true, forKey: Intro.seen)
         let stage = Stage(model: model)
+        _ = stage.intro  // made when it is first asked for, and only then does it read the setting
         if let before { standard.set(before, forKey: Intro.seen) } else { standard.removeObject(forKey: Intro.seen) }
         #expect(stage.intro.scene == .noPhotos)
         #expect(stage.intro.take(.folder(photos)))
