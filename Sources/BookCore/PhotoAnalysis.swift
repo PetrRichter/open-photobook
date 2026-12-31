@@ -13,7 +13,9 @@ public struct PhotoAnalysis: Sendable {
         async let print = GenerateImageFeaturePrintRequest(.revision2).perform(on: image)
         async let score = CalculateImageAestheticsScoresRequest().perform(on: image)
         let found = try await score
-        return try await PhotoAnalysis(quality: Double(found.overallScore), isUseful: found.isUtility && found.overallScore < 0 && !showsSomebody(image), print: print)
+        var isUseful = found.isUtility && found.overallScore < 0
+        if isUseful { isUseful = await !showsSomebody(image) }
+        return try await PhotoAnalysis(quality: Double(found.overallScore), isUseful: isUseful, print: print)
     }
     /// Asked only of the few pictures that would be left out. Who cannot tell says yes: a receipt on a page is better than a child in the tray.
     private static func showsSomebody(_ image: CGImage) async -> Bool {
