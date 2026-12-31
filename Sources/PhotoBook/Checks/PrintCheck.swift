@@ -200,11 +200,13 @@ import BookCore
     await run.until("it is counted") { stage.wish.likely != nil }
     run.expect("too few pages lead to the question how many", stage.wish.target == .book && stage.wish.length == 26 && desk.panel == nil)
     run.shot("13b-more-pages"); await run.dark(true); run.shot("13b-more-pages-dark"); await run.dark(false)
-    stage.wish.close(); await run.wait(0.4)
+    stage.wish.close(); await run.wait(0.1)  // the question still fades out, and the click has to go through it
     let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-print-\(ProcessInfo.processInfo.processIdentifier)/Photo Book 2025")
     desk.folder = folder
-    run.realClick(save()); await run.wait(0.4)
-    run.expect("what must be fixed is shown before saving", desk.panel == .problems && model.exporting == nil); run.shot("14-before-saving"); await run.dark(true); run.shot("14-before-saving-dark"); await run.dark(false)
+    run.realClick(save())
+    // The photos are looked for first, which takes a slow Mac a moment.
+    await run.expectSoon("what must be fixed is shown before saving") { isListThere() && model.exporting == nil }
+    await run.wait(0.4); run.shot("14-before-saving"); await run.dark(true); run.shot("14-before-saving-dark"); await run.dark(false)
     // A proof can be made of a book that is not finished, with the quieter button under the first one.
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     run.realClick(button("Save a Proof…"))

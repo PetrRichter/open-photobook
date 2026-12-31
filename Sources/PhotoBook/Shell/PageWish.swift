@@ -97,6 +97,8 @@ struct PageWishPanel: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.smooth(duration: 0.22), value: wish.isOpen)
+        // While it fades out it still lies over the whole window, and took the next click for itself.
+        .allowsHitTesting(wish.isOpen)
     }
 }
 
