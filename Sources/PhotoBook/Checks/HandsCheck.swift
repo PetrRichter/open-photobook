@@ -182,9 +182,11 @@ import BookCore
         library.hidden = []
         await look { model.late[9]?.count == 8 }
         run.expect("eight photos came later, and lie in the tray", model.late[9]?.count == 8 && model.loose[9]?.count ?? 0 >= 8)
-        await run.settle(); run.shot("9-new-photos")
+        // The panel of the saved files is still open from above and would lie over the month's name.
+        stage.desk.close(); await run.settle(); run.shot("9-new-photos")
+        stage.fly(to: .month(9)); await run.settle()
         run.expect("it says so beside the month's name", stage.view.pins.contains { $0.pin.id == "new 9" && !$0.host.isHidden })
-        stage.fly(to: .month(9)); await run.settle(); run.shot("9-new-photos-month"); await run.dark(true); run.shot("9-new-photos-month-dark"); await run.dark(false)
+        run.shot("9-new-photos-month"); await run.dark(true); run.shot("9-new-photos-month-dark"); await run.dark(false)
         for kind in [ViewKind.flow, .live] { stage.show(kind); stage.fly(to: .month(9)); await run.settle(); await run.wait(0.3); run.shot("9-new-photos-\(kind.name)") }
         stage.show(.canvas); stage.fly(to: .month(9)); await run.settle()
         let made = model.year.month(9)!.pages
