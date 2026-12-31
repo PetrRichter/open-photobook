@@ -198,6 +198,7 @@ private struct BrowserPhoto: View {
 
     var body: some View {
         let isSelected = tools.stage.focused.photo?.photo == photo.id, isFavourite = tools.model.favourites.contains(photo.id)
+        let mark: Text = isFavourite ? Text("Favourite") : isPaper ? Text("Receipt or document") : Text(verbatim: "")
         SmallPhoto(tools: tools, photo: photo, width: side, height: side).heart(isFavourite).paper(isPaper && !isFavourite).clipShape(.rect(cornerRadius: 6))
             .overlay(alignment: .bottomTrailing) {
                 if let page { Text("\(page)").font(.ui(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(height: 16).background(.black.opacity(0.55), in: .capsule).padding(4) }
@@ -216,7 +217,7 @@ private struct BrowserPhoto: View {
             .onTapGesture { tools.use(photo) }
             .contextMenu { toItsPage }
             .focusable(interactions: .activate).onKeyPress(keys: [.return, .space], phases: .down) { _ in tools.use(photo); return .handled }
-            .accessibilityElement().accessibilityLabel(name).accessibilityValue(isFavourite ? Text("Favourite") : isPaper ? Text("Receipt or document") : Text(verbatim: "")).accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.use(photo) }
+            .accessibilityElement().accessibilityLabel(name).accessibilityValue(mark).accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.use(photo) }
             .accessibilityActions { toItsPage }
             .help(name)
     }
