@@ -226,6 +226,7 @@ private final class YearLibrary: PhotoLibrary {
         try desk.click("3-0")
         #expect(desk.model.year.month(3)?.pages.map { $0.placed.map(\.id) } == [["3-0"]])
         #expect(desk.model.year.spreads.first { $0.id == stage.focused.spread }?.month == 3, "and they open")
+        #expect(desk.model.late[3] == nil && desk.model.year.month(3)?.aside.count == 5, "the others wait in the tray, and do not count as new")
         try desk.click("3-1"); try desk.click("3-2")
         #expect(desk.model.year.month(3)?.pages.map(\.placed.count) == [2, 1])
         for _ in 0..<3 { #expect(desk.model.canUndo); desk.model.undo() }

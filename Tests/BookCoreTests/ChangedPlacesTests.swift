@@ -75,7 +75,7 @@ private func july() -> YearBook {
     }
 }
 
-@Suite struct PagesByHand {
+@Suite struct PagesWherePhotosJoin {
     @Test func aMonthWithoutPagesGetsOneThatLooksLikeItsNeighbour() throws {
         var year = july()
         year.setLook(.night, on: .month(7))
