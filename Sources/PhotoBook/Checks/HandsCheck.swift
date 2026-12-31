@@ -51,11 +51,20 @@ import BookCore
     stage.view.point(to: middle(july[4])); await run.settle(); run.shot("4-pointing")
     run.expect("the spread under the pointer rises", stage.focused.hoveredSpread == july[4].id)
     let under = stage.camera.toSpace(stage.view.pointer!, stage.size), before = stage.camera.zoom
-    for _ in 0..<12 { run.scroll(40); await run.wait(0.012) }
+    for _ in 0..<12 { run.scroll(40, isCommand: true); await run.wait(0.012) }
     await run.wait(0.4)
     let now = stage.camera.toSpace(stage.view.pointer!, stage.size)
     print("moved by", hypot(under.x - now.x, under.y - now.y) * stage.camera.zoom, "zoom", stage.camera.zoom / before)
-    run.expect("scrolling zooms to the pointer", stage.camera.zoom > before * 2 && hypot(under.x - now.x, under.y - now.y) * stage.camera.zoom < 60)
+    run.expect("scrolling with Command zooms to the pointer", stage.camera.zoom > before * 2 && hypot(under.x - now.x, under.y - now.y) * stage.camera.zoom < 60)
+    let held = stage.camera, way: Int32 = held.y < Double(stage.scene.content.midY) ? -1 : 1  // towards the middle of the wall
+    for _ in 0..<10 { run.scroll(12 * way, dx: 6 * way); await run.wait(0.012) }
+    let across: Double = (held.x - stage.camera.x) * held.zoom * Double(way), down: Double = (held.y - stage.camera.y) * held.zoom * Double(way)
+    print("two fingers moved it by", across, down)
+    run.expect("two fingers move the wall every way and leave its size", stage.camera.zoom == held.zoom && abs(down - 120) < 2 && across > 0)
+    await run.settle(); run.shot("4-moved-by-two-fingers")
+    let zoom = stage.camera.zoom
+    for _ in 0..<4 { run.scroll(-1, isWheel: true); await run.wait(0.012) }
+    await run.wait(0.3); run.expect("a mouse wheel zooms", stage.camera.zoom < zoom)
     for _ in 0..<20 { stage.placement.pinch(-0.06, .changed, at: stage.view.pointer!, stage: stage); await run.wait(0.012) }
     await run.settle()
     run.expect("pinching together ends at the whole year", stage.isHome)
@@ -171,6 +180,23 @@ import BookCore
     run.shot("8-in-the-tray-by-voice")
     model.undo(); await run.settle()
     run.expect("undo brings it back and says so", model.year.month(7)!.pages.map { $0.placed.map(\.id) } == places && stage.view.voice.said == "Undone")
+
+    // The photo on the cover leaves its page. In sight of the page nobody sees the cover, so one line says it.
+    if let front = model.year.cover.front?.photo.id, let first = model.year.page(of: front), let tools = stage.tools as? Tools {
+        let cover = model.year.cover
+        /// Each picture gets a line of its own, for it goes again after a moment.
+        func takeOff() async {
+            stage.select(stage.scene.photos.first { $0.photo.id == front && $0.home == .page(first.id) }?.id, page: first.id)
+            tools.removePhoto(); await run.wait(0.4)
+        }
+        if let spread = model.year.spreads.first(where: { $0.left?.id == first.id || $0.right?.id == first.id }) { stage.fly(to: .spread(spread.id)); await run.settle() }
+        await takeOff()
+        run.expect("the cover keeps its photo, and it is said", model.year.page(of: front) == nil && model.year.cover == cover && stage.notice == "The photo is in the tray, and still on the cover.")
+        run.shot("8-still-on-the-cover"); model.undo(); await run.settle()
+        run.expect("undone, nothing is said any more", stage.notice == nil && model.year.page(of: front)?.id == first.id)
+        await run.dark(true); await takeOff(); run.shot("8-still-on-the-cover-dark"); await run.dark(false)
+        model.undo(); await run.settle()
+    } else { run.expect("the photo on the cover is on a page", false) }
 
     // Photos that come after their month was made. A look at the photos soon after another one is left out when they take long to read, so it asks more than once.
     if let library = model.library as? FolderLibrary, let all = model.offered[9], all.count > 14 {

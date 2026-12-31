@@ -179,10 +179,29 @@ private final class Drawer: PhotoLibrary {
         tools.use(desk.strange("y"))
         #expect(desk.model.year.page(of: "p5") == nil && desk.model.year.month(7)?.aside.map(\.id) == ["p5"])
     }
+    static let still = "The photo is in the tray, and still on the cover."
+    /// By dragging, with its page, and for a photo that takes its place.
+    @Test func itIsSaidHoweverThePhotoLeftItsPage() async throws {
+        let desk = await Desk(), stage = desk.stage, tools = desk.tools, model = desk.model, cover = model.year.cover
+        stage.pickUp(desk.spot("p0"), at: CGPoint(x: 700, y: 400))
+        stage.drag?.goal = .loose(7); stage.drop()
+        #expect(model.year.page(of: "p0") == nil && stage.notice == Self.still && model.year.cover == cover)
+        model.undo()
+        #expect(stage.notice == nil, "it is on its page again")
+        stage.refresh(); desk.settle(); stage.select(nil, page: desk.pages[0].id)
+        tools.removePage()
+        #expect(model.year.page(of: "p0") == nil && desk.said == Self.still && model.year.cover == cover)
+        model.undo(); stage.refresh(); desk.settle(); desk.select("p0")
+        tools.use(desk.strange("x"))
+        #expect(desk.on(0).contains("x") && stage.notice == Self.still && model.year.cover == cover)
+        model.undo(); stage.refresh(); desk.settle(); desk.select("p0")
+        tools.movePhoto(to: desk.pages[1].id)
+        #expect(stage.notice == nil, "moved to another page it is still in the book")
+    }
     @Test func itIsSaidWhenAPhotoIsStillOnTheCover() async {
         let desk = await Desk()
         desk.select("p0"); desk.tools.removePhoto()
-        #expect(desk.said == "In the tray, and still on the cover" && desk.model.year.cover.front?.photo.id == "p0")
+        #expect(desk.said == Self.still && desk.stage.notice == Self.still && desk.model.year.cover.front?.photo.id == "p0")
         desk.stage.refresh(); desk.settle(); desk.select("p1"); desk.tools.removePhoto()
         #expect(desk.said == "In the tray")
     }
@@ -258,13 +277,13 @@ private final class Drawer: PhotoLibrary {
         tools.follow()
         #expect(tools.typing == nil, "what is typed further would be gone")
         tools.type(title)
-        #expect(tools.typing == nil && stage.refusal != nil && desk.said == stage.refusal)
+        #expect(tools.typing == nil && stage.notice != nil && desk.said == stage.notice)
         #expect(!tools.canRemovePage && !tools.canMovePage(1) && !tools.canLayAcross && !tools.canChangeSpread(tools.openSpread))
         desk.select("p1")
         tools.startCrop(); tools.addPage(); tools.nextLayout(1); tools.removePhoto(); tools.putOnPage(desk.strange("x"), desk.pages[1].id); tools.addNote()
         stage.pickUp(desk.spot("p1"), at: CGPoint(x: 300, y: 300))
         #expect(model.year == before && tools.cropping == nil && tools.typing == nil && tools.held == nil && stage.drag == nil)
-        #expect(desk.said == stage.refusal, "nothing else is claimed")
+        #expect(desk.said == stage.notice, "nothing else is claimed")
         model.cancelFill(7)
         tools.type(title)
         #expect(tools.typing == title)

@@ -43,7 +43,7 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 - A panel gets a new `id` with each opening (`openings`), and the closed bookshelf is made anew after a second (`sweeps`): SwiftUI lost a panel that was closed and opened in one go, and left one
   standing that was closed while it still came in. The state was right both times, so a check asks for a control of the panel (`run.control`), not only for the state.
 - What is selected must be what one sees: `look` lets go of a page when another double page is under the eye, in Flow `Tools.follow` does once the scrolling has come to rest.
-- While the pages of a month are made its old ones take nothing. `BookModel.edit` refuses, and `Stage.refuse` is the one place that says so: a beep, and words over the bar at the bottom. A new tool
+- While the pages of a month are made its old ones take nothing. `BookModel.edit` refuses, and `Stage.refuse` is the one place that says so: a beep, and words over the bar at the bottom (`Stage.notice`). A new tool
   asks `Tools.isRefused(page)` before it begins or says what it has done; what only shows whether something is possible asks `isBeingMade`.
 - The open side bar hides pages that run on under it: whatever takes a point of the window for a page has to compare it with `stage.size.width` first, as `Stage.moveDrag` does.
 - Every command on a page or a photo calls `endCloser` first, or it works behind the large photo.
@@ -60,6 +60,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 
 - The Canvas wall (`WallShape`) gives a month without pages the room its pages will need, so filling moves no other month. In a month with pages only as many loose photos
   count as a usual fill leaves, or a shortened book gets tiny.
+- On Canvas two fingers move the wall every way, as in Freeform; a pinch or Command and two fingers zoom, and a mouse wheel zooms by itself (`hasPreciseScrollingDeltas` tells them apart; a Magic Mouse counts
+  as fingers). The owner chose this. What rolls on after the fingers are gone keeps doing what they did, and past the end of the wall it stops, or `settle` would have to wait for it.
 - What stands beside a month's name there shares one line: the name, its detail and "Make Pages". `CanvasPlacement.detail` drops the detail first, a pin at the `end` may then reach up to
   its `room`, and all of them change to their `short` form together. New words in that line need a look at the small windows in all languages.
 - Under the open pages lie at most `mostInTray` loose photos, those nearest in time, and never on the next double page; `TrayRest` leads to the others.

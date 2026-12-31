@@ -602,6 +602,12 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         while model.isFilling(7) || model.isArranging { try await Task.sleep(for: .milliseconds(5)) }
         shelf.keepVersion()
         #expect(shelf.isOpen && shelf.showsVersions && shelf.versions.count == 1)
+        shelf.keepVersion()
+        #expect(shelf.versions.count == 1, "Command-S once more, and nothing has changed since")
+        model.edit { $0.cover.subtitle = "Anna"; return [] }
+        shelf.keepVersion()
+        #expect(shelf.versions.count == 2)
+        shelf.ask(toDelete: shelf.versions[0]); shelf.deleteVersion()
         shelf.ask(toRename: shelf.versions[0]); shelf.newName = "Good"; shelf.renameVersion()
         #expect(shelf.versions.map(\.name) == ["Good"])
         shelf.showAll()

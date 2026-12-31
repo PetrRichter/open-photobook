@@ -91,6 +91,8 @@ import BookCore
         run.expect("and back as it was", model.year.isLike(alps) && model.canUndo && model.books.count == 1); run.shot("13-back")
 
         // A version, and back to it.
+        let file = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items).first { $0.title == "Keep a Version" }
+        run.expect("Command-S keeps a version", file?.keyEquivalent == "s" && file?.keyEquivalentModifierMask == .command)
         shelf.keepVersion(); await run.wait(0.8)
         run.expect("the version is in the list", shelf.isOpen && shelf.showsVersions && shelf.versions.first?.pages == alps.pages.count)
         await run.real("17-versions"); await run.dark(true); await run.real("17-versions-dark"); await run.dark(false)

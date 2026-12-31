@@ -234,8 +234,7 @@ extension Tools {
         guard let id, canChangeSpread(id), let at = before.firstIndex(where: { $0.id == id }) else { return }
         endTyping(); endCrop(keep: false); endCloser()
         stage.select(nil, page: nil)
-        change { $0.edit(monthOf: id) { $0.deleteSpread(id) }; return [] }
-        stage.say(String(localized: "Double page removed"))
+        if !change({ $0.edit(monthOf: id) { $0.deleteSpread(id) }; return [] }) { stage.say(String(localized: "Double page removed")) }
         // To the one in its place, or if it was the last of its month the one before.
         let now = model.year.spreads, next = now.indices.contains(at) && now[at].month == before[at].month ? at : at - 1
         if now.indices.contains(next) { stage.fly(to: .spread(now[next].id)) }
@@ -269,7 +268,6 @@ extension Tools {
         guard let id = stage.focused.page, canRemovePage else { return }
         endTyping(); endCrop(keep: false); endCloser()
         stage.select(nil, page: nil)
-        change { $0.edit(monthOf: id) { $0.deletePage(id) }; return [] }
-        stage.say(String(localized: "Page removed"))
+        if !change({ $0.edit(monthOf: id) { $0.deletePage(id) }; return [] }) { stage.say(String(localized: "Page removed")) }
     }
 }

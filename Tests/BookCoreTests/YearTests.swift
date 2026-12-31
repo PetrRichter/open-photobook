@@ -514,6 +514,27 @@ private func temporaryStore() -> BookStore { BookStore(folder: FileManager.defau
         #expect(year.cover.front == nil, "taken off later it stays off")
     }
 
+    /// Nobody chose the photo on the cover, and it stays all the same when a hand changes the page it came from. Only whoever asks is told.
+    @Test func theCoverKeepsItsPhotoWhenThePagesAreChangedByHand() throws {
+        func month(_ number: Int, _ ids: [String]) -> MonthBook { var month = MonthBook(year: 2025, month: number); month.pages = [Page(photos: ids.map { photo($0) })]; return month }
+        var filled = YearBook(cover: Cover(year: 2025))
+        filled.put(month(7, ["a", "b", "c"]))
+        #expect(filled.cover.front?.photo.id == "a" && !filled.keepsOnCover(since: YearBook(cover: Cover(year: 2025))))
+        let page = try #require(filled.pages.first).id
+
+        var off = filled; off.drop(photo("a"), on: .loose(7))
+        var replaced = filled; replaced.drop(photo("x"), on: .replace("a"))
+        var without = filled; without.edit(month: 7) { $0.deletePage(page) }
+        for year in [off, replaced, without] {
+            #expect(year.cover == filled.cover && year.keepsOnCover(since: filled) && !year.keepsOnCover(since: year))
+            #expect(!filled.keepsOnCover(since: year), "undone")
+        }
+        var other = filled; other.drop(photo("b"), on: .loose(7))
+        #expect(!other.keepsOnCover(since: filled), "another photo is nobody's business")
+        off.put(month(1, ["january"]))
+        #expect(off.cover.front?.photo.id == "a", "nor does it change much later, with the pages of another month")
+    }
+
     @Test func newPagesLookLikeTheBook() async throws {
         var year = try await sampleYear()
         year.setLook(.night, on: .month(2)); year.setLook(.sky, on: .month(3))

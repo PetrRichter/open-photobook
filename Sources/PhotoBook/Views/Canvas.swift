@@ -381,12 +381,17 @@ final class CanvasPlacement: Placement {
             c.x += (home.x - c.x) * e; c.y += (home.y - c.y) * e; c.zoom *= pow(home.zoom / c.zoom, e)
             return c
         }
-        let near = clamp((c.zoom / home.zoom - 1) * 4, 0, 1), e = approach(0.16, dt)
-        let roomX = max(0, content.width / 2 - size.width / c.zoom / 2) + size.width / c.zoom * 0.45 * near
-        let roomY = max(0, content.height / 2 - size.height / c.zoom / 2) + size.height / c.zoom * 0.45 * near
-        c.x += (clamp(c.x, home.x - roomX, home.x + roomX) - c.x) * e
-        c.y += (clamp(c.y, home.y - roomY, home.y + roomY) - c.y) * e
+        let room = Self.room(c, home, content, size), e = approach(0.16, dt)
+        c.x += (clamp(c.x, home.x - room.x, home.x + room.x) - c.x) * e
+        c.y += (clamp(c.y, home.y - room.y, home.y + room.y) - c.y) * e
         return c
+    }
+    /// How far from the middle of the wall the camera may rest, to each side.
+    private static func room(_ c: Camera, _ home: Camera, _ content: CGRect, _ size: CGSize) -> (x: Double, y: Double) {
+        let near: Double = clamp((c.zoom / home.zoom - 1) * 4, 0, 1), wide: Double = size.width / c.zoom, high: Double = size.height / c.zoom
+        let x: Double = max(0, content.width / 2 - wide / 2) + wide * 0.45 * near
+        let y: Double = max(0, content.height / 2 - high / 2) + high * 0.45 * near
+        return (x, y)
     }
 
     static let raise = 1.42
@@ -405,11 +410,25 @@ final class CanvasPlacement: Placement {
         return true
     }
 
+    /// Two fingers move the wall every way; with Command they zoom, and so does a mouse wheel, which has only one way to turn.
     func scroll(_ event: NSEvent, at point: CGPoint, stage: Stage) {
-        let unit = event.hasPreciseScrollingDeltas ? 1.0 : 18.0, dx = event.scrollingDeltaX * unit, dy = event.scrollingDeltaY * unit
-        if abs(dx) > abs(dy) * 1.2 { return stage.pan(by: CGSize(width: dx, height: 0)) }
-        stage.zoom(by: clamp(dy, -240, 240) * 0.003, at: point, within: zoomLimits(stage), quickly: false)
+        let isWheel = !event.hasPreciseScrollingDeltas, unit: Double = isWheel ? 18 : 1, dx: Double = event.scrollingDeltaX * unit, dy: Double = event.scrollingDeltaY * unit
+        // What rolls on by itself goes on with what the fingers did, also when Command is let go meanwhile.
+        if event.momentumPhase.isEmpty { zooms = event.modifierFlags.contains(.command) || isWheel && abs(dx) <= abs(dy) * 1.2 }
+        if zooms { return stage.zoom(by: clamp(dy, -240, 240) * 0.003, at: point, within: zoomLimits(stage), quickly: false) }
+        if isWheel { return stage.pan(by: CGSize(width: dx, height: 0)) }
+        // Past the end of the wall it follows less and less, and what rolls on stops there, so that it springs back at once.
+        let camera = stage.camera, home = all(stage.scene.content, stage.size), room = Self.room(camera, home, stage.scene.content, stage.size)
+        func held(_ d: Double, _ from: Double, _ room: Double) -> Double {
+            let beyond = (abs(from) - room) * camera.zoom
+            if beyond <= 0 || from * d >= 0 { return d }
+            return event.momentumPhase.isEmpty ? d / (1 + beyond / 60) : 0
+        }
+        let step = CGSize(width: held(dx, camera.x - home.x, room.x), height: held(dy, camera.y - home.y, room.y))
+        if step != .zero { stage.pan(by: step) }
     }
+    /// What the fingers on the trackpad are doing.
+    private var zooms = false
 
     func pinch(_ amount: Double, _ phase: NSEvent.Phase, at point: CGPoint, stage: Stage) {
         let limits = zoomLimits(stage)

@@ -227,18 +227,18 @@ struct BottomBar: View {
         }
         // Over the bar, always at the same place, so that the words change under a pointer that goes along it.
         .overlay(alignment: .top) {
-            if let words = stage.refusal { Refusal(words: words).padding(.bottom, ui(46) + 10).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
+            if let words = stage.notice { Notice(words: words).padding(.bottom, ui(46) + 10).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
             else if let view = stage.pointedView, !stage.guide.isOn { ViewWords(kind: view).padding(.bottom, ui(46) + 10).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
         }
         .padding(.bottom, 20)
         .animation(stage.reduceMotion ? nil : .smooth(duration: 0.35), value: stage.kind)
         .animation(.easeOut(duration: 0.12), value: stage.pointedView == nil)
-        .animation(.easeOut(duration: 0.2), value: stage.refusal)
+        .animation(.easeOut(duration: 0.2), value: stage.notice)
     }
 }
 
-/// Why nothing has changed just now. No wider than the bar below it, so that it fits beside the open side bar too.
-private struct Refusal: View {
+/// `Stage.notice`. No wider than the bar below it, so that it fits beside the open side bar too.
+private struct Notice: View {
     let words: String
     var body: some View {
         Text(words).font(.ui(size: 14, weight: .medium)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

@@ -105,10 +105,10 @@ extension Tools {
             change { $0.endAcross(id) }
             stage.say(String(localized: "On one page again"))
         } else if let (photo, from) = photoToLay {
-            change { $0.layAcross(photo.id, of: from) }
+            let isOnCover = change { $0.layAcross(photo.id, of: from) }
             guard let left = model.year.openPages(with: from)?.left.id, model.year.isAcross(left) else { return }
             if hadPhoto { follow(photo, to: left) } else { stage.select(nil, page: left) }
-            stage.say(String(localized: "Now across both pages"))
+            if !isOnCover { stage.say(String(localized: "Now across both pages")) }
         }
     }
 

@@ -542,7 +542,7 @@ import UniformTypeIdentifiers
     var canKeepVersion: Bool { canChange && years != nil && !year.pages.isEmpty }
     func keepVersion() {
         guard canKeepVersion, isSaved() else { return }
-        do { try store.keep(year) } catch { problem = String(localized: "The version could not be kept. (\(error.localizedDescription))") }
+        do { try store.keepByHand(year) } catch { problem = String(localized: "The version could not be kept. (\(error.localizedDescription))") }
     }
     /// Before something sweeping that no undo reaches after a restart. It never stands in the way of the change itself.
     private func keepByItself() { if unsaved.isEmpty { try? store.keepByItself(year) } }
