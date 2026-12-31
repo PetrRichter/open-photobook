@@ -311,8 +311,13 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
         shelf.addChapters()
         #expect(shelf.use == .newChapters && shelf.kind == .albums && shelf.picked.isEmpty && !shelf.hasForm)
         let july = model.folders[0].children![0]
-        shelf.pick(july.children![0]); await shelf.count()
+        let lake = july.children![0], sea = july.children![1]
+        #expect(shelf.isChapter(sea) && !shelf.isChapter(lake) && !shelf.isChapter(july))
+        shelf.pick(sea); await shelf.count()
+        #expect(shelf.plan?.chapters.map(\.name) == ["Sea"] && shelf.plan?.photos == 0, "its photos are in the book already")
+        shelf.pick(sea); shelf.pick(lake); await shelf.count()
         #expect(shelf.plan?.chapters.map(\.name) == ["Lake"], "one album is one chapter beside others")
+        #expect(shelf.plan?.photos == 2, "the third is also in the album of the first chapter")
         shelf.usePhotos()
         #expect(shelf.showsChapters && model.year.own?.chapters.map(\.name) == ["Sea", "Lake"] && model.canUndo)
 

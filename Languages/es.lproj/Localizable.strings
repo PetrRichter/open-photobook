@@ -127,6 +127,7 @@
 "Choose one album or more" = "Elige uno o varios álbumes";
 "Choose one album" = "Elige un álbum";
 "Some albums chosen" = "Algunos álbumes elegidos";
+"In This Book" = "En este libro";
 "Search Albums" = "Buscar álbumes";
 "Clear" = "Borrar";
 "No album has this name" = "Ningún álbum tiene ese nombre";
@@ -183,6 +184,9 @@
 "Your book is square, for %@. “Size”, at the top right, chooses another shape or printer." = "Tu libro es cuadrado, para %@. Con “Tamaño”, arriba a la derecha, eliges otro formato u otra imprenta.";
 "Your book is landscape, for %@. “Size”, at the top right, chooses another shape or printer." = "Tu libro es horizontal, para %@. Con “Tamaño”, arriba a la derecha, eliges otro formato u otra imprenta.";
 "Your book is portrait, for %@. “Size”, at the top right, chooses another shape or printer." = "Tu libro es vertical, para %@. Con “Tamaño”, arriba a la derecha, eliges otro formato u otra imprenta.";
+"Your book is square. “Size”, at the top right, chooses another shape or a printer." = "Tu libro es cuadrado. Con “Tamaño”, arriba a la derecha, eliges otro formato o una imprenta.";
+"Your book is landscape. “Size”, at the top right, chooses another shape or a printer." = "Tu libro es horizontal. Con “Tamaño”, arriba a la derecha, eliges otro formato o una imprenta.";
+"Your book is portrait. “Size”, at the top right, chooses another shape or a printer." = "Tu libro es vertical. Con “Tamaño”, arriba a la derecha, eliges otro formato o una imprenta.";
 "Canvas shows everything at once. Click “%@” to go closer." = "Canvas lo muestra todo a la vez. Haz clic en “%@” para acercarte.";
 "Scroll or pinch to zoom, drag the empty ground to move." = "Desplázate o pellizca para ampliar, y arrastra el fondo vacío para moverte.";
 "Click two pages to open them. “Back”, at the top left, leads out again." = "Haz clic en dos páginas para abrirlas. “Atrás”, arriba a la izquierda, te lleva de vuelta.";
@@ -203,7 +207,10 @@
 "Turn the pages as in the printed book: drag a corner, or press the arrow keys." = "Pasa las páginas como en el libro impreso: arrastra una esquina o pulsa las teclas de flecha.";
 "Make the pages of the other months the same way." = "Crea del mismo modo las páginas de los demás meses.";
 "Make the pages of the other chapters the same way." = "Crea del mismo modo las páginas de los demás capítulos.";
+"“All Pages”, at the top, makes the pages of all other months at once." = "“Todas las páginas”, arriba, crea de una vez las páginas de todos los demás meses.";
+"“All Pages”, at the top, makes the pages of all other chapters at once." = "“Todas las páginas”, arriba, crea de una vez las páginas de todos los demás capítulos.";
 "“Save” makes the files for the printer: %@. Click the number of pages beside it to see what is missing, or to choose another printer or size." = "“Guardar” crea los archivos para la imprenta: %@. Al lado, haz clic en el número de páginas para ver qué falta, o para elegir otra imprenta u otro tamaño.";
+"Click the number of pages at the top right to choose a printer and a size, and to see what is missing. “Save”, beside it, then makes the files." = "Haz clic en el número de páginas, arriba a la derecha, para elegir una imprenta y un tamaño y para ver qué falta. Al lado, “Guardar” crea después los archivos.";
 "You find this guide again in the Help menu." = "Encontrarás esta visita guiada en el menú Ayuda.";
 
 /* The side bar, the controls at a photo or a text, and the Page menu */

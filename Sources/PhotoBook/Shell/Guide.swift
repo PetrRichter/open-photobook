@@ -327,8 +327,13 @@ import SwiftUI
         case .live: return String(localized: "All your photos stand beside the open book. Click one without a sign, and it is on the page. A small book means it is already in: a click shows where.")
         case .book: return String(localized: "Turn the pages as in the printed book: drag a corner, or press the arrow keys.")
         case .print:
-            var words = [String(localized: "“Save” makes the files for the printer: \(stage.desk.product.printer). Click the number of pages beside it to see what is missing, or to choose another printer or size."), String(localized: "You find this guide again in the Help menu.")]
-            if !model.empty.isEmpty { words.insert(model.year.own == nil ? String(localized: "Make the pages of the other months the same way.") : String(localized: "Make the pages of the other chapters the same way."), at: 0) }
+            let isYear = model.year.own == nil, rest = model.empty.count
+            // As long as nobody chose a printer, the book is made for one only in the meantime, and the first click on Save asks for it.
+            var words = [stage.desk.lacksPrinter ? String(localized: "Click the number of pages at the top right to choose a printer and a size, and to see what is missing. “Save”, beside it, then makes the files.")
+                         : String(localized: "“Save” makes the files for the printer: \(stage.desk.product.printer). Click the number of pages beside it to see what is missing, or to choose another printer or size.")]
+            words.append(String(localized: "You find this guide again in the Help menu."))
+            if rest > 1 { words.insert(isYear ? String(localized: "“All Pages”, at the top, makes the pages of all other months at once.") : String(localized: "“All Pages”, at the top, makes the pages of all other chapters at once."), at: 0) }
+            else if rest == 1 { words.insert(isYear ? String(localized: "Make the pages of the other months the same way.") : String(localized: "Make the pages of the other chapters the same way."), at: 0) }
             return words.joined(separator: "\n\n")
         case nil: return ""
         }
@@ -336,6 +341,13 @@ import SwiftUI
     /// What the book is made for. Before the first page is the best moment to change it: "Size" stands in the bar only until then.
     private var size: String {
         let product = stage.desk.product
+        if stage.desk.lacksPrinter {
+            return switch product.shape {
+            case .square: String(localized: "Your book is square. “Size”, at the top right, chooses another shape or a printer.")
+            case .landscape: String(localized: "Your book is landscape. “Size”, at the top right, chooses another shape or a printer.")
+            case .portrait: String(localized: "Your book is portrait. “Size”, at the top right, chooses another shape or a printer.")
+            }
+        }
         return switch product.shape {
         case .square: String(localized: "Your book is square, for \(product.printer). “Size”, at the top right, chooses another shape or printer.")
         case .landscape: String(localized: "Your book is landscape, for \(product.printer). “Size”, at the top right, chooses another shape or printer.")

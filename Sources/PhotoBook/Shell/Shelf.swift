@@ -235,6 +235,8 @@ import SwiftUI
 
     func has(_ album: Album) -> Bool { album.albums.contains { picked.contains($0.id) } }
     func hasAll(_ album: Album) -> Bool { !album.albums.isEmpty && album.albums.allSatisfy { picked.contains($0.id) } }
+    /// It is in the open book already. It may be chosen again: albums share photos on purpose.
+    func isChapter(_ album: Album) -> Bool { use == .newChapters && !album.isFolder && model.year.own?.chapters.contains { $0.album == album.id } == true }
     /// One chapter takes its photos from one album.
     var takesOne: Bool { if case .chapter = use { true } else { false } }
     /// A folder stands for every album in it.
@@ -278,6 +280,8 @@ import SwiftUI
     /// Looks up the photos of the choice. Cancelled when the choice changes meanwhile.
     func count() async {
         let asked = choice
+        // A photo is in the book once: a new chapter gets only what no other has.
+        let taken: Set<String> = asked.use == .newChapters ? photosInBook : []
         if plan?.choice == asked { return }  // the form was only away for a moment
         plan = nil
         let new: Plan
@@ -289,19 +293,26 @@ import SwiftUI
                 if Task.isCancelled { return }
             }
             let clocks = await model.library.clocks(albums.flatMap(\.photos)), chapters = OwnBook.chapters(of: albums, clocks: clocks, dividesOne: asked.use == nil)
-            let photos = Dictionary(albums.map { ($0.id, $0.photos) }) { a, _ in a }
+            let photos = Dictionary(albums.map { ($0.id, $0.photos.filter { !taken.contains($0.id) }) }) { a, _ in a }
             let pages = await Self.pages(chapters, clocks) { $0.album.flatMap { photos[$0] } ?? [] }
-            new = Plan(choice: asked, name: name(of: asked.picked), chapters: chapters, photos: Set(albums.flatMap(\.photos).map(\.id)).count, first: albums.first?.photos.first, pages: pages)
+            new = Plan(choice: asked, name: name(of: asked.picked), chapters: chapters, photos: Set(photos.values.joined().map(\.id)).count, first: albums.first?.photos.first, pages: pages)
         case .dates:
             let calendar = Calendar.current, first = calendar.startOfDay(for: min(asked.from, asked.to)), last = calendar.startOfDay(for: max(asked.from, asked.to))
             let end = calendar.date(byAdding: .day, value: 1, to: last) ?? last
             let photos = await model.library.photos(from: first, to: end), clocks = await model.library.clocks(photos), name = OwnBook.name(from: first, to: last)
             var chapters = OwnBook.chapters(byDate: photos, from: first, to: end, clocks: clocks)
             if case .chapter = asked.use, !chapters.isEmpty { chapters = [OwnBook.Chapter(name: name, album: nil, from: first, to: end)] }
-            let pages = await Self.pages(chapters, clocks) { _ in photos }
-            new = Plan(choice: asked, name: name, chapters: chapters, photos: photos.count, first: photos.first, pages: pages)
+            let free = photos.filter { !taken.contains($0.id) }, pages = await Self.pages(chapters, clocks) { _ in free }
+            new = Plan(choice: asked, name: name, chapters: chapters, photos: free.count, first: photos.first, pages: pages)
         }
         if !Task.isCancelled, asked == choice { plan = new }
+    }
+    /// On its pages, and in the trays of its chapters.
+    private var photosInBook: Set<String> {
+        var ids: Set<String> = []
+        for page in model.year.pages { ids.formUnion(page.placed.map(\.id)) }
+        for photos in model.loose.values { ids.formUnion(photos.map(\.id)) }
+        return ids
     }
     /// Away from the main thread: a year has many thousands of photos.
     private static func pages(_ chapters: [OwnBook.Chapter], _ clocks: Clocks, _ photos: (OwnBook.Chapter) -> [Photo]) async -> Int {

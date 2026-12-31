@@ -120,7 +120,10 @@ private final class NoPhotos: PhotoLibrary {
         #expect(tour.guide.step == .canvas && tour.guide.text.contains("“\(tour.model.year.name(7))”"))
         #expect(tour.guide.text.contains("“\(tour.model.year.title)”"), "and says where another year or a trip begins")
         while tour.guide.step != .print { tour.next() }
-        #expect(tour.guide.text.contains(tour.stage.desk.product.printer))
+        let desk = tour.stage.desk, printer = desk.product.printer
+        #expect(desk.lacksPrinter && !tour.guide.text.contains(printer), "nobody has chosen one")
+        desk.choose(.saal28)
+        #expect(!desk.lacksPrinter && tour.guide.text.contains(printer))
     }
 
     @Test func itNoticesAPhotoHoweverItIsChanged() async {
