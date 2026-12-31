@@ -91,7 +91,8 @@ struct TopBar: View {
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     if model.isUnsaved { GlassButton("Not Saved", "exclamationmark.triangle") { _ = model.saveAll() } }
-                    if model.canUndo || model.canRedo {
+                    // While pages are being made they may have to wait, but they do not go away.
+                    if model.hasUndo || model.hasRedo {
                         // The names are the first to go: a bar wider than the window would push everything in it aside.
                         ViewThatFits(in: .horizontal) { steps(named: true); steps(named: false) }
                         .buttonStyle(.plain).padding(.horizontal, ui(3)).glassEffect(.regular.interactive(), in: .capsule)
@@ -109,14 +110,14 @@ struct TopBar: View {
             .layoutPriority(1)
         }
         .padding(.leading, 90).padding(.trailing, 18).padding(.top, 10)
-        .animation(stage.reduceMotion ? nil : .smooth(duration: 0.3), value: model.canUndo)
-        .animation(stage.reduceMotion ? nil : .smooth(duration: 0.3), value: model.canRedo)
+        .animation(stage.reduceMotion ? nil : .smooth(duration: 0.3), value: model.hasUndo)
+        .animation(stage.reduceMotion ? nil : .smooth(duration: 0.3), value: model.hasRedo)
     }
 
     private func steps(named: Bool) -> some View {
         HStack(spacing: 0) {
             Button { model.undo() } label: { step("Undo", "arrow.uturn.backward", named) }.opacity(model.canUndo ? 1 : 0.4).disabled(!model.canUndo).accessibilityLabel("Undo").help("Undo")
-            if model.canRedo { Button { model.redo() } label: { step("Redo", "arrow.uturn.forward", named) }.accessibilityLabel("Redo").help("Redo") }
+            if model.hasRedo { Button { model.redo() } label: { step("Redo", "arrow.uturn.forward", named) }.opacity(model.canRedo ? 1 : 0.4).disabled(!model.canRedo).accessibilityLabel("Redo").help("Redo") }
         }
     }
     private func step(_ name: LocalizedStringResource, _ icon: String, _ named: Bool) -> some View {
@@ -254,6 +255,30 @@ struct MakePages: View {
         }
         .buttonStyle(.plain).foregroundStyle(isPointed || fill != nil ? .primary : .secondary).fixedSize().onHover { isPointed = $0 }
         .accessibilityLabel(fill == nil ? "Make pages for \(model.year.name(month))" : "Stop making pages for \(model.year.name(month))").accessibilityValue(fill?.text ?? "").help(fill == nil ? "Make pages for \(model.year.name(month))" : "Stop")
+    }
+}
+
+/// Beside the name of a month that has pages, when photos came after they were made.
+struct NewPhotos: View {
+    let model: BookModel, month: Int, isSmall: Bool
+    var isShort = false
+    @State private var isPointed = false
+
+    var body: some View {
+        let count = model.late[month]?.count ?? 0
+        Menu {
+            Button("Make Pages for Them") { model.fillLate(month) }.disabled(!model.canFill(month))
+            Button("Leave Them in the Tray") { model.leaveLate(month) }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "photo.badge.plus")
+                if isShort { Text(verbatim: "\(count)") } else if !isSmall { Text("\(count) new photos") }
+            }
+            .monospacedDigit().font(.ui(size: 12, weight: .semibold)).padding(.horizontal, isSmall ? 6 : 9).frame(height: ui(22))
+            .background { Capsule().fill(.primary.opacity(isPointed ? 0.12 : 0)) }.contentShape(.capsule)
+        }
+        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).foregroundStyle(.tint).fixedSize().onHover { isPointed = $0 }
+        .accessibilityLabel("\(count) new photos").accessibilityValue(model.year.name(month)).help("\(count) new photos")
     }
 }
 

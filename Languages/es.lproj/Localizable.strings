@@ -40,6 +40,8 @@
 "Waiting…" = "En espera…";
 "Looking…" = "Analizando…";
 "Making…" = "Creando…";
+"Make Pages for Them" = "Crear páginas con ellas";
+"Leave Them in the Tray" = "Dejarlas en la bandeja";
 "See everything at once" = "Todo de un vistazo";
 "One row after the other, to tell the story" = "Una fila tras otra, para contar la historia";
 "All photos beside the open book, to choose from" = "Todas las fotos junto al libro abierto, para elegir";
@@ -61,6 +63,10 @@
 "Privacy" = "Privacidad";
 "Make Pages for %@" = "Crear páginas: %@";
 "Make Pages for %@ Again" = "Crear otra vez las páginas: %@";
+"Make the Pages Again?" = "¿Crear otra vez las páginas?";
+"New pages take the place of those of “%@”: their titles, captions, notes and layouts go. Photos in the tray stay there. “Bring Back the Pages from Before” in the same menu returns everything." = "Las páginas nuevas sustituyen a las de “%@”: se pierden sus títulos, pies de foto, notas y diseños. Las fotos de la bandeja se quedan allí. “Recuperar las páginas de antes”, en el mismo menú, lo devuelve todo.";
+"Make Pages Again" = "Crear otra vez";
+"Make Pages for New Photos" = "Crear páginas con las fotos nuevas";
 "Bring Back the Pages from Before" = "Recuperar las páginas de antes";
 "Make Pages for All Empty Months" = "Crear páginas para todos los meses vacíos";
 "Make Pages for All Empty Chapters" = "Crear páginas para todos los capítulos vacíos";
@@ -283,6 +289,7 @@
 "Map of the book" = "Mapa del libro";
 "Photo, %@, page %lld" = "Foto, %@, página %lld";
 "Photo, %@, add to the open page" = "Foto, %@, añadir a la página abierta";
+"Photo, add to the open page" = "Foto, añadir a la página abierta";
 
 /* Texts */
 "Title" = "Título";
@@ -557,6 +564,8 @@
 "The pages from before could not be brought back. Your pages are as they were. (%@)" = "No se han podido recuperar las páginas de antes. Tus páginas están como estaban. (%@)";
 "A page could not be arranged. Undo, or choose a ready-made layout for it. (%@)" = "No se ha podido componer una página. Deshaz el cambio o elige para ella un diseño ya hecho. (%@)";
 "The pages for %@ could not be made. (%@)" = "No se han podido crear las páginas: %@. (%@)";
+"Its photos were not found. The book stays as it is." = "No se han encontrado sus fotos. El libro queda como está.";
+"All its photos are in the book already." = "Todas sus fotos están ya en el libro.";
 "Untitled" = "Sin título";
 "A photo is no longer in Apple Photos." = "Una foto ya no está en la app Fotos.";
 "A photo is no longer there: %@. Replace it or take it off, then save again." = "Una foto ya no está: %@. Reemplázala o quítala y vuelve a guardar.";

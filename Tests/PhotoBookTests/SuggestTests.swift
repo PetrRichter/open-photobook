@@ -20,6 +20,7 @@ private final class MountainLibrary: PhotoLibrary {
     func edited() async -> Set<String> { [] }
     func missing(_ ids: Set<String>) async -> Set<String> { [] }
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { id == "far" ? (40, -40) : id == "none" ? nil : (46.02, 7.7486) }
+    func clocks(_ photos: [Photo]) async -> Clocks { .home }
 }
 private final class Free: Cashier {
     func price() async throws -> String { "€1" }

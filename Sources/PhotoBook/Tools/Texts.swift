@@ -226,7 +226,7 @@ struct TextTab: View {
                         .padding(4).background { Ground(RoundedRectangle(cornerRadius: 10), field == tools.field ? 0.12 : 0.05) }  // the one "Suggest" is for
                         .overlay { if isTyped { RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 1.5) } }.contentShape(.rect)
                     }
-                    .buttonStyle(.plain).accessibilityLabel(asExtra(caption.isEmpty ? field.add : field.name, tools.isLocked(field))).accessibilityValue(caption.isEmpty ? placed.photo.date.formatted(date: .long, time: .shortened) : caption)
+                    .buttonStyle(.plain).accessibilityLabel(asExtra(caption.isEmpty ? field.add : field.name, tools.isLocked(field))).accessibilityValue(caption.isEmpty ? tools.model.day(of: placed.photo) ?? "" : caption)
                 }
             }
         }

@@ -22,6 +22,7 @@ private final class LivingLibrary: PhotoLibrary, @unchecked Sendable {
     func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
     func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { (1, 2) }
+    func clocks(_ photos: [Photo]) async -> Clocks { .home }
     func favourites() async -> Set<String> { ["p1"] }
     func find(_ photos: [Photo]) async -> [String: Photo]? {
         if isAway { return nil }
@@ -206,6 +207,7 @@ private final class Darkroom: PhotoLibrary, @unchecked Sendable {
         return CGContext(data: nil, width: Int(Double(shape.width) * k), height: Int(Double(shape.height) * k), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage()
     }
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
+    func clocks(_ photos: [Photo]) async -> Clocks { .home }
     func favourites() async -> Set<String> { [] }
     func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
     func edited() async -> Set<String> { [] }

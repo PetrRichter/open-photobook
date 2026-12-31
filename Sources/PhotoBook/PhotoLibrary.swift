@@ -13,8 +13,7 @@ struct Album: Identifiable, Hashable {
 
 /// A year of the calendar all books use, or one of its months.
 func yearSpan(_ year: Int, month: Int? = nil) -> DateInterval? {
-    let calendar = Calendar(identifier: .gregorian)
-    return calendar.date(from: DateComponents(year: year, month: month ?? 1)).flatMap { calendar.dateInterval(of: month == nil ? .year : .month, for: $0) }
+    bookCalendar.date(from: DateComponents(year: year, month: month ?? 1)).flatMap { bookCalendar.dateInterval(of: month == nil ? .year : .month, for: $0) }
 }
 
 struct LibraryError: LocalizedError { let errorDescription: String? }
@@ -24,7 +23,7 @@ protocol PhotoLibrary: AnyObject, Sendable {
     func authorize() async -> Bool
     func albums() async -> [Album]
     func photos(in album: String?) async -> [Photo]  // nil = the whole library
-    /// Everything taken from here on and before there, without screenshots.
+    /// Everything taken from here on and before there, by the clocks where it was taken, without screenshots.
     func photos(from: Date, to: Date) async -> [Photo]
     /// The years with photos.
     func years() async -> [Int]
@@ -34,6 +33,8 @@ protocol PhotoLibrary: AnyObject, Sendable {
     func quick(_ id: String, pixels: Int) async -> CGImage?
     /// Where it was taken, if that is known.
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)?
+    /// What the clocks showed where these were taken, for naming their days.
+    func clocks(_ photos: [Photo]) async -> Clocks
     /// The ids of all photos marked as a favourite.
     func favourites() async -> Set<String>
     /// These photos of a book as they are now, by the ids asked for. One that was found again at another place has another id than that. Those that are gone
@@ -93,19 +94,38 @@ final class ApplePhotos: PhotoLibrary, @unchecked Sendable {
     }
 
     func photos(from: Date, to: Date) async -> [Photo] {
-        list(PHAsset.fetchAssets(with: images(from: from, to: to))) { !$0.mediaSubtypes.contains(.photoScreenshot) }
+        // The clocks on the other side of the world are up to a day away from here.
+        let wide = list(PHAsset.fetchAssets(with: images(from: Self.earlier(from), to: Self.later(to)))) { !$0.mediaSubtypes.contains(.photoScreenshot) }
+        return wide.filter { photo in
+            if photo.date >= Self.later(from), photo.date < Self.earlier(to) { return true }  // most of them, whatever the clocks say
+            let date = clocks([photo]).date(photo)
+            return date >= from && date < to
+        }
+    }
+    private static let day = 86_400.0
+    private static func earlier(_ date: Date) -> Date { date == .distantPast ? date : date - day }
+    private static func later(_ date: Date) -> Date { date == .distantFuture ? date : date + day }
+    /// A camera without a place has its own time, which Apple Photos took for this Mac's: it needs no change.
+    func clocks(_ photos: [Photo]) -> Clocks {
+        var clocks = Clocks()
+        for photo in photos { if let place = asset(photo.id)?.location { clocks.set(photo, longitude: place.coordinate.longitude) } }
+        return clocks
     }
 
     func years() async -> [Int] {
         // Without screenshots, as `photos(from:to:)`: or a year of nothing else would open as an empty book.
-        let calendar = Calendar(identifier: .gregorian), all = PHAsset.fetchAssets(with: images(withScreenshots: false))
+        let all = PHAsset.fetchAssets(with: images(withScreenshots: false))
         // Photos without a date come first or last, depending on macOS.
         guard let first = (0..<all.count).lazy.compactMap({ all.object(at: $0).creationDate }).first,
               let last = (0..<all.count).reversed().lazy.compactMap({ all.object(at: $0).creationDate }).first else { return [] }
-        return (calendar.component(.year, from: first)...calendar.component(.year, from: max(first, last))).filter { year in
-            guard let time = yearSpan(year) else { return false }
-            return PHAsset.fetchAssets(with: images(from: time.start, to: time.end, withScreenshots: false)).count > 0
+        var years: [Int] = []
+        // At New Year a photo may belong to the year before or after, so there each one is asked; first for the days nobody doubts.
+        for year in bookCalendar.component(.year, from: Self.earlier(first))...bookCalendar.component(.year, from: Self.later(max(first, last))) {
+            guard let time = yearSpan(year) else { continue }
+            if PHAsset.fetchAssets(with: images(from: Self.later(time.start), to: Self.earlier(time.end), withScreenshots: false)).count > 0 { years.append(year) }
+            else if !(await photos(from: time.start, to: time.end)).isEmpty { years.append(year) }
         }
+        return years
     }
 
     func photos(in album: String?) async -> [Photo] {
@@ -232,6 +252,8 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
     func authorize() async -> Bool { isAllowed }
     /// Photos the person has deleted, for a check: the files themselves stay.
     var deleted: Set<String> = []
+    /// Photos that will only come later, for a check.
+    var hidden: Set<String> = []
     func missing(_ ids: Set<String>) async -> Set<String> { ids.intersection(deleted) }
 
     private func list(_ url: URL) -> [URL] {
@@ -255,14 +277,14 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
         if let dated { return dated }
         var seen: Set<String> = []
         let once = await photos(in: nil).filter { seen.insert(($0.id as NSString).lastPathComponent).inserted }
-        let year = (once.last.map { Calendar(identifier: .gregorian).component(.year, from: $0.date) } ?? 2025) - 1, start = yearSpan(year)!.start
+        let year = (once.last.map { bookCalendar.component(.year, from: $0.date) } ?? 2025) - 1, start = yearSpan(year)!.start
         let count = once.isEmpty ? 0 : 2400
         let before = (0..<count).map { i in let p = once[i % once.count]; return Photo(id: "\(p.id)#\(year) \(i)", width: p.width, height: p.height, date: start + (Double(i) + 0.5) * 364 * 86400 / Double(count)) }
         dated = before + once
         return dated!
     }
     func photos(from: Date, to: Date) async -> [Photo] { await allByDate().filter { $0.date >= from && $0.date < to } }
-    func years() async -> [Int] { Set(await allByDate().map { Calendar(identifier: .gregorian).component(.year, from: $0.date) }).sorted() }
+    func years() async -> [Int] { Set(await allByDate().map { bookCalendar.component(.year, from: $0.date) }).sorted() }
 
     func photos(in album: String?) async -> [Photo] {
         // A library as large as a real one: the same photos again and again, under names of their own.
@@ -280,11 +302,12 @@ final class FolderLibrary: PhotoLibrary, @unchecked Sendable {
             let turned = (p[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
             let taken = (p[kCGImagePropertyExifDictionary] as? [CFString: Any])?[kCGImagePropertyExifDateTimeOriginal] as? String
             return Photo(id: url.path, width: turned ? h : w, height: turned ? w : h, date: taken.flatMap(format.date) ?? .distantPast)
-        }.sorted { $0.date < $1.date }
+        }.filter { !hidden.contains($0.id) }.sorted { $0.date < $1.date }
     }
 
     func quick(_ id: String, pixels: Int) async -> CGImage? { try? await image(id, pixels: pixels) }
 
+    func clocks(_ photos: [Photo]) async -> Clocks { .home }
     func favourites() async -> Set<String> { [] }
     /// As large as their files say, which are read only once.
     private var sized: [String: Photo]?

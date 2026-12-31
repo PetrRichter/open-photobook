@@ -13,7 +13,7 @@ public struct OwnBook: Codable, Hashable, Identifiable, Sendable {
         public init(name: String, album: String?, from: Date? = nil, to: Date? = nil) {
             self.name = name.trimmingCharacters(in: .whitespacesAndNewlines); self.album = album; self.from = from; self.to = to
         }
-        public func takes(_ photo: Photo) -> Bool { photo.date >= from ?? .distantPast && photo.date < to ?? .distantFuture }
+        public func takes(_ photo: Photo, clocks: Clocks = .home) -> Bool { let date = clocks.date(photo); return date >= from ?? .distantPast && date < to ?? .distantFuture }
     }
     /// Clear of every year, and small enough for `fixedID`.
     public static let numbers = 10_000...65_535
@@ -25,23 +25,24 @@ public struct OwnBook: Codable, Hashable, Identifiable, Sendable {
 
     public init(number: Int, name: String, chapters: [Chapter]) { self.number = number; self.name = name; self.chapters = chapters }
 
-    /// "3–9 July 2025", for a book without a name.
-    public static func name(from: Date, to: Date) -> String { dated(days(from, to), format(to, "y")) }
+    /// "3–9 July 2025" or "28 December 2025 – 3 January 2026", for a book without a name.
+    public static func name(from: Date, to: Date) -> String { format(from, "y") == format(to, "y") ? dated(days(from, to), format(to, "y")) : span(from, to) }
 
-    /// One chapter for each album, in the order they were taken; a single album is divided by its days. Empty albums are left out.
-    public static func chapters(of albums: [(id: String, name: String, photos: [Photo])]) -> [Chapter] {
-        let full = albums.compactMap { album in album.photos.map(\.date).min().map { (album, first: $0) } }.sorted { $0.first < $1.first }.map(\.0)
+    /// One chapter for each album, in the order they were taken, those without a date last; a single album is divided by its days, when it has several. Empty albums are left out.
+    public static func chapters(of albums: [(id: String, name: String, photos: [Photo])], clocks: Clocks = .home) -> [Chapter] {
+        func first(_ photos: [Photo]) -> Date { photos.filter { $0.date != .distantPast }.map(clocks.date).min() ?? .distantFuture }
+        let full = albums.filter { !$0.photos.isEmpty }.map { ($0, first: first($0.photos)) }.sorted { $0.first < $1.first }.map(\.0)
         if full.count == 1 {
-            let days = chapters(byDate: full[0].photos, album: full[0].id)
-            if !days.isEmpty { return days }
+            let days = chapters(byDate: full[0].photos, album: full[0].id, clocks: clocks)
+            if days.count > 1 { return days }
         }
         return full.map { Chapter(name: $0.name, album: $0.id) }
     }
 
     /// A chapter for each day with photos. When that makes more than 14, one for each week, then month, then year.
     /// Together they cover all the time from `from` to `to`, so a photo that is added later has its place too.
-    public static func chapters(byDate photos: [Photo], album: String? = nil, from: Date? = nil, to: Date? = nil, calendar: Calendar = .current) -> [Chapter] {
-        let dates = photos.map(\.date).filter { $0 != .distantPast }.sorted()  // that is what a photo without a date has
+    public static func chapters(byDate photos: [Photo], album: String? = nil, from: Date? = nil, to: Date? = nil, clocks: Clocks = .home, calendar: Calendar = bookCalendar) -> [Chapter] {
+        let dates = photos.filter { $0.date != .distantPast }.map(clocks.date).sorted()  // that is what a photo without a date has
         for unit in [Calendar.Component.day, .weekOfYear, .month, .year] {
             var groups: [(start: Date, end: Date, first: Date, last: Date)] = []
             for date in dates {

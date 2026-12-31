@@ -257,41 +257,88 @@ public struct YearBook: Hashable, Sendable {
     // MARK: Filling and arranging
 
     /// A new version of a month, not in the book yet: arrange its pages, then `put` it there.
-    /// A photo another month already has, on a page or loose, stays there and is left out of this one without an event.
+    /// A photo another month already has, on a page or loose, stays there and is left out of this one without an event. So is what was taken off this month's pages: `put` leaves it in the tray.
     /// `favourites` are the ids of the photos marked as such in Apple Photos: they stay, and one of them opens the month.
     public func fill(month number: Int, from sources: [Source], quality: [String: Double], favourites: Set<String> = [],
                      distance: (Photo, Photo) -> Double?) -> (book: MonthBook, events: [FillEvent]) {
-        let taken = photos(outside: number)
-        let sources = sources.map { Source(name: $0.name, photos: $0.photos.filter { !taken.contains($0.id) }) }
+        let elsewhere = photos(outside: number), here = sources.map { $0.filter { !elsewhere.contains($0.id) } }
+        let left = leftOut(of: number, here.flatMap(\.photos), favourites, distance), sources = here.map { $0.filter { !left.contains($0.id) } }
         let twins = twins(in: sources, quality: quality, favourites: favourites, distance: distance), aside = Set(twins.keys)
-        var book = draft(year: year, month: number, chapter: own.map { _ in name(number) }, sources: sources, aside: aside, opener: chooseOpener(sources, aside: aside, quality: quality, favourites: favourites))
-        if let first = month(number)?.pages.first { for i in book.pages.indices { book.pages[i].dress(like: first) } }
+        var book = draft(year: year, month: number, part: part(number), sources: sources, aside: aside, opener: chooseOpener(sources, aside: aside, quality: quality, favourites: favourites, tall: tall))
+        dress(&book.pages, for: number)
         book.fit(pageHeight)
         let offered = Dictionary(sources.flatMap(\.photos).map { ($0.id, $0) }) { first, _ in first }
         let looked = offered.values.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
         return (book, looked.map { .lookedAt($0) } + looked.compactMap { photo in twins[photo.id].map { .leftOut(photo, twinOf: $0) } }
             + book.pages.flatMap { page in page.placed.map { .placed($0.photo, page: page.id) } })
     }
+    /// The tray of a month that has photos on its pages: what a hand took off stays off. Only what became a favourite since comes back, in the place of
+    /// the near-identical one that was better before.
+    private func leftOut(of number: Int, _ photos: [Photo], _ favourites: Set<String>, _ distance: (Photo, Photo) -> Double?) -> Set<String> {
+        guard let old = month(number), old.pages.contains(where: { !$0.placed.isEmpty }) else { return [] }
+        let tray = Set(old.aside.map(\.id)), rest = photos.filter { !tray.contains($0.id) }
+        return tray.subtracting(photos.filter { photo in tray.contains(photo.id) && favourites.contains(photo.id) && rest.contains { areTwins($0, photo, distance) } }.map(\.id))
+    }
+    private func part(_ number: Int) -> Part? { own.map { $0.chapters.indices.contains(number - 1) ? Part($0.chapters[number - 1]) : Part(name: name(number)) } }
 
-    /// Puts a filled month, or an earlier version of it, in the book. Photos another month has by now stay there, and photos
-    /// that are loose in this month and unknown to the new version stay loose: they may have come from another month by hand.
+    /// New pages look like those of their month, or else of the nearest month that has any. The border is what most of those have: one photo to the edge is no wish for all.
+    private func dress(_ pages: inout [Page], for number: Int) {
+        guard let nearest = months.filter({ !$0.pages.isEmpty }).min(by: { (abs($0.month - number), $0.month) < (abs($1.month - number), $1.month) }) else { return }
+        func count(_ border: Page.Border) -> Int { nearest.pages.count { $0.border == border && !$0.placed.isEmpty } }
+        let border = [Page.Border.thin, .wide, .none].max { count($0) < count($1) } ?? .thin
+        for i in pages.indices { pages[i].dress(like: nearest.pages[0]); pages[i].border = border }
+    }
+
+    /// Pages only for these photos, which came after the month's pages were made; `add` puts them behind those. Near-identical ones are left out, also when their twin is on a page:
+    /// what is there stays.
+    public func fillMore(month number: Int, _ new: Set<String>, from sources: [Source], quality: [String: Double], favourites: Set<String> = [], distance: (Photo, Photo) -> Double?) -> MonthBook {
+        let elsewhere = photos(outside: number), sources = sources.map { $0.filter { new.contains($0.id) && !elsewhere.contains($0.id) } }
+        let here = month(number)?.pages.flatMap { $0.placed.map(\.photo) } ?? [], known = Set(here.map(\.id)), old = month(number)?.pages.count ?? 0
+        let twins = twins(in: sources + [Source(name: "on its pages", photos: here)], quality: quality.merging(known.map { ($0, 100) }) { $1 }, favourites: favourites.union(known), distance: distance)
+        var book = draftMore(year: year, month: number, part: part(number), sources: sources, aside: Set(twins.keys).subtracting(known), others: old)
+        dress(&book.pages, for: number)
+        book.fit(pageHeight)
+        return book
+    }
+    /// How many of the photos that lie beside a month's pages came after those were made: its tray does not know them.
+    public func countLate(_ loose: [Photo], in number: Int) -> Int {
+        guard let month = month(number), !month.pages.isEmpty else { return 0 }
+        let tray = Set(month.aside.map(\.id))
+        return loose.count { !tray.contains($0.id) }
+    }
+    /// Puts pages for photos that came later behind those of their month. What was placed anywhere meanwhile stays there.
+    @discardableResult
+    public mutating func add(_ new: MonthBook) -> Set<UUID> {
+        guard new.year == year else { return [] }
+        let known = Set(held(by: months))
+        var pages = new.pages
+        for i in pages.indices { pages[i].placed.removeAll { known.contains($0.id) } }
+        pages.removeAll { $0.placed.isEmpty }
+        edit(month: new.month) { $0.pages += pages; $0.aside += new.aside.filter { !known.contains($0.id) } }
+        return Set(pages.filter(\.needsLayout).map(\.id))
+    }
+
+    /// Puts a filled month, or an earlier version of it, in the book. Photos another month has by now stay there. What was on this month's pages or
+    /// in its tray and is unknown to the new version goes to the tray: it may have come from another month by hand.
     @discardableResult
     public mutating func put(_ new: MonthBook) -> Set<UUID> {
         guard new.year == year else { return [] }
-        var new = new
-        let known = Set(new.pages.flatMap { $0.placed.map(\.id) } + new.aside.map(\.id))
-        new.aside += month(new.month)?.aside.filter { !known.contains($0.id) } ?? []
+        var new = new, known = Set(new.pages.flatMap { $0.placed.map(\.id) } + new.aside.map(\.id))
+        if let old = month(new.month) { new.aside += (old.aside + old.pages.flatMap { $0.placed.map(\.photo) }).filter { known.insert($0.id).inserted } }
         let taken = photos(outside: new.month)
         for p in new.pages.indices { new.pages[p].placed.removeAll { taken.contains($0.id) } }
         new.aside.removeAll { taken.contains($0.id) }
         let coverIsUntouched = !unreadable.contains(.cover) && isPlain(cover)
+        // Whoever wrote the title before there was a page gets the photo all the same. One that was taken off later stays off.
+        let coverWaits = !unreadable.contains(.cover) && cover.front == nil && plainCover.front == nil
         guard edit(month: new.month, { $0 = new }) != nil else { return [] }
-        if coverIsUntouched, !isPlain(cover) { cover = plainCover }
+        if coverIsUntouched, !isPlain(cover) { cover = plainCover } else if coverWaits { cover.front = plainCover.front }
         return Set(month(new.month)?.pages.filter(\.needsLayout).map(\.id) ?? [])
     }
 
+    private func held(by months: [MonthBook]) -> [String] { months.flatMap { $0.pages.flatMap { $0.placed.map(\.id) } + $0.aside.map(\.id) } }
     private func photos(outside number: Int) -> Set<String> {
-        Set(months.filter { $0.month != number }.flatMap { $0.pages.flatMap { $0.placed.map(\.id) } + $0.aside.map(\.id) })
+        Set(held(by: months.filter { $0.month != number }))
     }
 
     /// Takes over positions that were worked out for `asked` in the background, unless that page has changed since.
@@ -401,6 +448,9 @@ public struct YearHistory: Sendable {
     public init() {}
     public var canUndo: Bool { !undoSteps.isEmpty }
     public var canRedo: Bool { !redoSteps.isEmpty }
+    /// What the next step back, or forward, would change.
+    public var undoParts: Set<YearPart> { undoSteps.last?.parts ?? [] }
+    public var redoParts: Set<YearPart> { redoSteps.last?.parts ?? [] }
 
     /// Call after every edit, not after `take`. Typing in one `field` is one step. Returns what has to be saved.
     @discardableResult

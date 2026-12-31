@@ -180,8 +180,7 @@ import BookCore
             }
         }
         let isAcross = home.page.flatMap { facts.spread(of: $0) }?.isAcross == true
-        // That is the date of a photo without one.
-        let date = photo.date == .distantPast ? nil : photo.date.formatted(date: .long, time: .shortened)
+        let date = stage?.model.day(of: photo)
         return listed([String(localized: "Photo"), date, shape, facts.state.favourites.contains(photo.id) ? String(localized: "Favourite") : nil, isAcross ? String(localized: "Across both pages") : nil, caption, home.isLoose ? String(localized: "In the tray") : nil] + problems)
     }
 

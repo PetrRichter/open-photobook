@@ -45,6 +45,17 @@ private let savedBook = """
         #expect(one.map(\.name) == ["1 August", "2 August"] && one.allSatisfy { $0.album == "s" }, "a single album has its days")
         #expect(OwnBook.chapters(of: [("u", "Scans", [shot("x", .distantPast)])]) == [OwnBook.Chapter(name: "Scans", album: "u")], "photos without a date")
         #expect(one[0].takes(shot("x", .distantPast)))
+        // A wedding has one day, and scans that of the scanner.
+        #expect(OwnBook.chapters(of: [("w", "Anna & Tom", shots([day(2025, 6, 14), day(2025, 6, 14, 18)]))]) == [OwnBook.Chapter(name: "Anna & Tom", album: "w")])
+        let mixed = ("m", "Mixed", [shot("x", .distantPast), shot("y", day(2025, 9, 1))]), scans = ("u", "Scans", [shot("z", .distantPast)])
+        #expect(OwnBook.chapters(of: [scans, mixed, sea, alps]).map(\.name) == ["Alps", "Sea", "Mixed", "Scans"], "no date stands for no time, not for long ago")
+    }
+
+    @Test func theNameOfASpanHasBothYears() {
+        #expect(OwnBook.name(from: day(2025, 7, 3), to: day(2025, 7, 9)) == "3–9 July 2025")
+        #expect(OwnBook.name(from: day(2024, 7, 3), to: day(2025, 7, 9)) == "3 July 2024 – 9 July 2025")
+        #expect(OwnBook.name(from: day(2023, 1, 1), to: day(2025, 1, 1)) == "1 January 2023 – 1 January 2025")
+        #expect(OwnBook.name(from: day(2025, 12, 28), to: day(2026, 1, 3)) == "28 December 2025 – 3 January 2026")
     }
 }
 
@@ -91,7 +102,42 @@ private func open(_ own: OwnBook) -> YearBook { YearBook(cover: Cover(year: own.
     @Test func aMonthByDateHasNoTitleForItsPhotos() {
         let photos = (0..<20).map { shot("p\($0)", day(2025, 7, 14, 1 + $0)) }
         let book = draft(year: 2025, month: 7, sources: [Source(name: "", photos: photos)], aside: [], opener: nil)
-        #expect(book.pages.map(\.title).filter { !$0.isEmpty } == ["July 2025"] && book.pages.map(\.placed.count) == [10, 10], "about 11 photos on a page")
+        #expect(book.pages.map(\.title).filter { !$0.isEmpty } == ["July 2025"] && book.pages.count == 4 && book.pages.allSatisfy { $0.placed.count <= 9 }, "a quiet month is not crowded")
+        #expect(book.pages.flatMap(\.placed).map(\.id) == photos.map(\.id))
+        let many = (0..<110).map { shot("p\($0)", day(2025, 7, 1).addingTimeInterval(Double($0) * 3600)) }
+        #expect((10...12).contains(draft(year: 2025, month: 7, sources: [Source(name: "", photos: many)], aside: [], opener: nil).pages.count), "about 11 photos on a page")
+    }
+
+    /// The same photos in a book of dates as in a year.
+    @Test func aMonthIsAsLongInABookOfDatesAsInAYear() {
+        let photos = (0..<200).map { shot("p\($0)", day(2025, 7, 1).addingTimeInterval(Double($0) * 3 * 3600)) }
+        func pages(_ chapter: OwnBook.Chapter, _ photos: [Photo]) -> Int {
+            open(OwnBook(number: 12345, name: "Book", chapters: [chapter])).fill(month: 1, from: [Source(name: chapter.name, photos: photos)], quality: [:]) { _, _ in nil }.book.pages.count
+        }
+        let year = YearBook(cover: Cover(year: 2025)).fill(month: 7, from: [Source(name: "", photos: photos)], quality: [:]) { _, _ in nil }.book.pages.count
+        let july = OwnBook.Chapter(name: "July", album: nil, from: day(2025, 7, 1, 0), to: day(2025, 8, 1, 0))
+        #expect(pages(july, photos) == year && year <= 22)
+        #expect(pages(OwnBook.Chapter(name: "Hike", album: "h"), photos) > 28, "an album keeps its room")
+        #expect(pages(july, Array(photos[..<100])) > 14, "and so do two weeks")
+    }
+
+    @Test func aChapterOfAYearHasItsMonths() {
+        let own = OwnBook(number: 12345, name: "Two Years", chapters: [2024, 2025].map { OwnBook.Chapter(name: "\($0)", album: nil, from: day($0, 1, 1, 0), to: day($0 + 1, 1, 1, 0)) })
+        let photos = [2, 3, 7].flatMap { month in (0..<30).map { shot("\(month)-\($0)", day(2024, month, 1 + $0 % 28)) } }
+        let book = open(own).fill(month: 1, from: [Source(name: "2024", photos: photos)], quality: [:]) { _, _ in nil }.book
+        #expect(book.pages.map(\.title).filter { !$0.isEmpty } == ["2024", "February", "March", "July"])
+        for page in book.pages { #expect(Set(page.placed.map { $0.id.prefix { $0 != "-" } }).count <= 1, "no page holds two months") }
+        #expect(book.pages.flatMap(\.placed).count == photos.count && book.aside.isEmpty)
+    }
+
+    /// "March", and on the next page "2–30 March".
+    @Test func aChapterByDatesDoesNotSayItsDaysAgain() {
+        func titles(_ chapter: OwnBook.Chapter) -> [String] {
+            let photos = (0..<20).map { shot("p\($0)", day(2025, 3, 2 + $0)) }
+            return open(OwnBook(number: 12345, name: "Book", chapters: [chapter])).fill(month: 1, from: [Source(name: chapter.name, photos: photos)], quality: [:]) { _, _ in nil }.book.pages.map(\.title).filter { !$0.isEmpty }
+        }
+        #expect(titles(OwnBook.Chapter(name: "March", album: nil, from: day(2025, 3, 1), to: day(2025, 4, 1))) == ["March"])
+        #expect(titles(OwnBook.Chapter(name: "Alps", album: "a")) == ["Alps", "2–21 March"])
     }
 
     @Test func aDayWithFewPhotosHasNoEmptyOpeningPage() {

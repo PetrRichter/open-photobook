@@ -34,6 +34,17 @@
       <key>other</key><string>%lld photos</string>
     </dict>
   </dict>
+  <key>%lld new photos</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld new photo</string>
+      <key>other</key><string>%lld new photos</string>
+    </dict>
+  </dict>
   <key>%lld photos were moved in your folder and found again.</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

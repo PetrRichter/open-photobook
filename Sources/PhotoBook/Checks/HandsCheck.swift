@@ -131,6 +131,7 @@ import BookCore
     model.edit { $0.drop(photo.photo, on: .loose(7)) }
     model.fill(7); await run.until("July is made again", within: 30) { model.fills.isEmpty }
     run.expect("the pages from before can come back", model.hasPrevious(7))
+    run.expect("what was taken off is not put back on a page", model.year.page(of: photo.id) == nil && model.loose[7]?.contains { $0.id == photo.id } == true)
     model.bringBackPrevious(7)
     run.expect("they are back, with what was done by hand", model.year.page(of: photo.id) == nil && model.year.month(7)!.pages.map(\.id) == old.pages.map(\.id))
     let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-check-\(ProcessInfo.processInfo.processIdentifier)")
@@ -170,6 +171,30 @@ import BookCore
     run.shot("8-in-the-tray-by-voice")
     model.undo(); await run.settle()
     run.expect("undo brings it back and says so", model.year.month(7)!.pages.map { $0.placed.map(\.id) } == places && stage.view.voice.said == "Undone")
+
+    // Photos that come after their month was made. A look at the photos soon after another one is left out when they take long to read, so it asks more than once.
+    if let library = model.library as? FolderLibrary, let all = model.offered[9], all.count > 14 {
+        func look(until isDone: () -> Bool) async { for _ in 0..<40 where !isDone() { _ = await model.refresh(); await run.wait(0.5) } }
+        library.hidden = Set(all.suffix(8).map(\.id))
+        await look { model.offered[9]?.count == all.count - 8 }
+        model.fill(9); await run.until("September is filled", within: 30) { model.fills.isEmpty }; await run.settle()
+        run.expect("nothing is new", model.late.isEmpty)
+        library.hidden = []
+        await look { model.late[9]?.count == 8 }
+        run.expect("eight photos came later, and lie in the tray", model.late[9]?.count == 8 && model.loose[9]?.count ?? 0 >= 8)
+        await run.settle(); run.shot("9-new-photos")
+        run.expect("it says so beside the month's name", stage.view.pins.contains { $0.pin.id == "new 9" && !$0.host.isHidden })
+        stage.fly(to: .month(9)); await run.settle(); run.shot("9-new-photos-month"); await run.dark(true); run.shot("9-new-photos-month-dark"); await run.dark(false)
+        for kind in [ViewKind.flow, .live] { stage.show(kind); stage.fly(to: .month(9)); await run.settle(); await run.wait(0.3); run.shot("9-new-photos-\(kind.name)") }
+        stage.show(.canvas); stage.fly(to: .month(9)); await run.settle()
+        let made = model.year.month(9)!.pages
+        model.fillLate(9)
+        run.expect("what was done before can still be undone meanwhile", model.hasUndo); run.shot("9-new-photos-looking")
+        await run.until("they have their pages", within: 30) { model.fills.isEmpty }; await run.settle(); run.shot("9-new-photos-placed")
+        let now = model.year.month(9)!.pages
+        run.expect("behind those that were there, which stay as they are", now.count > made.count && Array(now.prefix(made.count)) == made && model.late.isEmpty)
+        stage.fly(to: .all); await run.settle()
+    } else { run.expect("September has photos", false) }
     run.expect("no problem came up", model.problem == nil)
 }
 

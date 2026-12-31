@@ -29,6 +29,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
     func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
     func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
     func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
+    func clocks(_ photos: [Photo]) async -> Clocks { .home }
     func favourites() async -> Set<String> { [] }
     func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
     func edited() async -> Set<String> { [] }
@@ -91,7 +92,7 @@ private final class TripLibrary: PhotoLibrary, @unchecked Sendable {
     @Test func aYearWithoutMonthFoldersComesFromTheLibrary() async {
         let desk = await Desk(), model = desk.model
         #expect(model.years == [2025, 2023])
-        #expect(model.loose[7]?.count == 4 && model.loose.count == 1, "with month folders only they count")
+        #expect(model.loose[7]?.count == 4 && model.loose.count == 1, "what lies in a month folder does not come by date again")
         await model.open(2023)
         #expect(model.loose.mapValues { $0.map(\.id) } == [3: ["n1"], 5: ["n2", "n3"]])
         #expect(model.canFill(5) && !model.canFill(4))

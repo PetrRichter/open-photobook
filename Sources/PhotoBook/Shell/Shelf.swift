@@ -68,7 +68,8 @@ import SwiftUI
 
     func choose(_ number: Int) {
         close()
-        if model.year.year != number { stage.changeYear(number) }
+        // Also the open one: another that is still on its way must not come up over it.
+        if model.year.year != number { stage.changeYear(number) } else { Task { await model.open(number) } }
     }
     /// Only the open book can be renamed or deleted, so it is opened first.
     func ask(toRename book: OwnBook) { onceOpen(book.number) { self.newName = book.name; self.isRenaming = true } }
@@ -166,12 +167,12 @@ import SwiftUI
                 albums.append((album.id, album.name, await model.library.photos(in: album.id)))
                 if Task.isCancelled { return }
             }
-            new = Plan(choice: asked, name: name(of: asked.picked), chapters: OwnBook.chapters(of: albums), photos: Set(albums.flatMap(\.photos).map(\.id)).count, first: albums.first?.photos.first)
+            new = Plan(choice: asked, name: name(of: asked.picked), chapters: OwnBook.chapters(of: albums, clocks: await model.library.clocks(albums.flatMap(\.photos))), photos: Set(albums.flatMap(\.photos).map(\.id)).count, first: albums.first?.photos.first)
         case .dates:
             let calendar = Calendar.current, first = calendar.startOfDay(for: min(asked.from, asked.to)), last = calendar.startOfDay(for: max(asked.from, asked.to))
             let end = calendar.date(byAdding: .day, value: 1, to: last) ?? last
             let photos = await model.library.photos(from: first, to: end)
-            new = Plan(choice: asked, name: OwnBook.name(from: first, to: last), chapters: OwnBook.chapters(byDate: photos, from: first, to: end), photos: photos.count, first: photos.first)
+            new = Plan(choice: asked, name: OwnBook.name(from: first, to: last), chapters: OwnBook.chapters(byDate: photos, from: first, to: end, clocks: await model.library.clocks(photos)), photos: photos.count, first: photos.first)
         }
         if !Task.isCancelled, asked == choice { plan = new }
     }

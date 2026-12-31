@@ -142,7 +142,7 @@ import SwiftUI
     var pointsAt: CGPoint? { hovering && drag == nil && !isHeld && zooming == nil && flight == nil ? view.pointer : nil }
 
     private func watch() {
-        withObservationTracking { _ = model.years; _ = model.year; _ = model.loose; _ = model.arrivals; _ = model.fills.count } onChange: { [weak self] in
+        withObservationTracking { _ = model.years; _ = model.year; _ = model.loose; _ = model.late; _ = model.arrivals; _ = model.fills.count } onChange: { [weak self] in
             Task { @MainActor in self?.watch(); self?.refresh() }
         }
     }
@@ -577,24 +577,33 @@ import SwiftUI
     }
     /// While a photo is dragged, or one spread fills the Canvas, they would only be in the way.
     var showsPins: Bool { drag == nil && (tools as? Tools)?.closer == nil && !(kind == .canvas && focused.isClose) }
-    @ObservationIgnored private var pinned: (months: [Int], kind: ViewKind, places: [Anchor])?
+    @ObservationIgnored private var pinned: (months: [Int], late: [Int], kind: ViewKind, places: [Anchor])?
 
     private func sceneChanged() {
         sceneNumber += 1
         view.voice.sceneChanged()
         let model = model, kind = kind
         let months = year.numbers.filter { model.isFilling($0) || (year.month($0)?.pages.isEmpty ?? true) && loose[$0] != nil && model.canFill($0) }
-        let places = months.map { placement.makePages($0).at }
-        if pinned.map({ $0 != (months, kind, places) }) ?? true {
-            pinned = (months, kind, places)
-            setPins(months.map { month in
+        let late = year.numbers.filter { model.late[$0] != nil && !model.isFilling($0) }
+        let places = (months + late).map { placement.makePages($0).at }
+        if pinned.map({ $0 != (months, late, kind, places) }) ?? true {
+            pinned = (months, late, kind, places)
+            let make: [Pin] = months.map { month in
                 // While pages are made again, the old ones stay in sight.
                 let place = year.month(month)?.pages.isEmpty ?? true ? placement.makePages(month) : (.label("month \(month)"), .trailing)
                 var pin = Pin(id: "make \(month)", anchor: place.at, side: place.side) { AnyView(MakePages(model: model, month: month, isSmall: $0, saysMonth: kind == .live)) }
                 pin.room = .own("room \(month)")
                 pin.short = { AnyView(MakePages(model: model, month: month, isSmall: false, isShort: true)) }
                 return pin
-            }, for: "months")
+            }
+            let news: [Pin] = late.map { month in
+                let place = placement.makePages(month)
+                var pin = Pin(id: "new \(month)", anchor: place.at, side: place.side) { AnyView(NewPhotos(model: model, month: month, isSmall: $0)) }
+                pin.room = .own("room \(month)")
+                pin.short = { AnyView(NewPhotos(model: model, month: month, isSmall: false, isShort: true)) }
+                return pin
+            }
+            setPins(make + news, for: "months")
         }
         intro.pointOut()
         looseSpots = [:]

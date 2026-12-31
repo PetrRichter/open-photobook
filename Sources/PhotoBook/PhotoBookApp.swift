@@ -154,6 +154,22 @@ private struct StaysOpen: ViewModifier {
     }
 }
 
+extension BookModel {
+    /// Before the pages of a month are made again. A check never opens a dialog.
+    static func confirmPagesAgain(_ name: String) -> Bool {
+        #if CHECKS
+        return true
+        #else
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Make the Pages Again?")
+        alert.informativeText = String(localized: "New pages take the place of those of “\(name)”: their titles, captions, notes and layouts go. Photos in the tray stay there. “Bring Back the Pages from Before” in the same menu returns everything.")
+        alert.addButton(withTitle: String(localized: "Make Pages Again"))
+        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"  // AppKit gives Escape only to the English word
+        return alert.runModal() == .alertFirstButtonReturn
+        #endif
+    }
+}
+
 struct BookCommands: Commands {
     let bench: Workbench
     private var model: BookModel { bench.model }
@@ -227,11 +243,12 @@ struct BookCommands: Commands {
             let month = stage.month
             if let month {
                 let isFilled = model.year.month(month)?.pages.isEmpty == false
-                Button(isFilled ? "Make Pages for \(model.year.name(month)) Again" : "Make Pages for \(model.year.name(month))") { model.fill(month) }.disabled(!model.canFill(month))
+                Button(isFilled ? "Make Pages for \(model.year.name(month)) Again" : "Make Pages for \(model.year.name(month))") { if !isFilled || BookModel.confirmPagesAgain(model.year.name(month)) { model.fill(month) } }.disabled(!model.canFill(month))
                 Button("Bring Back the Pages from Before") { model.bringBackPrevious(month) }.disabled(model.isFilling(month) || !model.hasPrevious(month))
+                Button("Make Pages for New Photos") { model.fillLate(month) }.disabled(model.late[month] == nil || !model.canFill(month))
                 Divider()
             }
-            let empty = model.year.numbers.filter { model.year.month($0)?.pages.isEmpty ?? true && model.canFill($0) }
+            let empty = model.empty
             Button(model.year.own == nil ? "Make Pages for All Empty Months" : "Make Pages for All Empty Chapters") { empty.forEach(model.fill) }.disabled(empty.isEmpty)
         }.disabled(stage.bookWaits) }
     }
