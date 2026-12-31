@@ -109,6 +109,7 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
   turner asks macOS for pictures in the background and never lets the window wait for one.
 - The closed back is `Focused.isAtBack`: the spread under the eye is still the last one, but nobody sees it. What works on "the open pages" asks for both; the scene hides them
   like the neighbours, `Stage.month` is nil and there is no side bar. The back is edited on the opened cover (`Tools.editBack`).
+- Two sheets that only meet are both half see-through in the pixel they share, and what lies behind shows as a line. On the opened cover the back reaches a millimetre under the spine (`Tools.layCover`).
 - A held arrow key asks for pages faster than they turn: `Leaves.go` puts one fan in place of the leaves that have not started. Whether a leaf is drawn small is settled when it is laid.
 - A page's edge can be taken while another leaf still falls: `BookPlacement.press` lifts it as soon as it can. The same for a photo (`StageView.pressMove` asks `canDrag` again).
 - `LeavesTests` and `PageTurnerLeaves.swift` hold the whole logic of turning, in page sides, without Metal.
