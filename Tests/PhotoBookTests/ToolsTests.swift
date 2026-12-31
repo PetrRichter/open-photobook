@@ -887,6 +887,38 @@ private final class NoLibrary: PhotoLibrary {
         #expect(!stage.isMoving && stage.focused.page == nil)
     }
 
+    /// The check looks through the book in the background.
+    private func until(_ isTrue: () -> Bool) async { for _ in 0..<3000 where !isTrue() { try? await Task.sleep(for: .milliseconds(10)) } }
+    @Test func aWarningIsShownOnceBeforeSavingAndCanBeAccepted() async throws {
+        let desk = await Desk(), list = desk.stage.desk
+        func bare() -> PrintProblem? { list.problems.first { $0.kind == .coverWithoutPhoto } }
+        await until { !list.problems.isEmpty }
+        #expect(!list.hasNews, "too few pages is no warning")
+        desk.model.edit { $0.cover.front = nil; return [] }
+        await until { bare() != nil }
+        #expect(list.hasNews)
+        list.toggle(); #expect(list.panel == .problems && !list.hasNews, "it was seen")
+        list.close(); #expect(!list.hasNews)
+        list.accept(try #require(bare()))
+        #expect(bare() == nil && list.accepted == 1 && list.problems.contains { $0.isMustFix })
+        list.showAccepted(); await until { bare() != nil }
+        #expect(bare() != nil && list.accepted == 0)
+    }
+    @Test func howToOrderIsThereWithoutFiles() async {
+        let desk = await Desk(), list = desk.stage.desk
+        list.showOrdering(); #expect(list.panel == nil && !list.canOrder, "nobody has chosen a printer")
+        list.choose(.ceweXL); list.showOrdering()
+        #expect(list.panel == .ordering && desk.model.saved.isEmpty)
+    }
+    @Test func aListThatGoesOnEndsInTheMiddleOfARow() {
+        let parts: [(height: Double, isRow: Bool)] = [(30, false), (50, true), (50, true), (30, false), (50, true)]
+        #expect(PrintPanel.cut(parts, room: 300) == 210, "all of it")
+        #expect(PrintPanel.cut(parts, room: 105) == 105, "already in the middle of the second row")
+        #expect(PrintPanel.cut(parts, room: 168) == 117.5, "not right after a heading")
+        #expect(PrintPanel.cut(parts, room: 82) == 67.5, "nor between two rows")
+        #expect(PrintPanel.cut([(400, false)], room: 100) == 100)
+    }
+
     @Test func thereIsOnePanelAtATime() async {
         let desk = await Desk(), stage = desk.stage, tools = desk.tools
         tools.show(.photos); stage.desk.toggle()

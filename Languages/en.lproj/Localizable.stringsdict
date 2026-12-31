@@ -78,6 +78,39 @@
       <key>other</key><string>%lld photos were cropped or turned since their pages were made. These pages are arranged anew: please look at them. Undo brings the old ones back.</string>
     </dict>
   </dict>
+  <key>%lld months have no pages and will not be printed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld month has no pages and will not be printed</string>
+      <key>other</key><string>%lld months have no pages and will not be printed</string>
+    </dict>
+  </dict>
+  <key>%lld chapters have no pages and will not be printed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld chapter has no pages and will not be printed</string>
+      <key>other</key><string>%lld chapters have no pages and will not be printed</string>
+    </dict>
+  </dict>
+  <key>Add %lld Empty Pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Add %lld Empty Page</string>
+      <key>other</key><string>Add %lld Empty Pages</string>
+    </dict>
+  </dict>
   <key>%lld more pages needed</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

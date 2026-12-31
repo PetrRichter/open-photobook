@@ -41,9 +41,17 @@ public struct PrintProblem: Hashable, Identifiable, Sendable {
     public var photo: Photo?
     /// On how many pages it is, where one problem stands for all of them.
     public var pages: Int?
+    /// Which texts are too small, where all of them are of one kind.
+    public var words: Words?
+    /// Somebody said that it is fine as it is.
+    public internal(set) var isAccepted = false
+    /// How it is just now, for `accepted`: when a photo is cropped anew later, that is another problem.
+    var state: String?
     /// What the cover could show.
     var candidate: Photo?
     public var id: Kind { kind }
+
+    public enum Words: Hashable, Sendable { case title, text, captions, notes }
 
     /// The printer would refuse it, or something would be missing in the book. The others are only worth a look.
     public var isMustFix: Bool {
@@ -54,7 +62,39 @@ public struct PrintProblem: Hashable, Identifiable, Sendable {
     }
 }
 
-public enum PrintFix: Hashable, Sendable { case makeSmaller, takeOff, shorten, removePage, useFirstPhoto, showFace, moveOffFold, framePhoto, makeLarger, automaticColour }
+/// A problem that is no mistake to whoever makes the book, as it is kept in the cover's file. The words never change.
+struct AcceptedProblem: Codable, Hashable, Sendable {
+    let what: String
+    var photo: String?
+    let page: UUID?
+    let state: String?
+
+    /// nil for what must be fixed.
+    init?(_ problem: PrintProblem) {
+        if problem.isMustFix { return nil }
+        var page: UUID?, state = problem.state
+        switch problem.kind {
+        case .manyPagesHere(let most): what = "manyPagesHere"; state = "\(most)"
+        case .softPhoto(_, let id): what = "softPhoto"; page = id
+        case .softCover(let side): what = "softCover " + side.rawValue
+        case .cutFace(_, let id): what = "cutFace"; page = id
+        case .cutCoverFace(let side): what = "cutCoverFace " + side.rawValue
+        case .faceUnderTitle: what = "faceUnderTitle"
+        case .onFold(_, let id, _): what = "onFold"; page = id
+        case .emptyPage(let id): what = "emptyPage"; page = id
+        case .coverWithoutPhoto: what = "coverWithoutPhoto"
+        case .smallText(let points, let least): what = "smallText"; state = "\(points) \(least)"
+        case .faintText: what = "faintText"; state = "\(problem.pages ?? 1)"
+        case .faintCoverText(let side): what = "faintCoverText " + side.rawValue
+        case .wordsWait(let id): what = "wordsWait"; page = id
+        case .tooFewPages, .tooManyPages, .wrongStep, .sizesNeeded, .unreadable, .titleIsCut, .textIsCut, .captionIsCut, .noteIsCut, .coverTextIsCut, .missingPhoto, .missingCover, .missingPhotos: return nil
+        }
+        photo = problem.photo?.id; self.page = page; self.state = state
+    }
+}
+
+/// `addPages`: so many empty ones.
+public enum PrintFix: Hashable, Sendable { case addPages(Int), makeSmaller, takeOff, shorten, removePage, useFirstPhoto, showFace, moveOffFold, framePhoto, makeLarger, automaticColour }
 
 public enum PrintCheck {
     /// What must be fixed first, then what is worth a look, each from the cover to the last page. `known` are photos as the library has
@@ -88,6 +128,11 @@ public enum PrintCheck {
 
         /// Cropped in Apple Photos since, its faces are somewhere else.
         func isAsSeen(_ placed: Placed) -> Bool { known[placed.id].map { abs($0.aspect / placed.photo.aspect - 1) < 0.02 } ?? true }
+        func crop(_ placed: Placed) -> String {
+            let focus = placed.focus ?? .middle, slot = placed.slot
+            return [slot.x, slot.y, slot.width, slot.height, focus.x * 100, focus.y * 100, focus.zoom * 100].map { "\(Int($0.rounded()))" }.joined(separator: " ")
+        }
+        func softness(_ placed: Placed) -> String { "\(Int(min(placed.dpi / 10, 1000)))" }
         func cutsFace(_ placed: Placed, on paper: Slot) -> Bool { isAsSeen(placed) && placed.cutsFace(on: paper) }
 
         if !year.unreadable.contains(.cover) {
@@ -103,9 +148,9 @@ public enum PrintCheck {
                     let isCut = cutsFace(placed, on: sheet.board(of: side)), strip = side == .front ? year.cover.strip(on: sheet) : nil
                     let isUnder = strip.map { isAsSeen(placed) && placed.hasFace(under: $0) } ?? false
                     placed.photo = now(placed.photo)
-                    if placed.isSoft { found.append(PrintProblem(kind: .softCover(side), spread: spread, photo: placed.photo)) }
-                    if isUnder { found.append(PrintProblem(kind: .faceUnderTitle, spread: spread, photo: placed.photo)) }
-                    else if isCut { found.append(PrintProblem(kind: .cutCoverFace(side), spread: spread, photo: placed.photo)) }
+                    if placed.isSoft { found.append(PrintProblem(kind: .softCover(side), spread: spread, photo: placed.photo, state: softness(placed))) }
+                    if isUnder { found.append(PrintProblem(kind: .faceUnderTitle, spread: spread, photo: placed.photo, state: crop(placed))) }
+                    else if isCut { found.append(PrintProblem(kind: .cutCoverFace(side), spread: spread, photo: placed.photo, state: crop(placed))) }
                 }
             }
             if year.cover.front == nil {
@@ -128,21 +173,23 @@ public enum PrintCheck {
         let without = zip(year.months, blanks).reduce(0) { sum, month in let left = yearPages([month.0]).count - month.1.count; return sum + left + left % 2 }
         let needed: Set<UUID> = format.takes(pages: count) && !format.takes(pages: without) ? Set(blanks.joined()) : []
         /// The first page with small and with faint words, and how many pages have some.
-        var small: (at: Int, pages: Int)?, faint: (at: Int, pages: Int)?
+        var small: (at: Int, pages: Int)?, faint: (at: Int, pages: Int)?, smallKinds: Set<PrintProblem.Words> = []
         for spread in spreads.dropFirst() {
             for (page, number) in [(spread.left, spread.leftNumber), (spread.right, spread.rightNumber)] {
                 // As it is printed: over a photo across both pages no title can be too long.
                 guard let stored = page else { continue }
                 let page = spread.shown(stored)
-                func add(_ kind: PrintProblem.Kind, _ photo: Photo? = nil) {
-                    found.append(PrintProblem(kind: kind, month: spread.month, page: number, place: spread.month.map(year.name), spread: spread.id, photo: photo))
+                func add(_ kind: PrintProblem.Kind, _ photo: Photo? = nil, _ state: String? = nil) {
+                    found.append(PrintProblem(kind: kind, month: spread.month, page: number, place: spread.month.map(year.name), spread: spread.id, photo: photo, state: state))
                 }
                 if spread.isAcross, !(stored.title + stored.text).isEmpty, !found.contains(where: { $0.kind == .wordsWait(spread.id) }) { add(.wordsWait(spread.id)) }
                 if page.titleIsCut { add(.titleIsCut(page.id)) } else if !page.text.isEmpty, page.textIsCut { add(.textIsCut(page.id)) }
                 for (i, placed) in page.placed.enumerated() where page.captionIsCut(i) { add(.captionIsCut(placed.id, page: page.id)) }
                 // `drawn` keeps them clear of the edges, so only their words can get lost.
                 for note in page.notes ?? [] where page.drawn(note).isCut { add(.noteIsCut(note.id, page: page.id)) }
-                if let words = page.smallWords(in: format).first {
+                let allSmall = page.smallWords(in: format)
+                if let words = allSmall.first {
+                    smallKinds.formUnion(allSmall.map(\.words.kind))
                     if small == nil { small = (found.count, 0); add(.smallText(points: (words.points * 10).rounded() / 10, least: words.least)) }
                     small?.pages += 1
                 }
@@ -157,14 +204,18 @@ public enum PrintCheck {
                     for var placed in page.placed where !isGone(placed.photo) {
                         let isCut = cutsFace(placed, on: page.ground), isOnFold = isAsSeen(placed) && placed.liesOnFold
                         placed.photo = now(placed.photo)
-                        if placed.isSoft { add(.softPhoto(placed.id, page: page.id), placed.photo) }
-                        if isCut { add(.cutFace(placed.id, page: page.id), placed.photo) }
-                        else if isOnFold { add(.onFold(placed.id, page: page.id, isFace: placed.subject?.hasFaces == true), placed.photo) }
+                        if placed.isSoft { add(.softPhoto(placed.id, page: page.id), placed.photo, softness(placed)) }
+                        if isCut { add(.cutFace(placed.id, page: page.id), placed.photo, crop(placed)) }
+                        else if isOnFold { add(.onFold(placed.id, page: page.id, isFace: placed.subject?.hasFaces == true), placed.photo, crop(placed)) }
                     }
                 }
             }
         }
         for (at, pages) in [small, faint].compactMap({ $0 }) { found[at].pages = pages }
+        if let small, smallKinds.count == 1 { found[small.at].words = smallKinds.first }
+        if let accepted = year.cover.accepted {
+            for i in found.indices { found[i].isAccepted = AcceptedProblem(found[i]).map(accepted.contains) ?? false }
+        }
         return found.filter(\.isMustFix) + found.filter { !$0.isMustFix }
     }
 }
@@ -182,12 +233,22 @@ extension YearBook {
     public func printsLike(_ old: YearBook) -> Bool {
         func printed(_ year: YearBook) -> YearBook {
             var year = year
-            year.months.removeAll { $0.pages.isEmpty }; year.own = nil; year.cover.isChosen = nil  // the files are the same
+            year.months.removeAll { $0.pages.isEmpty }; year.own = nil; year.cover.isChosen = nil; year.cover.accepted = nil  // the files are the same
             for i in year.months.indices { year.months[i].aside = [] }
             return year
         }
         return printed(self).isLike(printed(old))
     }
+
+    /// So many missing pages may be empty ones. With more, it is no book yet.
+    static let fewPages = 6
+
+    /// It is fine as it is, and is not counted any more. Nothing happens for what must be fixed, or while the cover cannot be read.
+    public mutating func accept(_ problem: PrintProblem) {
+        guard !unreadable.contains(.cover), let one = AcceptedProblem(problem), cover.accepted?.contains(one) != true else { return }
+        cover.accepted = (cover.accepted ?? []) + [one]
+    }
+    public mutating func forgetAccepted() { if !unreadable.contains(.cover) { cover.accepted = nil } }
 
     /// The book with this problem solved, and the pages that need a new layout then; nil when only the user can solve it.
     public func fixing(_ problem: PrintProblem) -> (fix: PrintFix, year: YearBook, pages: Set<UUID>)? {
@@ -198,7 +259,11 @@ extension YearBook {
         let sheet = self.sheet
 
         switch problem.kind {
-        case .tooFewPages, .tooManyPages, .wrongStep, .sizesNeeded, .unreadable, .manyPagesHere, .missingPhotos, .wordsWait: return nil
+        case .tooManyPages, .sizesNeeded, .unreadable, .manyPagesHere, .missingPhotos, .wordsWait: return nil
+        case .tooFewPages(let missing), .wrongStep(let missing):
+            guard missing <= Self.fewPages, let last = months.last(where: { !$0.pages.isEmpty })?.month else { return nil }
+            for _ in 0..<missing { new.addPage(in: last) }
+            return done(.addPages(missing))
         case .missingPhoto(let id, let pageID):
             new.edit(monthOf: pageID) { $0.remove(id) }
             return done(.takeOff, [pageID])
@@ -406,7 +471,10 @@ extension Page {
 }
 
 private extension Page {
-    enum Words: Hashable { case title, text, captions, note(UUID) }
+    enum Words: Hashable {
+        case title, text, captions, note(UUID)
+        var kind: PrintProblem.Words { switch self { case .title: .title; case .text: .text; case .captions: .captions; case .note: .notes } }
+    }
     subscript(style words: Words) -> TextStyle? {
         get { switch words { case .title: titleStyle; case .text: textStyle; case .captions: captionStyle; case .note(let id): self[styleOfNote: id] } }
         set { switch words { case .title: titleStyle = newValue; case .text: textStyle = newValue; case .captions: captionStyle = newValue; case .note(let id): self[styleOfNote: id] = newValue } }

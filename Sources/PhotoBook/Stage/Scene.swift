@@ -151,8 +151,8 @@ enum Anchor: Hashable { case photo(PhotoID), page(UUID), spread(UUID), loose(Int
 
 /// A SwiftUI control that travels with something on the stage.
 struct Pin: Identifiable {
-    /// `inside` lies on its lower edge and never leaves the window, `end` at its right end, `hint` under what lies there.
-    enum Side { case middle, above, below, trailing, inside, end, hint }
+    /// `inside` lies on its lower edge and never leaves the window, `top` the same on its upper edge, `end` at its right end, `hint` under what lies there.
+    enum Side { case middle, above, below, trailing, inside, top, end, hint }
     let id: String
     let anchor: Anchor
     var side = Side.middle

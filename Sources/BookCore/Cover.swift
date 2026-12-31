@@ -82,6 +82,8 @@ public struct Cover: Codable, Hashable, Sendable {
     public internal(set) var isChosen: Bool?
     /// The pages have numbers; nil is no, as in books saved before there were any. Change it with `YearBook.setPageNumbers`.
     public internal(set) var pageNumbers: Bool?
+    /// What the print check found and somebody said is fine as it is; nil when there is nothing. Change it with `YearBook.accept`.
+    var accepted: [AcceptedProblem]?
 
     /// The first photo of the year's first page. As long as nobody changes the cover it is chosen anew when pages are made, and only then. A book of its own has a `name`.
     public init(year: Int, name: String? = nil, months: [MonthBook] = []) {

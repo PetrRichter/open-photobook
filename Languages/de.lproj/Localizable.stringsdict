@@ -78,6 +78,39 @@
       <key>other</key><string>%lld Fotos wurden zugeschnitten oder gedreht, seit ihre Seiten gemacht wurden. Diese Seiten sind neu angeordnet: Sieh sie dir bitte an. Widerrufen bringt die alten zurück.</string>
     </dict>
   </dict>
+  <key>%lld months have no pages and will not be printed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld Monat hat keine Seiten und wird nicht gedruckt</string>
+      <key>other</key><string>%lld Monate haben keine Seiten und werden nicht gedruckt</string>
+    </dict>
+  </dict>
+  <key>%lld chapters have no pages and will not be printed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld Kapitel hat keine Seiten und wird nicht gedruckt</string>
+      <key>other</key><string>%lld Kapitel haben keine Seiten und werden nicht gedruckt</string>
+    </dict>
+  </dict>
+  <key>Add %lld Empty Pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld leere Seite anfügen</string>
+      <key>other</key><string>%lld leere Seiten anfügen</string>
+    </dict>
+  </dict>
   <key>%lld more pages needed</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

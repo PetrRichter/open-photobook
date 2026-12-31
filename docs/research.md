@@ -74,6 +74,8 @@ https://www.saal-digital.eu/photo-book/professional-zone/ (choose the size, then
   https://www.saal-digital.eu/service/professional-zone/create-your-files-in-indesign
 - Published but not in the app: 15x15 (145 mm pages, 26–130 pages), because the page texts of 11 pt would shrink to 5.9 pt.
   Of the books that are not square, 42x28, 21x15 and 15x21 are not in the app either.
+- "A discreet barcode is placed on the back cover of every Photo Book", and it can be removed with one click while ordering; the page names no price for that (read 31 Dec 2026).
+  https://www.saal-digital.com/photo-book/
 
 **Saal, landscape and portrait** (read 28 Dec 2026 in the same calculator, hardcover, cover glossy, unpadded, standard barcode;
 https://www.saal-digital.eu/photo-book/professional-zone/)

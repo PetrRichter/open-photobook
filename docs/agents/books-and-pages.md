@@ -104,6 +104,8 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - `Cover.items(on:)` decides where everything on the cover goes; the screen and the PDF both draw that list.
 - `PrintCheck` measures with the code that draws. A new way for a page or the cover to go wrong in print gets its `Kind` there.
   What stands for many pages (`smallText`, `faintText`) is one problem with their number in `pages`, and its fix changes all of them.
+- What somebody said is fine (`YearBook.accept`) is in `Cover.accepted`, absent in older files. `PrintCheck.problems` still returns it, marked `isAccepted`. It holds only for what was seen: with
+  another crop, or a photo that got softer by ten dpi, it is a new problem (`PrintProblem.state`). Its words (`AcceptedProblem.what`) are saved, so they never change.
 - A photo across both pages is drawn once on a sheet of two pages; on single pages each has its half, clipped at the trim or going on into the bleed at the fold (`bleedsAtFold`).
   Which books lie flat is not in the product data, so the print check says nothing about it.
 - Photos that are gone come from `PhotoLibrary.missing`, asked anew each time, never from what a library remembers. It answers with nothing when it cannot know (only some photos allowed, the

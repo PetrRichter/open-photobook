@@ -44,6 +44,7 @@ extension StageView {
             case .end: CGPoint(x: max(r.maxX - size.width, r.minX - 8), y: r.midY - size.height / 2)
             case .hint: CGPoint(x: clamp(max(r.maxX, r.minX + 20) - size.width + 20, 12, max(bounds.width - size.width - 12, 12)), y: r.midY + 14)
             case .inside: CGPoint(x: clamp(r.midX - size.width / 2, 12, right), y: clamp(r.maxY - size.height - 10, 60, bounds.height - size.height - 76))
+            case .top: CGPoint(x: clamp(r.midX - size.width / 2, 12, right), y: clamp(r.minY + 10, 60, bounds.height - size.height - 76))
             }
             let frame = CGRect(origin: CGPoint(x: at.x.rounded(), y: at.y.rounded()), size: size)
             // Seen once, just after the start, cause unknown: AppKit ends the app when a view gets such a frame.

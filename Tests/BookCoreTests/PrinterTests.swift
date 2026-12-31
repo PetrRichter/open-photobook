@@ -254,6 +254,22 @@ import Testing
         }
     }
 
+    // MARK: What to know before and when ordering
+
+    @Test func whoIsSentToTheGermanShopIsTold() {
+        for region in ["FR", "ES", "AT", "US"] { #expect(PrintProduct.ceweXL.opensGermanShop(in: region) && PrintProduct.ceweXL.notes(in: region).contains("German")) }
+        for region in ["DE", "CH", "GB", "CZ"] { #expect(!PrintProduct.ceweXL.opensGermanShop(in: region) && PrintProduct.ceweXL.notes(in: region) == PrintProduct.ceweXL.note) }
+        #expect(!PrintProduct.ceweXL.opensGermanShop(in: nil) && PrintProduct.all.allSatisfy { $0.printer == "CEWE" || !$0.opensGermanShop(in: "FR") })
+    }
+    @Test func everyPrinterSaysWhatToKnow() {
+        for product in PrintProduct.all {
+            let same = PrintProduct.all.filter { $0.printer == product.printer }
+            #expect(!product.about.isEmpty && same.allSatisfy { $0.about == product.about })
+            #expect(product.note.contains("Choose exactly this paper") == ["CEWE", "WhiteWall", "Bookfactory"].contains(product.printer), "their spines are for one paper")
+        }
+        #expect(PrintProduct.saal28.note.contains("barcode") && PrintProduct.saal28.choice.contains("28 × 28 cm"))
+    }
+
     // MARK: Books from before the app knew them
 
     @Test func typedSizesStayUntilASizeIsChosenAgain() throws {

@@ -21,17 +21,16 @@ import BookCore
     func save() -> CGPoint { CGPoint(x: width - 36, y: 30) }
     /// A row of the open list, and the button under it.
     func row(_ kind: PrintProblem.Kind) -> CGPoint {
-        let must = desk.mustFix.count, at = desk.problems.firstIndex { $0.kind == kind } ?? 0
-        return CGPoint(x: width - 178, y: 115 + PrintPanel.printer + PrintPanel.heading * (at < must || must == 0 ? 1 : 2) + PrintPanel.row * (Double(at) + 0.5))
+        guard let problem = desk.problems.first(where: { $0.kind == kind }) else { return .zero }
+        return run.controls { $0.hasPrefix(problem.title) && $0.contains(problem.detail(at: desk.format)) }.first?.middle ?? .zero
     }
-    func underTheList() -> CGPoint {
-        CGPoint(x: width - 178, y: 142 + PrintPanel.printer + PrintPanel.heading * (desk.mustFix.isEmpty || desk.worthALook.isEmpty ? 1 : 2) + PrintPanel.row * Double(desk.problems.count))
-    }
-    /// The note, from its right edge: close, next, and the button that solves it.
+    func button(_ name: String) -> CGPoint { run.control(name)?.middle ?? .zero }
+    func underTheList() -> CGPoint { button(desk.mustFix.isEmpty ? "Save for Printing…" : "Save for Printing Anyway…") }
+    /// The note, from its right edge: close, next, "It’s Fine" where nothing must be fixed, and the button that solves it.
     var noteFrame: CGRect? { stage.view.frame(ofPin: "print") }
     func isNoteThere() -> Bool { noteFrame.map { CGRect(origin: .zero, size: stage.size).contains($0) } ?? false }
     func onNote(_ x: Double) -> CGPoint { noteFrame.map { CGPoint(x: $0.maxX - x, y: $0.midY) } ?? .zero }
-    let next = 57.0, solve = 125.0
+    let next = 57.0, solve = 125.0, solveOrLeave = 205.0
     func has(_ kind: PrintProblem.Kind) -> Bool { desk.problems.contains { $0.kind == kind } }
 
     // A book with one of each: enough pages, a photo zoomed in too far, a text that is too long, an empty page.
@@ -66,7 +65,7 @@ import BookCore
     let spread = desk.problems.first { $0.kind == .softPhoto(soft.id, page: softPage.id) }?.spread
     run.expect("the photo is under the eye and selected", stage.focused.isClose && stage.focused.spread == spread && stage.focused.photo?.photo == soft.id && desk.panel == nil)
     run.shot("04-soft"); await run.dark(true); run.shot("04-soft-dark"); await run.dark(false)
-    run.realClick(onNote(solve)); await run.settle()
+    run.realClick(onNote(solveOrLeave)); await run.settle()
     run.expect("now it is sharp", !has(.softPhoto(soft.id, page: softPage.id)) && model.year.page(softPage.id)?.placed.first { $0.id == soft.id }?.isSoft == false)
     run.shot("05-solved")
     model.undo(); await run.settle()
@@ -94,11 +93,16 @@ import BookCore
     run.expect("the text fits", !has(.textIsCut(wordy)) && model.year.page(wordy)?.text.hasSuffix("…") == true); run.shot("08-text-fits")
     await go(.emptyPage(empty), .live, "09-empty-in-live")
     stage.step(1); await run.settle(); run.expect("the note stays with its page", noteFrame == nil)
+    // Somebody wants it empty.
+    if let problem = desk.problems.first(where: { $0.kind == .emptyPage(empty) }) { desk.accept(problem) }
+    await run.until("it is counted no more") { !has(.emptyPage(empty)) && desk.accepted == 1 }
+    desk.toggle(); await run.wait(0.4); await run.real("09b-marked-as-fine")
+    await run.press(control: "Show Again"); await run.until("it is in the list again") { has(.emptyPage(empty)) && desk.accepted == 0 }; desk.close()
     await go(.emptyPage(empty), .flow, "10-empty-in-flow")
-    run.realClick(onNote(solve)); await run.settle()
+    run.realClick(onNote(solveOrLeave)); await run.settle()
     run.expect("the page is gone", model.year.page(empty) == nil)
     desk.close(); await run.until("no problem is left") { desk.problems.isEmpty }
-    desk.toggle(); await run.wait(0.4); run.shot("11-ready"); await run.dark(true); run.shot("11-ready-dark"); await run.dark(false)
+    desk.toggle(); await run.wait(0.4); run.expect("it says how many months have no pages", model.empty.isEmpty || !run.controls { $0.hasPrefix("\(model.empty.count) month") }.isEmpty); run.shot("11-ready"); await run.dark(true); run.shot("11-ready-dark"); await run.dark(false)
     desk.close()
 
     // A face in the fold of a photo across both pages. The painted pictures have none, so the book is told of one.
@@ -116,7 +120,7 @@ import BookCore
     await run.until("the face in the fold is found") { fold() != nil }
     if let problem = fold() {
         await go(problem.kind, .canvas, "11b-face-in-the-fold"); await run.dark(true); run.shot("11b-face-in-the-fold-dark"); await run.dark(false)
-        run.realClick(onNote(solve)); await run.settle()
+        run.realClick(onNote(solveOrLeave)); await run.settle()
         run.expect("it is on one page now", fold() == nil && model.year.isAcross(home)); run.shot("11c-off-the-fold")
         run.press("\u{1b}", code: 53); await run.wait(0.2)
     }
@@ -195,7 +199,7 @@ import BookCore
     run.expect("what must be fixed is shown before saving", desk.panel == .problems && model.exporting == nil); run.shot("14-before-saving"); await run.dark(true); run.shot("14-before-saving-dark"); await run.dark(false)
     // A proof can be made of a book that is not finished, with the quieter button under the first one.
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let first = underTheList(); run.realClick(CGPoint(x: first.x, y: first.y + 42))
+    run.realClick(button("Save a Proof…"))
     await run.until("the proof is saved", within: 30) { desk.panel == .proof && model.exporting == nil }
     let proof = model.proof.flatMap { CGPDFDocument($0 as CFURL) }
     run.expect("the front, two double pages and the back, in one file", proof?.numberOfPages == 4 && model.proof?.lastPathComponent == "2025 proof.pdf" && model.saved.isEmpty)
@@ -208,7 +212,7 @@ import BookCore
     await run.wait(0.4)
     run.expect("both files are there, and what to choose at Saal", sizes.allSatisfy { $0 > 10_000 } && desk.panel == .saved)
     run.shot("15-saved"); await run.dark(true); run.shot("15-saved-dark"); await run.dark(false)
-    run.realClick(CGPoint(x: width - 255, y: 260)); run.realClick(CGPoint(x: width - 100, y: 260)); await run.wait(0.1)
+    run.realClick(button("Show Files")); run.realClick(button("Open Saal’s Page")); await run.wait(0.1)
     run.expect("the buttons would open the files and Saal's page", desk.opened == model.saved + [desk.shop.upload])
     model.edit { $0.cover.title = "Another title"; return [] }; await run.settle()
     run.expect("the files are older than the book now", model.isWrittenOld && desk.panel == .saved)
@@ -227,7 +231,9 @@ import BookCore
     desk.choose(.saal19); await run.until("the text is small in the small book") { desk.problems.contains { if case .smallText = $0.kind { true } else { false } } }
     await run.settle(); run.expect("the list is open for the small book", isListThere()); run.shot("16-saal-19")
     desk.choose(.ceweXL); await run.until("CEWE has no book of 26 pages") { has(.wrongStep(missing: 6)) }
-    await run.wait(0.4); run.shot("17-cewe-pages")
+    await run.wait(0.4); run.shot("17-cewe-pages"); await run.real("17b-cewe-pages-real")
+    await run.press(control: "Add 6 Empty Pages"); await run.until("one click adds the pages CEWE wants") { desk.problems.isEmpty && model.year.pages.count == 32 }
+    model.undo(); await run.until("one undo takes them out") { has(.wrongStep(missing: 6)) && model.year.pages.count == 26 }
     pages(32); await run.until("nothing is missing") { desk.problems.isEmpty && desk.canSave }
     await run.settle(); await run.wait(0.3); run.expect("the list is still open", isListThere()); await run.real("20-cewe-ready"); await run.dark(true); await run.real("20-cewe-ready-dark"); await run.dark(false)
     desk.save(); await run.until("saving starts again", within: 3) { model.exporting != nil }
@@ -235,6 +241,9 @@ import BookCore
     let file = CGPDFDocument(folder.appending(path: "2025 pages.pdf") as CFURL)
     run.expect("single pages without bleed at the fold, with an empty one at both ends", file?.numberOfPages == 34 && abs((file?.page(at: 2)?.getBoxRect(.mediaBox).width ?? 0) * 25.4 / 72 - 293) < 0.01)
     await run.wait(0.4); await run.real("21-cewe-saved"); await run.dark(true); await run.real("21-cewe-saved-dark"); await run.dark(false)
+    desk.close(); await run.wait(0.3); desk.toggle(); await run.wait(0.4)
+    await run.press(control: "How to Order at CEWE…"); await run.wait(0.4)
+    run.expect("what to choose there can be read again later", desk.panel == .ordering && run.control("Open CEWE’s Page") != nil); await run.real("21b-how-to-order"); await run.dark(true); await run.real("21b-how-to-order-dark"); await run.dark(false)
     desk.close(); stage.show(.book); await run.settle(); run.shot("22-cewe-in-book")
     try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
     run.expect("the files are removed again", !FileManager.default.fileExists(atPath: folder.path))

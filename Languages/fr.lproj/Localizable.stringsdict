@@ -85,6 +85,42 @@
       <key>other</key><string>%lld photos ont été recadrées ou tournées depuis que leurs pages ont été faites. Ces pages ont été réarrangées : regardez-les, s’il vous plaît. Annuler rétablit les anciennes.</string>
     </dict>
   </dict>
+  <key>%lld months have no pages and will not be printed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld mois n’a pas de pages et ne sera pas imprimé</string>
+      <key>many</key><string>%lld de mois n’ont pas de pages et ne seront pas imprimés</string>
+      <key>other</key><string>%lld mois n’ont pas de pages et ne seront pas imprimés</string>
+    </dict>
+  </dict>
+  <key>%lld chapters have no pages and will not be printed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld chapitre n’a pas de pages et ne sera pas imprimé</string>
+      <key>many</key><string>%lld de chapitres n’ont pas de pages et ne seront pas imprimés</string>
+      <key>other</key><string>%lld chapitres n’ont pas de pages et ne seront pas imprimés</string>
+    </dict>
+  </dict>
+  <key>Add %lld Empty Pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Ajouter %lld page vide</string>
+      <key>many</key><string>Ajouter %lld de pages vides</string>
+      <key>other</key><string>Ajouter %lld pages vides</string>
+    </dict>
+  </dict>
   <key>%lld more pages needed</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>

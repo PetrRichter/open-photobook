@@ -115,6 +115,10 @@ import BookCore
         await run.wait(0.4); run.shot("\(size)-saved"); print("files:", model.saved.map(\.lastPathComponent)); desk.close()
         desk.saveProof(); await run.until("the proof is saved", within: 60) { desk.panel == .proof }
         await run.wait(0.4); run.shot("\(size)-proof"); print("proof:", model.proof?.lastPathComponent ?? ""); desk.close()
+        // The longest words about ordering: CEWE's, in a country it has no page for.
+        model.edit { $0.choose(.ceweXL) }; await run.settle(); desk.showOrdering(); await run.wait(0.4); await run.real("\(size)-how-to-order"); desk.close()
+        while !model.year.isLike(before), model.canUndo { model.undo() }
+        await run.settle()
         try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
     }
     shelf.toggle(); await run.wait(1.2); run.shot("\(size)-shelf")
