@@ -133,6 +133,22 @@ public struct YearBook: Hashable, Sendable {
     /// Within its month: puts a double page where another one is.
     public mutating func moveSpread(_ id: UUID, to target: UUID) { edit(monthOf: id) { $0.moveSpread(id, to: target) } }
 
+    /// An empty page at the end of a month, also of one without pages, where it looks like those of the nearest month. nil when the month's file cannot be read.
+    @discardableResult
+    public mutating func addPage(in number: Int) -> UUID? {
+        var new = [Page(id: UUID(), like: month(number)?.pages.last)]
+        if month(number)?.pages.isEmpty ?? true { dress(&new, for: number) }
+        return edit(month: number) { $0.pages += new; return new[0].id }
+    }
+    /// Where a photo joins the pages of its month by itself: on the double page with the photos taken closest to it, the page with fewer photos, rather one
+    /// without a title. nil when there is none.
+    public func pageToJoin(for photo: Photo, in number: Int) -> UUID? {
+        func far(_ spread: Spread) -> Double { [spread.left, spread.right].compactMap { $0 }.flatMap(\.placed).map { abs($0.photo.date.timeIntervalSince(photo.date)) }.min() ?? .infinity }
+        let free = spreads.filter { spread in spread.month == number && spread.left.map { !isAcross($0.id) } ?? true }
+        guard let near = free.min(by: { far($0) < far($1) }) else { return nil }
+        return [near.left, near.right].compactMap { $0 }.min { ($0.placed.count, $0.title.isEmpty ? 0 : 1) < ($1.placed.count, $1.title.isEmpty ? 0 : 1) }?.id
+    }
+
     // MARK: Dropping a photo
 
     /// The dropping rule: the middle of a photo swaps, or replaces it when the dragged photo is loose; near its edge, or on
@@ -399,6 +415,34 @@ public struct YearBook: Hashable, Sendable {
     public func changedPages(since old: YearBook) -> Int {
         let before = Dictionary(old.months.flatMap(\.pages).map { ($0.id, $0) }) { first, _ in first }
         return months.lazy.filter { $0 != old.month($0.month) }.flatMap(\.pages).count { page in before[page.id].map { $0 != page } ?? false }
+    }
+
+    /// Where this book looks different from `old`: its double pages, in order, and last its cover, which counts as one; and the months where that shows on no
+    /// page, because all are gone or only the tray changed. What is in no single place, like the page numbers, is left out.
+    public func changedPlaces(since old: YearBook) -> (spreads: [UUID], months: [Int]) {
+        let all = spreads, numbers = numbers.filter { month($0) != old.month($0) }
+        var places: [UUID] = [], months: [Int] = []
+        for number in numbers {
+            let mine = all.filter { $0.month == number }, before = old.month(number).map { yearPages([$0]) } ?? []
+            let known = Dictionary(before.map { ($0.id, $0) }) { first, _ in first }
+            func pages(_ spread: Spread) -> [Page] { [spread.left, spread.right].compactMap { $0 } }
+            // An empty page that only fills up the month now is no change by itself.
+            let blank = month(number)?.blankEnd?.id
+            var found = mine.filter { pages($0).contains { known[$0.id] != $0 && !($0.id == blank && known[$0.id] == nil) } }
+            // The same pages in another order.
+            if found.isEmpty { found = mine.enumerated().filter { i, spread in pages(spread).map(\.id) != before.dropFirst(2 * i).prefix(2).map(\.id) }.map(\.element) }
+            // The last ones are gone.
+            if found.isEmpty, before.count > 2 * mine.count { found = mine.suffix(1) }
+            if found.isEmpty { months.append(number) }
+            places += found.map(\.id)
+        }
+        func seen(_ cover: Cover) -> Cover {
+            var cover = cover
+            cover.product = nil; cover.template = nil; cover.knowsHeight = nil; cover.pageNumbers = nil; cover.front?.subject = nil; cover.back?.subject = nil
+            return cover
+        }
+        if seen(cover) != seen(old.cover) || tall != old.tall { places.append(all[0].id) }
+        return (places, months)
     }
 
     fileprivate mutating func restore(_ part: YearPart, from old: YearBook) {

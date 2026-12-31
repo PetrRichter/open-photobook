@@ -41,7 +41,7 @@ import SwiftUI
 
     func name(_ place: Place) -> String {
         switch place {
-        case .book: String(localized: "All of \(model.year.title)")
+        case .book: String(localized: "This Book")
         case .chapter(let number): model.year.name(number)
         case .year(let year): String(year)
         case .month(let year, let month): monthTitle(year: year, month: month)

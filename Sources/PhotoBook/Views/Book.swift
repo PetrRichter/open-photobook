@@ -81,6 +81,8 @@ final class BookPlacement: Placement {
     func underTheEye(_ year: YearBook, loose: [Int: [Photo]], camera: Camera, size: CGSize) -> (spread: UUID, isClose: Bool)? { nil }
     func settle(_ camera: Camera, content: CGRect, size: CGSize, isFree: Bool, dt: Double) -> Camera { camera }
     func canDrag(_ camera: Camera, size: CGSize) -> Bool { turner.isFlat }
+    /// The turner draws the book for the window, whatever the camera does: zoomed pages would grow over it.
+    func zoomStep(_ amount: Double, stage: Stage) -> Bool { true }
 
     // MARK: Going to a page
 

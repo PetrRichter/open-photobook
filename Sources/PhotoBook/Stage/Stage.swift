@@ -33,6 +33,8 @@ import SwiftUI
     private(set) var whereabouts = (title: "", detail: "")
     /// Everything is in view, so there is nothing to go back to.
     private(set) var isHome = true
+    /// The top bar offers the way back. The whole year has none, and there the title opens the bookshelf; the top of a scrolled view is not the whole year.
+    private(set) var hasBack = false
     /// The pointer rests and nothing is selected: only the book shows.
     var isQuiet = false
     /// The pointer rests on this view's button, which then says what the view is for.
@@ -97,9 +99,11 @@ import SwiftUI
     @ObservationIgnored private var looseSpots: [Int: CGRect] = [:]
     @ObservationIgnored private var hovering = false
 
-    init(model: BookModel, cashier: Cashier? = nil) {
+    /// `settings` keep the double page every book was left at; a test has its own, or none.
+    init(model: BookModel, cashier: Cashier? = nil, settings: UserDefaults? = nil) {
         shop = Shop(cashier)
         self.model = model
+        self.settings = settings
         pictures = Pictures(library: model.library)
         view = StageView(pictures: pictures)
         pictures.missed = { [weak model] in model?.missedPicture() }
@@ -107,6 +111,7 @@ import SwiftUI
         for kind in ViewKind.allCases { placements[kind] = kind.makePlacement() }
         view.stage = self
         for placement in placements.values { placement.join(self) }
+        model.wentBack = { [weak self] in self?.showChange(since: $0) }
         watch()
     }
 
@@ -152,7 +157,7 @@ import SwiftUI
     @ObservationIgnored private var followsHand = false
     @ObservationIgnored private var changesView = false
     /// Nothing moves any more.
-    func rested() { changesView = false; if isMoving { isMoving = false } }
+    func rested() { changesView = false; if isMoving { isMoving = false }; remember() }
 
     /// Somebody comes back to the app, perhaps from Apple Photos or the Finder, with other photos and albums than before.
     func lookAgain() async {
@@ -173,6 +178,7 @@ import SwiftUI
     func refresh() {
         guard hasStarted else { return resized() }
         guard size.width > 1 else { return }
+        if taken.year.year != model.year.year { lastSpread = remembered }
         taken = (model.year, model.loose)
         if let old = drag?.base, old != model.year {
             drag?.base = model.year
@@ -215,6 +221,22 @@ import SwiftUI
         fly(to: isClose ? last.map { .spread($0.id) } ?? .month(month) : .month(month))
     }
 
+    /// After a step back or forward. Whoever has pages open and would see nothing of it is taken to where it is; far out it is in sight anyway.
+    private func showChange(since old: YearBook) {
+        guard hasStarted, drag == nil, !showsYear else { return }
+        let going: UUID? = if flight != nil, case .spread(let id) = flightGoal { id } else { nil }
+        guard kind != .canvas || focused.isClose || going != nil else { return }
+        let before = goes
+        refresh()
+        if goes != before { return }  // the pages that were open are gone, and it is on its way already
+        look()
+        let changed = year.changedPlaces(since: old), all = spreads
+        let open = focused.isAtBack ? all[0].id : going ?? focused.spread, month = all.first { $0.id == open }?.month
+        if changed.spreads.contains(where: { $0 == open || kind == .flow && isInSight($0) }) { return }
+        if let month, changed.months.contains(month) { return }
+        if let spread = changed.spreads.first { fly(to: .spread(spread)) } else if let month = changed.months.first { fly(to: .month(month)) }
+    }
+
     /// The page or loose photo nearest to the middle of the window.
     private func middle(of scene: StageScene) -> (anchor: Anchor, at: CGPoint)? {
         let eye = CGPoint(x: camera.x, y: camera.y)
@@ -249,6 +271,7 @@ import SwiftUI
         if !hasStarted {
             hasStarted = true
             taken = (model.year, model.loose)
+            lastSpread = remembered
             camera = placement.camera(for: .all, year, loose: loose, size: size, from: camera)
             scene = makeScene()
             view.show(scene, moving: .none)
@@ -256,9 +279,11 @@ import SwiftUI
             view.open()
             updateWhereabouts()
         } else {
-            let goal: Goal = isHome ? .all : focused.isClose ? focused.spread.map { .spread($0) } ?? .all : focused.spread.map { .around($0) } ?? .all
+            // A window that grows to the full screen has many sizes in a row: a flight ends where it was going, and the next size starts from there.
+            let isGoing = flight != nil, goal: Goal = isGoing ? flightGoal : isHome ? .all : focused.isClose ? focused.spread.map { .spread($0) } ?? .all : focused.spread.map { .around($0) } ?? .all
+            if isGoing || kind != .canvas || isHome || focused.isClose { camera = placement.camera(for: goal, year, loose: loose, size: size, from: camera) }
             flight = nil
-            if kind != .canvas || isHome || focused.isClose { camera = placement.camera(for: goal, year, loose: loose, size: size, from: camera) }
+            look()
             scene = makeScene()
             view.show(scene, moving: .none)
         }
@@ -320,6 +345,23 @@ import SwiftUI
         idle = 1
         wake()
     }
+    /// The whole book in the window. Only Canvas and Flow's wall can show it.
+    func showWhole() {
+        switch kind {
+        case .canvas: fly(to: .all)
+        case .flow: view.finishOpening(); (placement as? FlowPlacement)?.morph(to: -1, stage: self)
+        case .live, .book: showCanvas(whole: true)
+        }
+    }
+    func showCanvas(whole: Bool) {
+        show(.canvas)
+        guard whole, kind == .canvas else { return }
+        // At once, not in a flight: fingers that still pinch would stop it halfway.
+        let from = camera, to = placement.camera(for: .all, year, loose: loose, size: size, from: from)
+        view.rebase(from: from, to: to, size)
+        camera = to
+        look()
+    }
     /// Another spread is under the eye, for views where it does not follow from the camera.
     func open(_ spread: UUID, isAtBack: Bool = false) {
         focused.spread = spread; focused.photo = nil; focused.page = nil; focused.isAtBack = isAtBack
@@ -355,7 +397,7 @@ import SwiftUI
         if drag != nil { cancelDrag() }
         placement.putDown(isDropped: false, stage: self)
         while placement.skip(nil, stage: self) {}
-        let spreads = year.spreads, wasHome = isHome
+        let spreads = year.spreads, wasHome = isHome, empty = emptyMonth
         // From the whole year, go to where the user was last, or to the first filled month.
         var spread = focused.spread
         if kind == .canvas, wasHome { spread = lastSpread }
@@ -369,19 +411,36 @@ import SwiftUI
         // What is selected stays so; back and spine lie open only for the tools of the view that is left.
         let kept = goal == focused.spread && focused.page.flatMap { year.page($0) } != nil ? focused : Focused()
         focused = Focused(spread: goal, page: kept.page, photo: kept.photo, isClose: new != .canvas)
-        camera = placement.camera(for: new == .canvas ? .around(goal) : .spread(goal), year, loose: loose, size: size, from: Camera(morph: 1))
+        // A month without pages has no spread to go to, so it is found by itself.
+        camera = placement.camera(for: empty.map { .month($0) } ?? (new == .canvas ? .around(goal) : .spread(goal)), year, loose: loose, size: size, from: Camera(morph: 1))
+        if empty != nil { (placement as? LivePlacement)?.stay(with: goal) }
         view.rebase(from: from, to: camera, size)
         look()
         scene = makeScene()
         view.show(scene, moving: .gliding)
         changesView = true; isMoving = true
         sceneChanged()
+        updateWhereabouts()  // `look` compares with what was just set, and finds nothing new
         if reduceMotion { fade() }
         idle = 1
         wake()
     }
     /// Where the user last was, close enough to see it.
     @ObservationIgnored private var lastSpread: UUID?
+    @ObservationIgnored private let settings: UserDefaults?
+    @ObservationIgnored private var kept: (book: Int, spread: UUID)?
+    /// Another book is being opened: what is under the eye meanwhile is not where anybody was.
+    @ObservationIgnored private var isChanging = false
+    static let places = "lastPages"
+    /// Where the open book was left, also before the app was started again. The page may be gone since.
+    private var remembered: UUID? { (settings?.dictionary(forKey: Self.places)?[String(model.year.year)] as? String).flatMap { UUID(uuidString: $0) } }
+    private func remember() {
+        guard let settings, !isChanging, let lastSpread, year.year == model.year.year, kept?.book != year.year || kept?.spread != lastSpread, spreads.contains(where: { $0.id == lastSpread }) else { return }
+        kept = (year.year, lastSpread)
+        var all = settings.dictionary(forKey: Self.places) ?? [:]
+        all[String(year.year)] = lastSpread.uuidString
+        settings.set(all, forKey: Self.places)
+    }
 
     func select(_ photo: PhotoID?, page: UUID?) {
         var new = focused
@@ -500,7 +559,10 @@ import SwiftUI
         let follows = isHome && flight != nil && flightGoal == .all
         let home = placement.camera(for: .all, year, loose: loose, size: size, from: camera), atHome = follows || (kind == .canvas ? camera.zoom < home.zoom * 1.1 : camera.y < home.y + 40)
         if atHome != isHome { isHome = atHome }
-        if !atHome || kind != .canvas { lastSpread = new.spread }
+        if hasBack == showsYear { hasBack = !showsYear }
+        // On the way out of the pages the camera passes others.
+        let isLeaving = kind == .canvas && flight != nil && flightGoal == .all
+        if !atHome || kind != .canvas, !isLeaving, !isChanging { lastSpread = new.spread }
         if new != focused {
             let isSame = new.spread == focused.spread && new.isClose == focused.isClose
             if new.isClose != focused.isClose || new.hoveredSpread != focused.hoveredSpread || new.isClose && new.spread != focused.spread { sceneIsOld = true }
@@ -535,6 +597,13 @@ import SwiftUI
     }
     /// For the menu bar: the month the user looks at.
     var month: Int? { _ = whereabouts; return kind == .flow && showsYear ? nil : month(at: camera) }
+    /// The month the user looks at, when it has no pages yet. nil while something is selected, and over the whole year, unless this month is all of it.
+    var emptyMonth: Int? {
+        _ = whereabouts
+        if focused.photo != nil || focused.page != nil || showsYear && (kind == .flow || year.numbers.count > 1) { return nil }
+        guard let month = kind == .live ? (placement as? LivePlacement)?.shown.emptyMonth : self.month(at: camera) else { return nil }
+        return (year.month(month)?.pages.isEmpty ?? true) && !year.unreadable.contains(.month(month)) ? month : nil
+    }
 
     private func updateWhereabouts() {
         var new = (title: year.title, detail: "")
@@ -542,7 +611,8 @@ import SwiftUI
             new.title = year.name(month)
             let spread = spreads.first { $0.id == focused.spread }
             if focused.isClose || kind != .canvas, let spread, spread.month == month {
-                new.detail = "\(spread.leftNumber)–\(spread.rightNumber)" + (spread.trip.map { "  ·  " + $0.components(separatedBy: " · ")[0] } ?? "")
+                // Bare numbers after a month would be read as its days.
+                new.detail = String(localized: "Pages \(spread.leftNumber) and \(spread.rightNumber)") + (spread.trip.map { "  ·  " + $0.components(separatedBy: " · ")[0] } ?? "")
             } else {
                 let count = year.month(month).map { yearPages([$0]).count } ?? 0
                 let left = loose[month]?.count ?? 0
@@ -560,9 +630,16 @@ import SwiftUI
         tools?.finish()
         select(nil, page: nil)
         Task {
-            fade(); lastSpread = nil
+            fade(); lastSpread = nil; isChanging = true
+            let before = model.year.year
             await work()
+            isChanging = false
             tools?.finish()  // begun while the other book was still being read
+            // Canvas and the wall show the whole book; the others open it where it was left.
+            if model.year.year != before, kind != .canvas, !showsYear {
+                refresh()
+                if let lastSpread, spreads.contains(where: { $0.id == lastSpread }) { return fly(to: .spread(lastSpread)) }
+            }
             fly(to: .all)
         }
     }

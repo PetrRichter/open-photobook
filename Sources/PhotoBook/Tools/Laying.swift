@@ -57,7 +57,7 @@ extension Tools {
         let sheet = year.sheet, spread = scene.pages[at].spread
         year.cover = cover
         if isCoverOpen {
-            place.rect = Self.openedFront(place.rect, sheet, stage.camera.visible(stage.size), margin: 44 / stage.camera.zoom)
+            place.rect = Self.openedFront(place.rect, sheet, roomForCover, margin: 44 / stage.camera.zoom)
             place.depth = 5
         }
         var new = year.coverSpots(at: place.rect, isFitted: !isCoverOpen)
@@ -83,6 +83,13 @@ extension Tools {
                 scene.photos.append(PhotoSpot(id: PhotoNames.cover(.back, placed.id), photo: placed.photo, home: .cover(.back), place: Place(rect: inner, opacity: place.opacity, depth: place.depth - 1), crop: crop))
             }
         }
+    }
+    /// What is in the window; in Live only the book's side of it, or the back would lie over the photos.
+    private var roomForCover: CGRect {
+        let all = stage.camera.visible(stage.size)
+        guard stage.kind == .live, let frame = (stage.placement as? LivePlacement)?.frame(stage.size), !frame.isSmall else { return all }
+        let right = stage.inset > 0 ? 0 : Rail.room
+        return CGRect(x: all.minX + frame.split, y: all.minY, width: max(all.width - frame.split - right, 1), height: all.height)
     }
     /// Where the front lies once the cover is opened: where it was if there is room beside it, otherwise the whole cover is in the middle of the window.
     static func openedFront(_ front: CGRect, _ sheet: CoverSheet, _ window: CGRect, margin: Double) -> CGRect {

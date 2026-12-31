@@ -25,8 +25,9 @@ extension StageView {
     func placePins(flies: Bool = false) {
         guard let stage else { return }
         let seen = bounds.insetBy(dx: -60, dy: -60)
+        let isLooking = (stage.tools as? Tools)?.closer != nil  // nothing lies over a photo that is looked at closely
         let places = pins.map { pin, _, _ -> CGRect? in
-            guard scatter == nil, stage.showsPins || pin.staysInDrag, let r = stage.rect(of: pin.anchor), r.intersects(seen) else { return nil }
+            guard scatter == nil, stage.showsPins || pin.staysInDrag && !isLooking, let r = stage.rect(of: pin.anchor), r.intersects(seen) else { return nil }
             return r
         }
         let forms = self.forms(at: places, stage), free = freeWidth(stage)

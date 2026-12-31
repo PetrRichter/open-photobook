@@ -36,7 +36,7 @@ struct PhotoBookApp: App {
         // This build never comes near real books or Apple Photos.
         let env = ProcessInfo.processInfo.environment
         guard let demo = env["PB_DEMO"], let books = env["PB_BOOKS"] else { print("PB_DEMO and PB_BOOKS are missing"); exit(1) }
-        UserDefaults.standard.removeObject(forKey: "year")  // every check starts with the same book
+        for key in ["year", Stage.places] { UserDefaults.standard.removeObject(forKey: key) }  // every check starts with the same book, at its start
         // Only the intro's own check is someone's first time. These settings are the check build's own: it has another id than the real app.
         Reading.shared.isLarge = env["PB_LARGE"] != nil
         for key in [Intro.seen, Intro.hinted, Guide.offered] { UserDefaults.standard.set(env["PB_ONLY"] != "Intro", forKey: key) }
@@ -129,7 +129,7 @@ private struct StaysOpen: ViewModifier {
         self.settings = settings; self.makeModel = makeModel
         let model = makeModel()
         self.model = model
-        stage = Stage(model: model, cashier: PhotoBookApp.makeCashier())
+        stage = Stage(model: model, cashier: PhotoBookApp.makeCashier(), settings: settings)
     }
 
     var canChange: Bool { model.canChange && !isChanging && !stage.intro.isAsking }
@@ -149,7 +149,7 @@ private struct StaysOpen: ViewModifier {
             PhotoSource.remember(place, in: settings)
             let new = makeModel()
             model = new
-            stage = Stage(model: new, cashier: PhotoBookApp.makeCashier())
+            stage = Stage(model: new, cashier: PhotoBookApp.makeCashier(), settings: settings)
         }
     }
 }
@@ -222,9 +222,11 @@ struct BookCommands: Commands {
                     .keyboardShortcut(KeyEquivalent(Character(String(kind.rawValue + 1)))).disabled(stage.bookWaits)
             }
             Divider()
-            Button("Zoom In") { stage.zoomStep(0.5) }.keyboardShortcut("+").disabled(stage.bookWaits)
-            Button("Zoom Out") { stage.zoomStep(-0.5) }.keyboardShortcut("-").disabled(stage.bookWaits)
-            Button("Whole Book") { stage.fly(to: .all) }.keyboardShortcut("0").disabled(stage.bookWaits)
+            // Live and Book show the open pages as large as there is room.
+            let hasZoom = stage.kind == .canvas || stage.kind == .flow
+            Button("Zoom In") { stage.zoomStep(0.5) }.keyboardShortcut("+").disabled(!hasZoom || stage.bookWaits)
+            Button("Zoom Out") { stage.zoomStep(-0.5) }.keyboardShortcut("-").disabled(!hasZoom || stage.bookWaits)
+            Button("Whole Book") { stage.showWhole() }.keyboardShortcut("0").disabled(stage.bookWaits)
             Divider()
             Toggle("Larger Text and Buttons", isOn: Bindable(Reading.shared).isLarge)
             Divider()

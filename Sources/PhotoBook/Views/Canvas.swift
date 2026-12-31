@@ -403,6 +403,8 @@ final class CanvasPlacement: Placement {
     /// Twice on a month's name flies to the month, which the first click did; anywhere else it flies back out.
     func doubleClick(_ hit: Hit?, stage: Stage) {
         if flew { return }
+        // In the row under the open pages the first click has selected it.
+        if stage.focused.isClose, case .photo(let photo) = hit, photo.home.isLoose { return }
         stage.select(nil, page: nil)
         back(stage: stage)
     }

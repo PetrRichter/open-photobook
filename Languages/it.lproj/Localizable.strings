@@ -254,7 +254,6 @@
 
 /* Where photos come from */
 "This Book" = "Questo libro";
-"This Year" = "Quest’anno";
 "By Date" = "Per data";
 "All Photos" = "Tutte le foto";
 "All of “%@”" = "Tutto da “%@”";
@@ -282,6 +281,8 @@
 "Where the photos come from" = "Da dove vengono le foto";
 "Photos and book" = "Foto e libro";
 "Previous pages" = "Pagine precedenti";
+"Next Photos" = "Foto successive";
+"Previous Photos" = "Foto precedenti";
 "Next pages" = "Pagine seguenti";
 "Year, photos or pages" = "Anno, foto o pagine";
 "All, photos or pages" = "Tutto, foto o pagine";

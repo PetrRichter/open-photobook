@@ -254,7 +254,6 @@
 
 /* Where photos come from */
 "This Book" = "Tato kniha";
-"This Year" = "Tento rok";
 "By Date" = "Podle data";
 "All Photos" = "Všechny fotky";
 "All of “%@”" = "Vše z „%@“";
@@ -282,6 +281,8 @@
 "Where the photos come from" = "Odkud fotky jsou";
 "Photos and book" = "Fotky a kniha";
 "Previous pages" = "Předchozí stránky";
+"Next Photos" = "Další fotky";
+"Previous Photos" = "Předchozí fotky";
 "Next pages" = "Další stránky";
 "Year, photos or pages" = "Rok, fotky nebo stránky";
 "All, photos or pages" = "Vše, fotky nebo stránky";

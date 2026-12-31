@@ -541,6 +541,26 @@ import UniformTypeIdentifiers
     /// Hears in words what was done without a pointer.
     @ObservationIgnored var says: (String) -> Void = { _ in }
     func drop(_ photo: Photo, on target: DropTarget) { edit { $0.drop(photo, on: target) } }
+    /// Puts a photo on a page of its own month where no page is open to take it; a month without pages gets its first one, all in one step.
+    /// Returns the page, or nil when the month takes nothing now.
+    func putInItsMonth(_ photo: Photo) -> UUID? {
+        let month = home(of: photo)
+        if isFilling(month) { return nil }
+        var page: UUID?
+        edit { year in
+            guard let there = year.pageToJoin(for: photo, in: month) ?? year.addPage(in: month) else { return [] }
+            page = there
+            return year.drop(photo, on: .add(there))
+        }
+        return page
+    }
+    /// Where a photo lies or is offered, else the month it was taken in. A book of its own has no other place for one from elsewhere than where its pages begin.
+    private func home(of photo: Photo) -> Int {
+        func has(_ photos: [Photo]?) -> Bool { photos?.contains { $0.id == photo.id } ?? false }
+        if let there = year.numbers.first(where: { has(loose[$0]) || has(offered[$0]) }) { return there }
+        if year.own == nil { return bookCalendar.component(.month, from: clocks.date(photo)) }
+        return year.months.first { !$0.pages.isEmpty }?.month ?? year.numbers.first ?? 1
+    }
 
     /// There is a step, but while pages are being made for the month it changed it has to wait.
     var hasUndo: Bool { history.canUndo }
@@ -548,10 +568,13 @@ import UniformTypeIdentifiers
     var canUndo: Bool { history.canUndo && !isFilling(history.undoParts) }
     var canRedo: Bool { history.canRedo && !isFilling(history.redoParts) }
     private func isFilling(_ parts: Set<YearPart>) -> Bool { fills.keys.contains { parts.contains(.month($0)) } }
+    /// Hears after each step back or forward how the book was before it, to show where it changed.
+    @ObservationIgnored var wentBack: (YearBook) -> Void = { _ in }
     func undo() { if takesBack() { return }; if canUndo { step(isBack: true) { $0.undo(&$1) }; says(String(localized: "Undone")) } }
     func redo() { if canRedo { step(isBack: false) { $0.redo(&$1) }; says(String(localized: "Redone")) } }
     private func step(isBack: Bool, _ step: (inout YearHistory, inout YearBook) -> Set<YearPart>) {
-        var new = year
+        let old = year
+        var new = old
         isRestyling = false
         let parts = step(&history, &new)
         new.keepSubjects(of: year)
@@ -562,6 +585,7 @@ import UniformTypeIdentifiers
         year = new
         save()
         arrange(Set(year.months.filter { parts.contains(.month($0.month)) }.flatMap(\.pages).filter(\.needsLayout).map(\.id)))
+        wentBack(old)
     }
 
     /// Something of this book or another one is not on the disk, because saving failed.

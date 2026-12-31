@@ -112,7 +112,12 @@ extension Tools {
         func far(_ page: PageSpot) -> Double { middle.map { hypot(page.place.rect.midX - $0.x, page.place.rect.midY - $0.y) } ?? 0 }
         let near = stage.kind == .flow ? stage.scene.pages.filter { $0.month != nil && $0.place.opacity > 0.5 }.min { far($0) < far($1) }?.spread : nil
         let open = stage.scene.pages.filter { $0.spread == near ?? stage.focused.spread && $0.month != nil }.compactMap { model.year.page($0.id) }
-        guard let page = chosen ?? open.min(by: { $0.placed.count < $1.placed.count })?.id else { return }
+        guard let page = chosen ?? open.min(by: { $0.placed.count < $1.placed.count })?.id else {
+            // At the cover no page is open: it goes to its own month.
+            guard let page = model.putInItsMonth(photo) else { return NSSound.beep() }
+            stage.refresh(); follow(to: page); sayMoved(to: page)
+            return
+        }
         change { $0.drop(photo, on: .add(page)) }
         if let new = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home == .page(page) }) { stage.select(new.id, page: page); sayMoved(to: page) }
     }
@@ -120,11 +125,13 @@ extension Tools {
     // MARK: Pages
 
     func addPage() {
-        guard let id = stage.focused.page, page != nil else { return }
         var new: UUID?
-        change { new = $0.edit(monthOf: id) { $0.addPage(after: id) }; return [] }
-        if let new { follow(to: new); stage.say(String(localized: "Page added")) }
+        if let id = stage.focused.page, page != nil { change { new = $0.edit(monthOf: id) { $0.addPage(after: id) }; return [] } }
+        else if let month = stage.emptyMonth { change { new = $0.addPage(in: month); return [] } }
+        if let new, model.year.page(new) != nil { follow(to: new); stage.say(String(localized: "Page added")) }
     }
+    /// The first page of a month that has none, by hand.
+    var canStartPages: Bool { stage.emptyMonth.map { !model.isFilling($0) } ?? false }
     private func follow(to page: UUID) {
         guard let spread = model.year.spreads.first(where: { $0.left?.id == page || $0.right?.id == page }) else { return }
         if spread.id != stage.focused.spread { stage.fly(to: .spread(spread.id)) }
