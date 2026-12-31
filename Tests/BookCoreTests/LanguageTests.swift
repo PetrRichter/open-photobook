@@ -44,13 +44,13 @@ import Testing
     }
     private func photos(_ count: Int, _ language: String) throws -> String { String(localized: "\(count) photos", bundle: try bundle(language), locale: locale(language)) }
     private func needed(_ count: Int, _ language: String) throws -> String { String(localized: "\(count) more pages needed", bundle: try bundle(language), locale: locale(language)) }
-    private func book(_ chapters: Int, _ photos: Int, _ language: String) throws -> String { String(localized: "\(chapters) chapters, \(photos) photos", bundle: try bundle(language), locale: locale(language)) }
+    private func book(_ chapters: Int, _ photos: Int, _ pages: Int, _ language: String) throws -> String { String(localized: "\(chapters) chapters, \(photos) photos, about \(pages) pages", bundle: try bundle(language), locale: locale(language)) }
 
     /// Nothing is one thing in French, and a round million needs "de".
     @Test func frenchCounts() throws {
         #expect(try [0, 1, 2, 24].map { try photos($0, "fr") } == ["0 photo", "1 photo", "2 photos", "24 photos"])
         #expect(try photos(1_000_000, "fr").hasSuffix("de photos"))
-        #expect(try needed(1, "fr") == "Il manque 1 page" && needed(6, "fr") == "Il manque 6 pages" && book(1, 80, "fr") == "1 chapitre, 80 photos")
+        #expect(try needed(1, "fr") == "Il manque 1 page" && needed(6, "fr") == "Il manque 6 pages" && book(1, 80, 24, "fr") == "1 chapitre, 80 photos, environ 24 pages")
     }
     @Test func frenchSentences() throws {
         let words = try bundle("fr"), name = "Juillet", page = 1, least = 26
@@ -60,7 +60,7 @@ import Testing
         #expect(String(localized: "\(page) of \(least) pages", bundle: words) == "1 sur 26 pages", "the noun belongs to the second number")
     }
     @Test func italianCounts() throws {
-        #expect(try [0, 1, 2, 24].map { try book($0, 3, "it") } == ["0 capitoli, 3 foto", "1 capitolo, 3 foto", "2 capitoli, 3 foto", "24 capitoli, 3 foto"])
+        #expect(try [0, 1, 2, 24].map { try book($0, 3, 1, "it") } == ["0 capitoli, 3 foto, circa 1 pagina", "1 capitolo, 3 foto, circa 1 pagina", "2 capitoli, 3 foto, circa 1 pagina", "24 capitoli, 3 foto, circa 1 pagina"])
         #expect(try photos(1_000_000, "it").hasSuffix("di foto"))
         #expect(try needed(1, "it") == "Manca 1 pagina" && needed(6, "it") == "Mancano 6 pagine")
     }
@@ -74,7 +74,7 @@ import Testing
     @Test func spanishCounts() throws {
         #expect(try [0, 1, 2, 24].map { try photos($0, "es") } == ["0 fotos", "1 foto", "2 fotos", "24 fotos"])
         #expect(try photos(1_000_000, "es").hasSuffix("de fotos"))
-        #expect(try needed(1, "es") == "Falta 1 página" && needed(6, "es") == "Faltan 6 páginas" && book(1, 80, "es") == "1 capítulo, 80 fotos")
+        #expect(try needed(1, "es") == "Falta 1 página" && needed(6, "es") == "Faltan 6 páginas" && book(1, 80, 24, "es") == "1 capítulo, 80 fotos, aprox. 24 páginas")
     }
     @Test func spanishSentences() throws {
         let words = try bundle("es"), name = "Julio"
