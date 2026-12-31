@@ -28,39 +28,58 @@ extension Tools {
 
     func canMovePhoto(_ step: Int) -> Bool { photoOnPage.map { page(beside: $0.page, step) != nil } ?? false }
     func movePhoto(_ step: Int) {
-        guard let (photo, from) = photoOnPage, let to = page(beside: from, step)?.id else { return }
+        guard let (_, from) = photoOnPage, let to = page(beside: from, step)?.id else { return }
+        movePhoto(to: to)
+    }
+    /// The selected photo, also one from the tray, goes on this page, which comes into sight.
+    func movePhoto(to page: UUID) {
+        guard let photo = selectedPhoto?.photo else { return }
         endTyping(); endCrop(keep: true)
-        putOnPage(photo, to)
-        follow(photo, to: to)
+        putOnPage(photo, page)
+        if model.year.page(of: photo.id)?.id == page { follow(photo, to: page) }
     }
     func canSwapPhoto(_ step: Int) -> Bool { photoOnPage.map { photo(beside: $0.photo.id, step) != nil } ?? false }
     func swapPhoto(_ step: Int) {
         guard let (photo, _) = photoOnPage, let other = self.photo(beside: photo.id, step) else { return }
-        endTyping(); endCrop(keep: true)
+        endTyping(); endCrop(keep: true); endCloser()
         change { $0.drop(photo, on: .swap(other.photo.id)) }
         follow(photo, to: other.page)
         if let number = number(of: other.page) { stage.say(String(localized: "Swapped with a photo on page \(number)")) }
     }
-    /// It stays selected on the page where it is now, which comes into sight.
-    private func follow(_ photo: Photo, to page: UUID) {
+    /// It stays selected on the page where it is now, which comes into sight. `onPages`: Flow shows its pages for it, not its rows.
+    func follow(_ photo: Photo, to page: UUID, onPages: Bool = false) {
         guard let spread = model.year.spreads.first(where: { $0.left?.id == page || $0.right?.id == page })?.id else { return }
         let stage = stage
-        stage.arrive(at: spread) { if let spot = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home == .page(page) }) { stage.select(spot.id, page: page) } }
+        stage.arrive(at: spread, onPages: onPages) { if let spot = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home == .page(page) }) { stage.select(spot.id, page: page) } }
     }
 
-    var canPutOnCover: Bool { selectedPhoto.map { if case .cover = $0.home { false } else { true } } ?? false && !model.year.unreadable.contains(.cover) }
-    func putOnCover() {
-        guard canPutOnCover, let photo = selectedPhoto?.photo else { return }
-        endTyping(); endCrop(keep: true)
+    var canCoverChange: Bool { !model.year.unreadable.contains(.cover) }
+    var canPutOnCover: Bool { selectedPhoto.map { if case .cover = $0.home { false } else { true } } ?? false && canCoverChange }
+    /// The selected photo, or this one. The cover comes into sight: it has lost another photo for it.
+    func putOnCover(_ other: Photo? = nil) {
+        guard let photo = other ?? (canPutOnCover ? selectedPhoto?.photo : nil), !model.refusesCover() else { return }
+        endTyping(); endCrop(keep: true); endCloser()
         change { $0.drop(photo, on: .cover(.front)) }
         stage.say(String(localized: "Now on the cover"))
+        let stage = stage, cover = model.year.spreads[0].id  // it is one page, and its spread has the same id
+        stage.arrive(at: cover, onPages: true) { if let spot = stage.scene.photos.first(where: { $0.home == .cover(.front) }) { stage.select(spot.id, page: cover) } }
+    }
+
+    /// To the page with this printed number, or the nearest one there is.
+    func go(toPage number: Int) {
+        let pages = model.year.pages, first = model.year.firstNumber
+        guard !pages.isEmpty else { return }
+        let id = pages[clamp(number, first...first + pages.count - 1) - first].id
+        guard let spread = model.year.spreads.first(where: { $0.left?.id == id || $0.right?.id == id })?.id else { return }
+        let stage = stage
+        stage.arrive(at: spread, onPages: true) { stage.select(nil, page: id) }
     }
 
     // MARK: Layouts and double pages
 
     /// The next ready-made layout of the page, or one before; the automatic one is among them.
     func nextLayout(_ step: Int) {
-        guard let page, !page.placed.isEmpty else { return }
+        guard let page, !page.placed.isEmpty, !isRefused(page.id) else { return }
         let all: [LayoutTemplate?] = [nil] + LayoutTemplate.all(for: page.placed.count), now = all.firstIndex { $0?.id == page.template } ?? 0, next = (now + step + all.count) % all.count
         keep(.layout(all[next]))
         stage.say(all[next].map { [String(localized: "Layout \(next)"), $0.words].joined(separator: ", ") } ?? String(localized: "Automatic"))
@@ -76,11 +95,11 @@ extension Tools {
         guard let page, page.placed.count == 1 else { return nil }
         return (page.placed[0].photo, page.id)
     }
-    var canLayAcross: Bool { isAcross || photoToLay.map { !model.isFilling(.page($0.page), in: model.year) } ?? false }
+    var canLayAcross: Bool { !isBeingMade(stage.focused.page) && (isAcross || photoToLay != nil) }
     /// The others of both pages go to the tray in the same step; back on one page they stay there.
     func setAcross(_ isOn: Bool) {
         guard isOn != isAcross, canLayAcross, let id = page?.id ?? photoToLay?.page else { return }
-        endTyping(); endCrop(keep: true)
+        endTyping(); endCrop(keep: true); endCloser()
         let hadPhoto = stage.focused.photo != nil
         if !isOn {
             change { $0.endAcross(id) }
@@ -93,8 +112,11 @@ extension Tools {
         }
     }
 
-    /// The open double page; far away in Canvas there is none, nor behind the closed back.
-    var openSpread: UUID? { stage.focused.isAtBack ? nil : stage.focused.isClose || stage.kind != .canvas ? stage.focused.spread : nil }
+    /// The open double page; of several in Flow the one with the selected page. Far away, in Flow's rows and behind the closed back there is none.
+    var openSpread: UUID? {
+        if stage.focused.isAtBack || !stage.focused.isClose { return nil }
+        return stage.page(stage.focused.page)?.spread ?? stage.focused.spread
+    }
     private func spread(beside id: UUID, _ step: Int) -> UUID? {
         let all = model.year.spreads
         guard let month = all.first(where: { $0.id == id })?.month, !model.isFilling(month) else { return nil }
@@ -106,7 +128,7 @@ extension Tools {
     /// Within its chapter, as Canvas carries it.
     func moveSpread(_ id: UUID?, _ step: Int) {
         guard let id, let other = spread(beside: id, step) else { return }
-        endTyping(); endCrop(keep: true)
+        endTyping(); endCrop(keep: true); endCloser()
         change { $0.moveSpread(id, to: other); return [] }
         if stage.focused.spread != id { stage.fly(to: .spread(id)) }
         if let now = model.year.spreads.first(where: { $0.id == id }) { stage.say(String(localized: "Now pages \(now.leftNumber) and \(now.rightNumber)")) }

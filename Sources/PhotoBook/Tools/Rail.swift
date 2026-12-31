@@ -85,14 +85,34 @@ private struct PageMenu: View {
         } else {
             Menu {
                 Button("Add Note", systemImage: tools.hasLockedWords ? "lock.fill" : "note.text") { tools.atHand { tools.addNote() } }
-                Button("Add Empty Page", systemImage: "plus") { tools.atHand { tools.addPage() } }
+                Button("Add Empty Page", systemImage: "plus") { tools.atHand { tools.addPage() } }.disabled(tools.isBeingMade(tools.pageAtHand))
                 Button("Move Back", systemImage: "arrow.left") { tools.atHand { tools.movePage(-1) } }.disabled(!tools.canMovePage(-1))
                 Button("Move Forward", systemImage: "arrow.right") { tools.atHand { tools.movePage(1) } }.disabled(!tools.canMovePage(1))
                 Button("Remove Page", systemImage: "trash") { tools.atHand { tools.removePage() } }.disabled(!tools.canRemove(tools.pageAtHand))
+                DoublePageMenu(tools: tools)
+                if let month = tools.stage.page(tools.pageAtHand)?.month {
+                    Divider()
+                    Button("Make Pages for \(tools.model.year.name(month)) Again", systemImage: "sparkles") { tools.makePages(of: month) }.disabled(!tools.model.canFill(month))
+                    Button("Bring Back the Pages from Before", systemImage: "clock.arrow.circlepath") { tools.model.bringBackPrevious(month) }.disabled(tools.model.isFilling(month) || !tools.model.hasPrevious(month))
+                }
                 Divider()
                 Toggle("Page Numbers in the Whole Book", isOn: Bindable(tools).hasPageNumbers).disabled(!tools.canHavePageNumbers)
             } label: { NamedIcon("Page", "ellipsis").frame(height: ui(40)).contentShape(.rect) }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(tools.pageAtHand == nil).help("Page").accessibilityLabel("Page")
+        }
+    }
+}
+
+/// The same for both pages that lie open together.
+private struct DoublePageMenu: View {
+    let tools: Tools
+    var body: some View {
+        let spread = tools.openSpread, isFree = tools.canChangeSpread(spread)
+        Menu("Double Page", systemImage: "rectangle.split.2x1") {
+            Button("Add Empty Double Page", systemImage: "plus") { tools.addSpread(after: spread) }.disabled(!isFree)
+            Button("Move Back", systemImage: "arrow.left") { tools.moveSpread(spread, -1) }.disabled(!tools.canMoveSpread(spread, -1))
+            Button("Move Forward", systemImage: "arrow.right") { tools.moveSpread(spread, 1) }.disabled(!tools.canMoveSpread(spread, 1))
+            Button("Remove Double Page", systemImage: "trash") { tools.removeSpread(spread) }.disabled(!isFree)
         }
     }
 }

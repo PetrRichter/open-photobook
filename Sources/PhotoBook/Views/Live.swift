@@ -253,7 +253,7 @@ final class LivePlacement: Placement {
 
     private func send(_ spot: PhotoSpot, on stage: Stage) {
         guard let book, let open = book.spreads.first(where: { $0.id == stage.focused.spread }) ?? book.spreads.first, let page = target(book, open) else { return }
-        if let month = open.month, stage.model.isFilling(month) { return NSSound.beep() }
+        if let month = open.month, stage.model.isFilling(month) { return stage.refuse() }
         let id = open.month == nil ? PhotoNames.cover(.front, spot.photo.id) : PhotoID(photo: spot.photo.id, copy: spot.id.isInGrid ? 0 : spot.id.copy)
         if !stage.reduceMotion, let from = stage.rect(of: .photo(spot.id)) { flights[id] = Trip(from: from) }
         stage.model.drop(spot.photo, on: open.month == nil ? .cover(.front) : .add(page))

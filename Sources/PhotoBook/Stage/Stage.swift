@@ -55,7 +55,24 @@ import SwiftUI
     var tools: StageTools?
     /// The intro, the bookshelf, a question about a book or the offer lies over the book: no key and no command reaches it meanwhile. The
     /// print panel is none of them, it stands beside a book that can be worked on.
-    var bookWaits: Bool { intro.scene != nil || shelf.isOpen || shelf.isAsking || shop.isOpen }
+    var bookWaits: Bool { intro.scene != nil || shelf.isOpen || shelf.isAsking || shop.isOpen || asksForPage }
+    /// View > Go to Page asks for a number.
+    var asksForPage = false
+    /// What was typed there.
+    var wantedPage = ""
+    func askForPage() { tools?.finish(); wantedPage = ""; asksForPage = true }
+    /// Why nothing has changed just now, for a moment, over the bar at the bottom.
+    private(set) var refusal: String?
+    @ObservationIgnored private var refusals = 0
+    /// The pages of a month that is being made take nothing: they are about to be replaced.
+    func refuse() {
+        NSSound.beep()
+        let words = String(localized: "These pages are being made. A moment, please.")
+        refusal = words; refusals += 1
+        say(words)
+        let mine = refusals
+        Task { try? await Task.sleep(for: .seconds(2.5)); if mine == refusals { refusal = nil } }
+    }
     func closePanels() { shop.close(); shelf.close(); desk.close() }
     /// A panel is gone: the book has the keys again, unless another panel or a text has taken them by then.
     /// Not at once: without animation this is asked for in the middle of SwiftUI's update, and the window would stay as it is.
@@ -107,6 +124,7 @@ import SwiftUI
         for kind in ViewKind.allCases { placements[kind] = kind.makePlacement() }
         view.stage = self
         for placement in placements.values { placement.join(self) }
+        model.refuses = { [weak self] in self?.refuse() }
         watch()
     }
 
@@ -646,21 +664,23 @@ import SwiftUI
 
     // MARK: Dragging a photo
 
-    func pickUp(_ photo: PhotoSpot, at point: CGPoint) {
-        guard !model.isFilling(photo.home, in: year) else { return }
+    func pickUp(_ photo: PhotoSpot, at point: CGPoint, isFromSideBar: Bool = false) {
+        guard !model.isFilling(photo.home, in: year) else { return refuse() }
         select(nil, page: nil)
         stop()
         let photo = placement.pickedUp(photo, on: self)
-        drag = Drag(photo: photo.photo, id: photo.id, from: photo.home, base: model.year, point: point, start: scene, new: photo, subject: model.subject(of: photo.photo.id))
+        drag = Drag(photo: photo.photo, id: photo.id, from: photo.home, base: model.year, point: point, start: scene, new: photo, subject: model.subject(of: photo.photo.id), isFromSideBar: isFromSideBar)
         moveDrag(to: point)
     }
     func moveDrag(to point: CGPoint) {
         guard var now = drag else { return }
         now.point = point
-        var target = now.target(at: camera.toSpace(point, size), in: scene, model)
+        // The side bar hides what lies under it.
+        let isOverSideBar = point.x > size.width
+        var target = isOverSideBar ? now.besideThePages(in: scene) : now.target(at: camera.toSpace(point, size), in: scene, model)
         let isOff = if case .loose = target { true } else { false }
         if isOff, !placement.takesOff(at: point) { target = nil }
-        if isOff || target == nil { target = placement.target(of: now, at: camera.toSpace(point, size), stage: self) ?? target }
+        if !isOverSideBar, isOff || target == nil { target = placement.target(of: now, at: camera.toSpace(point, size), stage: self) ?? target }
         if target != now.goal {
             now.goal = target
             now.preview = target.flatMap { now.previewed(dropping: $0) }
@@ -676,6 +696,8 @@ import SwiftUI
         if let goal = done.goal { model.drop(done.photo, on: goal) }
         sceneIsOld = false
         refresh()
+        // Selected, the back stays in sight: in Book the cover closes as soon as nothing of it is.
+        if done.goal == .cover(.back) { select(nil, page: Tools.backID) }
         wake()
     }
     func cancelDrag() {
@@ -688,8 +710,12 @@ import SwiftUI
     /// Takes the selected photo off its page; it stays with the month's loose photos.
     func removeSelected() {
         guard let id = focused.photo, let spot = scene.photos.first(where: { $0.id == id }), case .page(let page) = spot.home, let month = self.page(page)?.month else { return }
+        if model.isFilling(month) { return refuse() }
         select(nil, page: page)
         model.drop(spot.photo, on: .loose(month))
-        if model.year.page(of: spot.photo.id) == nil { say(String(localized: "In the tray")) }
+        guard model.year.page(of: spot.photo.id) == nil else { return }
+        // The cover does not change with the pages, so a photo that is not wanted may still be on it.
+        let isOnCover = [model.year.cover.front, model.year.cover.back].contains { $0?.photo.id == spot.photo.id }
+        say(isOnCover ? String(localized: "In the tray, and still on the cover") : String(localized: "In the tray"))
     }
 }

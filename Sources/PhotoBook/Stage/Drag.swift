@@ -19,18 +19,22 @@ struct Drag {
     var preview: (pages: [Page], cover: YearBook?)?
     /// What the photo shows, if that is known: it is cropped in the air as it will be on the page.
     var subject: PhotoSubject?
+    /// It comes from the side bar: put back there, or let go beside the pages, it changes nothing.
+    var isFromSideBar = false
 
     /// What a drop at this point of the space would do.
     @MainActor func target(at p: CGPoint, in scene: StageScene, _ model: BookModel) -> DropTarget? {
-        guard let page = scene.pages.filter({ $0.place.opacity > 0.05 && $0.place.rect.contains(p) }).max(by: { $0.place.depth < $1.place.depth }) else {
-            // Off the pages: the photo leaves its page.
-            guard case .page(let home) = from, let month = scene.pages.first(where: { $0.id == home })?.month else { return nil }
-            return .loose(month)
-        }
-        guard let month = page.month else { return .cover(.front) }
+        guard let page = scene.pages.filter({ $0.place.opacity > 0.05 && $0.place.rect.contains(p) }).max(by: { $0.place.depth < $1.place.depth }) else { return besideThePages(in: scene) }
+        guard let month = page.month else { return page.id == Tools.spineID ? nil : .cover(page.id == Tools.backID ? .back : .front) }
         if model.isFilling(month) { return nil }
         let scale = page.width / page.place.rect.width
         return base.dropTarget(for: photo.id, x: (p.x - page.place.rect.minX) * scale, y: (p.y - page.place.rect.minY) * scale, on: page.id)
+    }
+
+    /// Off the pages, or over the side bar, which hides what lies under it: the photo leaves its page.
+    func besideThePages(in scene: StageScene) -> DropTarget? {
+        guard !isFromSideBar, case .page(let home) = from, let month = scene.pages.first(where: { $0.id == home })?.month else { return nil }
+        return .loose(month)
     }
 
     func previewed(dropping goal: DropTarget) -> (pages: [Page], cover: YearBook?) {
@@ -58,11 +62,19 @@ struct Drag {
         guard let preview else { return scene }
         var scene = scene
         if let after = preview.cover {
+            if goal == .cover(.back) {
+                guard let at = scene.pages.firstIndex(where: { $0.id == Tools.backID }) else { return scene }
+                let new = after.boardSpots(.back, at: scene.pages[at].place, spread: scene.pages[at].spread)
+                scene.pages[at] = new.page
+                scene.photos.removeAll { $0.home == .cover(.back) }
+                if let photo = new.photo { scene.photos.append(photo) }
+                return scene
+            }
             guard let at = scene.pages.firstIndex(where: { $0.month == nil }) else { return scene }
             let old = scene.pages[at].place, new = after.coverSpots(at: old.rect, isFitted: true)
             scene.pages[at] = new.page
             scene.pages[at].place = old
-            scene.photos.removeAll { if case .cover = $0.home { true } else { false } }
+            scene.photos.removeAll { $0.home == .cover(.front) }
             scene.photos += new.photos.map { var photo = $0; photo.place.opacity = old.opacity; photo.place.depth = old.depth; return photo }
             return scene
         }

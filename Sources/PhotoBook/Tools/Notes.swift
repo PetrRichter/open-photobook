@@ -38,7 +38,7 @@ extension Tools {
     // MARK: Making, copying and removing
 
     func addNote() {
-        guard let page else { return }
+        guard let page, !isRefused(page.id) else { return }
         if !stage.shop.extras.allowsCaptions(in: model.year) { return stage.shop.offer { if self.stage.focused.page == page.id { self.addNote() } } }
         endTyping(); endCrop(keep: true)
         let kind = newKind, edge = kind.padding, at = page.room(width: kind.width + 2 * edge, height: 12 + 2 * edge)
@@ -46,7 +46,7 @@ extension Tools {
     }
     /// Plain words where the selected photo is calm, in a colour that can be read there.
     func addWordsOnPhoto() {
-        guard let page, let photo = selectedPhoto, let seat = seat(of: photo), case .page = photo.home else { return }
+        guard let page, let photo = selectedPhoto, let seat = seat(of: photo), case .page = photo.home, !isRefused(page.id) else { return }
         if !stage.shop.extras.allowsCaptions(in: model.year) { return stage.shop.offer { if self.stage.focused.photo == photo.id { self.addWordsOnPhoto() } } }
         endCrop(keep: true)
         let area = page.noteArea, x = max(seat.slot.x + 6, area.x + 3), y = max(seat.slot.y + 5, area.y + 3)

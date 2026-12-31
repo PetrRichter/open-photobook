@@ -119,7 +119,7 @@ extension StageView {
         switch event.specialKey {
         case .leftArrow, .upArrow, .pageUp: stage.step(-1)
         case .rightArrow, .downArrow, .pageDown: stage.step(1)
-        case .delete, .deleteForward: stage.removeSelected()
+        case .delete, .deleteForward: if let tools = stage.tools as? Tools { tools.removePhoto() } else { stage.removeSelected() }
         case .carriageReturn, .enter: if stage.desk.press() {} else if let id = stage.focused.spread { stage.fly(to: .spread(id)) }
         default:
             switch event.charactersIgnoringModifiers {

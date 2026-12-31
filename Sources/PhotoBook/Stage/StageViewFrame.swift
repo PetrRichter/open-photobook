@@ -315,7 +315,7 @@ extension StageView {
             selection.bounds = CGRect(origin: .zero, size: rect.size); selection.position = rect.middle
             selection.borderColor = accent.copy(alpha: 0.6); selection.borderWidth = 1.5 * px; selection.cornerRadius = 0
         } else { selection.isHidden = true }
-        if let drag = stage.drag, drag.preview != nil, let spot = stage.scene.photos.first(where: { drag.goal == .cover(.front) ? $0.home == .cover(.front) : $0.id == drag.id }), !spot.home.isLoose || drag.goal == .cover(.front), !drag.isLeavingItsPage {
+        if let spot = landingSpot {
             landing.isHidden = false; landing.opacity = 1; outlineShown = 0
             landing.frame = spot.place.rect
             landing.zPosition = spot.place.depth * 10 + 2.5
@@ -328,6 +328,14 @@ extension StageView {
         landing.isHidden = outlineShown == 0; landing.opacity = Float(outlineShown)
         if let rect = outlineGoal { landing.frame = rect; landing.zPosition = 24.5; landing.backgroundColor = accent.copy(alpha: 0.07); landing.borderColor = accent; landing.borderWidth = 2.5 * px }
         return outlineShown != goal
+    }
+
+    /// The photo that shows where the one in the hand would come to lie; on the cover that is another spot than the one in the hand.
+    private var landingSpot: PhotoSpot? {
+        guard let stage, let drag = stage.drag, drag.preview != nil, !drag.isLeavingItsPage else { return nil }
+        let photos = stage.scene.photos
+        if case .cover(let side) = drag.goal { return photos.first { $0.home == .cover(side) } }
+        return photos.first { $0.id == drag.id && !$0.home.isLoose }
     }
 
     func shown(photo id: PhotoID) -> CGRect? { photos.first { $0.spot.id == id }?.rect }

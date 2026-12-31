@@ -43,7 +43,23 @@ struct Shell: View {
             Task { if intro.scene != nil { await intro.lookAgain() } else { await stage.lookAgain() } }
         }
         .shelfQuestions(model, stage.shelf)
+        .pageQuestion(stage)
         .alert("Open Photobook", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {} message: { Text(model.problem ?? "") }
+    }
+}
+
+private extension View {
+    /// View > Go to Page: a number as it is printed on the pages.
+    func pageQuestion(_ stage: Stage) -> some View {
+        @Bindable var stage = stage
+        return alert("Go to Page", isPresented: $stage.asksForPage) {
+            TextField("Page Number", text: $stage.wantedPage)
+            Button("Go") { if let number = Int(stage.wantedPage.trimmingCharacters(in: .whitespaces)) { (stage.tools as? Tools)?.go(toPage: number) } else { NSSound.beep() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            let year = stage.model.year, first = year.firstNumber
+            Text("Pages \(first) to \(first + max(year.pages.count, 1) - 1)")
+        }
     }
 }
 
@@ -177,11 +193,25 @@ struct BottomBar: View {
         }
         // Over the bar, always at the same place, so that the words change under a pointer that goes along it.
         .overlay(alignment: .top) {
-            if let view = stage.pointedView, !stage.guide.isOn { ViewWords(kind: view).padding(.bottom, ui(46) + 10).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
+            if let words = stage.refusal { Refusal(words: words).padding(.bottom, ui(46) + 10).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
+            else if let view = stage.pointedView, !stage.guide.isOn { ViewWords(kind: view).padding(.bottom, ui(46) + 10).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
         }
         .padding(.bottom, 20)
         .animation(stage.reduceMotion ? nil : .smooth(duration: 0.35), value: stage.kind)
         .animation(.easeOut(duration: 0.12), value: stage.pointedView == nil)
+        .animation(.easeOut(duration: 0.2), value: stage.refusal)
+    }
+}
+
+/// Why nothing has changed just now. No wider than the bar below it, so that it fits beside the open side bar too.
+private struct Refusal: View {
+    let words: String
+    var body: some View {
+        Text(words).font(.ui(size: 14, weight: .medium)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, ui(16)).padding(.vertical, ui(10))
+            .background { RoundedRectangle(cornerRadius: ui(19)).fill(.background.opacity(0.88)) }
+            .background { Color.clear.glassEffect(.regular, in: .rect(cornerRadius: ui(19))) }
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

@@ -335,9 +335,15 @@ import BookCore
 
     private func deeds(spread id: UUID) -> [Spoken.Deed] {
         guard let tools else { return [] }
-        return [(-1, String(localized: "Move Double Page Back")), (1, String(localized: "Move Double Page Forward"))].filter { tools.canMoveSpread(id, $0.0) }.map { step, name in
-            .init(name: name) { [weak self] in self?.stage?.arrive(at: id) { tools.moveSpread(id, step) } }
+        func deed(_ name: String, _ act: @escaping (Tools) -> Void) -> Spoken.Deed { .init(name: name) { [weak self] in self?.stage?.arrive(at: id) { act(tools) } } }
+        var all: [Spoken.Deed] = []
+        if tools.canMoveSpread(id, -1) { all.append(deed(String(localized: "Move Double Page Back")) { $0.moveSpread(id, -1) }) }
+        if tools.canMoveSpread(id, 1) { all.append(deed(String(localized: "Move Double Page Forward")) { $0.moveSpread(id, 1) }) }
+        if tools.canChangeSpread(id) {
+            all.append(deed(String(localized: "Add Empty Double Page")) { $0.addSpread(after: id) })
+            all.append(deed(String(localized: "Remove Double Page")) { $0.removeSpread(id) })
         }
+        return all
     }
     private func deeds(page id: UUID) -> [Spoken.Deed] {
         guard let tools, let page = facts?.page(id) else { return [] }
@@ -365,7 +371,12 @@ import BookCore
         let replace = deed(String(localized: "Replace…")) { if $0.open != .photos { $0.show(.photos) } }
         let toCover = deed(String(localized: "Put Photo on Cover"), onPages: false) { $0.putOnCover() }
         switch home {
-        case .loose(let month): return (facts?.spreads.contains { $0.month == month } == true ? [deed(String(localized: "Put on Page"), onPages: false) { $0.putOnPage(photo) }] : []) + [toCover]
+        case .loose(let month):
+            var all: [Spoken.Deed] = []
+            if facts?.spreads.contains(where: { $0.month == month }) == true { all.append(deed(String(localized: "Put on Page"), onPages: false) { $0.putOnPage(photo) }) }
+            all.append(toCover)
+            if tools.canRemoveFromBook(photo) { all.append(deed(String(localized: "Remove from Book"), onPages: false) { $0.removeFromBook(photo) }) }
+            return all
         case .cover: return [crop, replace, deed(String(localized: "Take off the Cover")) { $0.removePhoto() }]
         case .page(let page):
             let caption = Field.caption(page, photo.id)

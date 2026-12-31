@@ -245,9 +245,50 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
         await undo(run, "\(name): the drag from the side bar", to: before)
     } else { print("the drag from the side bar was left out: SwiftUI only takes it while the app is in front") }
     browser.onlyNew = false; browser.choose(.chapter(7))
+    // Out of the side bar and back into it: what runs on under it is not meant.
+    let bar = CGPoint(x: stage.size.width + stage.inset / 2, y: stage.window.height / 2)
+    tools.pickUp(old, at: bar); stage.moveDrag(to: CGPoint(x: bar.x, y: bar.y + 40)); await run.wait(0.4); run.shot("\(name)-0i-over-the-side-bar")
+    run.expect("\(name): over the side bar a drop would do nothing", stage.drag != nil && stage.drag?.goal == nil)
+    stage.drop(); await run.settle(); run.expect("\(name): and does nothing", model.year.isLike(before))
     run.press("\u{1b}", code: 53); await run.settle()
     run.expect("\(name): Escape folds the side bar", tools.open == nil && stage.inset == 0 && stage.focused.isClose)
     await run.wait(0.4); stage.select(nil, page: nil); await run.settle()
+    if kind == .flow { await rows(run, tools) } else { await byHand(run, tools) }
+}
+
+/// A photo in Flow's rows, where no page is shown: looked at closely, and led to its page.
+@MainActor private func rows(_ run: CheckRun, _ tools: Tools) async {
+    let model = run.model, stage = run.stage
+    guard let flow = stage.placement as? FlowPlacement, let page = model.year.spreads.first(where: { $0.month == 7 && $0.left!.placed.count > 1 })?.left else { return run.expect("Flow has July", false) }
+    flow.morph(to: 0, stage: stage); await run.settle(); stage.fly(to: .spread(page.id)); await run.settle()
+    guard let spot = stage.scene.photos.first(where: { $0.home == .page(page.id) }) else { return run.expect("the photo is in the rows", false) }
+    stage.select(spot.id, page: page.id); run.press(" "); await run.settle(); await run.wait(0.4); run.shot("Flow-0j-closer-in-the-rows")
+    run.expect("Space looks closer in the rows", tools.closer == spot.id && stage.camera.morph == 0)
+    run.press(" "); await run.settle()
+    run.expect("no double page is moved from here", tools.openSpread == nil)
+    tools.showOnItsPage(spot.photo); await run.settle(); await run.wait(0.4); run.shot("Flow-0k-on-its-page")
+    run.expect("the photo leads to its page", stage.camera.morph == 1 && stage.focused.photo == spot.id && stage.focused.page == page.id)
+    stage.select(nil, page: nil); await run.settle()
+}
+
+/// What is refused while pages are made, a month that begins with an empty page, and a double page as a whole.
+@MainActor private func byHand(_ run: CheckRun, _ tools: Tools) async {
+    let model = run.model, stage = run.stage, before = model.year, spread = before.spreads.first { $0.month == 7 }!
+    stage.fly(to: .spread(spread.id)); await run.settle(); stage.select(nil, page: spread.left!.id)
+    model.fill(7); tools.type(.title(spread.left!.id)); model.cancelFill(7)  // the word about it stays for a moment
+    run.expect("nothing is typed on pages that are being made", tools.typing == nil && stage.refusal != nil)
+    await run.wait(0.5); run.shot("Canvas-0l-being-made"); await run.dark(true); run.shot("Canvas-0l-being-made-dark"); await run.dark(false)
+    await run.until("the word goes again", within: 6) { stage.refusal == nil }
+    tools.addSpread(after: spread.id); await run.settle(); await run.wait(0.4); run.shot("Canvas-0m-empty-double-page")
+    run.expect("the pages behind it still face each other", model.year.spreads.map(\.id).filter { id in before.spreads.contains { $0.id == id } } == before.spreads.map(\.id) && stage.focused.isClose)
+    tools.removeSpread(tools.openSpread); await run.settle()
+    await undo(run, "an empty double page", to: before, steps: 0)
+    model.undo(); model.undo(); await run.settle()
+    guard let month = before.numbers.first(where: { tools.canBegin($0) && (model.loose[$0]?.count ?? 0) > 2 }) else { return run.expect("there is a month without pages", false) }
+    tools.begin(month); await run.settle(); await run.wait(0.4); run.shot("Canvas-0n-first-page")
+    run.expect("a month begins with one empty page, its photos in the tray", model.year.month(month)?.pages.count == 1 && tools.page?.id == model.year.month(month)?.pages[0].id && model.year.month(month)?.aside.isEmpty == false && model.late[month] == nil)
+    await undo(run, "the first page", to: before)
+    stage.fly(to: .spread(spread.id)); await run.settle(); stage.select(nil, page: nil)
 }
 
 @MainActor private func photoAndPage(_ run: CheckRun, _ tools: Tools, _ kind: ViewKind) async {
@@ -482,6 +523,12 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     (run.window?.firstResponder as? NSTextView)?.insertText("Mountains and lakes", replacementRange: NSRange(location: NSNotFound, length: 0)); await run.settle(); run.shot("\(name)-33-subtitle")
     tools.endTyping()
     await run.frames("\(name): opening the cover") { tools.openCover(true); await run.wait(0.12); run.shot("\(name)-34-opening"); await run.settle() }
+    if let back = stage.rect(of: .page(Tools.backID))?.middle {
+        let front = model.year.cover.front
+        tools.pickUp(model.year.month(7)!.pages[2].placed[0].photo, at: CGPoint(x: back.x + 60, y: back.y)); stage.moveDrag(to: back); await run.wait(0.5); run.shot("\(name)-34a-onto-the-back")
+        run.expect("\(name): a photo held over the back is meant for the back", stage.drag?.goal == .cover(.back) && model.year.cover.front == front)
+        stage.cancelDrag(); await run.settle()
+    } else { run.expect("\(name): the back is in sight", false) }
     stage.select(nil, page: Tools.backID); tools.show(.layouts); await run.settle(); await run.wait(0.4); run.shot("\(name)-34b-empty-back"); tools.show(nil); await run.settle()
     tools.keep(.photo(model.year.month(7)!.pages[2].placed[0].photo)); await run.settle()
     tools.type(.back); await run.settle()
@@ -507,6 +554,9 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     stage.view.point(to: CGPoint(x: 330, y: 884)); await run.wait(0.3)
     run.shot("Book-40-pile"); tools.isTrayOpen = true; await run.wait(0.8); run.shot("Book-41-tray")
     if let photo = model.loose[7]?.first {
+        tools.lookCloser(at: photo); await run.settle(); await run.wait(0.4); run.shot("Book-41b-tray-closer")
+        run.expect("a waiting photo is looked at before it goes on the page", tools.closer != nil && model.year.isLike(before))
+        tools.endCloser(); await run.settle()
         tools.putOnPage(photo); await run.settle()
         run.expect("a loose photo from the tray is on the page", model.year.page(of: photo.id) != nil)
         run.shot("Book-42-photo")

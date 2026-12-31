@@ -228,10 +228,11 @@ struct PhotoControl: View {
 
     var body: some View {
         if photo.home.isLoose {
-            Button { tools.putOnPage(photo.photo) } label: {
-                Label("Put on Page", systemImage: "plus").font(.ui(size: 13, weight: .semibold)).padding(.horizontal, ui(14)).frame(height: ui(40)).contentShape(.capsule)
+            if tools.pageToJoin(photo.photo) != nil {
+                button("Put on Page", "plus") { tools.putOnPage(photo.photo) }
+            } else if let month = tools.chapterToMake(for: photo.photo) {
+                button("Make pages for \(tools.model.year.name(month))", "sparkles") { tools.makePages(of: month) }
             }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
         } else {
             let isCropping = tools.cropping != nil
             HStack(spacing: 2) { if isCropping { crop } else { deeds } }
@@ -239,6 +240,11 @@ struct PhotoControl: View {
                 .animation(tools.stage.barSpring, value: isCropping)
                 .accessibilityElement(children: .contain).accessibilityLabel("Photo").guideMark(.photo, tools.stage)
         }
+    }
+
+    private func button(_ name: LocalizedStringKey, _ icon: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Label(name, systemImage: icon).font(.ui(size: 13, weight: .semibold)).padding(.horizontal, ui(14)).frame(height: ui(40)).contentShape(.capsule) }
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
     }
 
     /// In the smallest window beside the open side bar.

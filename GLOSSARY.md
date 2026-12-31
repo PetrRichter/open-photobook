@@ -21,7 +21,7 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Subject:** what matters in a photo: its faces, or else what draws the eye. The app keeps it in sight where it crops a photo; only in the code, the app says "face". *(Gesicht · obličej · visage · volto · cara)*
 - **Look:** the colours and fonts of a page, a chapter or the book. *(Stil · vzhled · style · stile · estilo)*
 - **Title / Text:** the heading and the longer words of a page. A page has at most one of each. *(Titel, Text · nadpis, text · titre, texte · titolo, testo · título, texto)*
-- **Caption:** words under a photo. They go where the photo goes. *(Bildtext · popisek · légende · didascalia · pie de foto)*
+- **Caption:** words under a photo. They go where the photo goes, and wait with it in the tray. *(Bildtext · popisek · légende · didascalia · pie de foto)*
 - **Note:** words laid anywhere on a page, also over a photo: plain, a paper note or a speech bubble. Not a caption: it belongs to the page. *(Notiz (Notizzettel, Sprechblase) · poznámka (papírek, bublina) · note (papier, bulle) · nota (foglietto, fumetto) · nota (papel, bocadillo))*
 - **Page numbers:** at the foot of the pages, on the outer side, where no photo or text covers them; one switch for the whole book. *(Seitenzahlen · čísla stránek · numéros de page · numeri di pagina · números de página)*
 - **Your folder:** a folder of photos that all books take their photos from, in place of Apple Photos. Its sub-folders are the albums. *(Dein Ordner · vaše složka · votre dossier · la tua cartella · tu carpeta)*

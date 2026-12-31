@@ -197,10 +197,14 @@ private struct BrowserPhoto: View {
                 tools.stage.moveDrag(to: drag.location)
             }.onEnded { _ in isHeld = false; tools.stage.drop() })
             .onTapGesture { tools.use(photo) }
+            .contextMenu { toItsPage }
             .focusable(interactions: .activate).onKeyPress(keys: [.return, .space], phases: .down) { _ in tools.use(photo); return .handled }
             .accessibilityElement().accessibilityLabel(name).accessibilityValue(isFavourite ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.use(photo) }
+            .accessibilityActions { toItsPage }
             .help(name)
     }
+    /// A click changes the book; this only goes there.
+    @ViewBuilder private var toItsPage: some View { if page != nil { Button("Show on Its Page", systemImage: "book.pages") { tools.showOnItsPage(photo) } } }
     private var name: String {
         let day = tools.model.day(of: photo)
         if let page { return day.map { String(localized: "Photo, \($0), page \(page)") } ?? String(localized: "Photo, on page \(page)") }
