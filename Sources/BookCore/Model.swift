@@ -173,7 +173,8 @@ public struct MonthBook: Codable, Hashable, Sendable {
         return [pages[at.page].id]
     }
 
-    public mutating func setFocus(_ photoID: String, _ focus: Focus) {
+    /// nil leaves the visible part to the app.
+    public mutating func setFocus(_ photoID: String, _ focus: Focus?) {
         guard let at = position(photoID) else { return }
         pages[at.page].placed[at.slot].focus = focus
     }

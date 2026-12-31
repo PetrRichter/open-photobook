@@ -23,14 +23,26 @@ struct LeastWindow: ViewModifier {
 
 /// A symbol with its name under it. The name is part of the button's label already, so VoiceOver does not hear it twice.
 struct NamedIcon: View {
-    let name: LocalizedStringResource, icon: String
-    init(_ name: LocalizedStringResource, _ icon: String) { self.name = name; self.icon = icon }
+    let name: LocalizedStringResource, icon: String, isOn: Bool
+    /// `isOn`: the symbol may have the accent colour, its small name is too hard to read in it.
+    init(_ name: LocalizedStringResource, _ icon: String, isOn: Bool = false) { self.name = name; self.icon = icon; self.isOn = isOn }
     var body: some View {
         VStack(spacing: 1) {
             Image(systemName: icon).font(.ui(size: 13, weight: .medium)).frame(height: ui(17))
-            Text(name).font(.ui(size: 10, weight: .medium)).opacity(0.7).lineLimit(1).fixedSize()
+            // `Color.primary` and not `.primary`: that would be the first step of the colour around it.
+            Text(name).font(.ui(size: 10, weight: .medium)).foregroundStyle(isOn ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.foreground)).opacity(isOn ? 1 : 0.7).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, ui(7)).frame(minWidth: ui(46)).fixedSize(horizontal: true, vertical: false)  // in a full bar long names would lie over each other
+    }
+}
+
+/// The faint ground of a chosen segment or a field. It gets a line around it for whoever asked macOS for more contrast.
+struct Ground<Outline: InsettableShape>: View {
+    let outline: Outline, strength: Double
+    @Environment(\.colorSchemeContrast) private var contrast
+    init(_ outline: Outline, _ strength: Double) { self.outline = outline; self.strength = strength }
+    var body: some View {
+        outline.fill(.primary.opacity(strength)).overlay { if contrast == .increased { outline.strokeBorder(Color.primary, lineWidth: 1) } }
     }
 }
 

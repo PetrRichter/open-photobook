@@ -40,8 +40,10 @@ import SwiftUI
 
     init(_ stage: Stage) { self.stage = stage; model = stage.model }
 
+    /// Another book of one's own belongs to the extras.
+    var isNewLocked: Bool { !stage.shop.extras.allowsBook(beside: model.books.count) }
     func open() {
-        guard stage.shop.extras.allowsBook(beside: model.books.count) else { return stage.shop.offer { self.open() } }
+        guard !isNewLocked else { return stage.shop.offer { self.open() } }
         if !isOpen || !isNew { plan = nil }  // photos may have come since
         if model.canChange { makeWay(); move { isNew = true; isChoosingSize = false; showsVersions = false; isOpen = true } }
     }

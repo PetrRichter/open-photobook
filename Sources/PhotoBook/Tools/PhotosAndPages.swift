@@ -42,7 +42,8 @@ extension Tools {
     func endCrop(keep: Bool) {
         guard let done = cropping else { return }
         cropping = nil
-        if keep, done.book == model.year.year, done.placed.focus != done.start, let focus = done.placed.focus {
+        if keep, done.book == model.year.year, done.placed.focus != done.start {
+            let focus = done.placed.focus
             change { year in
                 switch done.home {
                 case .page(let page): year.edit(monthOf: page) { $0.setFocus(done.photo.photo, focus) }
@@ -54,6 +55,12 @@ extension Tools {
             }
         }
         stage.toolsChanged(); hands.place()
+    }
+    /// The app chooses the visible part again. Like every step of a crop it is in the book once that is done.
+    func resetCrop() {
+        guard cropping != nil else { return }
+        cropping!.placed.focus = nil
+        stage.toolsChanged()
     }
     /// The photo as the book has it, or as the hand holds it.
     func seat(of spot: PhotoSpot) -> Placed? {

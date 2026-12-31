@@ -281,6 +281,24 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     run.shot("\(name)-4-cropped")
     await undo(run, "\(name): the crop", to: before)
 
+    // The same with the bar's own buttons, and the visible part handed back to the app.
+    func focus() -> Focus? { model.year.page(page.id)?.placed.first { $0.id == photo.id }?.focus }
+    stage.select(spot().id, page: page.id); await run.wait(0.4)
+    await run.press(control: "Choose Visible Part"); await run.wait(0.8)
+    run.expect("\(name): the bar has Cancel and Done, and nothing that takes the photo away", run.control("Cancel") != nil && run.control("Done") != nil && run.control("Take off the Page") == nil && run.control("Replace") == nil)
+    tools.zoomCrop(to: 1.7); await run.wait(0.4); run.shot("\(name)-4a-crop-bar")
+    await run.press(control: "Cancel"); await run.settle()
+    run.expect("\(name): Cancel takes the crop back", tools.cropping == nil && model.year.isLike(before))
+    await run.press(control: "Choose Visible Part"); await run.wait(0.4); tools.zoomCrop(to: 1.7); await run.wait(0.2)
+    await run.press(control: "Done"); await run.settle()
+    run.expect("\(name): Done keeps it", tools.cropping == nil && focus()?.zoom == 1.7)
+    await run.press(control: "Choose Visible Part"); await run.wait(0.4)
+    await run.press(control: "Back to the automatic part"); await run.settle(); run.shot("\(name)-4b-crop-reset")
+    await run.press(control: "Done"); await run.settle()
+    run.expect("\(name): Reset hands the visible part back to the app", tools.cropping == nil && focus() == nil && model.year.isLike(before))
+    model.undo(); model.undo(); await run.settle()
+    run.expect("\(name): the buttons of the crop made two steps", model.year.isLike(before))
+
     // Layouts: shown on the page while the pointer is on them, kept with a click.
     stage.select(spot().id, page: page.id); await run.wait(0.4)
     run.shot("\(name)-5a-photo")

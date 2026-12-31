@@ -345,7 +345,7 @@ import BookCore
         func deed(_ name: String, _ act: @escaping (Tools) -> Void) -> Spoken.Deed { .init(name: name) { [weak self] in self?.on(page: id) { $0.stage.select(nil, page: id); act($0) } } }
         let isAcross = facts?.spread(of: id)?.isAcross == true
         var all = (isAcross ? [] : [Field.title(id), .text(id)]).map { field in deed(tools.string(field).isEmpty ? field.add : field.edit) { $0.type(field) } }
-        all.append(deed(String(localized: "Add Note")) { $0.addNote() })
+        all.append(deed(asExtra(String(localized: "Add Note"), tools.hasLockedWords)) { $0.addNote() })
         if !page.placed.isEmpty { all += [deed(String(localized: "Next Layout")) { $0.nextLayout(1) }, deed(String(localized: "Previous Layout")) { $0.nextLayout(-1) }] }
         if isAcross || page.placed.count == 1 { all.append(deed(acrossName(isAcross)) { $0.setAcross(!isAcross) }) }
         all.append(deed(String(localized: "Add Empty Page")) { $0.addPage() })
@@ -378,7 +378,8 @@ import BookCore
             let isAcross = facts?.spread(of: page)?.isAcross == true
             all.append(deed(acrossName(isAcross)) { $0.setAcross(!isAcross) })
             return all + [deed(String(localized: "Next Layout")) { $0.nextLayout(1) }, deed(String(localized: "Previous Layout")) { $0.nextLayout(-1) }, crop,
-                          deed(tools.string(caption).isEmpty ? caption.add : caption.edit) { $0.type(caption) }, deed(String(localized: "Add Note on Photo")) { $0.addWordsOnPhoto() }, replace, toCover]
+                          deed(asExtra(tools.string(caption).isEmpty ? caption.add : caption.edit, tools.isLocked(caption))) { $0.type(caption) },
+                          deed(asExtra(String(localized: "Add Note on Photo"), tools.hasLockedWords)) { $0.addWordsOnPhoto() }, replace, toCover]
         }
     }
 

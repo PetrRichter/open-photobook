@@ -46,7 +46,11 @@ import BookCore
     func bar(_ tab: Tools.Tab, _ name: String) async { tools.show(tab); await run.settle(); await run.wait(0.3); run.shot("\(size)-bar-\(name)") }
     let page = spread.right!, photo = stage.scene.photos.first { $0.home.page == page.id }
     stage.select(photo?.id, page: page.id); await run.settle(); await run.wait(0.3); run.shot("\(size)-photo")
+    // Zoomed in until it is not sharp: the bar is at its widest then, and has the least room beside the open side bar.
+    func crop(_ name: String) async { tools.startCrop(); tools.zoomCrop(to: 4); await run.settle(); await run.wait(0.4); run.shot("\(size)-crop\(name)"); tools.endCrop(keep: false); await run.settle() }
+    await crop("")
     for (i, tab) in Tools.Tab.allCases.enumerated() { await bar(tab, "\(i)") }
+    await crop("-beside-bar")
     stage.select(nil, page: page.id); tools.show(.text)
     for part in [Field.Part.title, .text, .captions, .notes] { tools.choose(part); await run.settle(); await run.wait(0.2); run.shot("\(size)-text-\(part)") }
     // What is only there while the texts are set for the whole book, and while a photo lies across both pages.

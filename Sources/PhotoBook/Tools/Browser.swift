@@ -34,7 +34,7 @@ import SwiftUI
     }
     func choose(_ place: Place) {
         chosen = place == open ? nil : place
-        withAnimation(Rail.spring) { isChoosing = false }
+        withAnimation(tools.stage.barSpring) { isChoosing = false }
     }
     /// Another book has other chapters.
     func bookChanged() { switch chosen { case .chapter, .book: chosen = nil; default: break } }
@@ -112,22 +112,22 @@ struct PhotosTab: View {
         let photos = browser.onlyNew ? browser.photos.filter { pages[$0.id] == nil } : browser.photos
         VStack(spacing: 10) {
             HStack(spacing: 6) {
-                Button { withAnimation(Rail.spring) { browser.isChoosing.toggle() } } label: {
+                Button { withAnimation(tools.stage.barSpring) { browser.isChoosing.toggle() } } label: {
                     HStack(spacing: 6) {
                         Text(browser.name(browser.place)).font(.ui(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                         Image(systemName: "chevron.down").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary).rotationEffect(.degrees(browser.isChoosing ? 180 : 0))
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 12).frame(height: ui(32)).background { Capsule().fill(.primary.opacity(0.07)) }.contentShape(.capsule)
+                    .padding(.horizontal, 12).frame(height: ui(32)).background { Ground(Capsule(), 0.07) }.contentShape(.capsule)
                 }
                 .buttonStyle(.plain).accessibilityLabel("Photos from").accessibilityValue(browser.name(browser.place)).help("Choose an album, a month or a year")
-                Toggle(isOn: Binding(get: { browser.onlyNew }, set: { browser.onlyNew = $0 })) { Text("Not in Book").font(.ui(size: 12, weight: .medium)).lineLimit(1).fixedSize().padding(.horizontal, ui(11)).frame(height: ui(32)).background { Capsule().fill(.primary.opacity(browser.onlyNew ? 0.14 : 0.07)) }.contentShape(.capsule) }
+                Toggle(isOn: Binding(get: { browser.onlyNew }, set: { browser.onlyNew = $0 })) { Text("Not in Book").font(.ui(size: 12, weight: .medium)).lineLimit(1).fixedSize().padding(.horizontal, ui(11)).frame(height: ui(32)).background { Ground(Capsule(), browser.onlyNew ? 0.14 : 0.07) }.contentShape(.capsule) }
                     .toggleStyle(.button).buttonStyle(.plain).foregroundStyle(browser.onlyNew ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).accessibilityLabel("Hide Photos in the Book").help("Hide photos that are in the book")
             }
             ZStack(alignment: .top) {
                 if browser.isChoosing {
                     ScrollView { LazyVStack(spacing: 0) { ForEach(browser.shown, id: \.row.id) { PlaceRow(row: $0.row, depth: $0.depth, browser: browser) } } }
-                        .scrollEdgeEffectStyle(.soft, for: .all).transition(.move(edge: .top).combined(with: .opacity))
+                        .scrollEdgeEffectStyle(.soft, for: .all).transition(tools.stage.reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                 } else { grid(photos, pages).transition(.opacity) }
             }
             .frame(maxHeight: .infinity).clipped()
@@ -189,7 +189,7 @@ private struct BrowserPhoto: View {
                 if let page { Text("\(page)").font(.ui(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(height: 16).background(.black.opacity(0.55), in: .capsule).padding(4) }
             }
             .overlay { if isSelected { RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 3) } }
-            .opacity(isHeld ? 0.3 : 1).scaleEffect(isHovered && !isHeld ? 1.05 : 1).zIndex(isHovered ? 1 : 0).animation(.snappy(duration: 0.18), value: isHovered)
+            .opacity(isHeld ? 0.3 : 1).scaleEffect(isHovered && !isHeld ? 1.05 : 1).zIndex(isHovered ? 1 : 0).animation(tools.stage.reduceMotion ? nil : .snappy(duration: 0.18), value: isHovered)
             .contentShape(.rect).onHover { isOver in
                 isHovered = isOver
                 if isOver { tools.browser.pointed = photo.id } else if tools.browser.pointed == photo.id { tools.browser.pointed = nil }
@@ -212,6 +212,7 @@ private struct BrowserPhoto: View {
 
 private struct PlaceRow: View {
     let row: Browser.Row, depth: Int, browser: Browser
+    @Environment(\.accessibilityReduceMotion) private var isCalm
 
     var body: some View {
         let isOpen = browser.unfolded.contains(row.id), isChosen = row.place == browser.place
@@ -232,5 +233,5 @@ private struct PlaceRow: View {
         }
         .buttonStyle(.plain).padding(.leading, Double(depth) * 14)
     }
-    private func fold(_ isOpen: Bool) { withAnimation(Rail.spring) { if isOpen { browser.unfolded.remove(row.id) } else { browser.unfolded.insert(row.id) } } }
+    private func fold(_ isOpen: Bool) { withAnimation(isCalm ? nil : Rail.spring) { if isOpen { browser.unfolded.remove(row.id) } else { browser.unfolded.insert(row.id) } } }
 }

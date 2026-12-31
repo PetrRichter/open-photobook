@@ -136,7 +136,7 @@ struct FlowRail: View {
                     RailPeek(stop: stop, pictures: rail.shown.pictures, tall: tall)
                         .frame(height: high).padding(.trailing, beside)
                         .offset(y: clamp(top + rail.shown.y - high / 2, 60, window.size.height - high - 70)).frame(maxWidth: .infinity, alignment: .trailing)
-                        .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .trailing))).allowsHitTesting(false)
+                        .transition(rail.stage?.reduceMotion == true ? .opacity : .opacity.combined(with: .scale(scale: 0.92, anchor: .trailing))).allowsHitTesting(false)
                 }
             }
         }

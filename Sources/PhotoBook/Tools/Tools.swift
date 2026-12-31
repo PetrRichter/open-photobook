@@ -183,7 +183,7 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     func back() -> Bool {
         if open == nil { return false }
         endTyping(); endCrop(keep: true)
-        if browser.isChoosing { withAnimation(Rail.spring) { browser.isChoosing = false } } else { show(nil) }
+        if browser.isChoosing { withAnimation(stage.barSpring) { browser.isChoosing = false } } else { show(nil) }
         return true
     }
 

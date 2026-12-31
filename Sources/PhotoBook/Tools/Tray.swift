@@ -23,7 +23,7 @@ struct LooseTray: View {
             let space = (stage.size.width - stage.barWidth) / 2 - Self.edge - 12, isShort = whole > space || tools.isTrayOpen && space - whole - Self.gap < 90
             HStack(spacing: Self.gap) {
                 if tools.isTrayOpen { row(photos, stage, room: max(space - width - Self.gap, 50)).transition(stage.reduceMotion ? .opacity : .scale(scale: 0.15, anchor: .trailing).combined(with: .opacity)) }
-                Button { withAnimation(Rail.spring) { tools.isTrayOpen.toggle() } } label: {
+                Button { withAnimation(stage.barSpring) { tools.isTrayOpen.toggle() } } label: {
                     pile(photos, isShort: isShort).contentShape(.capsule)
                 }
                 .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)

@@ -167,7 +167,7 @@ struct TextTab: View {
         let isOn = part == (tools.field?.part ?? tools.part)
         return Button { tools.choose(part) } label: {
             Text(part.name).font(.ui(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary).lineLimit(1).fixedSize()
-                .padding(.horizontal, ui(3)).frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Capsule().fill(.primary.opacity(0.1)) } }.contentShape(.capsule)
+                .padding(.horizontal, ui(3)).frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Ground(Capsule(), 0.1) } }.contentShape(.capsule)
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -190,7 +190,7 @@ struct TextTab: View {
                 Spacer(minLength: 0)
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.ui(size: 15)).foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             }
-            .padding(.horizontal, 11).padding(.vertical, 7).background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(0.06)) }.contentShape(.rect)
+            .padding(.horizontal, 11).padding(.vertical, 7).background { Ground(RoundedRectangle(cornerRadius: 11), 0.06) }.contentShape(.rect)
         }
         .toggleStyle(.button).buttonStyle(.plain).disabled(!tools.canHavePageNumbers)
         .help("At the foot of the page, on the outer side, where no photo or text covers it").accessibilityLabel("Page Numbers in the Whole Book")
@@ -201,7 +201,7 @@ struct TextTab: View {
         return Button { tools.type(field) } label: {
             Text(string.isEmpty ? field.add : string.replacing("\n", with: " ")).font(.ui(size: 13)).foregroundStyle(string.isEmpty ? .secondary : .primary).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 11).padding(.vertical, 9)
-                .background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(0.06)) }
+                .background { Ground(RoundedRectangle(cornerRadius: 11), 0.06) }
                 .overlay { if isTyped { RoundedRectangle(cornerRadius: 11).strokeBorder(.tint, lineWidth: 1.5) } }.contentShape(.rect)
         }
         .buttonStyle(.plain).help("Type it on the page").accessibilityLabel(string.isEmpty ? field.add : field.name)
@@ -221,19 +221,19 @@ struct TextTab: View {
                             SmallPhoto(tools: tools, photo: placed.photo, width: 34, height: 34).clipShape(.rect(cornerRadius: 6))
                             Text(caption.isEmpty ? field.add : caption).font(.ui(size: 13)).foregroundStyle(caption.isEmpty ? .secondary : .primary).lineLimit(2)
                             Spacer(minLength: 0)
-                            if tools.isLocked(field) { Image(systemName: "lock.fill").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary).padding(.trailing, 4) }
+                            if tools.isLocked(field) { SmallLock().padding(.trailing, 4) }
                         }
-                        .padding(4).background { RoundedRectangle(cornerRadius: 10).fill(.primary.opacity(field == tools.field ? 0.12 : 0.05)) }  // the one "Suggest" is for
+                        .padding(4).background { Ground(RoundedRectangle(cornerRadius: 10), field == tools.field ? 0.12 : 0.05) }  // the one "Suggest" is for
                         .overlay { if isTyped { RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 1.5) } }.contentShape(.rect)
                     }
-                    .buttonStyle(.plain).accessibilityLabel(caption.isEmpty ? "Add Caption" : "Caption").accessibilityValue(caption.isEmpty ? placed.photo.date.formatted(date: .long, time: .shortened) : caption)
+                    .buttonStyle(.plain).accessibilityLabel(asExtra(caption.isEmpty ? field.add : field.name, tools.isLocked(field))).accessibilityValue(caption.isEmpty ? placed.photo.date.formatted(date: .long, time: .shortened) : caption)
                 }
             }
         }
         // The half of a row at the end says that there are more.
         .scrollEdgeEffectStyle(.soft, for: .all).frame(height: min(Double(page.placed.count) * 46 - 4, 157))
         .onAppear { if case .caption(_, let photo) = tools.field { list.scrollTo(photo) } }
-        .onChange(of: tools.field) { if case .caption(_, let photo) = tools.field { withAnimation(.snappy(duration: 0.22)) { list.scrollTo(photo) } } } }
+        .onChange(of: tools.field) { if case .caption(_, let photo) = tools.field { withAnimation(tools.stage.reduceMotion ? nil : .snappy(duration: 0.22)) { list.scrollTo(photo) } } } }
     }
 
     private func setting(_ field: Field) -> some View {

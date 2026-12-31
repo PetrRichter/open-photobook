@@ -8,6 +8,11 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   (use, crop, remove, move), `Typing.swift`, `Clicks.swift` (and keys), and what `Notes.swift`, `Texts.swift`, `ByKey.swift` and others add for their own part.
 - What is tried on, cropped or typed first lies over the scene (`Tools.laid`, in `Tools/Laying.swift`); the book gets it in one `BookModel.edit`. The page
   itself draws typed text, `Hands` only adds the cursor: do not lay a text field over it, it would never stand exactly the same.
+- The bar at a photo stands beside the photo and its words (`Tools.withItsWords`), the way to a font beside the line (`besideWords`), and both leave room for what else has words there. While something is
+  tried on, the bar is only unseen, so that nothing jumps. While a photo is cropped the bar keeps its width: a slider that moves aside under the pointer jumps to another value. nil as
+  `Placed.focus` leaves the visible part to the app, and "Reset" sets it.
+- What belongs to the extras shows its lock wherever it can be reached: `ToolButton(isLocked:)`, `SmallLock`, `ExtraName` in menus, `asExtra` for VoiceOver. `Tools.isLocked`, `hasLockedWords` and
+  `BookShelf.isNewLocked` say what is locked; in the self-built app nothing ever is.
 - What is typed in one go is one undo step: `Strokes` says where a new one begins, `Hands` raises `typingNumber` for it, and the history joins what has the same number. `Tools.typed` by
   itself never begins one.
 - macOS draws its red lines in a text view nobody sees, so `Hands` asks `NSSpellChecker` and `Ink` draws the dots. The answer comes from another process, a moment later; without a window
@@ -36,6 +41,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   A helper that shows words takes `LocalizedStringKey` or `LocalizedStringResource`; a plain `String` stays English and no test notices. Never compare a shown word in code.
   The narrowest place is the side bar's row of symbols ("Layouts", "Design", "Spine", …): a word has 54 points at 10 pt, about eleven letters, and what is wider is cut off.
   Checks find controls by English names, so they run in English unless `PB_LANG` says otherwise.
+- Inside `.foregroundStyle(.tint)` the style `.primary` is the tint too; `Color.primary` is the ink. The ground of a chosen segment or a field is `Ground`, which has a line around it with "Increase contrast".
 - Heights and widths of the app's own controls go through `ui(_:)`, like fonts through `Font.ui`, or the words outgrow them with "Larger Text and Buttons".
   `PB_LARGE=1` starts any check that way; the smallest window is 900 instead of 820 points wide then (`Reading.leastWidth`). A button that is only a symbol gets its name under it: `NamedIcon`, `ToolButton(word:)`; a cross that closes, plain arrows and text alignment need none.
 - The bookshelf (`Shell/Bookshelf.swift`, state in `Shell/Shelf.swift`) is where books are opened, made, renamed and thrown away, and their versions kept. It looks at closed books through

@@ -29,12 +29,12 @@ extension StageView {
             guard scatter == nil, stage.showsPins || pin.staysInDrag, let r = stage.rect(of: pin.anchor), r.intersects(seen) else { return nil }
             return r
         }
-        let forms = self.forms(at: places, stage)
+        let forms = self.forms(at: places, stage), free = freeWidth(stage)
         for i in pins.indices {
             let (pin, host, form) = pins[i]
             guard let r = places[i] else { if !host.isHidden { host.isHidden = true }; continue }
             if forms[i] != form { host.show(pin.view(forms[i])); pins[i].form = forms[i] }
-            let size = host.size
+            let size = host.size, right = max(free - Double(size.width), 12)
             let at: CGPoint = switch pin.side {
             case .middle: CGPoint(x: r.midX - size.width / 2, y: r.midY - size.height / 2)
             case .above: CGPoint(x: r.midX - size.width / 2, y: r.minY - size.height - 10)
@@ -42,7 +42,7 @@ extension StageView {
             case .trailing: CGPoint(x: r.maxX + 12, y: r.midY - size.height / 2)
             case .end: CGPoint(x: max(r.maxX - size.width, r.minX - 8), y: r.midY - size.height / 2)
             case .hint: CGPoint(x: clamp(max(r.maxX, r.minX + 20) - size.width + 20, 12, max(bounds.width - size.width - 12, 12)), y: r.midY + 14)
-            case .inside: CGPoint(x: clamp(r.midX - size.width / 2, 12, bounds.width - size.width - 12), y: clamp(r.maxY - size.height - 10, 60, bounds.height - size.height - 76))
+            case .inside: CGPoint(x: clamp(r.midX - size.width / 2, 12, right), y: clamp(r.maxY - size.height - 10, 60, bounds.height - size.height - 76))
             }
             let frame = CGRect(origin: CGPoint(x: at.x.rounded(), y: at.y.rounded()), size: size)
             // Seen once, just after the start, cause unknown: AppKit ends the app when a view gets such a frame.
@@ -59,6 +59,13 @@ extension StageView {
             let alpha = wave?.controls ?? 1
             if host.alphaValue != alpha { host.alphaValue = alpha }
         }
+    }
+
+    /// How far a control may reach to the right: to the side bar, open or folded, or to the window's edge.
+    func freeWidth(_ stage: Stage) -> Double {
+        if stage.inset > 0 { return stage.size.width - 12 }
+        let width = Double(bounds.width), hasRail = (stage.tools as? Tools)?.hasRail == true
+        return hasRail ? Rail.free(of: width, stage.kind) : width - 12
     }
 
     /// With how many words each control stands there. Those at the end of a name speak alike: as soon as one of them has no room for all its words, all say less.

@@ -132,7 +132,7 @@ private struct Minimap: View {
             }
         }
         .animation(.smooth(duration: 0.3), value: stage.isHome)
-        .animation(Rail.spring, value: stage.inset)
+        .animation(stage.barSpring, value: stage.inset)
     }
     private struct Surface: NSViewRepresentable {
         let map: MapView

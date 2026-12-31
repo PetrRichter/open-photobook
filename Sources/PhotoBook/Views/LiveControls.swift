@@ -59,6 +59,7 @@ private struct AlbumItem: View {
 /// The glass between photos and book. The stage itself follows the hand; this is only its picture, and its keys.
 struct LiveDivider: View {
     let shown: LivePlacement.Shown, nudge: (Double) -> Void
+    @Environment(\.accessibilityReduceMotion) private var isCalm
 
     var body: some View {
         let isLit = shown.nearSplit || shown.isSplitting
@@ -68,8 +69,8 @@ struct LiveDivider: View {
                 .frame(width: 24, height: 58).glassEffect(.regular, in: .capsule)
                 .opacity(shown.isCovered ? 0 : 1).animation(.smooth(duration: 0.2), value: shown.isCovered)
                 .scaleEffect(shown.isSplitting ? 1.18 : isLit ? 1.1 : 1)
-                .animation(.spring(duration: 0.35, bounce: 0.4), value: isLit)
-                .animation(.spring(duration: 0.35, bounce: 0.4), value: shown.isSplitting)
+                .animation(isCalm ? nil : .spring(duration: 0.35, bounce: 0.4), value: isLit)
+                .animation(isCalm ? nil : .spring(duration: 0.35, bounce: 0.4), value: shown.isSplitting)
         }
         .frame(width: 34, height: max(shown.height, 1))
         .opacity(shown.isHere ? 1 : 0).animation(.smooth(duration: 0.3), value: shown.isHere)

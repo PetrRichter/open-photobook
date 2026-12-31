@@ -47,7 +47,7 @@ private struct AllBooks: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     grid {
-                        NewCard(side: Self.side) { shelf.open() }.disabled(!model.canChange)
+                        NewCard(side: Self.side, isLocked: shelf.isNewLocked) { shelf.open() }.disabled(!model.canChange)
                         ForEach(model.books) { card($0.number, $0) }
                         ForEach(years.filter(shelf.started.contains), id: \.self) { card($0, nil) }
                     }
@@ -81,7 +81,7 @@ private struct AllBooks: View {
 
 /// The first place on the shelf is free.
 private struct NewCard: View {
-    let side: Double, action: () -> Void
+    let side: Double, isLocked: Bool, action: () -> Void
     @State private var isHovered = false
 
     var body: some View {
@@ -90,13 +90,14 @@ private struct NewCard: View {
                 RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(isHovered ? 0.2 : 0.11))
                     .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.tint.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
                     .overlay { Image(systemName: "plus").font(.ui(size: 34, weight: .light)).foregroundStyle(.tint) }
+                    .overlay(alignment: .bottomTrailing) { if isLocked { SmallLock(size: 11).padding(ui(9)) } }
                     .frame(width: side, height: side)
                 BookWords(title: Text("New Book"), detail: Text("A trip, albums, any days"))
             }
             .contentShape(.rect)
         }
         .buttonStyle(.plain).onHover { isHovered = $0 }.animation(.easeOut(duration: 0.15), value: isHovered)
-        .accessibilityElement(children: .ignore).accessibilityLabel("New Book").accessibilityAddTraits(.isButton).accessibilityAction { action() }
+        .accessibilityElement(children: .ignore).accessibilityLabel(asExtra(String(localized: "New Book"), isLocked)).accessibilityAddTraits(.isButton).accessibilityAction { action() }
     }
 }
 
@@ -306,7 +307,7 @@ private struct NewBook: View {
                 VStack(alignment: .leading, spacing: 12) {
                     TextField("Name", text: $shelf.name, prompt: (shelf.canMake ? shelf.plan?.name : nil).map { Text($0) } ?? Text("Name"))
                         .textFieldStyle(.plain).font(.ui(size: 15, weight: .semibold)).padding(.horizontal, ui(14)).frame(height: ui(40))
-                        .background { Capsule().fill(.primary.opacity(0.06)) }.focused($hasKeys).onSubmit { shelf.make() }
+                        .background { Ground(Capsule(), 0.06) }.focused($hasKeys).onSubmit { shelf.make() }
                     ShapePicker(chosen: shelf.shape) { shelf.choose($0) }
                     PrintWith(product: shelf.size) { shelf.chooseSize() }
                 }
@@ -351,7 +352,7 @@ private struct NewBook: View {
         return Button { shelf.kind = kind } label: {
             Text(kind == .albums ? "Albums" : "Dates").font(.ui(size: 13, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary)
                 .frame(maxWidth: .infinity).frame(height: ui(28)).contentShape(.capsule)
-                .background { if isOn { Capsule().fill(.primary.opacity(0.09)) } }
+                .background { if isOn { Ground(Capsule(), 0.09) } }
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -390,11 +391,12 @@ private struct NewBookSize: View {
 private struct AlbumRow: View {
     static var height: Double { ui(46) }
     let album: Album, depth: Int, shelf: BookShelf
+    @Environment(\.accessibilityReduceMotion) private var isCalm
 
     var body: some View {
         let isOpen = shelf.unfolded.contains(album.id), hasAll = shelf.hasAll(album), has = shelf.has(album), face = shelf.faces[album.id]
         HStack(spacing: 6) {
-            Button { withAnimation(.snappy(duration: 0.2)) { if isOpen { shelf.unfolded.remove(album.id) } else { shelf.unfolded.insert(album.id) } } } label: {
+            Button { withAnimation(isCalm ? nil : .snappy(duration: 0.2)) { if isOpen { shelf.unfolded.remove(album.id) } else { shelf.unfolded.insert(album.id) } } } label: {
                 Image(systemName: "chevron.right").font(.ui(size: 11, weight: .bold)).foregroundStyle(.secondary).rotationEffect(.degrees(isOpen ? 90 : 0))
                     .frame(width: 20, height: Self.height).contentShape(.rect)
             }

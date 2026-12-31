@@ -180,18 +180,18 @@ struct SuggestBar: View {
         .onDisappear { suggester.stop() }
     }
 
-    private func pill(_ name: Text, _ icon: String, action: @escaping () -> Void) -> some View {
+    private func pill(_ name: Text, _ icon: String, isLocked: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) { Image(systemName: icon).font(.ui(size: 11, weight: .semibold)); name.lineLimit(1).minimumScaleFactor(0.7) }.font(.ui(size: 12, weight: .medium))
+            HStack(spacing: 5) { Image(systemName: icon).font(.ui(size: 11, weight: .semibold)); name.lineLimit(1).minimumScaleFactor(0.7); if isLocked { SmallLock() } }.font(.ui(size: 12, weight: .medium))
                 .padding(.horizontal, ui(11)).frame(height: ui(28)).background { Capsule().fill(.primary.opacity(0.07)) }.contentShape(.capsule)
         }
         .buttonStyle(.plain)
     }
 
     private func addPlace(_ suggester: Suggester) -> some View {
-        let words = suggester.withPlace(field), choice = Choice.words(field, words ?? "")
-        return pill(Text("Add Place"), "mappin") { tools.keep(choice) }
-            .onHover { tools.hover(choice, $0 && words != nil) }.disabled(words == nil)
+        let words = suggester.withPlace(field), choice = Choice.words(field, words ?? ""), isLocked = tools.isLocked(field)
+        return pill(Text("Add Place"), "mappin", isLocked: isLocked) { tools.keep(choice) }
+            .onHover { tools.hover(choice, $0 && words != nil) }.disabled(words == nil).accessibilityLabel(asExtra(String(localized: "Add Place"), isLocked))
             .help(words == nil ? Text("There is no place to add") : Text("Add “\(suggester.place?.name ?? "")”, the town nearest to where the photo was taken"))
     }
 
@@ -206,14 +206,18 @@ struct SuggestBar: View {
         VStack(spacing: 6) {
             if suggester.isAtEnd { Text("These were all for now.").font(.ui(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: ui(32)) }
             ForEach(suggester.offers, id: \.self) { words in
-                let choice = Choice.words(field, words), isOn = tools.isChosen(choice), isTried = tools.tried == choice
+                let choice = Choice.words(field, words), isOn = tools.isChosen(choice), isTried = tools.tried == choice, isLocked = tools.isLocked(choice)
                 Button { tools.keep(choice) } label: {
-                    Text(words).font(font).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: ui(24), alignment: .leading).padding(.horizontal, 12).padding(.vertical, 8)
-                        .background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(isTried ? 0.12 : 0.05)) }
-                        .overlay { if isOn { RoundedRectangle(cornerRadius: 11).strokeBorder(.tint, lineWidth: 2) } }.contentShape(.rect)
+                    HStack(spacing: 6) {  // anyone may look at them, keeping one is an extra
+                        Text(words).font(font).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: ui(24), alignment: .leading)
+                        if isLocked { SmallLock() }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background { RoundedRectangle(cornerRadius: 11).fill(.primary.opacity(isTried ? 0.12 : 0.05)) }
+                    .overlay { if isOn { RoundedRectangle(cornerRadius: 11).strokeBorder(.tint, lineWidth: 2) } }.contentShape(.rect)
                 }
-                .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.transition(.opacity)
+                .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.transition(.opacity).accessibilityLabel(asExtra(words, isLocked))
                 .accessibilityAddTraits(isOn ? .isSelected : []).help("Click to put it on the page")
             }
             if suggester.isThinking { ForEach(suggester.offers.count..<3, id: \.self) { Waiting(part: $0) } }

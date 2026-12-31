@@ -49,6 +49,11 @@ import BookCore
         tools.type(.caption(page, photo.id)); await run.wait(0.4)
         run.expect("words under a photo are offered, not taken", shop.isOpen && tools.typing == nil)
         run.press("\u{1b}", code: 53); await run.wait(0.4); tools.show(nil); await run.settle()
+        // The bar at the photo has the locks too, and says so.
+        stage.select(stage.scene.photos.first { $0.photo.id == photo.id && $0.home == .page(page) }?.id, page: page); await run.wait(0.4)
+        run.expect("Caption and Note at the photo say that they are extras", run.control("Add Caption, an extra") != nil && run.control("Add Note on Photo, an extra") != nil)
+        run.shot("04a-photo-bar"); await run.dark(true); run.shot("04a-photo-bar-dark"); await run.dark(false)
+        stage.select(nil, page: page); await run.settle()
     }
 
     shelf.open(); await run.wait(0.4)
@@ -56,6 +61,9 @@ import BookCore
     shelf.kind = .dates; shelf.from = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 1))!; shelf.to = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 24))!
     await run.until("the photos are counted") { shelf.canMake }
     shelf.make(); await run.until("the book is open") { model.year.own != nil && model.canChange }; await run.settle()
+    shelf.toggle(); await run.wait(0.8)
+    run.expect("the card for a new book says that it is an extra", run.control("New Book, an extra") != nil)
+    await run.real("04c-shelf"); shelf.close(); await run.wait(0.4)
     shelf.open(); await run.wait(0.4)
     run.expect("the second book is offered", !shelf.isOpen && shop.isOpen); run.shot("05-second-book")
     await shop.buy(); await run.wait(0.5)
