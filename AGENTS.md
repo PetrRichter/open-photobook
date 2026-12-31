@@ -29,6 +29,7 @@ Swift + SwiftUI + Metal, macOS 26, built with SwiftPM from the command line. The
 | `Sources/PhotoBook/Checks`, `check.sh`, `show.command` | the app playing itself | [`docs/agents/checks.md`](docs/agents/checks.md) |
 
 These files hold what the code does not tell: read the one for your part first, and add a line there when something bites you.
+What the app tells the people who use it: [`docs/help.md`](docs/help.md), opened by its Help menu; keep it true when a menu, a button or the way to the printer changes.
 Words for things, in code and on screen: [`GLOSSARY.md`](GLOSSARY.md). Printers and their sources: [`docs/research.md`](docs/research.md).
 
 Ready recipes in `.agents/skills`: `see-it-run`, `add-a-design` (look, font, layout), `add-a-printer`, `add-a-language`.
