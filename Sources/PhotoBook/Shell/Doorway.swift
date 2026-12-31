@@ -16,7 +16,9 @@ import SwiftUI
         coming?.cancel(); coming = nil
         guard new != nil, shown == nil, inWindow != nil else { return withAnimation(animation) { shown = new } }
         coming = Task { [weak self] in
-            let end = ContinuousClock.now + .seconds(1)  // better a try than none
+            // Better a try than none. Not sooner: the spring of the bookshelf alone takes some 0.7 s to come to rest, on a slow Mac longer, and
+            // what comes in before that is what gets lost.
+            let end = ContinuousClock.now + .seconds(2)
             while self?.inWindow != nil, ContinuousClock.now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(15)) }
             guard let self, !Task.isCancelled else { return }
             withAnimation(animation) { self.shown = new }
