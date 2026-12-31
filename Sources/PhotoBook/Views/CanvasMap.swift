@@ -104,7 +104,10 @@ extension CanvasPlacement {
     }
 
     /// In a small window the views come first. `size` is the window without the open side bar; `hasRest`: a button for the rest of the tray stands beside the views.
-    static func showsMap(_ size: CGSize, hasRest: Bool) -> Bool { size.width / 2 > ViewSwitch.reach(size.width) + (hasRest ? ui(85) : 0) + mapSize(size).width + 38 }
+    static func showsMap(_ size: CGSize, hasRest: Bool) -> Bool {
+        let views: Double = ViewSwitch.reach(size.width) + (hasRest ? ui(85) : 0), map: Double = mapSize(size).width + 38
+        return Double(size.width) / 2 > views + map
+    }
 
     /// The camera follows the hand on the map, a little softly.
     func travel(_ dt: Double, _ stage: Stage) -> Bool {

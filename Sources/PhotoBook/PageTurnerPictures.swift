@@ -120,7 +120,7 @@ import Metal
         init(_ source: Source, _ page: PageSpot, _ photos: [PhotoSpot], _ width: Int, _ height: Int) { self.source = source; self.page = page; self.photos = photos; self.width = width; self.height = height }
     }
     private var kept: [UUID: Entry] = [:], wrapped: [ObjectIdentifier: (surface: IOSurface, texture: MTLTexture)] = [:], clock = 0
-    private var sheet: (surface: IOSurface, texture: MTLTexture)?
+    private var soft: (surface: IOSurface, texture: MTLTexture)?
     private static let most = 8
     let kit: TurnerKit
     /// White paper.
@@ -131,7 +131,7 @@ import Metal
         blank.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt8](repeating: 255, count: 4), bytesPerRow: 4)
     }
 
-    func forget() { kept = [:]; wrapped = [:]; sheet = nil }
+    func forget() { kept = [:]; wrapped = [:]; soft = nil }
     /// Once a frame.
     func tick() {
         clock += 1
@@ -149,7 +149,7 @@ import Metal
     }
     /// The cover sheet with smaller versions of itself, or the words on the spine, only a few pixels wide there, break up into specks.
     func sheet(_ surface: IOSurface, _ work: MTLCommandBuffer) -> MTLTexture? {
-        if let sheet, sheet.surface === surface { return sheet.texture }
+        if let soft, soft.surface === surface { return soft.texture }
         guard let whole = wrap(surface) else { return nil }
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: whole.width, height: whole.height, mipmapped: true)
         d.usage = [.renderTarget, .shaderRead]; d.storageMode = .private
@@ -158,7 +158,7 @@ import Metal
         copy.copy(from: whole, sourceSlice: 0, sourceLevel: 0, sourceOrigin: origin, sourceSize: size, to: texture, destinationSlice: 0, destinationLevel: 0, destinationOrigin: origin)
         copy.generateMipmaps(for: texture)
         copy.endEncoding()
-        sheet = (surface, texture)
+        soft = (surface, texture)
         return texture
     }
     private func texture(of surface: IOSurface) -> MTLTexture? {
