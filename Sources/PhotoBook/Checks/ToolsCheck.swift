@@ -282,9 +282,9 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     let model = run.model, stage = run.stage, before = model.year, spread = before.spreads.first { $0.month == 7 }!
     stage.fly(to: .spread(spread.id)); await run.settle(); stage.select(nil, page: spread.left!.id)
     model.fill(7); tools.type(.title(spread.left!.id)); model.cancelFill(7)  // the word about it stays for a moment
-    run.expect("nothing is typed on pages that are being made", tools.typing == nil && stage.refusal != nil)
+    run.expect("nothing is typed on pages that are being made", tools.typing == nil && stage.notice != nil)
     await run.wait(0.5); run.shot("Canvas-0l-being-made"); await run.dark(true); run.shot("Canvas-0l-being-made-dark"); await run.dark(false)
-    await run.until("the word goes again", within: 6) { stage.refusal == nil }
+    await run.until("the word goes again", within: 6) { stage.notice == nil }
     tools.addSpread(after: spread.id); await run.settle(); await run.wait(0.4); run.shot("Canvas-0m-empty-double-page")
     run.expect("the pages behind it still face each other", model.year.spreads.map(\.id).filter { id in before.spreads.contains { $0.id == id } } == before.spreads.map(\.id) && stage.focused.isClose)
     tools.removeSpread(tools.openSpread); await run.settle()

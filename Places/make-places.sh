@@ -16,7 +16,7 @@ def clean(name):
     return {"New York City": "New York"}.get(name, name)
 
 # Some parts of a city are in the list as towns of their own, though people name the city: by name, country, and how many km from its middle at most.
-# Not Brooklyn and Queens, people say those; and not the parts of Jerusalem, where any name says something about whose they are.
+# Not Brooklyn and Queens, people say those.
 known_parts = {
     ("New York", "US"): (10, {"Manhattan"}),
     ("Las Vegas", "US"): (16, {"Paradise", "Winchester", "Spring Valley"}),  # the Strip is not in Las Vegas itself
@@ -54,6 +54,13 @@ for d in districts:
     if reach:
         town = max(reach, key=lambda p: p[3] / (km(d, p) + 0.5) ** 2)
         d[3], d[4] = town[3], town[4]
+
+# Everything in Jerusalem is Jerusalem, whichever side of the city it is on: any finer name says something about whose it is. Only the name changes: each part
+# keeps its own people, so Bethany and Bethlehem beside it reach as far as before. The country is only there to find the city's name in other languages.
+in_jerusalem = {"Old City", "East Jerusalem", "West Jerusalem", "Wadi al-Joz", "Nayot", "Qiryat HaYovel", "Shu‘fāţ", "Bayt Ḩanīnā", "Şūr Bāhir"}
+jerusalem = max((p for p in places if p[4] == "Jerusalem" and p[2] == "IL"), key=lambda p: p[3])
+for p in places + districts:
+    if p[4] in in_jerusalem and p[2] in ("IL", "PS") and km(p, jerusalem) < 7: p[2], p[4] = jerusalem[2], jerusalem[4]
 
 # Sorted from south to north. For each place 16 bytes: latitude and longitude in 1/100,000 degrees, where its name starts, its country,
 # 8 times the binary logarithm of its people, the length of its name. Then all names, each once.

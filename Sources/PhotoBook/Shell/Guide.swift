@@ -302,7 +302,7 @@ import SwiftUI
             guard let emptyMonth else { return "" }
             return [String(localized: "Click “Make Pages” beside \(model.year.name(emptyMonth)), and its photos are arranged for you."), size].joined(separator: "\n\n")
         case .canvas:
-            var words = [String(localized: "Scroll or pinch to zoom, drag the empty ground to move.")]
+            var words = [String(localized: "Move with two fingers, pinch to zoom. With a mouse, drag the empty ground and turn the wheel.")]
             // A month without pages would lead out of the guide, so the card names one that has some.
             if let month { words.insert(String(localized: "Canvas shows everything at once. Click “\(model.year.name(month))” to go closer."), at: 0) }
             // Whoever has a book of their own has found the bookshelf.
@@ -327,7 +327,7 @@ import SwiftUI
         case .live: return String(localized: "All your photos stand beside the open book. Click one without a sign, and it is on the page. A small book means it is already in: a click shows where.")
         case .book: return String(localized: "Turn the pages as in the printed book: drag a corner, or press the arrow keys.")
         case .print:
-            var words = [String(localized: "“Save” makes the files for the printer: \(stage.desk.product.printer). Click the number of pages beside it to see what is missing, or to choose another printer or size."), String(localized: "You find this guide again in the Help menu.")]
+            var words = [String(localized: "“Print” makes the files for the printer: \(stage.desk.product.printer). Click the number of pages beside it to see what is missing, or to choose another printer or size."), String(localized: "You find this guide again in the Help menu.")]
             if !model.empty.isEmpty { words.insert(model.year.own == nil ? String(localized: "Make the pages of the other months the same way.") : String(localized: "Make the pages of the other chapters the same way."), at: 0) }
             return words.joined(separator: "\n\n")
         case nil: return ""

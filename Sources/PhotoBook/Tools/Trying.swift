@@ -149,10 +149,13 @@ extension Tools {
         change(typing: "size of \(field)") { _ = self.put(new, into: &$0); return [] }
     }
     func endResizing() { model.endTyping(); stage.refresh() }
-    /// Changes the book and shows it in the same moment, so that nothing goes back for a frame.
-    func change(typing field: String? = nil, _ change: (inout YearBook) -> Set<UUID>) {
+    /// Changes the book and shows it in the same moment, so that nothing goes back for a frame. True when it has said that a photo is still on the
+    /// cover: words of the deed's own would cut that off.
+    @discardableResult func change(typing field: String? = nil, _ change: (inout YearBook) -> Set<UUID>) -> Bool {
+        let before = model.year
         model.edit(typing: field, change)
         stage.refresh()
+        return stage.tellOfCover(since: before)
     }
 
     /// The page with every photo in its place: at once in a simple way, and as the automatic layout wants it as soon as that is worked out.

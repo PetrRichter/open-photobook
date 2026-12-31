@@ -6,7 +6,7 @@
 "Redo" = "Opakovat";
 "Looks" = "Vzhledy";
 "Look" = "Vzhled";
-"Save" = "Uložit";
+"Print" = "Tisknout";
 "Cancel" = "Zrušit";
 "Close" = "Zavřít";
 "Done" = "Hotovo";
@@ -50,6 +50,7 @@
 "All Extras…" = "Všechny doplňky…";
 "Check for Printing" = "Zkontrolovat pro tisk";
 "Save for Printing…" = "Uložit pro tisk…";
+"Print…" = "Tisknout…";
 "Zoom In" = "Zvětšit";
 "Zoom Out" = "Zmenšit";
 "Whole Book" = "Celá kniha";
@@ -194,7 +195,7 @@
 "Your book is landscape, for %@. “Size”, at the top right, chooses another shape or printer." = "Vaše kniha je na šířku, pro %@. Jiný formát nebo tiskárnu vyberete vpravo nahoře pod „Velikost“.";
 "Your book is portrait, for %@. “Size”, at the top right, chooses another shape or printer." = "Vaše kniha je na výšku, pro %@. Jiný formát nebo tiskárnu vyberete vpravo nahoře pod „Velikost“.";
 "Canvas shows everything at once. Click “%@” to go closer." = "Canvas ukazuje všechno najednou. Kliknutím na „%@“ se přiblížíte.";
-"Scroll or pinch to zoom, drag the empty ground to move." = "Posouváním nebo roztažením prstů měníte zvětšení, tažením za prázdné místo se pohybujete.";
+"Move with two fingers, pinch to zoom. With a mouse, drag the empty ground and turn the wheel." = "Dvěma prsty se pohybujete, jejich roztažením přibližujete. S myší táhněte za prázdné místo a otáčejte kolečkem.";
 "Click two pages to open them. “Back”, at the top left, leads out again." = "Kliknutím na dvě stránky je otevřete. „Zpět“ vlevo nahoře vás vrátí.";
 "“Undo”, at the top right, takes it back." = "„Odvolat“ vpravo nahoře to vrátí zpět.";
 "Drag the photo in its frame. Press Return when it looks right." = "Posuňte fotku v rámečku. Až bude sedět, stiskněte Return.";
@@ -213,7 +214,7 @@
 "Turn the pages as in the printed book: drag a corner, or press the arrow keys." = "Listujte jako v tištěné knize: potáhněte za roh, nebo stiskněte klávesy se šipkami.";
 "Make the pages of the other months the same way." = "Stránky ostatních měsíců vytvořte stejně.";
 "Make the pages of the other chapters the same way." = "Stránky ostatních kapitol vytvořte stejně.";
-"“Save” makes the files for the printer: %@. Click the number of pages beside it to see what is missing, or to choose another printer or size." = "„Uložit“ vytvoří soubory pro tiskárnu: %@. Kliknutím na počet stran vedle uvidíte, co chybí, a můžete vybrat jinou tiskárnu nebo velikost.";
+"“Print” makes the files for the printer: %@. Click the number of pages beside it to see what is missing, or to choose another printer or size." = "„Tisknout“ vytvoří soubory pro tiskárnu: %@. Kliknutím na počet stran vedle uvidíte, co chybí, a můžete vybrat jinou tiskárnu nebo velikost.";
 "You find this guide again in the Help menu." = "Tohoto průvodce najdete znovu v nabídce Nápověda.";
 
 /* The side bar, the controls at a photo or a text, and the Page menu */
@@ -758,7 +759,7 @@
 "Text on the spine: %@" = "Text na hřbetu: %@";
 "Text on the back: %@" = "Text na zadní straně: %@";
 "In the tray" = "V odkladišti";
-"In the tray, and still on the cover" = "V odkladišti, a pořád na obálce";
+"The photo is in the tray, and still on the cover." = "Fotka je v odkladišti a pořád i na obálce.";
 "Too small for its place" = "Na své místo příliš malá";
 "Out of sight. Press to go there." = "Mimo okno. Stisknutím tam přejdete.";
 "The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Šipky fotku posouvají, plus a minus ji přibližují a oddalují, Return ji ponechá.";

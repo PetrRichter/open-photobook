@@ -188,7 +188,8 @@ struct BookCommands: Commands {
             // It stood in the group that is replaced here.
             Button("Close") { NSApp.keyWindow?.performClose(nil) }.keyboardShortcut("w")
             Divider()
-            Button("Keep a Version") { stage.shelf.keepVersion() }.disabled(!model.canKeepVersion || isCovered)
+            // The book saves itself, so the usual key keeps it as it is now.
+            Button("Keep a Version") { stage.shelf.keepVersion() }.keyboardShortcut("s").disabled(!model.canKeepVersion || isCovered)
             Button("Versions…") { stage.shelf.showVersions(of: model.year.year) }.disabled(!model.canChange || model.years == nil || isCovered)
             Divider()
             if let own = model.year.own {
@@ -200,7 +201,7 @@ struct BookCommands: Commands {
                 Divider()
             }
             Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(!isPrintable || isCovered)
-            Button("Save for Printing…") { stage.desk.save() }.keyboardShortcut("p").disabled(!model.canExport || isCovered)
+            Button("Print…") { stage.desk.save() }.keyboardShortcut("p").disabled(!model.canExport || isCovered)
             Button("How to Order…") { stage.desk.showOrdering() }.disabled(!stage.desk.canOrder || isCovered)
             Button("Save a Proof…") { stage.desk.saveProof() }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(!model.canExport || isCovered)
         }

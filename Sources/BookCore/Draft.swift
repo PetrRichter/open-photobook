@@ -29,7 +29,7 @@ private let monthBeginnings: [Set<String>] = (0..<12).map { month in
     Set(["en", "de", "cs", "fr", "it", "es"].map { beginning(formatter($0).standaloneMonthSymbols[month]) })
 }
 
-/// The language of the app, "en", "de", "cs", "fr", "it" or "es". Whatever the app writes by itself, also into a new book, is in this one. Tests always run in English.
+/// The language of the app, "en" (also for American spelling, "en-US"), "de", "cs", "fr", "it" or "es". Whatever the app writes by itself, also into a new book, is in this one. Tests always run in English.
 public let appLanguage = Bundle.main.preferredLocalizations.first.map { String($0.prefix(2)) } ?? "en"
 
 /// Not the Mac's own region, so that a book looks the same wherever it was made.

@@ -96,6 +96,12 @@ extension BookStore {
         for old in BookVersion.surplus(of: versions(of: book.year), at: now) { try FileManager.default.removeItem(at: place(of: old, book.year)) }
     }
 
+    /// By hand. Command-S is pressed out of habit too, so while the newest version is one that stays and still the same there is no second one.
+    public func keepByHand(_ book: YearBook) throws {
+        if let last = versions(of: book.year).first, !last.isAutomatic, hasSame(book.year, as: BookStore(folder: place(of: last, book.year)), leavingOutPrevious: true) { return }
+        try keep(book)
+    }
+
     /// What is being printed, to find it again when it is ordered once more. nil when the last one printed is just the same.
     public func keepPrinted(_ book: YearBook) throws -> BookVersion? {
         let name = String(localized: "Saved for printing")

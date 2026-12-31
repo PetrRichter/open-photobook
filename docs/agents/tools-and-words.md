@@ -32,7 +32,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   from `Thing` (what Vision sees) or from the short list of words that claim nothing. Loosen it only by adding words there. Tests never ask the real model. All languages but English and German always come from facts:
   a new one needs its scenes (`others` in `Things.swift`), seasons, spans and the words `at` and `and` in `Suggest.swift`.
   A word that only begins like a thing (sun, "Sunday") goes into `alikeEnglish` or `alikeGerman`. The cover looks at 16 photos of the book, but its dates are those of all.
-- Towns come from `Places/places.bin` (GeoNames, made by `Places/make-places.sh`), never from a network or `CLGeocoder`. Parts of a city that GeoNames lists as towns of their own ("Paradise" for the Strip in Las Vegas) are joined in that script, by name; after a change look at the spots in `PlacesTests`. Coordinates are read when needed and never saved in books.
+- Towns come from `Places/places.bin` (GeoNames, made by `Places/make-places.sh`), never from a network or `CLGeocoder`. Parts of a city that GeoNames lists as towns of their own ("Paradise" for the Strip in Las Vegas) are joined in that script, by name; everything in Jerusalem is only Jerusalem, and `Town.land` never says a country for it; after a change look at the spots in `PlacesTests`. Coordinates are read when needed and never saved in books.
 - Do not move the keyboard focus right in `onDisappear`: without animation the whole SwiftUI window then stops updating. `Stage.takeKeysBack` waits for it.
 
 ## Words and sizes
@@ -40,6 +40,8 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 - Words: English in the code is the key, `Languages/{de,cs,fr,it,es}.lproj` hold German (du), Czech (vy), French (vous), Italian (tu) and Spanish (tú), with the words of `GLOSSARY.md`; what counts something goes into the
   `.stringsdict` of all of them. French has a hard space (U+00A0) before `: ; ! ?` and inside « », Czech one after the prepositions k, s, v, z, o and u, so that none ends a line. Whole sentences only, nothing glued; a month or chapter name stands after a colon or in quotes, so that no case ending is wrong. `LanguageTests` asks for some counted texts by their
   English key, which `check.py` does not see: change it there too.
+  The English is British. `en-US.lproj` holds only what is spelled otherwise in America, so a new text with "colour", "centre" or "grey" goes there too (`check.py` says which); `make-app.sh` lays the counted texts of
+  `en.lproj` beside it, because macOS takes all texts of a language from one folder. `appLanguage` is "en" for both.
   A helper that shows words takes `LocalizedStringKey` or `LocalizedStringResource`; a plain `String` stays English and no test notices. Never compare a shown word in code.
   The narrowest place is the side bar's row of symbols ("Layouts", "Design", "Spine", …): a word has 54 points at 10 pt, about eleven letters, and what is wider is cut off.
   Checks find controls by English names, so they run in English unless `PB_LANG` says otherwise.

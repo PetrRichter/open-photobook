@@ -4,7 +4,7 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 
 - **Book:** a year, or a book of one's own: a trip, some albums, a span of days. *(Buch · kniha · livre · libro · libro (photo book: Fotobuch · fotokniha · livre photo · fotolibro · fotolibro))*
 - **Your Books (bookshelf):** the panel on the left with all books by their covers, where a new one begins. *(Deine Bücher · Vaše knihy · Vos livres · I tuoi libri · Tus libros)*
-- **Version:** the whole book as it was at one moment, to go back to. Kept by hand, or by the app before large changes. *(Fassung · verze · version · versione · versión)*
+- **Version:** the whole book as it was at one moment, to go back to. Kept by hand (Command-S), or by the app before large changes. *(Fassung · verze · version · versione · versión)*
 - **Chapter:** a part of a book. In a year it is a month. Chapters are added at the end of a book. *(Kapitel · kapitola · chapitre · capitolo · capítulo)*
 - **Start over:** take all pages out of a year, whose book from before stays as a version. *(von vorn beginnen · začít znovu · recommencer · ricominciare · empezar de nuevo)*
 - **Double page (spread):** the left and the right page that lie open together. *(Doppelseite · dvojstrana · double page · doppia pagina · doble página)*
@@ -37,5 +37,6 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Extras:** what the App Store version unlocks for one payment. *(Extras · doplňky · extras · extra · extras)*
 - **Cover, front, back, spine:** the outside of the book. *(Einband, Vorderseite, Rückseite, Rücken · obálka, přední strana, zadní strana, hřbet · couverture, première de couverture, quatrième de couverture (short: arrière), dos · copertina, fronte, retro, dorso · cubierta, portada, contraportada, lomo)*
 - **Border:** the paper around the photos of a page. *(Rand · okraj · marge · margine · margen)*
+- **Print:** the button at the top right, which makes the files for the printer. Not "Save": the book saves itself. *(Drucken · Tisknout · Imprimer · Stampa · Imprimir)*
 - **Proof:** one small PDF of the whole book, for the screen and the family, before it is ordered. Never for the printer. *(Korrekturabzug · nátisk · épreuve · bozza · prueba)*
 - **Bleed, template:** the printer's words for the paper that is cut off, and for the file with a book's sizes. *(Beschnitt, Vorlage · spadávka, šablona · fond perdu, modèle · abbondanza, modello · sangrado, plantilla)*

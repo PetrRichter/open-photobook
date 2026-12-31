@@ -46,6 +46,18 @@ import Testing
     private func needed(_ count: Int, _ language: String) throws -> String { String(localized: "\(count) more pages needed", bundle: try bundle(language), locale: locale(language)) }
     private func book(_ chapters: Int, _ photos: Int, _ pages: Int, _ language: String) throws -> String { String(localized: "\(chapters) chapters, \(photos) photos, about \(pages) pages", bundle: try bundle(language), locale: locale(language)) }
 
+    /// Only a Mac set to American English gets American spelling; every other English is that of the code.
+    @Test func americansGetTheirSpelling() throws {
+        let words = try bundle("en-US")
+        #expect(String(localized: "Automatic Colour", bundle: words) == "Automatic Color" && String(localized: "Favourite", bundle: words) == "Favorite")
+        #expect(String(localized: "Cancel", bundle: words) == "Cancel", "what is spelled the same is taken from the code")
+        let all = ["en", "en-US", "de", "cs", "fr", "it", "es"]
+        func chosen(_ wishes: [String]) -> String? { Bundle.preferredLocalizations(from: all, forPreferences: wishes).first }
+        #expect(chosen(["en-US", "de"]) == "en-US")
+        #expect(chosen(["de-CH", "en-US"]) == "de")
+        for english in ["en", "en-GB", "en-AU"] { #expect(chosen([english]) == "en", "\(english)") }
+    }
+
     /// Nothing is one thing in French, and a round million needs "de".
     @Test func frenchCounts() throws {
         #expect(try [0, 1, 2, 24].map { try photos($0, "fr") } == ["0 photo", "1 photo", "2 photos", "24 photos"])

@@ -165,9 +165,9 @@ public struct PageFacts: Sendable {
 
     /// What the model is told, in its own words for things: it understands them in every language.
     func told(in language: String) -> String {
-        let isGerman = language == "de", locale = BookCore.locale(language)
+        let isGerman = language == "de"
         var lines: [String] = []
-        let where_ = places.map { place in [place.name(in: language), locale.localizedString(forRegionCode: place.country)].compactMap { $0 }.joined(separator: ", ") }
+        let where_ = places.map { place in [place.name(in: language), place.land(in: language)].compactMap { $0 }.joined(separator: ", ") }
         if !where_.isEmpty { lines.append((isGerman ? "Ort: " : "Place: ") + where_.joined(separator: isGerman ? " und " : " and ")) }
         if let days, let date = date(in: language) {
             let day = days.count == 1 ? days.first.formatted(Self.style(language).weekday(.wide)) + ", " : "", length = days.count > 1 ? span(in: language).map { " (\($0.prefix(1).lowercased())\($0.dropFirst()))" } ?? "" : ""
@@ -209,7 +209,7 @@ public struct PageFacts: Sendable {
         if text.contains(where: { ":;!?…()[]{}#*/_&".contains($0) }) { return "signs" }
 
         // What the facts allow.
-        let names = Set(places.flatMap { [$0.name(in: language), locale(language).localizedString(forRegionCode: $0.country) ?? ""] }.flatMap(Self.words))
+        let names = Set(places.flatMap { [$0.name(in: language), $0.land(in: language) ?? ""] }.flatMap(Self.words))
         var allowed = names
         if let days {
             let style = Self.style(language)

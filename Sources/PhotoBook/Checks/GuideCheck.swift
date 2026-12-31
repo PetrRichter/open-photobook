@@ -69,7 +69,7 @@ import BookCore
     for step in [Guide.Step.flow, .live, .book] { await at(step); card(step.kind.name); run.shot("14-\(step.kind.name)"); if step != .book { await press("Next") } }
     await run.dark(true); run.shot("14-Book-dark"); await run.dark(false)
     await run.wait(3); run.expect("nothing hides while it explains the Book", !stage.isQuiet && run.control("Guide") != nil)
-    await press("Next"); await at(.print); card("Save"); run.shot("15-print")
+    await press("Next"); await at(.print); card("Print"); run.shot("15-print")
     await press("Done"); await run.wait(0.4); run.expect("then it is over", !guide.isOn && run.control("Guide") == nil)
 
     run.expect("no problem came up", model.problem == nil)

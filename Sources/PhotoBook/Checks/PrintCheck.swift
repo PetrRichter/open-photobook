@@ -57,7 +57,8 @@ import BookCore
     run.expect("what must be fixed comes first", desk.problems.first?.isMustFix == true && desk.problems.last?.isMustFix == false)
     let clock = ContinuousClock(), took = clock.measure { _ = PrintCheck.problems(in: model.year) }
     print("looking through \(model.year.pages.count) pages:", took)
-    run.shot("01-counter")
+    run.shot("01-counter"); await run.dark(true); run.shot("01-counter-dark"); await run.dark(false)
+    run.expect("the button beside it says Print", run.control("Print") != nil && run.control("Save") == nil)
 
     // The list, and to the soft photo.
     run.realClick(counter()); await run.wait(0.5)

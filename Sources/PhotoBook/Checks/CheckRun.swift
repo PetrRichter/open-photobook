@@ -128,8 +128,9 @@ import QuartzCore
             if let event = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(event) }
         }
     }
-    func scroll(_ dy: Int32, dx: Int32 = 0, isWheel: Bool = false) {
+    func scroll(_ dy: Int32, dx: Int32 = 0, isWheel: Bool = false, isCommand: Bool = false) {
         guard let event = CGEvent(scrollWheelEvent2Source: nil, units: isWheel ? .line : .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0) else { return }
+        event.flags = isCommand ? .maskCommand : []
         // An event without a window counts from the bottom of the screen.
         let at = stage.view.convert(stage.view.pointer ?? CGPoint(x: stage.size.width / 2, y: stage.size.height / 2), to: nil)
         event.location = CGPoint(x: at.x, y: (NSScreen.screens.first?.frame.height ?? 0) - at.y)

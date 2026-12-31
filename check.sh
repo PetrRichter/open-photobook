@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks the real window without a person: ./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery>
 # Opens a window with demo photos for at most 90 s (Languages: 240 s). Pictures land in .build/shots/<Name>, with PB_LANG in <Name>-<language>, with PB_LARGE=1 (larger text and buttons) in <Name>-large. KEEP=1 keeps the books of the last run.
-# The checks find controls by their English names, so the app runs in English whatever the Mac is set to; PB_LANG=de, cs, fr, it or es starts it in that language,
+# The checks find controls by their English names, so the app runs in English whatever the Mac is set to; PB_LANG=de, cs, fr, it, es or en-US starts it in that language,
 # with the dates and numbers of the country it is named after.
 set -eo pipefail
 cd "$(dirname "$0")"
@@ -9,7 +9,7 @@ NAME=${1:?which check?}
 # The app only asks whether these are there, and a workflow can only leave them empty.
 for V in PB_LANG PB_LARGE SANDBOX; do [ -n "${!V}" ] || unset $V; done
 REGION=()
-case "$PB_LANG" in de) REGION=(-AppleLocale de_DE);; cs) REGION=(-AppleLocale cs_CZ);; fr) REGION=(-AppleLocale fr_FR);; it) REGION=(-AppleLocale it_IT);; es) REGION=(-AppleLocale es_ES);; esac
+case "$PB_LANG" in de) REGION=(-AppleLocale de_DE);; cs) REGION=(-AppleLocale cs_CZ);; fr) REGION=(-AppleLocale fr_FR);; it) REGION=(-AppleLocale it_IT);; es) REGION=(-AppleLocale es_ES);; en-US) REGION=(-AppleLocale en_US);; esac
 DEMO=${PB_DEMO:-$(cd .. && pwd)/demo-12}
 BOOKS="$PWD/.build/check-books/$NAME" SHOTS="$PWD/.build/shots/$NAME${PB_LANG:+-$PB_LANG}${PB_LARGE:+-large}"
 [ -d "$DEMO" ] || { echo "No demo photos at $DEMO"; exit 1; }

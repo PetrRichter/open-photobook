@@ -2,12 +2,14 @@
 import AppKit
 import BookCore
 
-/// Every place with words, in a normal and in the smallest window, moved by code: PB_LANG=de|cs|fr|it|es ./check.sh Languages, with PB_LARGE=1 for
+/// Every place with words, in a normal and in the smallest window, moved by code: PB_LANG=de|cs|fr|it|es|en-US ./check.sh Languages, with PB_LARGE=1 for
 /// larger text. PART=Views|Panels|Guide|Shop picks one window. Look at the pictures: nothing cut off, no "…" that is not in the English, no English.
 @MainActor func languagesCheck(_ run: CheckRun) async {
     let model = run.model, stage = run.stage
     let wanted = ProcessInfo.processInfo.environment["PB_LANG"] ?? "en"
-    run.expect("the app speaks \(wanted)", appLanguage == wanted)
+    run.expect("the app speaks \(wanted)", Bundle.main.preferredLocalizations.first == wanted && appLanguage == wanted.prefix(2))
+    let colour = String(localized: "Automatic Colour"), pages = String(localized: "\(1) pages")
+    if wanted.hasPrefix("en") { run.expect("it spells as people there do, and counts", colour == (wanted == "en-US" ? "Automatic Color" : "Automatic Colour") && pages == "1 page") }
     if model.year.month(7) == nil { model.fill(7) }
     await run.until("July is filled", within: 45) { model.fills.isEmpty }
     await run.settle()

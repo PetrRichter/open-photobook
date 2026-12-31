@@ -6,7 +6,7 @@
 "Redo" = "Wiederholen";
 "Looks" = "Stile";
 "Look" = "Stil";
-"Save" = "Sichern";
+"Print" = "Drucken";
 "Cancel" = "Abbrechen";
 "Close" = "Schließen";
 "Done" = "Fertig";
@@ -50,6 +50,7 @@
 "All Extras…" = "Alle Extras …";
 "Check for Printing" = "Für den Druck prüfen";
 "Save for Printing…" = "Für den Druck sichern …";
+"Print…" = "Drucken …";
 "Zoom In" = "Vergrößern";
 "Zoom Out" = "Verkleinern";
 "Whole Book" = "Ganzes Buch";
@@ -194,7 +195,7 @@
 "Your book is landscape, for %@. “Size”, at the top right, chooses another shape or printer." = "Dein Buch ist im Querformat, für %@. Mit „Größe“ oben rechts wählst du ein anderes Format oder eine andere Druckerei.";
 "Your book is portrait, for %@. “Size”, at the top right, chooses another shape or printer." = "Dein Buch ist im Hochformat, für %@. Mit „Größe“ oben rechts wählst du ein anderes Format oder eine andere Druckerei.";
 "Canvas shows everything at once. Click “%@” to go closer." = "Canvas zeigt alles auf einmal. Klicke auf „%@“, um näher heranzugehen.";
-"Scroll or pinch to zoom, drag the empty ground to move." = "Scrolle oder zieh zwei Finger auseinander, um zu zoomen. Zieh am leeren Grund, um dich zu bewegen.";
+"Move with two fingers, pinch to zoom. With a mouse, drag the empty ground and turn the wheel." = "Bewege dich mit zwei Fingern, zieh sie auseinander, um zu zoomen. Mit der Maus: Zieh am leeren Grund und dreh das Rad.";
 "Click two pages to open them. “Back”, at the top left, leads out again." = "Klicke auf zwei Seiten, um sie zu öffnen. „Zurück“ oben links führt wieder hinaus.";
 "“Undo”, at the top right, takes it back." = "„Widerrufen“ oben rechts macht es rückgängig.";
 "Drag the photo in its frame. Press Return when it looks right." = "Zieh das Foto in seinem Rahmen. Drücke die Eingabetaste, wenn es passt.";
@@ -213,7 +214,7 @@
 "Turn the pages as in the printed book: drag a corner, or press the arrow keys." = "Blättere wie im gedruckten Buch: Zieh an einer Ecke, oder drücke die Pfeiltasten.";
 "Make the pages of the other months the same way." = "Erstelle die Seiten der anderen Monate genauso.";
 "Make the pages of the other chapters the same way." = "Erstelle die Seiten der anderen Kapitel genauso.";
-"“Save” makes the files for the printer: %@. Click the number of pages beside it to see what is missing, or to choose another printer or size." = "„Sichern“ erstellt die Dateien für die Druckerei: %@. Klicke daneben auf die Seitenzahl, um zu sehen, was fehlt, oder um eine andere Druckerei oder Größe zu wählen.";
+"“Print” makes the files for the printer: %@. Click the number of pages beside it to see what is missing, or to choose another printer or size." = "„Drucken“ erstellt die Dateien für die Druckerei: %@. Klicke daneben auf die Seitenzahl, um zu sehen, was fehlt, oder um eine andere Druckerei oder Größe zu wählen.";
 "You find this guide again in the Help menu." = "Diesen Rundgang findest du im Menü „Hilfe“ wieder.";
 
 /* The side bar, the controls at a photo or a text, and the Page menu */
@@ -758,7 +759,7 @@
 "Text on the spine: %@" = "Text auf dem Rücken: %@";
 "Text on the back: %@" = "Text auf der Rückseite: %@";
 "In the tray" = "In der Ablage";
-"In the tray, and still on the cover" = "In der Ablage, und noch auf dem Einband";
+"The photo is in the tray, and still on the cover." = "Das Foto liegt in der Ablage und ist noch auf dem Einband.";
 "Too small for its place" = "Zu klein für seinen Platz";
 "Out of sight. Press to go there." = "Nicht im Fenster. Drücken, um hinzugehen.";
 "The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Die Pfeiltasten verschieben das Foto, Plus und Minus zoomen, die Eingabetaste übernimmt den Ausschnitt.";

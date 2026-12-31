@@ -68,6 +68,16 @@ public struct YearBook: Hashable, Sendable {
         return a == b
     }
 
+    /// A photo has gone from the pages to the tray since `old`, and the cover still shows it: only making pages renews a cover, never a change to
+    /// a page by hand. One that somebody does not want would stay there unseen, so whoever changes the pages says it.
+    public func keepsOnCover(since old: YearBook) -> Bool {
+        if old.year != year { return false }
+        return [cover.front, cover.back].contains { picture in
+            guard let id = picture?.photo.id else { return false }
+            return old.page(of: id) != nil && page(of: id) == nil && months.contains { $0.aside.contains { $0.id == id } }
+        }
+    }
+
     // MARK: Looking things up
 
     public func month(_ number: Int) -> MonthBook? { months.first { $0.month == number } }

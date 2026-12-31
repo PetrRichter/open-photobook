@@ -108,6 +108,10 @@ import BookCore
         run.expect("and back as it was", model.year.isLike(alps) && model.canUndo && model.books.count == 1); run.shot("13-back")
 
         // A version, and back to it.
+        let menus = NSApp.mainMenu?.items.compactMap(\.submenu) ?? []
+        menus.forEach { $0.update() }  // SwiftUI fills them in only when somebody looks
+        let file = menus.flatMap(\.items).first { $0.title == "Keep a Version" }
+        run.expect("Command-S keeps a version", file?.keyEquivalent == "s" && file?.keyEquivalentModifierMask == .command)
         shelf.keepVersion(); await run.wait(0.8)
         run.expect("the version is in the list", shelf.isOpen && shelf.showsVersions && shelf.versions.first?.pages == alps.pages.count)
         await run.real("17-versions"); await run.dark(true); await run.real("17-versions-dark"); await run.dark(false)
@@ -224,7 +228,7 @@ import BookCore
     let papers = Set(june.filter { $0.date > day(12) }.prefix(3).map(\.id))
     model.isUseful = { id, _ in papers.contains(id) }
     model.fill(6); await run.until("June is filled", within: 60) { model.fills.isEmpty }
-    run.expect("it says what is in the tray", stage.refusal?.contains("3 receipts and documents") == true)
+    run.expect("it says what is in the tray", stage.notice?.contains("3 receipts and documents") == true)
     stage.fly(to: .month(6)); await run.settle(); run.shot("15-june-with-a-trip"); await run.dark(true); run.shot("15-june-with-a-trip-dark"); await run.dark(false)
     let pages = model.year.month(6)?.pages ?? []
     run.expect("the album has pages and a title of its own: \(pages.map(\.title).filter { !$0.isEmpty })", pages.contains { $0.title.hasPrefix("Rome · 5–9 June") })

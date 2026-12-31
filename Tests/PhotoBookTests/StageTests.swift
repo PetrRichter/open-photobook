@@ -70,6 +70,54 @@ private final class YearLibrary: PhotoLibrary {
     func click(_ id: String) throws { stage.placement.click(.photo(try #require(loose(id))), stage: stage); settle(); stage.refresh(); settle() }
 }
 
+@MainActor @Suite(.serialized) struct TwoFingersOnCanvas {
+    /// What a trackpad or a mouse wheel sends, without a window. `rolls`: the fingers are gone (`kCGMomentumScrollPhaseContinue`).
+    private func scroll(_ desk: Desk, dx: Int32 = 0, dy: Int32 = 0, isWheel: Bool = false, isCommand: Bool = false, rolls: Bool = false) throws {
+        let units: CGScrollEventUnit = isWheel ? .line : .pixel
+        let made = try #require(CGEvent(scrollWheelEvent2Source: nil, units: units, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0))
+        made.flags = isCommand ? .maskCommand : []
+        if rolls { made.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 2) }
+        let event = try #require(NSEvent(cgEvent: made))
+        desk.stage.placement.scroll(event, at: CGPoint(x: 720, y: 450), stage: desk.stage)
+    }
+
+    @Test func theyMoveTheWallEveryWay() async throws {
+        let desk = await Desk(), stage = desk.stage
+        desk.open(desk.spreads[1].id, in: .canvas)
+        let before = stage.camera
+        try scroll(desk, dx: 30, dy: 20)
+        #expect(stage.camera.zoom == before.zoom)
+        let x: Double = (before.x - stage.camera.x) * before.zoom, y: Double = (before.y - stage.camera.y) * before.zoom
+        #expect(abs(x - 30) < 0.01 && abs(y - 20) < 0.01)
+    }
+    @Test func withCommandTheyZoomAndSoDoesAWheel() async throws {
+        let desk = await Desk(), stage = desk.stage
+        stage.show(.canvas); desk.settle()
+        let far = stage.camera.zoom
+        try scroll(desk, dy: 100, isCommand: true)
+        try scroll(desk, dy: 100, rolls: true)  // Command is let go while it rolls on
+        for _ in 0..<20 { _ = stage.view.step(1 / 60) }
+        let near = stage.camera.zoom
+        #expect(near > far * 1.5)
+        try scroll(desk, dy: 2, isWheel: true)
+        for _ in 0..<20 { _ = stage.view.step(1 / 60) }
+        #expect(stage.camera.zoom > near)
+    }
+    @Test func theWallDoesNotRunAway() async throws {
+        let desk = await Desk(), stage = desk.stage
+        stage.show(.canvas); desk.settle()
+        let home = stage.camera
+        for _ in 0..<40 { try scroll(desk, dy: -50) }
+        let far = (stage.camera.y - home.y) * home.zoom
+        #expect(far > 40 && far < 800, "it follows less and less: \(far)")
+        let there = stage.camera
+        for _ in 0..<40 { try scroll(desk, dy: -50, rolls: true) }
+        #expect(stage.camera == there, "what rolls on ends there")
+        desk.settle()
+        #expect(stage.isHome && abs(stage.camera.y - home.y) * home.zoom < 1)
+    }
+}
+
 @MainActor @Suite(.serialized) struct TheCameraOfAllViews {
     @Test(arguments: [ViewKind.live, .book], [false, true]) func nothingZoomsWhereTheBookFillsItsRoom(kind: ViewKind, isCalm: Bool) async {
         let desk = await Desk(isCalm: isCalm), stage = desk.stage

@@ -65,22 +65,27 @@ import SwiftUI
     /// What was typed there.
     var wantedPage = ""
     func askForPage() { tools?.finish(); wantedPage = ""; asksForPage = true }
-    /// Why nothing has changed just now, or what else is worth knowing, for a moment over the bar at the bottom.
-    private(set) var refusal: String?
-    @ObservationIgnored private var refusals = 0
+    /// One line for a moment, over the bar at the bottom: why nothing has changed just now, what has and cannot be seen here, or what else is worth knowing.
+    private(set) var notice: String?
+    @ObservationIgnored private var notices = 0
+    private func tell(_ words: String, for seconds: Double) {
+        notice = words; notices += 1
+        say(words)
+        let mine = notices
+        Task { try? await Task.sleep(for: .seconds(seconds)); if mine == notices { notice = nil } }
+    }
+    /// What the book has to say, longer, for it comes when nobody waits for it.
+    func inform(_ words: String) { tell(words, for: 8) }
     /// The pages of a month that is being made take nothing: they are about to be replaced.
     func refuse() {
         NSSound.beep()
-        let words = String(localized: "These pages are being made. A moment, please.")
-        show(words, for: 2.5)
+        tell(String(localized: "These pages are being made. A moment, please."), for: 2.5)
     }
-    /// Longer, for it comes when nobody waits for it.
-    func inform(_ words: String) { show(words, for: 8) }
-    private func show(_ words: String, for seconds: Double) {
-        refusal = words; refusals += 1
-        say(words)
-        let mine = refusals
-        Task { try? await Task.sleep(for: .seconds(seconds)); if mine == refusals { refusal = nil } }
+    /// The cover does not change with the pages, so a photo that has just left them may still be on it. True when that was so and has been said.
+    @discardableResult func tellOfCover(since before: YearBook) -> Bool {
+        guard model.year.keepsOnCover(since: before) else { return false }
+        tell(String(localized: "The photo is in the tray, and still on the cover."), for: 4)
+        return true
     }
     func closePanels() { shop.close(); wish.close(); shelf.close(); desk.close() }
     /// A panel is gone: the book has the keys again, unless another panel or a text has taken them by then.
@@ -137,7 +142,7 @@ import SwiftUI
         for placement in placements.values { placement.join(self) }
         model.refuses = { [weak self] in self?.refuse() }
         model.informs = { [weak self] in self?.inform($0) }
-        model.wentBack = { [weak self] in self?.showChange(since: $0) }
+        model.wentBack = { [weak self] in self?.notice = nil; self?.showChange(since: $0) }
         watch()
     }
 
@@ -777,6 +782,7 @@ import SwiftUI
     }
     func drop() {
         guard let done = drag else { return }
+        let before = model.year
         drag = nil
         view.letGo(done.id)
         if let goal = done.goal { model.drop(done.photo, on: goal) }
@@ -784,6 +790,7 @@ import SwiftUI
         refresh()
         // Selected, the back stays in sight: in Book the cover closes as soon as nothing of it is.
         if done.goal == .cover(.back) { select(nil, page: Tools.backID) }
+        tellOfCover(since: before)
         wake()
     }
     func cancelDrag() {
@@ -797,11 +804,10 @@ import SwiftUI
     func removeSelected() {
         guard let id = focused.photo, let spot = scene.photos.first(where: { $0.id == id }), case .page(let page) = spot.home, let month = self.page(page)?.month else { return }
         if model.isFilling(month) { return refuse() }
+        let before = model.year
         select(nil, page: page)
         model.drop(spot.photo, on: .loose(month))
         guard model.year.page(of: spot.photo.id) == nil else { return }
-        // The cover does not change with the pages, so a photo that is not wanted may still be on it.
-        let isOnCover = [model.year.cover.front, model.year.cover.back].contains { $0?.photo.id == spot.photo.id }
-        say(isOnCover ? String(localized: "In the tray, and still on the cover") : String(localized: "In the tray"))
+        if !tellOfCover(since: before) { say(String(localized: "In the tray")) }
     }
 }

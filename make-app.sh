@@ -19,6 +19,8 @@ cp Info.plist "$APP/Contents/"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $ID" "$APP/Contents/Info.plist"
 cp "$(swift build "${BUILD[@]}" --show-bin-path)/PhotoBook" "$APP/Contents/MacOS/"
 cp -R Brand/AppIcon.icns Places/places.bin Languages/*.lproj "$APP/Contents/Resources/"
+# American English differs only in spelling. macOS takes all texts of a language from one folder, so what counts something lies there too.
+cp Languages/en.lproj/Localizable.stringsdict "$APP/Contents/Resources/en-US.lproj/"
 RIGHTS=()
 if [ "$1" = store ] || { [ "$1" = check ] && [ -n "$SANDBOX" ]; }; then
   cp Store.entitlements .build/rights.plist; RIGHTS=(--entitlements .build/rights.plist)
