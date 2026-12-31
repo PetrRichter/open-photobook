@@ -12,6 +12,8 @@ public struct Town: Hashable, Sendable {
         let key = "\(name) \(country)"
         return switch language { case "de": Self.known[key]?.de ?? name; case "cs": Self.known[key]?.cs ?? name; default: Self.others[language]?[key] ?? name }
     }
+    /// Its country in words, to say more about it. Jerusalem has none: which one it is would take a side, and `country` there only finds its names.
+    func land(in language: String) -> String? { name == "Jerusalem" && country == "IL" ? nil : locale(language).localizedString(forRegionCode: country) }
     // GeoNames has one name for each town, the English one where there is one. These are the towns German or Czech speakers call differently.
     private static let known: [String: (de: String, cs: String)] = [
         "Prague CZ": ("Prag", "Praha"), "Pilsen CZ": ("Pilsen", "Plzeň"), "Brno CZ": ("Brünn", "Brno"), "Karlovy Vary CZ": ("Karlsbad", "Karlovy Vary"), "Český Krumlov CZ": ("Krumau", "Český Krumlov"),

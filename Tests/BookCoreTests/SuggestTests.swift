@@ -100,6 +100,12 @@ private func lake(_ kind: PageFacts.Kind, _ from: String = "2025-07-23", _ to: S
             }
         }
     }
+    /// Which country it is in is not said, neither to the model nor by it.
+    @Test func jerusalemIsOnlyJerusalem() {
+        let facts = PageFacts(.title, [PhotoFacts(date: day("2025-07-23"), place: Town(name: "Jerusalem", country: "IL"))])
+        #expect(facts.told(in: "en").hasPrefix("Place: Jerusalem\nDate: "))
+        #expect(facts.fault(in: "July in Jerusalem", "en") == nil && facts.fault(in: "July in Israel", "en") == "invented: israel")
+    }
     @Test func aCarInTheStreetIsNoJourney() {
         let street = PageFacts(.caption, [PhotoFacts(date: day("2025-07-01"), place: flims, seen: ["automobile"])])
         #expect(street.plain(in: "en") == ["Flims, 1 July 2025", "Flims", "1 July 2025"])

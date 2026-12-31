@@ -15,6 +15,9 @@ import Testing
         // The city, not one of its parts: the Strip, Central Park and Times Square, Vyšehrad, Žižkov and the zoo in Troja, the Bund, King's Cross.
         ("Las Vegas", 36.1126, -115.1767), ("New York", 40.7812, -73.9665), ("New York", 40.7580, -73.9855), ("Brooklyn", 40.6602, -73.9690), ("Hoboken", 40.7440, -74.0320), ("Henderson", 36.0395, -114.9817),
         ("Prague", 50.0645, 14.4183), ("Prague", 50.0810, 14.4508), ("Prague", 50.1167, 14.4061), ("Roztoky", 50.1584, 14.3976), ("Shanghai", 31.2400, 121.4900), ("London", 51.5308, -0.1238),
+        // Jerusalem, on every side: the Western Wall, the Dome of the Rock, the Holy Sepulchre, the Mount of Olives, Mount Scopus, Yad Vashem, Ein Karem. The towns beside it keep their names.
+        ("Jerusalem", 31.7767, 35.2345), ("Jerusalem", 31.7780, 35.2354), ("Jerusalem", 31.7785, 35.2296), ("Jerusalem", 31.7791, 35.2451), ("Jerusalem", 31.7946, 35.2446), ("Jerusalem", 31.7742, 35.1756), ("Jerusalem", 31.7680, 35.1620),
+        ("Bethlehem", 31.7043, 35.2076), ("Mevasseret Tsiyyon", 31.8019, 35.1507), ("Abū Dīs", 31.7622, 35.2617),
         // A small place is not named from far away, but from the mountain above it.
         ("Rakovica", 44.9044, 15.6106), ("Zermatt", 45.9566, 7.8147), ("Jørpeland", 58.9864, 6.1904), ("Lauterbrunnen", 46.5475, 7.9854),
     ]) func theTownSomeoneWouldName(name: String, latitude: Double, longitude: Double) {
@@ -57,6 +60,11 @@ import Testing
         #expect(Places(file) == nil)
         try Data([9, 9, 9, 9, 1]).write(to: file); #expect(Places(file) == nil)
         try Data(contentsOf: Self.file).prefix(2_000_000).write(to: file); #expect(Places(file) == nil)
+    }
+
+    @Test func jerusalemHasItsNameInEachLanguage() throws {
+        let wall = try #require(places.nearest(latitude: 31.7767, longitude: 35.2345))
+        #expect(["en", "de", "cs", "fr", "it", "es"].map(wall.name(in:)) == ["Jerusalem", "Jerusalem", "Jeruzalém", "Jérusalem", "Gerusalemme", "Jerusalén"])
     }
 
     @Test func townsHaveTheirNameInEachLanguage() {
