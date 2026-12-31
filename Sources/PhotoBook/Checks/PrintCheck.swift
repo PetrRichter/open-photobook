@@ -215,10 +215,9 @@ import BookCore
     pages(26); await run.settle(); await run.until("Saal prints 26 pages") { desk.problems.isEmpty }
     /// The state alone does not say it: the panel was once open and not in the window.
     func isListThere() -> Bool { desk.panel == .problems && run.control("Save a Proof…") != nil }
-    desk.close(); desk.toggle(); await run.wait(0.8)
-    run.expect("closed and opened again at once, the list is there", isListThere()); await run.real("15c-opened-at-once")
-    desk.close(); await run.wait(0.4)
-    run.expect("closed, it is gone", run.control("Save a Proof…") == nil)
+    desk.close(); desk.toggle(); await run.wait(0.8)  // by then the old one would have left
+    await run.expectSoon("closed and opened again at once, the list is there") { isListThere() }; await run.real("15c-opened-at-once")
+    desk.close(); await run.expectSoon("closed, it is gone") { run.control("Save a Proof…") == nil }
     desk.toggle(); await run.wait(0.4)
     desk.choose(.saal19); await run.until("the text is small in the small book") { desk.problems.contains { if case .smallText = $0.kind { true } else { false } } }
     await run.settle(); run.expect("the list is open for the small book", isListThere()); run.shot("16-saal-19")
