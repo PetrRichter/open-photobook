@@ -515,15 +515,7 @@ final class FlowPlacement: Placement {
         if amount < 0, now == -1 { showCanvas(stage) } else { morph(to: clamp(amount > 0 ? place.rounded(.down) + 1 : place.rounded(.up) - 1, -1, 1), stage: stage) }
         return true
     }
-    private func showCanvas(_ stage: Stage) {
-        let isWall = Self.isWall(stage.camera.morph)
-        stage.show(.canvas)
-        guard isWall else { return }
-        // At once, not in a flight: fingers that still pinch would stop it halfway.
-        let from = stage.camera, to = stage.placement.camera(for: .all, stage.year, loose: stage.loose, size: stage.size, from: from)
-        stage.view.rebase(from: from, to: to, stage.size)
-        stage.camera = to
-    }
+    private func showCanvas(_ stage: Stage) { stage.showCanvas(whole: Self.isWall(stage.camera.morph)) }
 
     // MARK: What it adds to the scene
 

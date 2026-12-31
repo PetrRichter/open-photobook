@@ -55,7 +55,7 @@ struct ToolCommands: Commands {
                 Menu("Cover Design") { ForEach(Cover.Design.allCases, id: \.self) { choice(tools, .design($0), $0.name) } }.disabled(!isCover)
                 Button(tools.isCoverOpen ? "Close the Cover" : "Show Spine and Back") { tools.openCover(!tools.isCoverOpen) }.disabled(!isCover)
                 Divider()
-                Button("Add Empty Page") { tools.addPage() }.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(isOff)
+                Button("Add Empty Page") { tools.addPage() }.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(page == nil ? !tools.canStartPages : isWaiting)
                 Button("Move Page Back") { tools.movePage(-1) }.keyboardShortcut("[").disabled(page == nil || !tools.canMovePage(-1)).help("Pages stay in their chapter")
                 Button("Move Page Forward") { tools.movePage(1) }.keyboardShortcut("]").disabled(page == nil || !tools.canMovePage(1)).help("Pages stay in their chapter")
                 Button("Remove Page") { tools.removePage() }.keyboardShortcut(.delete).disabled(page == nil || !canRemovePage(tools))

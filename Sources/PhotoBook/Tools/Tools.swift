@@ -155,7 +155,12 @@ enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), 
     // MARK: The side bar
 
     /// Beside the open pages, and as long as it is unfolded. The back of the closed book has no pages to work on.
-    var hasRail: Bool { _ = stage.sceneNumber; return open != nil || stage.focused.isClose && !stage.focused.isAtBack && (stage.focused.page != nil || stage.focused.photo != nil || stage.kind != .flow || !stage.isHome) }
+    var hasRail: Bool {
+        _ = stage.sceneNumber
+        // Where the photos take the whole window in Live, it would lie on them, on their scroller and on the handle that brings the book back.
+        if open == nil, stage.kind == .live, (stage.placement as? LivePlacement)?.shown.isSmall == true { return false }
+        return open != nil || stage.focused.isClose && !stage.focused.isAtBack && (stage.focused.page != nil || stage.focused.photo != nil || stage.kind != .flow || !stage.isHome)
+    }
 
     /// Unfolds this part of the side bar; nil folds it, and so does the part that is open already.
     func show(_ tab: Tab?) {

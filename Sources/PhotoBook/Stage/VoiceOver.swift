@@ -193,8 +193,8 @@ import BookCore
         var all: [Any] = [cover(in: view)] + chapters.map { chapter($0, in: view) }
         if stage.kind == .live {
             // Its photos come and go while the grid scrolls, so they are asked for each time.
-            all.append(element(.grid, .group, in: view, name: { String(localized: "Photos") }, place: { [weak self] in self?.rectOfGrid },
-                               lasts: false, kids: { [weak self] grid in self?.own(in: grid) ?? [] }))
+            let deeds: () -> [Spoken.Deed] = { [weak self] in self?.deedsOfGrid ?? [] }, kids: (Spoken) -> [Any] = { [weak self] grid in self?.own(in: grid) ?? [] }
+            all.append(element(.grid, .group, in: view, name: { String(localized: "Photos") }, place: { [weak self] in self?.rectOfGrid }, deeds: deeds, lasts: false, kids: kids))
         } else { all += own(in: view) }
         // The words that are being typed.
         if let tools, tools.typing != nil { all += NSAccessibility.unignoredChildren(from: [tools.hands!]) }
@@ -203,6 +203,15 @@ import BookCore
     private var rectOfGrid: CGRect? {
         guard let stage else { return nil }
         return union(stage.placement.elements(on: stage).map { seen($0.rect) })
+    }
+    /// It holds only the photos that are in the window.
+    private var deedsOfGrid: [Spoken.Deed] {
+        guard let live = stage?.placement as? LivePlacement else { return [] }
+        func deed(_ name: String, _ step: Double) -> Spoken.Deed? {
+            guard let stage, live.canScroll(step, on: stage) else { return nil }
+            return Spoken.Deed(name: name) { [weak self] in live.scroll(step, on: stage) { if let grid = self?.elements[.grid] { NSAccessibility.post(element: grid, notification: .layoutChanged) } } }
+        }
+        return [deed(String(localized: "Next Photos"), 1), deed(String(localized: "Previous Photos"), -1)].compactMap { $0 }
     }
     private func own(in parent: Any) -> [Any] {
         guard let stage else { return [] }
@@ -451,6 +460,15 @@ extension Page {
 // MARK: The stage's part
 
 extension Stage {
+    /// Flow shows several double pages at once; in the other views it is asked about the open one.
+    func isInSight(_ spread: UUID) -> Bool {
+        if kind != .flow { return true }
+        let pages = scene.pages.filter { $0.spread == spread }, homes = Set(pages.map { $0.month == nil ? Home.cover(.front) : .page($0.id) })
+        let rects = camera.morph == 1 ? pages.map(\.place.rect) : scene.photos.filter { homes.contains($0.home) }.map(\.place.rect)
+        guard let first = rects.first else { return false }
+        return CGRect(x: 0, y: 60, width: size.width, height: max(size.height - 120, 1)).contains(camera.toScreen(rects.reduce(first) { $0.union($1) }, size).middle)
+    }
+
     /// Opens a double page if it is not open yet, and does something there as soon as it is. With `onPages` Flow shows its pages for it, not its rows.
     func arrive(at spread: UUID, onPages: Bool = false, _ act: @escaping () -> Void) {
         func isThere(after time: Double) -> Bool {
@@ -462,15 +480,7 @@ extension Stage {
             default: return focused.isClose && focused.spread == spread && !focused.isAtBack
             }
         }
-        /// Flow shows several at once.
-        func isInSight() -> Bool {
-            if kind != .flow { return true }
-            let pages = scene.pages.filter { $0.spread == spread }, homes = Set(pages.map { $0.month == nil ? Home.cover(.front) : .page($0.id) })
-            let rects = camera.morph == 1 ? pages.map(\.place.rect) : scene.photos.filter { homes.contains($0.home) }.map(\.place.rect)
-            guard let first = rects.first else { return false }
-            return CGRect(x: 0, y: 60, width: size.width, height: max(size.height - 120, 1)).contains(camera.toScreen(rects.reduce(first) { $0.union($1) }, size).middle)
-        }
-        if isThere(after: 1), isInSight() { return act() }
+        if isThere(after: 1), isInSight(spread) { return act() }
         if onPages { (placement as? FlowPlacement)?.openPages(self) }
         fly(to: .spread(spread))
         if isThere(after: 0) { return act() }

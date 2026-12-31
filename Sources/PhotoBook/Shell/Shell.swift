@@ -11,7 +11,7 @@ struct Shell: View {
             StageSurface(stage: stage).ignoresSafeArea()
             if model.years != nil, !model.isEmpty {
                 ZStack {
-                    stage.placement(for: stage.kind).overlay(stage: stage).ignoresSafeArea()
+                    stage.placement(for: stage.kind).overlay(stage: stage).ignoresSafeArea().modifier(GivesWay(stage: stage))
                     ToolsLayer(model: model, stage: stage)
                     VStack(spacing: 0) {
                         TopBar(model: model, stage: stage)
@@ -89,17 +89,26 @@ struct StageSurface: NSViewRepresentable {
     func updateNSView(_ view: StageView, context: Context) {}
 }
 
+/// Out of sight while a photo is looked at closely, which takes the whole window.
+private struct GivesWay: ViewModifier {
+    let stage: Stage
+    func body(content: Content) -> some View {
+        let isLooking = (stage.tools as? Tools)?.closer != nil
+        content.opacity(isLooking ? 0 : 1).allowsHitTesting(!isLooking).animation(.easeInOut(duration: 0.18), value: isLooking)
+    }
+}
+
 struct TopBar: View {
     static let height = 40.0
     let model: BookModel, stage: Stage
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            if !stage.isHome {
+            if stage.hasBack {
                 Button { stage.back() } label: { Label("Back", systemImage: "chevron.left").font(.ui(size: 13, weight: .semibold)).padding(.leading, ui(11)).padding(.trailing, ui(14)).frame(height: ui(TopBar.height)).contentShape(.capsule) }
                     .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).help("Back").fixedSize()
             }
-            if stage.isHome {
+            if !stage.hasBack {
                 Button { stage.shelf.toggle() } label: { title.contentShape(.capsule) }
                     .buttonStyle(.plain).disabled(!model.canChange).help("Your books, and new ones").accessibilityLabel("Your Books").accessibilityValue(model.year.title)
             } else { title }
@@ -143,10 +152,10 @@ struct TopBar: View {
     /// Changes at once: animating glass costs 5 to 10 ms a frame, and this changes in the middle of flights.
     private var title: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if stage.isHome { Image(systemName: "books.vertical").font(.ui(size: 14, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true) }
+            if !stage.hasBack { Image(systemName: "books.vertical").font(.ui(size: 14, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true) }
             Text(stage.whereabouts.title).font(.ui(size: 20, weight: .bold)).monospacedDigit().lineLimit(1).truncationMode(.middle).frame(maxWidth: 420).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
             if !stage.whereabouts.detail.isEmpty { Text(stage.whereabouts.detail).font(.ui(size: 13, weight: .medium)).foregroundStyle(.secondary).lineLimit(1) }
-            if stage.isHome { Image(systemName: "chevron.down").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary).baselineOffset(2).accessibilityHidden(true) }
+            if !stage.hasBack { Image(systemName: "chevron.down").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary).baselineOffset(2).accessibilityHidden(true) }
         }
         .padding(.horizontal, ui(14)).frame(height: ui(Self.height))
         .glassEffect(.regular, in: .capsule)
@@ -181,7 +190,7 @@ struct BottomBar: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            stage.placement(for: stage.kind).shelf(stage: stage).transition(.opacity)
+            stage.placement(for: stage.kind).shelf(stage: stage).modifier(GivesWay(stage: stage)).transition(.opacity)
             GlassEffectContainer(spacing: 10) {
                 HStack(spacing: 10) {
                     ViewSwitch(stage: stage)

@@ -33,7 +33,8 @@ extension StageView {
 
     func show(_ scene: StageScene, moving: Moving) {
         let isStill = moving == .none || stage?.reduceMotion == true
-        if isStill, moving != .none { fade() }
+        // Where the camera moves on or a photo is in the hand, a fade would show everything twice, a little apart.
+        if isStill, moving != .none, stage?.drag == nil, lastShown == stage?.camera { fade() }
         var changed: [Body] = []
         // What belongs to the window comes along with the camera, whatever else it does.
         if let now = stage?.camera {

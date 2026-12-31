@@ -27,7 +27,16 @@ final class LivePlacement: Placement {
         var hasThumb = false
         var isThumbHeld = false
         var date = ""
+        /// Why the grid shows nothing.
+        var empty: Empty?
+        /// The month in the middle of the grid, when it has no pages.
+        var emptyMonth: Int?
+        /// The photos take the window, and the book is a small one in the corner.
+        var isSmall = false
+        /// The photos' part of the window's width, where the divider was put.
+        var share = LiveFrame.normal
     }
+    enum Empty { case allUsed, noPhotos }
     let shown = Shown()
     let turner = BookTurner(hasCase: false)
     private weak var stage: Stage?
@@ -72,8 +81,14 @@ final class LivePlacement: Placement {
             for photo in loose[month] ?? [] { let id = names.next(photo.id); new.names[photo.id] = id; new.aside.append((id, photo, month)) }
         }
         book = new; version += 1
-        if shown.source == .year { listing = yearListing(new) }
+        if shown.source == .year { list(yearListing(new), of: new.year.numbers.contains { new.loose[$0]?.isEmpty == false } || !new.pages.isEmpty) }
         return new
+    }
+    /// Takes over another list; `hasAny` before those in the book were left out of it.
+    private func list(_ new: Listing, of hasAny: Bool) {
+        listing = new
+        let empty: Empty? = !new.photos.isEmpty ? nil : isOnlyLoose && hasAny ? .allUsed : .noPhotos
+        if shown.empty != empty { shown.empty = empty }
     }
     /// Month by month: what is on its pages, loose, or in its albums.
     private func yearListing(_ book: Book) -> Listing {
@@ -95,7 +110,7 @@ final class LivePlacement: Placement {
     private(set) var peek: Peek?
     private(set) var share = LiveFrame.normal
 
-    private struct Key: Equatable { let version: Int, frame: LiveFrame, open: UUID, link: Link?, peek: Peek?, carried: String? }
+    private struct Key: Equatable { let version: Int, frame: LiveFrame, open: UUID, link: Link?, peek: Peek?, carried: String?, page: UUID? }
     /// Everything but the grid's copies, as it is when the grid is at its top. What belongs to the window moves with the camera.
     private var still: (key: Key, scene: StageScene, moving: [Int])?
     private var tiles: (key: Key, part: Int, photos: [PhotoSpot], labels: [LabelSpot])?
@@ -105,7 +120,8 @@ final class LivePlacement: Placement {
     func scene(_ year: YearBook, loose: [Int: [Photo]], camera: Camera, size: CGSize, focus: Focused) -> StageScene {
         let book = book(year, loose), frame = frame(size), top = camera.y - size.height / 2
         let open = book.spreads.first { $0.id == focus.spread } ?? book.spreads[0]
-        let key = Key(version: version, frame: frame, open: open.id, link: link, peek: peek, carried: stage?.drag?.photo.id)
+        let page = [open.left?.id, open.right?.id].contains(focus.page) ? focus.page : nil
+        let key = Key(version: version, frame: frame, open: open.id, link: link, peek: peek, carried: stage?.drag?.photo.id, page: page)
         if still?.key != key { still = arranged(book, open, frame, key) }
         // Of a long list only what is near the window becomes part of the scene.
         let step = 600.0, part = Int((top / step).rounded(.down))
@@ -166,10 +182,11 @@ final class LivePlacement: Placement {
                 scene.photos.append(PhotoSpot(id: aside.id, photo: aside.photo, home: .loose(aside.month), place: Place(rect: CGRect(x: frame.page.midX, y: frame.page.maxY + 60, width: 60 * aside.photo.aspect, height: 60), opacity: 0, isInWindow: true)))
             }
         }
-        if !raised(book).isEmpty { scene.veil = 0.5 }
-        if case .tile(let id) = link, book.pages[id] == nil, lit == nil, !frame.isSmall, let page = target(book, open), let spot = scene.pages.first(where: { $0.id == page }) { scene.outline = spot.place.rect }
+        // Only for photos that rise out of it: in another album, or behind the edge of the window, there are none.
+        if frame.share > 0.1, raised(book).contains(where: { listing.index[$0] != nil }) { scene.veil = 0.5 }
+        if case .tile(let id) = link, book.pages[id] == nil, lit == nil, !frame.isSmall, let page = target(open, key.page), let spot = scene.pages.first(where: { $0.id == page }) { scene.outline = spot.place.rect }
         if let photo = open.month == nil ? book.year.cover.front?.photo : [open.left, open.right].compactMap({ $0?.placed.first?.photo }).first {
-            scene.glow = .init(photo: photo, rect: CGRect(x: frame.split, y: 0, width: max(frame.size.width - frame.split, 1), height: frame.size.height))
+            scene.glow = .init(photo: photo, rect: CGRect(x: frame.split, y: 0, width: max(frame.size.width - frame.split, 1) + (stage?.inset ?? 0), height: frame.size.height))  // also under the open side bar
         }
         return (key, scene, moving)
     }
@@ -195,8 +212,8 @@ final class LivePlacement: Placement {
         case .tile(photo.id):
             rise(1.07, corner: 10, lift: 0.7, depth: 1)
             if !(isOpen && place == nil) { spot.mark.badge = 1 }
-        case .page(let page, let pointed) where pointed == photo.id: rise(1.32, corner: 14, lift: 1, depth: 3.5); _ = page
-        case .page(let page, _) where place?.page == page: rise(1.045, corner: 10, lift: 0.8, depth: 3)
+        case .page(let page, let pointed) where pointed == photo.id && frame.share > 0.1: rise(1.32, corner: 14, lift: 1, depth: 3.5); _ = page
+        case .page(let page, _) where place?.page == page && frame.share > 0.1: rise(1.045, corner: 10, lift: 0.8, depth: 3)
         default: break
         }
         return spot
@@ -224,9 +241,11 @@ final class LivePlacement: Placement {
         return (key, part, photos, labels)
     }
 
-    /// Where a click in the grid puts a photo: the open page with fewer photos, rather one without a title.
-    private func target(_ book: Book, _ open: Spread) -> UUID? {
-        if open.month == nil { return open.id }
+    /// Where a click in the grid puts a photo: the selected page, or the open one with fewer photos, rather one without a title. The cover takes only what is
+    /// dragged onto it.
+    private func target(_ open: Spread, _ selected: UUID?) -> UUID? {
+        let pages = [open.left?.id, open.right?.id]
+        if let selected, pages.contains(selected) { return selected }
         return [open.left, open.right].compactMap { $0 }.min { ($0.placed.count, $0.title.isEmpty ? 0 : 1) < ($1.placed.count, $1.title.isEmpty ? 0 : 1) }?.id
     }
 
@@ -252,11 +271,22 @@ final class LivePlacement: Placement {
     private(set) var flights: [PhotoID: Trip] = [:]
 
     private func send(_ spot: PhotoSpot, on stage: Stage) {
-        guard let book, let open = book.spreads.first(where: { $0.id == stage.focused.spread }) ?? book.spreads.first, let page = target(book, open) else { return }
+        guard let book, let open = book.spreads.first(where: { $0.id == stage.focused.spread }) ?? book.spreads.first else { return }
         if let month = open.month, stage.model.isFilling(month) { return stage.refuse() }
-        let id = open.month == nil ? PhotoNames.cover(.front, spot.photo.id) : PhotoID(photo: spot.photo.id, copy: spot.id.isInGrid ? 0 : spot.id.copy)
+        let id = PhotoID(photo: spot.photo.id, copy: spot.id.isInGrid ? 0 : spot.id.copy)
         if !stage.reduceMotion, let from = stage.rect(of: .photo(spot.id)) { flights[id] = Trip(from: from) }
-        stage.model.drop(spot.photo, on: open.month == nil ? .cover(.front) : .add(page))
+        if open.month != nil {
+            guard let page = target(open, stage.focused.page) else { flights[id] = nil; return NSSound.beep() }
+            stage.model.drop(spot.photo, on: .add(page))
+        } else {
+            // At the cover: it goes to its own month, and those pages open.
+            guard let page = stage.model.putInItsMonth(spot.photo) else { flights[id] = nil; return }
+            stage.refresh()
+            if let spread = stage.year.spreads.first(where: { $0.left?.id == page || $0.right?.id == page }), spread.id != stage.focused.spread {
+                followed = spread.id  // the photo under the pointer stays there
+                turn(to: spread.id, on: stage)
+            }
+        }
         stage.again()
     }
 
@@ -272,7 +302,9 @@ final class LivePlacement: Placement {
         case .all: return at(0, size)
         case .month(let month):
             guard let group = listing.groups.first(where: { $0.month == month }) else { break }
-            return at(clamp(frame.rect(group.range.lowerBound).minY - LiveFrame.top, 0, frame.end), size)
+            // Its name at the top, or, when it is so short that the eye would rest on the next one, its middle.
+            let top = clamp(frame.rect(group.range.lowerBound).minY - LiveFrame.top, 0, frame.end), middle = (group.range.lowerBound + group.range.upperBound) / 2
+            return at(group.range.contains(frame.eye(top)) ? top : frame.top(toSee: middle), size)
         case .spread(let id), .around(let id):
             if let top = top(of: id, book, frame) { return at(top, size) }
         }
@@ -305,10 +337,11 @@ final class LivePlacement: Placement {
     // MARK: One frame
 
     private var lastTop = 0.0, lastY: Double?
-    private var goalShare = LiveFrame.normal, shareSpeed = 0.0, isSplitting = false
+    private var goalShare = LiveFrame.normal { didSet { if !isSplitting, shown.share != goalShare { shown.share = goalShare } } }
+    private var shareSpeed = 0.0, isSplitting = false
     /// While the divider moves, this photo keeps its height in the window.
     private var hold: (photo: Int, y: Double)?
-    private var scrollTo: Double?, jump: Double?
+    private var scrollTo: Double?, jump: Double?, arrived: (() -> Void)?
     private var seen: UUID?, followed: UUID?, wantsFollow = false, sinceTurn = 1.0, sinceScroll = 10.0, wasFlying = false
     private var peekWait = 0.0, mutedAt: CGPoint?
     private var isAtThumb = false, sinceAppear = 0.0
@@ -325,6 +358,17 @@ final class LivePlacement: Placement {
         lastTop = c.y - size.height / 2; lastY = c.y
         return c
     }
+
+    /// The pages are too large already for what there is room for: there is nothing to zoom.
+    func zoomStep(_ amount: Double, stage: Stage) -> Bool { true }
+
+    /// The month in the middle of the grid, when it has no pages. At its top the grid stands for the cover, if there are pages at all.
+    private func emptyMonth(_ top: Double, _ frame: LiveFrame, _ book: Book) -> Int? {
+        guard shown.source == .year, !isOnlyLoose, share > 0.1, top >= 10 || book.spreads.count == 1, let group = listing.group(of: frame.eye(top)), let month = listing.groups[group].month else { return nil }
+        return book.spreads.contains { $0.month == month } ? nil : month
+    }
+    /// The grid stays at a month without pages, although this spread is open.
+    func stay(with spread: UUID) { followed = spread }
 
     private func move(_ camera: Camera, _ size: CGSize, _ dt: Double, _ book: Book, _ stage: Stage) -> Camera {
         var c = camera
@@ -370,7 +414,7 @@ final class LivePlacement: Placement {
         if let to = scrollTo {
             let goal = clamp(to, 0, frame(size).end) + half
             c.y = stage.reduceMotion || abs(goal - c.y) < 0.4 ? goal : c.y + (goal - c.y) * approach(1.0 / 9, dt)
-            if c.y == goal { scrollTo = nil } else { stage.again() }
+            if c.y == goal { scrollTo = nil; arrived?(); arrived = nil } else { stage.again() }
         } else if let lastY, abs(c.y - lastY) > 0.3, hold == nil, !stage.isFlying, !wasFlying, stage.drag == nil {
             // The grid was scrolled: the book turns to what it shows.
             sinceScroll = 0
@@ -390,6 +434,9 @@ final class LivePlacement: Placement {
             stage.again()
         }
         showThumb(c.y - half, size, dt, stage)
+        let new = frame(size), month = emptyMonth(c.y - half, new, book)
+        if shown.isSmall != new.isSmall { shown.isSmall = new.isSmall }
+        if shown.emptyMonth != month { shown.emptyMonth = month }
         if stage.idle > 0.13, sinceScroll > 0.13, stage.drag == nil, !stage.isHeld, scrollTo == nil, hold == nil, !stage.isFlying { point(at: stage.view.pointer, c.y - half, size, dt, book, stage) }
         sinceScroll += dt
         return c
@@ -460,12 +507,14 @@ final class LivePlacement: Placement {
     func appear(on stage: Stage) {
         self.stage = stage
         book = nil  // the model's albums are known only now
-        lastY = nil; seen = nil; link = nil; peek = nil; flights = [:]; scrollTo = nil; hold = nil; share = goalShare
+        lastY = nil; seen = nil; link = nil; peek = nil; flights = [:]; scrollTo = nil; arrived = nil; hold = nil; followed = nil; share = goalShare
         shown.height = stage.size.height; shown.isHere = stage.reduceMotion; sinceAppear = 0
+        shown.isSmall = frame(stage.size).isSmall; shown.emptyMonth = nil
         let shown = shown
         stage.setPins([
             Pin(id: "live split", anchor: .own("split"), staysInDrag: true, isTouchable: false) { [weak self, weak stage] _ in AnyView(LiveDivider(shown: shown) { self?.nudge($0, stage) }) },
             Pin(id: "live thumb", anchor: .own("thumb"), isTouchable: false) { _ in AnyView(LiveThumb(shown: shown)) },
+            Pin(id: "live empty", anchor: .own("empty"), isTouchable: false) { _ in AnyView(LiveEmpty(shown: shown)) },
             Pin(id: "live pages", anchor: .own("book"), side: .below) { [weak self, weak stage] _ in AnyView(LivePages(shown: shown) { step in if let self, let stage { self.turner.turn(to: step, on: stage) } }) },
             Pin(id: "live peek", anchor: .own("peek"), side: .below, isTouchable: false) { _ in AnyView(LiveCaption(shown: shown)) },
         ], for: "live")
@@ -499,6 +548,7 @@ final class LivePlacement: Placement {
         switch own {
         case "split": return !shown.isHere ? nil : CGRect(x: clamp(frame.split, 9, size.width - 9) - 0.5, y: 0, width: 1, height: size.height)
         case "book": return frame.isSmall || !shown.isHere ? nil : CGRect(x: frame.page.minX, y: frame.page.minY, width: frame.page.width * 2, height: frame.page.height + 6)
+        case "empty": return shown.empty == nil || shown.isLoading || !shown.isHere || share <= 0.1 ? nil : CGRect(x: 0, y: 0, width: frame.split, height: size.height)
         case "peek": return peek.map { CGRect(x: $0.left.minX, y: $0.left.minY, width: $0.left.width * 2, height: $0.left.height) }
         case "thumb": return frame.end > size.height * 2 && share > 0.1 ? thumb(frame, lastTop) : nil
         default:
@@ -555,9 +605,9 @@ final class LivePlacement: Placement {
         return listing.groups.first { ($0.month ?? .max) >= month ?? .max }?.range.lowerBound ?? 0
     }
     /// Another list, at once.
-    func show(_ list: Listing) { shown.source = .all; listing = list; version += 1 }
+    func show(_ new: Listing) { shown.source = .all; list(new, of: !new.photos.isEmpty); version += 1 }
     private func use(_ list: Listing, on stage: Stage, jumping: Bool) {
-        listing = list; version += 1
+        self.list(list, of: !outside.photos.isEmpty); version += 1
         if jumping {
             // A whole library opens where the open pages' photos were taken, an album at its start.
             let date = seen.flatMap { id in book?.spreads.first { $0.id == id } }.flatMap { [$0.left, $0.right].compactMap { $0?.placed.first?.photo.date }.first }
@@ -587,6 +637,8 @@ final class LivePlacement: Placement {
         return true
     }
     private func grab(at p: CGPoint, on stage: Stage) -> Bool {
+        // Nothing can be taken hold of behind a photo that fills the window.
+        if (stage.tools as? Tools)?.closer != nil { return false }
         let frame = frame(stage.size)
         scrollTo = nil
         if isOverThumb(p, stage.size) { isAtThumb = true; shown.isThumbHeld = true; thumbOffset = p.y - thumb(frame, lastTop).minY; return true }
@@ -654,12 +706,12 @@ final class LivePlacement: Placement {
     }
     /// Two fingers over the book turn its pages, one spread at a time.
     private func swipe(_ event: NSEvent, _ stage: Stage) {
-        if event.momentumPhase != [] || stage.focused.photo != nil { return }
+        if event.momentumPhase != [] { return }
         // Sideways, the page follows the fingers.
         if event.phase == .began { pushed = (0, 0, nil) }
         if event.phase != [], var push = pushed {
             push.x += event.scrollingDeltaX; push.y += event.scrollingDeltaY
-            if push.step == nil, abs(push.x) > 5, abs(push.x) > abs(push.y), turner.follow(0, step: push.x < 0 ? 1 : -1, on: stage) { push.step = push.x < 0 ? 1 : -1 }
+            if push.step == nil, abs(push.x) > 5, abs(push.x) > abs(push.y), turner.follow(0, step: push.x < 0 ? 1 : -1, on: stage) { push.step = push.x < 0 ? 1 : -1; stage.select(nil, page: nil) }
             pushed = event.phase == .ended || event.phase == .cancelled ? nil : push
             if let step = push.step {
                 _ = turner.follow(clamp(-push.x * Double(step) / (frame(stage.size).page.width * 0.95), 0, 1), step: step, on: stage)
@@ -672,7 +724,7 @@ final class LivePlacement: Placement {
         if now < swiped.rest { return }
         swiped.time = now
         swiped.way -= (abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY) * unit
-        if abs(swiped.way) > 70 { turner.turn(to: swiped.way > 0 ? 1 : -1, on: stage); swiped = (0, now, now + 0.26) }
+        if abs(swiped.way) > 70 { stage.select(nil, page: nil); turner.turn(to: swiped.way > 0 ? 1 : -1, on: stage); swiped = (0, now, now + 0.26) }
     }
     private var pushed: (x: Double, y: Double, step: Int?)?
     private var swiped = (way: 0.0, time: 0.0, rest: 0.0)
@@ -697,7 +749,7 @@ final class LivePlacement: Placement {
         case .photo, .page:
             if frame.isSmall { return setShare(LiveFrame.normal, on: stage) }
             if case .page(let page) = hit { return stage.select(nil, page: page.id) }
-            if case .photo(let photo) = hit { stage.select(stage.focused.photo == photo.id ? nil : photo.id, page: photo.home.page ?? book?.spreads[0].id) }
+            if case .photo(let photo) = hit { stage.select(photo.id, page: photo.home.page ?? book?.spreads[0].id) }  // always: it may be the first of two clicks, which crop
         default: stage.select(nil, page: nil)
         }
     }
@@ -737,6 +789,15 @@ final class LivePlacement: Placement {
                 clickInGrid(spot, stage)
             })
         }
+    }
+
+    // For VoiceOver, whose group of photos ends at the edges of the window.
+    func canScroll(_ step: Double, on stage: Stage) -> Bool { step < 0 ? lastTop > 1 : lastTop < frame(stage.size).end - 1 }
+    /// By most of the window's height; then does something.
+    func scroll(_ step: Double, on stage: Stage, then act: @escaping () -> Void) {
+        let most: Double = stage.size.height - LiveFrame.top - 100
+        scrollTo = clamp(lastTop + step * most, 0, frame(stage.size).end); arrived = act
+        stage.wake()
     }
 
     func controls(stage: Stage) -> AnyView { AnyView(LiveControls(model: stage.model, stage: stage, live: self)) }

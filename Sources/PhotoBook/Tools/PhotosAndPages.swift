@@ -143,6 +143,8 @@ extension Tools {
         if let near = mine.min(by: { far($0) < far($1) }) { return emptiest(near.spread) }
         return emptiest(model.year.spreads.filter { $0.month == month }.min { $0.gap(to: photo) < $1.gap(to: photo) }?.id)
     }
+    /// A page is open for it, or, at the cover, its own chapter takes it.
+    func canPutOnPage(_ photo: Photo) -> Bool { pageToJoin(photo) != nil || chapterToMake(for: photo) == nil && model.hasRoom(for: photo) }
     /// The chapter of a loose photo, if it has no pages yet and could have some.
     func chapterToMake(for photo: Photo) -> Int? {
         guard let month = model.loose.first(where: { $0.value.contains { $0.id == photo.id } })?.key, model.year.month(month)?.pages.isEmpty ?? true, model.canFill(month) else { return nil }
@@ -151,7 +153,14 @@ extension Tools {
     /// A loose photo joins the page it is given, or the one that is meant.
     func putOnPage(_ photo: Photo, _ chosen: UUID? = nil) {
         endCloser()
-        guard let page = chosen ?? pageToJoin(photo), !isRefused(page) else { return }
+        guard let page = chosen ?? pageToJoin(photo) else {
+            // At the cover no page is open: it goes to its own month. In Flow the photos stand under their month's name, where its pages can be made.
+            if stage.kind == .flow, chapterToMake(for: photo) != nil { return NSSound.beep() }
+            guard let page = model.putInItsMonth(photo) else { return }
+            stage.refresh(); follow(photo, to: page); sayMoved(to: page)
+            return
+        }
+        if isRefused(page) { return }
         change { $0.drop(photo, on: .add(page)) }
         if let new = stage.scene.photos.first(where: { $0.photo.id == photo.id && $0.home == .page(page) }) { stage.select(new.id, page: page); sayMoved(to: page) }
     }
@@ -186,7 +195,11 @@ extension Tools {
     }
 
     func addPage() {
-        guard let id = stage.focused.page, page != nil, !isRefused(id) else { return }
+        guard let id = stage.focused.page, page != nil else {
+            if let month = stage.emptyMonth { begin(month) }
+            return
+        }
+        if isRefused(id) { return }
         endTyping(); endCrop(keep: true); endCloser()
         // Beside a last page on the left lies one that only fills up the month. A new page in its place would look the same, so it comes after that one.
         let right = model.year.openPages(with: id)?.right.id, last = right.map { isKept($0) } == false ? right ?? id : id
@@ -194,6 +207,8 @@ extension Tools {
         change { new = $0.edit(monthOf: last) { $0.addPage(after: last) }; return [] }
         if let new { follow(to: new); stage.say(String(localized: "Page added")) }
     }
+    /// The first page of a month that has none, by hand.
+    var canStartPages: Bool { stage.emptyMonth.map { canBegin($0) } ?? false }
     private func follow(to page: UUID) {
         guard let spread = model.year.spreads.first(where: { $0.left?.id == page || $0.right?.id == page }) else { return }
         if spread.id != stage.focused.spread { stage.fly(to: .spread(spread.id)) }

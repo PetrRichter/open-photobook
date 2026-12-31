@@ -76,7 +76,7 @@ extension Tools {
             if !photo.id.isInGrid { stage.select(photo.id, page: nil) }
             if model.year.page(of: photo.photo.id) != nil {
                 add(String(localized: "Show on Its Page"), "book.pages") { self.showOnItsPage(photo.photo) }
-            } else if pageToJoin(photo.photo) != nil {
+            } else if canPutOnPage(photo.photo) {
                 let isInRows = isInRows  // there one would not see where it went
                 add(String(localized: "Put on Page"), "plus") { self.putOnPage(photo.photo); if isInRows { self.showOnItsPage(photo.photo) } }
             } else if let month = chapterToMake(for: photo.photo) {

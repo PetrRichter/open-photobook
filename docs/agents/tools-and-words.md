@@ -53,5 +53,6 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 - What grows under the pointer in a list needs air around the list (`PageGrid.air`): a scroll view cuts off what reaches over its edge.
 - "Across Both Pages" is `Choice.across`, `Tools.setAcross` for menu, keys and VoiceOver. The others of both pages go to the tray in the same step. Any chosen layout or number of photos ends it.
   Dropping on it replaces or swaps the photo; a photo added to the empty right page by a click lets both show on their pages again. Title and text wait, so `Tools.fields(of:)` leaves them out.
-- `Tools.pageToJoin` says where "Put on Page" lays a loose photo; nil means that there is no such page in sight, and then nothing offers it.
+- `Tools.pageToJoin` says where "Put on Page" lays a loose photo; nil means that there is no such page in sight. At the cover the photo then goes to its own month (`BookModel.putInItsMonth`), but where the
+  chapter has no pages yet "Make pages for …" is offered instead: ask `canPutOnPage` before offering it.
 - "Photos on this page" is `Choice.count`: the smallest photos go to the tray, favourites last, the nearest in time join (`YearBook.setCount`).

@@ -228,7 +228,7 @@ struct PhotoControl: View {
 
     var body: some View {
         if photo.home.isLoose {
-            if tools.pageToJoin(photo.photo) != nil {
+            if tools.canPutOnPage(photo.photo) {
                 button("Put on Page", "plus") { tools.putOnPage(photo.photo) }
             } else if let month = tools.chapterToMake(for: photo.photo) {
                 button("Make pages for \(tools.model.year.name(month))", "sparkles") { tools.makePages(of: month) }

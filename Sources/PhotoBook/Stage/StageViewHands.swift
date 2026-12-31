@@ -88,9 +88,20 @@ extension StageView {
         stage.placement.pinch(event.magnification, event.phase, at: point(event), stage: stage)
     }
     /// A double tap with two fingers: closer, or back out.
-    override func smartMagnify(with event: NSEvent) {
-        guard let stage else { return }
-        if stage.kind == .canvas, stage.focused.isClose { stage.back() } else { stage.placement.click(stage.hit(point(event)), stage: stage) }
+    override func smartMagnify(with event: NSEvent) { doubleTap(at: point(event)) }
+    /// It only looks: a click there may put a photo into the book, or turn a page.
+    func doubleTap(at p: CGPoint) {
+        guard let stage, stage.drag == nil, !stage.placement.isCarrying else { return }
+        let hit = stage.hit(p), tools = stage.tools as? Tools
+        if let tools, tools.closer != nil { return tools.endCloser() }
+        if stage.kind == .canvas, stage.focused.isClose { return stage.back() }
+        // In Canvas and on Flow's wall that is how one comes closer.
+        if stage.kind == .canvas || stage.kind == .flow && !stage.placement.canDrag(stage.camera, size: stage.size) { return stage.placement.click(hit, stage: stage) }
+        guard let tools, case .photo(let photo) = hit, !photo.id.isInGrid else { return }
+        tools.endTyping(); tools.endCrop(keep: true)
+        let page: UUID? = if case .cover(let side) = photo.home { tools.id(of: side) } else { photo.home.page }
+        stage.select(photo.id, page: page)
+        tools.look(at: photo.id)
     }
 
     /// A click with Control, or with two fingers. A note has its own menu in `Hands`.
@@ -126,7 +137,7 @@ extension StageView {
             case "\u{1b}": if !(stage.guide.isInSight && stage.guide.leave()) { stage.back() }
             case "+", "=": stage.zoomStep(0.35)
             case "-": stage.zoomStep(-0.35)
-            case "0": stage.fly(to: .all)
+            case "0": stage.showWhole()
             default: super.keyDown(with: event)
             }
         }
