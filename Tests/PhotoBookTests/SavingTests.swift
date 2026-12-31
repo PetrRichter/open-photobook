@@ -119,4 +119,23 @@ private final class ShakyLibrary: PhotoLibrary, @unchecked Sendable {
         model.undo()
         #expect(!model.isWrittenOld)
     }
+
+    /// "How to Order" can be read long after saving: it must not send old files to the printer.
+    @Test func howToOrderKnowsOldFiles() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, _) = await book()
+        #expect(OrderState(model).isRefused && !OrderState(model).isReady, "two pages are no book")
+        model.edit { year in year.edit(month: 7) { month in while month.pages.count < 26 { month.addPage(after: nil) } }; return [] }
+        #expect(OrderState(model).isReady && !OrderState(model).savesAgain, "nothing was saved yet, so nothing is old")
+        model.export(to: goal); await done(model)
+        #expect(model.saved.count == 2 && OrderState(model).isReady && OrderState(model).hasFiles)
+        model.edit { $0.cover.title = "Another title"; return [] }
+        var state = OrderState(model)
+        #expect(state.savesAgain && !state.hasFiles && !state.isReady)
+        model.edit { $0.choose(.ceweXL) }
+        state = OrderState(model)
+        #expect(state.isRefused && state.isOld && !state.savesAgain && !state.hasFiles, "26 pages are none of CEWE's: that comes first")
+        model.undo(); model.undo()
+        #expect(OrderState(model).isReady && OrderState(model).hasFiles)
+    }
 }

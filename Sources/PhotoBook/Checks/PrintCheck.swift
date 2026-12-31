@@ -257,6 +257,12 @@ import BookCore
     desk.close(); await run.wait(0.3); desk.toggle(); await run.wait(0.4)
     await run.press(control: "How to Order at CEWE…"); await run.wait(0.4)
     run.expect("what to choose there can be read again later", desk.panel == .ordering && run.control("Open CEWE’s Page") != nil); await run.real("21b-how-to-order"); await run.dark(true); await run.real("21b-how-to-order-dark"); await run.dark(false)
+    // The same after a change: the old files are not to be uploaded.
+    run.expect("the files of this book are at hand there", run.control("Show Files") != nil)
+    model.edit { $0.cover.title = "Another title"; return [] }; await run.settle()
+    await run.expectSoon("after a change it offers to save again, and no longer the old files") { model.isWrittenOld && desk.panel == .ordering && run.control("Save Again…") != nil && run.control("Show Files") == nil }
+    await run.real("21c-how-to-order-changed"); await run.dark(true); await run.real("21c-how-to-order-changed-dark"); await run.dark(false)
+    model.undo(); await run.settle()
     desk.close(); stage.show(.book); await run.settle(); run.shot("22-cewe-in-book")
     try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
     run.expect("the files are removed again", !FileManager.default.fileExists(atPath: folder.path))

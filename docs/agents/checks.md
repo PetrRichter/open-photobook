@@ -52,6 +52,9 @@ keep whatever is dragged 64 points clear of the window's edges (there Canvas mov
 Let every step start at a place of its own (`from` in `BookCheck`), or one that goes wrong makes all after it wrong as well.
 A flight takes up to 1.35 s, longer on a slow Mac: wait until `stage.isFlying` is false before taking a place to point at or to click, or the grid moves on under the pointer.
 What only shows for a while is held until it was looked at, as `SuggestCheck` holds the model's answer; a picture alone can take a second at GitHub.
+The pointer stays where a step left it, also in the next view, where a photo may lie under it: `stage.view.point(to: nil)` before a picture of something at rest.
+In Book `settle` waits until the controls have left. For a picture of them move the pointer to their line first, as `LanguagesCheck` does; `settle` does not wait for the small pictures
+in the side bar either (`tools.hasAllThumbs`).
 Compare a remembered book with `model.year.isLike(before)`, never with `==`: what a photo shows is found out in the background and written into the book.
 
 ## What the pictures do not show

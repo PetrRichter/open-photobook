@@ -39,20 +39,42 @@ import BookCore
     guard let tools = stage.tools as? Tools, let spread = model.year.spreads.first(where: { $0.month == 7 && $0.left?.placed.isEmpty == false && $0.right?.placed.isEmpty == false }) else { return run.expect("a double page with photos", false) }
     for kind in [ViewKind.canvas, .flow, .live, .book] {
         stage.show(kind); await run.settle()
-        stage.pointedView = kind; await run.wait(0.3); run.shot("\(size)-view-\(kind.name)"); stage.pointedView = nil
+        if kind == .book {
+            // By now the controls have left, and the words with them. The pointer moves and rests on their line, where they stay.
+            stage.view.point(to: CGPoint(x: 330, y: stage.size.height - 16)); await run.until("\(size): the controls of Book are back") { !stage.isQuiet }
+        }
+        stage.pointedView = kind; await run.wait(0.3); run.shot("\(size)-view-\(kind.name)")
+        run.expect("\(size): the controls of \(kind.name) are in the picture", !stage.isQuiet)
+        stage.pointedView = nil; stage.view.point(to: nil)
     }
     stage.show(.flow); await run.settle()
     let flow = stage.placement(for: .flow) as! FlowPlacement
     flow.morph(to: -1, stage: stage); await run.settle(); run.shot("\(size)-view-flow-wall"); flow.morph(to: 1, stage: stage); await run.settle()
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
-    func bar(_ tab: Tools.Tab, _ name: String) async { tools.show(tab); await run.settle(); await run.wait(0.3); run.shot("\(size)-bar-\(name)") }
+    func bar(_ tab: Tools.Tab, _ name: String) async {
+        tools.show(tab); await run.settle(); await run.wait(0.3)
+        await run.until("\(size): the small pictures in the side bar are there") { tools.hasAllThumbs }; await run.wait(0.2); run.shot("\(size)-bar-\(name)")
+    }
     let page = spread.right!, photo = stage.scene.photos.first { $0.home.page == page.id }
     stage.select(photo?.id, page: page.id); await run.settle(); await run.wait(0.3); run.shot("\(size)-photo")
-    // Zoomed in until it is not sharp: the bar is at its widest then, and has the least room beside the open side bar.
-    func crop(_ name: String) async { tools.startCrop(); tools.zoomCrop(to: 4); await run.settle(); await run.wait(0.4); run.shot("\(size)-crop\(name)"); tools.endCrop(keep: false); await run.settle() }
-    await crop("")
+    // Zoomed in as far as it goes. The photo of this double page with the fewest pixels on an inch, as in `printCheck`, is not sharp then, and the warning takes
+    // the place of the symbol at the end of the slider. Beside the open side bar it is the first photo of the right page: there the bar has the least room.
+    let seats: [(page: UUID, placed: Placed)] = [spread.left!, page].flatMap { page in page.placed.map { (page: page.id, placed: $0) } }
+    let soft = seats.min { $0.placed.dpi < $1.placed.dpi }!
+    func crop(_ name: String, _ id: String?, on side: UUID) async -> Double {
+        func spot() -> PhotoSpot? { stage.scene.photos.first { $0.photo.id == id && $0.home == .page(side) } }
+        stage.select(spot()?.id, page: side); await run.settle()
+        tools.startCrop(); tools.zoomCrop(to: 4); await run.settle(); await run.wait(0.4)
+        run.expect("\(size): the visible part is chosen", tools.cropping != nil)
+        let dpi = spot().flatMap { tools.seat(of: $0)?.dpi } ?? .infinity
+        run.shot("\(size)-crop\(name)"); tools.endCrop(keep: false)
+        stage.select(photo?.id, page: page.id); await run.settle()
+        return dpi
+    }
+    let dpi = await crop("", soft.placed.id, on: soft.page), least = PrintProduct.softDpi * model.year.cover.format.sharpness
+    run.expect("\(size): zoomed in, the photo is not sharp", dpi < least)
     for (i, tab) in Tools.Tab.allCases.enumerated() { await bar(tab, "\(i)") }
-    await crop("-beside-bar")
+    _ = await crop("-beside-bar", photo?.photo.id, on: page.id)
     stage.select(nil, page: page.id); tools.show(.text)
     for part in [Field.Part.title, .text, .captions, .notes] { tools.choose(part); await run.settle(); await run.wait(0.2); run.shot("\(size)-text-\(part)") }
     // What is only there while the texts are set for the whole book, and while a photo lies across both pages.

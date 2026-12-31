@@ -71,9 +71,11 @@ extension Tools {
 
         let k = place.rect.height / sheet.trimmed.height
         for (id, board) in [(Self.backID, sheet.trimmedBack), (Self.spineID, sheet.trimmedSpine)] {
-            let rect = CGRect(x: place.rect.minX + (board.x - sheet.trimmedFront.x) * k, y: place.rect.minY, width: board.width * k, height: place.rect.height)
-            // The front lies on top while it moves.
-            let new = year.boardSpots(id == Self.backID ? .back : .spine, at: Place(rect: rect, opacity: place.opacity, depth: place.depth - 1), spread: spread)
+            // The back reaches a millimetre under the spine: where they only met, between two pixels, the closed book behind them showed through.
+            let isBack = id == Self.backID, width = (board.width + (isBack ? 1 : 0)) * k
+            let rect = CGRect(x: place.rect.minX + (board.x - sheet.trimmedFront.x) * k, y: place.rect.minY, width: width, height: place.rect.height)
+            // The front lies on top while it moves. The spine is so little above the back that its shadow stays under it.
+            let new = year.boardSpots(isBack ? .back : .spine, at: Place(rect: rect, opacity: place.opacity, depth: place.depth - (isBack ? 1 : 0.98)), spread: spread)
             scene.pages.append(new.page)
             if let photo = new.photo { scene.photos.append(photo) }
         }
@@ -112,16 +114,16 @@ extension Tools {
 }
 
 extension YearBook {
-    /// The back or the spine of the opened cover, lying there.
+    /// The back or the spine of the opened cover, lying there. The place may be wider than the board: what is on it stays as large and where it is.
     func boardSpots(_ side: Cover.Side, at place: Place, spread: UUID) -> (page: PageSpot, photo: PhotoSpot?) {
-        let sheet = self.sheet, board = side == .back ? sheet.trimmedBack : sheet.trimmedSpine
+        let sheet = self.sheet, board = side == .back ? sheet.trimmedBack : sheet.trimmedSpine, k = place.rect.height / board.height
         let words = cover.items(on: sheet).compactMap { item -> Cover.Item? in
             guard case .text(let string, let font, let size, let s, let turned) = item, s.x >= board.x, s.x < board.x + board.width else { return nil }
             return .text(string, font: font, size: size, Slot(x: s.x - board.x, y: s.y - board.y, width: s.width, height: s.height), turned: turned)
         }
-        let page = PageSpot(id: side == .back ? Tools.backID : Tools.spineID, side: .front, paper: cover.look.paper, ink: cover.look.ink, words: words, width: board.width, month: nil, spread: spread, place: place)
+        let page = PageSpot(id: side == .back ? Tools.backID : Tools.spineID, side: .front, paper: cover.look.paper, ink: cover.look.ink, words: words, width: place.rect.width / k, month: nil, spread: spread, place: place)
         guard side == .back, let placed = cover.placed(.back, on: sheet) else { return (page, nil) }
-        let (inner, crop) = placedPhoto(placed, inside: board, rect: place.rect)
+        let (inner, crop) = placedPhoto(placed, inside: board, rect: CGRect(x: place.rect.minX, y: place.rect.minY, width: board.width * k, height: place.rect.height))
         return (page, PhotoSpot(id: PhotoNames.cover(.back, placed.id), photo: placed.photo, home: .cover(.back), place: Place(rect: inner, opacity: place.opacity, depth: place.depth), crop: crop))
     }
 }

@@ -432,6 +432,10 @@ private final class NoLibrary: PhotoLibrary {
         desk.stage.fly(to: .spread(desk.model.year.spreads[0].id)); desk.settle()
         desk.tools.openCover(true); desk.settle()
         #expect(desk.stage.page(Tools.backID) != nil && desk.stage.page(Tools.spineID) != nil)
+        if let back = desk.stage.page(Tools.backID), let spine = desk.stage.page(Tools.spineID) {
+            #expect(back.place.rect.maxX > spine.place.rect.minX && back.place.depth < spine.place.depth, "the closed book does not show through between them")
+            #expect(abs(back.width / back.place.rect.width - spine.width / spine.place.rect.width) < 1e-9, "what is on them stays as large")
+        }
         desk.stage.fly(to: .spread(desk.model.year.spreads.last!.id)); desk.settle(); desk.tools.follow(); desk.settle()
         #expect(!desk.tools.isCoverOpen && desk.stage.page(Tools.backID) == nil)
     }

@@ -26,9 +26,10 @@ import BookCore
         guard shop.isOpen else { return besideThePage() }
         // The squares are left out beside a reason and in the thanks: there the title stands in their place.
         let squares = CGRect(x: middle.x - 110, y: middle.y - 194, width: 220, height: 78), hasSquares = shop.reason == nil && !shop.isThanking
-        // The white words on the blue button; in dark mode the ink is as light as they are.
-        let words = CGRect(x: middle.x - 60, y: middle.y + 94, width: 120, height: 42), isDark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        return (hasSquares ? [squares] : []) + (isDark ? [] : [words])
+        // The white words on the blue button, wherever it stands; in dark mode the ink is as light as they are.
+        let words = run.controls { ["Done", "Try Again"].contains($0) || $0.hasPrefix("Unlock") }.filter { abs($0.midX - middle.x) < 4 }.map { $0.insetBy(dx: 20, dy: 2) }
+        let isDark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return (hasSquares ? [squares] : []) + (isDark ? [] : words)
     }
     await run.settle()
     shop.offer(); await run.until("it says that the price did not come") { shop.lacksPrice && !shop.isLoading }

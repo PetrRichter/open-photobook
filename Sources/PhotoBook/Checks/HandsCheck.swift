@@ -191,7 +191,7 @@ import BookCore
         }
         if let spread = model.year.spreads.first(where: { $0.left?.id == first.id || $0.right?.id == first.id }) { stage.fly(to: .spread(spread.id)); await run.settle() }
         await takeOff()
-        run.expect("the cover keeps its photo, and it is said", model.year.page(of: front) == nil && model.year.cover == cover && stage.notice == "The photo is in the tray, and still on the cover.")
+        run.expect("the cover keeps its photo, and it is said", model.year.page(of: front) == nil && model.year.cover == cover && stage.notice == "The photo from the cover is in the tray, and still on the cover.")
         run.shot("8-still-on-the-cover"); model.undo(); await run.settle()
         run.expect("undone, nothing is said any more", stage.notice == nil && model.year.page(of: front)?.id == first.id)
         await run.dark(true); await takeOff(); run.shot("8-still-on-the-cover-dark"); await run.dark(false)

@@ -311,7 +311,7 @@
 "Take Photo off the Page" = "Quitar foto de la página";
 "Take Photo off the Cover" = "Quitar foto de la cubierta";
 "Not Sharp" = "Borrosa";
-"Soft in print" = "Borrosa al imprimir";
+"Not sharp in print" = "Borrosa al imprimir";
 "This photo has too few pixels to be sharp at this size" = "Esta foto tiene muy pocos píxeles para verse nítida a este tamaño";
 "Add Note on Photo" = "Añadir nota en la foto";
 "%lld in Tray" = "%lld en la bandeja";
@@ -472,9 +472,9 @@
 "%lld of %lld pages" = "%lld de %lld páginas";
 "Ready to print" = "Listo para imprimir";
 "Ready to Print" = "Listo para imprimir";
-"%lld to fix, %lld worth a look" = "%lld por corregir, %lld por mirar";
+"%lld to fix, %lld worth a look" = "%lld por corregir, %lld por revisar";
 "Must Fix" = "Por corregir";
-"Worth a Look" = "Por mirar";
+"Worth a Look" = "Por revisar";
 "For %@: %lld to %lld pages" = "Para %@: de %lld a %lld páginas";
 "For %@: %lld, %lld, %lld … to %lld pages" = "Para %@: %lld, %lld, %lld … hasta %lld páginas";
 "Print With" = "Imprimir con";
@@ -512,7 +512,7 @@
 "A note is too long" = "Nota demasiado larga";
 "The text is cut off" = "El texto está cortado";
 "The cover text is too long" = "Texto de cubierta muy largo";
-"This photo will look soft" = "Esta foto se verá borrosa";
+"This photo will not be sharp" = "Esta foto se verá borrosa";
 "This photo is missing" = "Falta esta foto";
 "A face is cut off" = "Una cara está cortada";
 "A face is under the title" = "Una cara está bajo el título";
@@ -556,7 +556,7 @@
 "What to choose at %@, and the page to upload both files to" = "Qué elegir en %@ y la página para subir los dos archivos";
 "Number of pages: %lld" = "Número de páginas: %lld";
 "Number of pages: %lld (your %lld and an empty one at each end)" = "Número de páginas: %lld (tus %lld y una vacía en cada extremo)";
-"%@ has no book with this number of pages and will not print it." = "%@ no tiene libros con este número de páginas y no lo imprimirá.";
+"%@ has no book with this number of pages and will not print it." = "%@ no tiene libros con este número de páginas y no imprimirá el tuyo.";
 "See What to Do" = "Ver qué hacer";
 "Upload both files there and look at them in %@’s preview before you order." = "Sube allí los dos archivos y míralos en la vista previa de %@ antes de hacer el pedido.";
 "Show Files" = "Mostrar archivos";
@@ -766,7 +766,7 @@
 "Text on the spine: %@" = "Texto del lomo: %@";
 "Text on the back: %@" = "Texto de contraportada: %@";
 "In the tray" = "En la bandeja";
-"The photo is in the tray, and still on the cover." = "La foto está en la bandeja, y todavía en la cubierta.";
+"The photo from the cover is in the tray, and still on the cover." = "La foto de la cubierta está en la bandeja, y todavía en la cubierta.";
 "Too small for its place" = "Muy pequeña para su sitio";
 "Out of sight. Press to go there." = "Fuera de la vista. Pulsa para ir allí.";
 "The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Las flechas mueven la foto, más y menos cambian el zoom, Retorno lo confirma.";
