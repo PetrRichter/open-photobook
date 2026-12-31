@@ -303,7 +303,7 @@ final class LivePlacement: Placement {
             guard let group = listing.groups.first(where: { $0.month == month }) else { break }
             // Its name at the top, or, when it is so short that the eye would rest on the next one, its middle.
             let top = clamp(frame.rect(group.range.lowerBound).minY - LiveFrame.top, 0, frame.end), middle = (group.range.lowerBound + group.range.upperBound) / 2
-            return at(group.range.contains(frame.eye(top)) ? top : frame.top(for: frame.rect(middle).midY), size)
+            return at(group.range.contains(frame.eye(top)) ? top : frame.top(toSee: middle), size)
         case .spread(let id), .around(let id):
             if let top = top(of: id, book, frame) { return at(top, size) }
         }

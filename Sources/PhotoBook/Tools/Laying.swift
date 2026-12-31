@@ -89,7 +89,9 @@ extension Tools {
         let all = stage.camera.visible(stage.size)
         guard stage.kind == .live, let frame = (stage.placement as? LivePlacement)?.frame(stage.size), !frame.isSmall else { return all }
         let right = stage.inset > 0 ? 0 : Rail.room
-        return CGRect(x: all.minX + frame.split, y: all.minY, width: max(all.width - frame.split - right, 1), height: all.height)
+        let width: Double = all.width - frame.split - right
+        // Beside a wide grid in a small window the cover would be too small to work on.
+        return width < 220 ? all : CGRect(x: all.minX + frame.split, y: all.minY, width: width, height: all.height)
     }
     /// Where the front lies once the cover is opened: where it was if there is room beside it, otherwise the whole cover is in the middle of the window.
     static func openedFront(_ front: CGRect, _ sheet: CoverSheet, _ window: CGRect, margin: Double) -> CGRect {

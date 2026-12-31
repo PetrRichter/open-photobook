@@ -147,6 +147,13 @@ private final class YearLibrary: PhotoLibrary {
             #expect(group.flatMap { view.listing.groups[$0].month } == month)
         }
     }
+    @Test func theGridCanScrollToEveryPhoto() {
+        for count in [40, 61, 200] {
+            let frame = LiveFrame(size: CGSize(width: 1440, height: 900), share: LiveFrame.normal, count: count)
+            let missed = (0..<count).filter { frame.eye(frame.top(toSee: $0)) != $0 }
+            #expect(missed.isEmpty, "\(missed) of \(count)")
+        }
+    }
 
     @Test func aBookOpensWhereItWasLeft() async throws {
         let name = UUID().uuidString, settings = try #require(UserDefaults(suiteName: name))

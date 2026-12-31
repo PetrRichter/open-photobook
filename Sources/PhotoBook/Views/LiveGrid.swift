@@ -85,6 +85,8 @@ struct LiveFrame: Equatable {
     }
     /// How far to scroll so that the eye rests at this height of the grid.
     func top(for y: Double) -> Double { clamp(y / (1 + size.height / max(end, 1)), 0, end) }
+    /// How far to scroll so that the eye rests on this photo: `eye` goes along a row while the grid moves by one.
+    func top(toSee i: Int) -> Double { top(for: Self.top + (Double(i / columns) + (Double(i % columns) + 0.5) / Double(columns)) * pitch) }
 
     /// The left page. When the grid takes the whole width, the book becomes a small one in the corner.
     var page: CGRect {

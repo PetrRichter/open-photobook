@@ -365,7 +365,7 @@ import SwiftUI
     /// Another spread is under the eye, for views where it does not follow from the camera.
     func open(_ spread: UUID, isAtBack: Bool = false) {
         focused.spread = spread; focused.photo = nil; focused.page = nil; focused.isAtBack = isAtBack
-        lastSpread = spread
+        if !isChanging { lastSpread = spread }
         sceneIsOld = true
         updateWhereabouts(); wake()
     }
@@ -633,11 +633,11 @@ import SwiftUI
             fade(); lastSpread = nil; isChanging = true
             let before = model.year.year
             await work()
-            isChanging = false
             tools?.finish()  // begun while the other book was still being read
+            if kind != .canvas { refresh() }  // before `isChanging` ends: a view may open some page of the new book by itself
+            isChanging = false
             // Canvas and the wall show the whole book; the others open it where it was left.
             if model.year.year != before, kind != .canvas, !showsYear {
-                refresh()
                 if let lastSpread, spreads.contains(where: { $0.id == lastSpread }) { return fly(to: .spread(lastSpread)) }
             }
             fly(to: .all)
