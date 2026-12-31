@@ -94,6 +94,8 @@ struct FolderTests {
         #expect(photos["turned.jpg"].map { [$0.width, $0.height] } == [30, 40])
         #expect(photos["abroad.jpg"]?.date == day(2025, 7, 5, 14, 5), "the day it was there, not here")
         #expect(abs(photos["undated.jpg"]?.date.timeIntervalSince(made) ?? 99) < 1)
+        let isPlainKnown = await library.isDateKnown("plain.jpg"), isUndatedKnown = await library.isDateKnown("undated.jpg")
+        #expect(isPlainKnown && !isUndatedKnown, "the date of a file is for sorting, not for words")
         let place = await library.coordinates("abroad.jpg")
         #expect(abs((place?.latitude ?? 0) + 33.5) < 0.001 && abs((place?.longitude ?? 0) - 151.25) < 0.001)
         #expect(await library.coordinates("plain.jpg") == nil)

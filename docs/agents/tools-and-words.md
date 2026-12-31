@@ -31,7 +31,8 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 - **Suggest** (`Tools/Suggest.swift`): facts first (`PageFacts.plain`), then Apple's model on this Mac (`written`), whose answers pass `fault`: every word must come from the facts,
   from `Thing` (what Vision sees) or from the short list of words that claim nothing. Loosen it only by adding words there. Tests never ask the real model. All languages but English and German always come from facts:
   a new one needs its scenes (`others` in `Things.swift`), seasons, spans and the words `at` and `and` in `Suggest.swift`.
-- Towns come from `Places/places.bin` (GeoNames, made by `Places/make-places.sh`), never from a network or `CLGeocoder`. Coordinates are read when needed and never saved in books.
+  A word that only begins like a thing (sun, "Sunday") goes into `alikeEnglish` or `alikeGerman`. The cover looks at 16 photos of the book, but its dates are those of all.
+- Towns come from `Places/places.bin` (GeoNames, made by `Places/make-places.sh`), never from a network or `CLGeocoder`. Parts of a city that GeoNames lists as towns of their own ("Paradise" for the Strip in Las Vegas) are joined in that script, by name; after a change look at the spots in `PlacesTests`. Coordinates are read when needed and never saved in books.
 - Do not move the keyboard focus right in `onDisappear`: without animation the whole SwiftUI window then stops updating. `Stage.takeKeysBack` waits for it.
 
 ## Words and sizes

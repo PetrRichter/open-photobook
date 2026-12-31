@@ -28,8 +28,14 @@ extension Cover {
     private(set) var isThinking = false
     /// There is nothing else to say about these photos.
     private(set) var isAtEnd = false
-    /// Where the photos of this text were taken.
-    private(set) var place: (field: Field, name: String?)?
+    /// Nothing is known about them at all, so there never was an offer.
+    private(set) var knowsNothing = false
+    /// So many offers there may be when the thinking is done.
+    private(set) var goal = 0
+    /// Apple's model would find more here, but is switched off or not there yet.
+    private(set) var missing: PageFacts.Missing?
+    /// Where the photos of this text were taken: one town, or two that both count.
+    private(set) var place: (field: Field, names: [String])?
 
     /// From the first and the second source, still to be offered.
     @ObservationIgnored private var plain: [String] = []
@@ -49,17 +55,25 @@ extension Cover {
         return (try? await facts.written(in: appLanguage)) ?? []  // one that does not answer is like one that is not there
     }
 
+    /// Says why the model is not there; tests answer themselves.
+    @ObservationIgnored var askMissing: (PageFacts) -> PageFacts.Missing? = { $0.missingModel(for: appLanguage) }
+    /// Whether a photo's date is the camera's and not only that of its file; tests answer themselves.
+    @ObservationIgnored lazy var isDateKnown: (String) async -> Bool = { [source = tools.model.library as? PhotoSource] id in await source?.isDateKnown(id) ?? true }
+
     // MARK: What is known
 
-    /// The photos a text is about. For the cover some from all over the book.
-    func photos(of field: Field) -> [Photo] {
+    /// The photos a text is about.
+    private func allPhotos(of field: Field) -> [Placed] {
         let year = tools.model.year
-        let all = switch field {
+        return switch field {
         case .caption(let page, let photo): year.page(page)?.placed.filter { $0.id == photo } ?? []
         case .note(let id, _): notePhotos(field, year.shownPage(id))
         default: field.page.map { year.page($0)?.placed ?? [] } ?? year.pages.flatMap(\.placed)
         }
-        let most = 16
+    }
+    /// Those that are looked at: for the cover some from all over the book.
+    func photos(of field: Field) -> [Photo] {
+        let all = allPhotos(of: field), most = 16
         return all.count <= most ? all.map(\.photo) : (0..<most).map { all[$0 * all.count / most].photo }
     }
     /// The photo a note lies on most, or else all of its page.
@@ -71,7 +85,9 @@ extension Cover {
     func names(_ field: Field) -> [String] {
         let year = tools.model.year
         guard let id = field.page, let month = year.months.first(where: { $0.pages.contains { $0.id == id } }), let at = month.pages.firstIndex(where: { $0.id == id }) else { return year.own.map { [$0.name] } ?? [] }
-        let album = month.pages[...at].last { $0.title.contains(" · ") }?.title.components(separatedBy: " · ").first
+        // The camera roll comes behind the trips of its month, and is none.
+        let title = month.pages[...at].last { $0.title.contains(" · ") || Source.isCameraRoll($0.title) }?.title ?? ""
+        let album = title.contains(" · ") ? title.components(separatedBy: " · ").first : nil
         return [album, year.own == nil ? nil : year.name(month.month)].compactMap { $0 }
     }
     private func known(_ field: Field, looking: Bool) async -> PageFacts {
@@ -79,13 +95,16 @@ extension Cover {
         // Photos from a folder have the time of the camera's clock, which says by itself whether it was morning.
         let hasMoments = tools.model.photoFolder == nil
         let photos = photos(of: field)
+        var undated: Set<String> = []
+        for photo in photos { if await !isDateKnown(photo.id) { undated.insert(photo.id) } }
+        let guessed = undated
         let all = await withTaskGroup(of: (Int, PhotoFacts, [String]).self) { group in
             for (i, photo) in photos.enumerated() {
                 group.addTask {
                     let spot = await library.coordinates(photo.id), town = spot.flatMap { towns?.nearest(latitude: $0.latitude, longitude: $0.longitude) }
                     var things = known[photo.id] ?? []
                     if looking, known[photo.id] == nil, !Task.isCancelled, let image = await library.quick(photo.id, pixels: 600) { things = (try? await thingsSeen(in: image)) ?? [] }
-                    return (i, PhotoFacts(date: photo.date, place: town, latitude: spot?.latitude, longitude: hasMoments ? spot?.longitude : nil, seen: things), things)
+                    return (i, PhotoFacts(date: guessed.contains(photo.id) ? .distantPast : photo.date, place: town, latitude: spot?.latitude, longitude: hasMoments ? spot?.longitude : nil, seen: things), things)
                 }
             }
             var all: [(Int, PhotoFacts, [String])] = []
@@ -93,45 +112,82 @@ extension Cover {
             return all.sorted { $0.0 < $1.0 }
         }
         if looking, !Task.isCancelled { for (i, _, things) in all { seen[photos[i].id] = things } }
-        return PageFacts(field.part == .captions || field.part == .notes && photos.count == 1 ? .caption : field.isTitle || field.part == .notes || field == .subtitle ? .title : .text, all.map(\.1), names: names(field))
+        let kind: PageFacts.Kind = field.part == .captions || field.part == .notes && photos.count == 1 ? .caption : field.isTitle || field.part == .notes || field == .subtitle ? .title : .text
+        // "Add Place" asks for no dates.
+        var dates: [Date]?
+        if looking { dates = await allDates(of: field) }
+        return PageFacts(kind, all.map(\.1), names: names(field), dates: dates)
+    }
+    /// When all photos of a text were taken, by the clocks there: the last day of a book need not be among the photos that are looked at. nil when all of them are.
+    private func allDates(of field: Field) async -> [Date]? {
+        let all = allPhotos(of: field).map(\.photo)
+        if all.count == photos(of: field).count { return nil }
+        let clocks = await tools.model.library.clocks(all)
+        var dates: [Date] = []
+        for photo in all { if await isDateKnown(photo.id) { dates.append(clocks.date(photo)) } }
+        return dates
     }
 
     /// Finds the town for "Add Place".
     func findPlace(for field: Field) async {
         let facts = await known(field, looking: false)
-        if !Task.isCancelled { place = (field, facts.places.first?.name(in: appLanguage)) }
+        if !Task.isCancelled { place = (field, facts.towns(in: appLanguage)) }
     }
-    /// The text with the town at its end; nil when there is no town or it is there already.
+    /// The towns that are not in the text yet, "Paris and Versailles"; nil when there is none.
+    func newPlace(_ field: Field) -> String? {
+        guard let place, place.field == field else { return nil }
+        let now = tools.string(field)
+        // A whole word with its capitals: "A nice day" does not name Nice.
+        let new = place.names.filter { now.range(of: "(?<![\\p{L}\\p{N}])\(NSRegularExpression.escapedPattern(for: $0))(?![\\p{L}\\p{N}])", options: .regularExpression) == nil }
+        return new.isEmpty ? nil : PageFacts.joined(new, in: appLanguage)
+    }
+    /// All towns stand in the text already.
+    func hasPlace(_ field: Field) -> Bool { place.map { $0.field == field && !$0.names.isEmpty } == true && newPlace(field) == nil }
+    /// The text with the towns at its end; nil when there are none or they are there already.
     func withPlace(_ field: Field) -> String? {
-        guard let place, place.field == field, let name = place.name else { return nil }
-        let now = tools.string(field).trimmingCharacters(in: .whitespaces)
-        return now.isEmpty ? name : now.localizedCaseInsensitiveContains(name) ? nil : "\(now), \(name)"
+        guard let name = newPlace(field) else { return nil }
+        let now = tools.string(field).trimmingCharacters(in: .whitespacesAndNewlines)
+        return now.isEmpty ? name : now.last.map { ".!?…".contains($0) } == true ? "\(now) \(name)" : "\(now), \(name)"
     }
 
     // MARK: Asking
 
-    /// Other offers for the same text, or the first ones for another.
+    /// More offers for the same text, or the first ones for another. What was offered stays: one of them may be the best after all.
     func suggest(_ field: Field) {
         if field != self.field { stop(); self.field = field }
         guard !isThinking, !isAtEnd else { return }
-        isThinking = true; offers = []
+        isThinking = true; goal = offers.count + 3
         work = Task { [weak self] in await self?.find(field) }
     }
     func stop() {
         work?.cancel(); work = nil
-        field = nil; facts = nil; offers = []; plain = []; written = []; offered = []; isThinking = false; isAtEnd = false
+        field = nil; facts = nil; offers = []; plain = []; written = []; offered = []; isThinking = false; isAtEnd = false; knowsNothing = false; goal = 0; missing = nil
+    }
+    /// What stands in this text already, and beside it.
+    private func texts(around field: Field) -> [String] {
+        let beside: [Field] = field.page.map { [.title($0), .text($0)] } ?? [.coverTitle, .subtitle]
+        return ([field] + beside).map { tools.string($0).lowercased() }
+    }
+    /// The titles of the other pages in the same month or chapter.
+    private func otherTitles(_ field: Field) -> Set<String> {
+        guard case .title(let id) = field, let month = tools.model.year.months.first(where: { $0.pages.contains { $0.id == id } }) else { return [] }
+        return Set(month.pages.filter { $0.id != id }.map { $0.title.lowercased() })
     }
 
     private func find(_ field: Field) async {
+        let before = offers.count
         let facts: PageFacts
         if let known = self.facts { facts = known } else {
             facts = await known(field, looking: true)
             if Task.isCancelled { return }
-            self.facts = facts; plain = facts.plain(in: appLanguage)
-            offered = [tools.string(field).lowercased()]
+            // Ten pages of one trip should not all be called "Zermatt, July 2025".
+            let all = facts.plain(in: appLanguage), used = otherTitles(field)
+            self.facts = facts; plain = all.filter { !used.contains($0.lowercased()) } + all.filter { used.contains($0.lowercased()) }
+            knowsNothing = all.isEmpty
+            offered = Set(texts(around: field))
         }
         // One of the plain ones at once, and room for what the model finds.
-        offer(from: \.plain, upTo: 1)
+        offer(from: \.plain, upTo: before + 1)
         var tries = 0
         while written.count < 2, tries < 2 {
             tries += 1
@@ -140,11 +196,15 @@ extension Cover {
             for words in new where !offered.contains(words.lowercased()) && !written.contains(words) && !plain.contains(words) { written.append(words) }
             if new.isEmpty { break }
         }
-        offer(from: \.written, upTo: 3)
-        offer(from: \.plain, upTo: 3)
+        offer(from: \.written, upTo: before + 3)
+        offer(from: \.plain, upTo: before + 3)
         isThinking = false
-        isAtEnd = offers.isEmpty
+        isAtEnd = offers.count == before
+        missing = askMissing(facts)
+        tools.stage.say(isAtEnd ? endText : String(localized: "\(offers.count - before) suggestions"))
     }
+    /// What stands at the end of the offers.
+    var endText: String { knowsNothing && offers.isEmpty ? String(localized: "There is nothing to suggest yet. It takes photos with a date or a place.") : String(localized: "These were all for now.") }
     private func offer(from source: ReferenceWritableKeyPath<Suggester, [String]>, upTo count: Int) {
         while offers.count < count, !self[keyPath: source].isEmpty {
             let words = self[keyPath: source].removeFirst()
@@ -189,10 +249,10 @@ struct SuggestBar: View {
     }
 
     private func addPlace(_ suggester: Suggester) -> some View {
-        let words = suggester.withPlace(field), choice = Choice.words(field, words ?? ""), isLocked = tools.isLocked(field)
+        let words = suggester.withPlace(field), name = suggester.newPlace(field) ?? "", choice = Choice.words(field, words ?? ""), isLocked = tools.isLocked(field)
         return pill(Text("Add Place"), "mappin", isLocked: isLocked) { tools.keep(choice) }
             .onHover { tools.hover(choice, $0 && words != nil) }.disabled(words == nil).accessibilityLabel(asExtra(String(localized: "Add Place"), isLocked))
-            .help(words == nil ? Text("There is no place to add") : Text("Add “\(suggester.place?.name ?? "")”, the town nearest to where the photo was taken"))
+            .help(words != nil ? Text("Add “\(name)”, nearest to where the photos were taken") : suggester.hasPlace(field) ? Text("The place is already in the text") : Text("There is no place to add"))
     }
 
     /// As the page would set them.
@@ -204,7 +264,6 @@ struct SuggestBar: View {
 
     private func offers(_ suggester: Suggester) -> some View {
         VStack(spacing: 6) {
-            if suggester.isAtEnd { Text("These were all for now.").font(.ui(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: ui(32)) }
             ForEach(suggester.offers, id: \.self) { words in
                 let choice = Choice.words(field, words), isOn = tools.isChosen(choice), isTried = tools.tried == choice, isLocked = tools.isLocked(choice)
                 Button { tools.keep(choice) } label: {
@@ -220,9 +279,20 @@ struct SuggestBar: View {
                 .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.transition(.opacity).accessibilityLabel(asExtra(words, isLocked))
                 .accessibilityAddTraits(isOn ? .isSelected : []).help("Click to put it on the page")
             }
-            if suggester.isThinking { ForEach(suggester.offers.count..<3, id: \.self) { Waiting(part: $0) } }
+            if suggester.isThinking { ForEach(suggester.offers.count..<max(suggester.goal, suggester.offers.count), id: \.self) { Waiting(part: $0 % 3) } }
+            if suggester.isAtEnd { quiet(Text(verbatim: suggester.endText)) }
+            switch suggester.isThinking ? nil : suggester.missing {
+            case .switchedOff: quiet(Text("Turn on Apple Intelligence in System Settings for more ideas."))
+            case .loading: quiet(Text("Apple Intelligence is still loading. Later there will be more ideas."))
+            case nil: EmptyView()
+            }
         }
     }
+}
+
+/// A line of explanation under the offers.
+@MainActor private func quiet(_ words: Text) -> some View {
+    words.font(.ui(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: ui(32))
 }
 
 /// Where an offer is about to be.

@@ -382,10 +382,14 @@
 "Close Suggestions" = "Vorschläge schließen";
 "Click to put it on the page" = "Klicke, um es auf die Seite zu setzen";
 "These were all for now." = "Das waren vorerst alle.";
+"There is nothing to suggest yet. It takes photos with a date or a place." = "Es gibt noch nichts vorzuschlagen. Dafür braucht es Fotos mit Datum oder Ort.";
+"Turn on Apple Intelligence in System Settings for more ideas." = "Für mehr Ideen schalte Apple Intelligence in den Systemeinstellungen ein.";
+"Apple Intelligence is still loading. Later there will be more ideas." = "Apple Intelligence wird noch geladen. Später gibt es mehr Ideen.";
 "Ideas from the place, the date and what is in the photos. Nothing leaves this Mac." = "Ideen aus dem Ort, dem Datum und dem, was auf den Fotos ist. Nichts verlässt diesen Mac.";
 "Add Place" = "Mit Ort";
 "There is no place to add" = "Es gibt keinen Ort zum Hinzufügen";
-"Add “%@”, the town nearest to where the photo was taken" = "„%@“ hinzufügen, den Ort, der dem Foto am nächsten liegt";
+"The place is already in the text" = "Der Ort steht schon im Text";
+"Add “%@”, nearest to where the photos were taken" = "„%@“ hinzufügen, ganz nah am Aufnahmeort der Fotos";
 
 /* Checking and saving for printing */
 "Save for Printing" = "Für den Druck sichern";
@@ -660,6 +664,7 @@
 "The arrow keys move the photo, plus and minus zoom it, Return keeps it." = "Die Pfeiltasten verschieben das Foto, Plus und Minus zoomen, die Eingabetaste übernimmt den Ausschnitt.";
 "Undone" = "Widerrufen";
 "Redone" = "Wiederholt";
+"Pages made: %@" = "Seiten erstellt: %@";
 "Moved to page %lld" = "Jetzt auf Seite %lld";
 "Swapped with a photo on page %lld" = "Mit einem Foto auf Seite %lld getauscht";
 "Now pages %lld and %lld" = "Jetzt Seiten %lld und %lld";

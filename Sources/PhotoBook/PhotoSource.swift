@@ -117,6 +117,9 @@ import Observation
     func edited() async -> Set<String> { await now.edited() }
     func missing(_ ids: Set<String>) async -> Set<String> { await now.missing(ids) }
 
+    /// Whether the date of a photo is the camera's. A file without one has that of the file, which is good enough for sorting.
+    func isDateKnown(_ id: String) async -> Bool { await (now as? FolderPhotos)?.isDateKnown(id) ?? true }
+
     /// How far the look at a folder has come; nil when there is none under way.
     var looking: FolderPhotos.Look? { (now as? FolderPhotos)?.looking }
 }
