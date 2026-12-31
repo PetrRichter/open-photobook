@@ -41,7 +41,7 @@ enum FlowWall {
         let count = aspects.count, gap = 1.5
         var rows = min(max(Int((0.74 * Double(count) * cell.height / cell.width).squareRoot().rounded()), 1), max(count, 1))
         // A few photos in a large cell would be one row of tall strips: rather two rows, if that cuts the photos less.
-        let strip = cell.width / Double(max(count, 1)) / cell.height
+        let shape: Double = cell.width / cell.height, strip: Double = shape / Double(max(count, 1))
         if rows == 1, count > 3, strip < 0.52 {
             func cut(_ tile: Double) -> Double { aspects.map { abs(log(tile / $0)) }.reduce(0, +) }
             if cut(4 * strip) < cut(strip) { rows = 2 }

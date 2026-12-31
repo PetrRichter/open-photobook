@@ -398,8 +398,12 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         for spread in [july[0], later, july[1]] {
             let view = FlowPlacement(), camera = view.camera(for: .spread(spread.id), year, loose: loose, size: window, from: Camera(morph: 1))
             let labels = view.scene(year, loose: loose, camera: camera, size: window, focus: Focused()).labels.filter { $0.place.opacity > 0.01 }
-            let names = labels.map { (name: $0.text, rect: camera.toScreen($0.place.rect, window)) }.filter { $0.rect.minY < window.height }.sorted { $0.rect.minY < $1.rect.minY }
-            for (a, b) in zip(names, names.dropFirst()) { #expect(b.rect.minY - a.rect.minY < 8 || b.rect.minY >= a.rect.maxY, "\(a) \(b)") }
+            let places: [CGRect] = labels.map { camera.toScreen($0.place.rect, window) }
+            let inSight: [CGRect] = places.filter { $0.minY < window.height }.sorted { $0.minY < $1.minY }
+            for (a, b) in zip(inSight, inSight.dropFirst()) {
+                let isBeside: Bool = b.minY - a.minY < 8, isBelow: Bool = b.minY >= a.maxY
+                #expect(isBeside || isBelow, "\(a) \(b)")
+            }
             #expect(!labels.contains { $0.goal == .month(5) }, "\(spread.number)")
         }
     }

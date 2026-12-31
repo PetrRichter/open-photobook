@@ -451,7 +451,8 @@ final class FlowPlacement: Placement {
         if isFirst { c.y += c.rows }
         let other = isFirst ? to : from, spread = anchor.spot.home.page.flatMap { id in sheet.pages.first { $0.spot.id == id }?.spot.spread }
         let open = spread.flatMap { id in sheet.spreads.first { $0.id == id } }
-        let wanted: Double = stays || other == .rows && now == .pages ? c.y : other == .pages ? open.map { Self.landing($0, size) } ?? anchor.spot.place.rect.midY + 14 : b.midY
+        let onPages: Double = open.map { Self.landing($0, size) } ?? Double(anchor.spot.place.rect.midY) + 14
+        let wanted: Double = stays || other == .rows && now == .pages ? c.y : other == .pages ? onPages : b.midY
         let end = Self.limits(CGRect(x: 0, y: isFirst ? 0 : c.rows, width: 1, height: sheet.height(other)), size).clamped(wanted)
         way = isFirst ? (low, c.y, end, c.y) : (low, end, c.y, c.y)
         c.anchorX = basis.midX; c.anchorY = basis.midY

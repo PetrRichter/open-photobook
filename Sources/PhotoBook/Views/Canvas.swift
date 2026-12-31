@@ -212,8 +212,9 @@ final class CanvasPlacement: Placement {
     static let mostInTray = 25
     /// How much of the window the row may take: it keeps clear of the small map, or where there is none of the folded side bar.
     private func rowWidth(_ size: CGSize, hasRest: Bool) -> Double {
-        let beside = Self.showsMap(size, hasRest: hasRest) ? Self.mapSize(size).width + 44 : inset > 0 ? 16 : Rail.room + 8
-        return clamp(size.width - 2 * beside - 90, 150, 1040)
+        let beside: Double = Self.showsMap(size, hasRest: hasRest) ? Self.mapSize(size).width + 44 : inset > 0 ? 16 : Rail.room + 8
+        let room: Double = Double(size.width) - 2 * beside - 90
+        return clamp(room, 150, 1040)
     }
     /// Close up, a month's loose photos lie in a row under the open pages, and above what comes next on the wall.
     private static func tray(_ photos: [Photo], under spread: CGRect, above next: Double, zoom: Double, room wide: Double) -> [Place] {
@@ -240,7 +241,8 @@ final class CanvasPlacement: Placement {
     /// How far what stands beside a month's name may go: the gap to the next name is there for it, and after the last one the rest of the window.
     private static func reach(of block: Block, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> Double {
         let next = wall.blocks.filter { $0.rect.minY == block.rect.minY && $0.rect.minX > block.rect.minX }.map(\.rect.minX).min()
-        return max(block.rect.maxX, next.map { $0 - 12 / camera.zoom } ?? camera.visible(size).maxX - 4 / camera.zoom)
+        let window: Double = camera.visible(size).maxX, end: Double = next.map { Double($0) - 12 / camera.zoom } ?? window - 4 / camera.zoom
+        return max(block.rect.maxX, end)
     }
     /// A name with its detail at this height, as wide as the stage draws it.
     private static func width(_ name: String, _ detail: String, _ height: Double) -> Double {
@@ -251,8 +253,8 @@ final class CanvasPlacement: Placement {
     /// when that leaves the button its short word, or one month would have only the symbol.
     private static func title(of block: Block, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> Double {
         let z = camera.zoom, plain = min(block.nameHeight, 60 / z)
-        let button = (PagePainter.nameWidth(shortButton, height: ui(12)) + ui(16) + 24) / z  // with its symbol and the air in it, see `MakePages`
-        let fitting = (reach(of: block, wall, camera, size) - block.rect.minX - button) / max(block.nameWidth, 0.1)
+        let button: Double = (PagePainter.nameWidth(shortButton, height: ui(12)) + ui(16) + 24) / z  // with its symbol and the air in it, see `MakePages`
+        let left: Double = block.rect.minX, room: Double = reach(of: block, wall, camera, size) - left - button, fitting: Double = room / max(block.nameWidth, 0.1)
         if fitting >= plain { return min(max(plain, min(ui(13) / z, 46)), fitting) }
         guard block.isEmpty else { return plain }
         // Where that would be too small it helps nothing, and the name comes back to its own height without a jump.
