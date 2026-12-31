@@ -11,7 +11,7 @@ struct Rail: View {
     /// What a part of the side bar has between its edges.
     static var inner: Double { content - 24 }
     /// What a scroll bar takes that always shows, as with a mouse. The others float, and take nothing.
-    static var scroller: Double { NSScroller.preferredScrollerStyle == .legacy ? Double(NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)) : 0 }
+    static var scroller: Double { ScrollBars.shared.takeRoom ? Double(NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)) : 0 }
     /// What the folded bar needs beside the book.
     static var room: Double { width + edge }
     /// The spring of the stage while it makes room (`StageView.springs[4]`), so that bar and book move as one.
@@ -67,6 +67,21 @@ struct Rail: View {
             Divider().frame(width: 28).padding(.vertical, 2)
             PageMenu(tools: tools)
         }
+    }
+}
+
+/// Whether scroll bars always show and take room. macOS says so by itself only at the start, a moment late, and when a mouse is plugged in or the setting changes.
+@MainActor @Observable final class ScrollBars {
+    static let shared = ScrollBars()
+    private(set) var takeRoom = NSScroller.preferredScrollerStyle == .legacy
+    private init() {
+        NotificationCenter.default.addObserver(forName: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { ScrollBars.shared.look() }
+        }
+    }
+    func look() {
+        let now = NSScroller.preferredScrollerStyle == .legacy
+        if now != takeRoom { takeRoom = now }
     }
 }
 
@@ -155,9 +170,11 @@ extension View {
     func besideItsBar() -> some View { padding(.trailing, -Rail.scroller) }
 }
 
+private let usualSide = 104.0
+
 /// Small pages in two columns, each with the real photos and words of the page it is for.
 private struct PageGrid<Content: View>: View {
-    static var side: Double { 104 }
+    static var side: Double { usualSide }
     /// For what grows under the pointer: a list cuts off what reaches over its edge.
     static var air: Double { 5 }
     @ViewBuilder let content: Content
@@ -292,14 +309,23 @@ private struct HowMany: View {
 /// Paper, ink and fonts, shown on the page itself.
 struct ColoursTab: View {
     let tools: Tools
-    var body: some View {
+    var body: some View { GeometryReader { list(side: side(in: $0.size.height)) } }
+
+    /// In the smallest window a little smaller, if all looks fit with their names then: the last name would lie just under the edge.
+    private func side(in height: Double) -> Double {
+        let isPage = tools.side != nil || tools.stage.focused.page != nil, rows = Double((Look.allCases.count + 1) / 2)
+        // Under each its name; around it the ring of the chosen one, and the air of the grid.
+        let fitting: Double = (height - 22 - rows * (10 + ui(14))) / rows / (isPage ? tools.model.year.tall : 1)
+        return fitting < 88 ? usualSide : min(fitting.rounded(.down), usualSide)
+    }
+    private func list(side: Double) -> some View {
         PageGrid { ForEach(Look.allCases, id: \.self) { look in
             let tried = tools.outcome(.look(look), quickly: true)
             VStack(spacing: 2) {
                 ChoiceButton(tools: tools, choice: .look(look), name: look.name, corner: 4) {
-                    if tools.side == nil, let page = tried.pages.first(where: { $0.id == tools.stage.focused.page }).flatMap({ tools.model.year.shown(with: [$0.id: $0])[$0.id] }) { SmallPage(tools, page, 104) }
-                    else if tools.side != nil, let cover = tried.cover { SmallPage(tools, cover, 104) }
-                    else { Swatch(look: look, side: 104) }
+                    if tools.side == nil, let page = tried.pages.first(where: { $0.id == tools.stage.focused.page }).flatMap({ tools.model.year.shown(with: [$0.id: $0])[$0.id] }) { SmallPage(tools, page, side) }
+                    else if tools.side != nil, let cover = tried.cover { SmallPage(tools, cover, side) }
+                    else { Swatch(look: look, side: side) }
                 }
                 Text(look.name).font(.ui(size: 11, weight: .medium)).foregroundStyle(.secondary).accessibilityHidden(true)
             }
