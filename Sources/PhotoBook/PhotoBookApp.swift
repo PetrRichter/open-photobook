@@ -230,9 +230,10 @@ struct BookCommands: Commands {
             Button("Show Me How It Works") { stage.guide.start() }.disabled(!stage.guide.canStart)
             Button("Show the Intro Again") { stage.intro.open() }.disabled(stage.intro.scene != nil || model.years == nil)
             Divider()
-            Button("Open Photobook Help") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook#readme")!) }
+            Button("Open Photobook Help") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook/blob/main/docs/help.md")!) }
             Button("Ask a Question or Report a Problem") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook/issues")!) }
-            Button("Place Names by GeoNames (CC BY 4.0)") { stage.desk.open(URL(string: "https://www.geonames.org")!) }
+            // The source, the licence and what was changed, which the licence asks for.
+            Button("Place Names by GeoNames (CC BY 4.0)") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook#place-names")!) }
             Button("Privacy") { stage.desk.open(URL(string: "https://open-photobook.com/privacy.html")!) }
         }
         CommandMenu(model.year.own == nil ? "Month" : "Chapter") { Group {
