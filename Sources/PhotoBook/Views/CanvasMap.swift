@@ -132,7 +132,7 @@ private struct Minimap: View {
             if !stage.isHome, CanvasPlacement.showsMap(free, hasRest: rest > 0) {
                 Surface(map: map).frame(width: size.width, height: size.height).clipShape(.rect(cornerRadius: 9)).padding(9)
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
-                    .padding(16).padding(.trailing, stage.inset).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding([.top, .horizontal], 16).padding(.bottom, 20).padding(.trailing, stage.inset).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .transition(.opacity)
             }
         }

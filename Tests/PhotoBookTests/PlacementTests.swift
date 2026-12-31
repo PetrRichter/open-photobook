@@ -269,6 +269,21 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         }
     }
 
+    /// In Flow the name of a month's first trip stands beside the month's own: a button there comes after both.
+    @Test(arguments: [0.0, 1]) func inFlowTheButtonComesAfterTheTrip(morph: Double) async throws {
+        let (year, loose) = try await demoYear(), flow = FlowPlacement()
+        let camera = flow.camera(for: .month(7), year, loose: loose, size: size, from: Camera(morph: morph))
+        let labels = flow.scene(year, loose: loose, camera: camera, size: size, focus: Focused()).labels
+        #expect(flow.makePages(7).at == .own("beside 7") && flow.makePages(5).at == .label("month 5"))
+        let place = try #require(flow.rect(of: "beside 7", size: size)), room = try #require(flow.rect(of: "room 7", size: size))
+        let at = try #require(labels.firstIndex { $0.id == "month 7" })
+        for name in [labels[at], labels[at + 1]] {
+            let wide: Double = PagePainter.width(of: .label(name.text, detail: name.detail, weight: name.weight.rawValue, dark: false)) * name.place.rect.height
+            #expect(camera.toScreen(name.place.rect, size).minX + wide < place.minX - 8, "\(name.text)")
+        }
+        #expect(room.minX == place.minX && room.width > 100 && room.maxX < size.width)
+    }
+
     /// A book with one short chapter: the count of its photos goes before the words of the button do.
     @Test(arguments: ["18 July", "Zermatt", "Dubrovnik by the Sea"]) func makePagesHasRoomForItsWordsInASmallBook(name: String) {
         let own = OwnBook(number: 12_345, name: name, chapters: [OwnBook.Chapter(name: name, album: nil, from: .now, to: .now)])

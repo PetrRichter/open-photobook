@@ -183,16 +183,24 @@ import BookCore
         await look { model.late[9]?.count == 8 }
         run.expect("eight photos came later, and lie in the tray", model.late[9]?.count == 8 && model.loose[9]?.count ?? 0 >= 8)
         // The panel of the saved files is still open from above and would lie over the month's name.
-        stage.desk.close(); await run.settle(); run.shot("9-new-photos")
+        stage.desk.close(); stage.fly(to: .all); await run.settle(); run.shot("9-new-photos")
         stage.fly(to: .month(9)); await run.settle()
         run.expect("it says so beside the month's name", stage.view.pins.contains { $0.pin.id == "new 9" && !$0.host.isHidden })
         run.shot("9-new-photos-month"); await run.dark(true); run.shot("9-new-photos-month-dark"); await run.dark(false)
-        for kind in [ViewKind.flow, .live] { stage.show(kind); stage.fly(to: .month(9)); await run.settle(); await run.wait(0.3); run.shot("9-new-photos-\(kind.name)") }
+        for kind in [ViewKind.flow, .live] {
+            stage.show(kind); stage.fly(to: .month(9)); await run.settle(); await run.wait(0.3); run.shot("9-new-photos-\(kind.name)")
+            guard kind == .flow else { continue }
+            let button: CGRect = stage.view.frame(ofPin: "new 9") ?? .zero, names: [CGRect] = stage.scene.labels.compactMap { stage.rect(of: .label($0.id)) }
+            run.expect("in Flow the button stands beside all names, over none", button.width > 0 && !names.contains { $0.intersects(button) })
+        }
         stage.show(.canvas); stage.fly(to: .month(9)); await run.settle()
-        let made = model.year.month(9)!.pages
+        let made = model.year.month(9)!.pages, name = stage.rect(of: .label("month 9")) ?? .zero
         model.fillLate(9)
-        run.expect("what was done before can still be undone meanwhile", model.hasUndo); run.shot("9-new-photos-looking")
+        await run.until("the ring stands beside the month's name") { model.fills.isEmpty || stage.view.pins.contains { $0.pin.id == "make 9" && !$0.host.isHidden } }
+        run.expect("the undo button stays while pages are made", model.hasUndo); run.shot("9-new-photos-looking")
         await run.until("they have their pages", within: 30) { model.fills.isEmpty }; await run.settle(); run.shot("9-new-photos-placed")
+        let nameNow = stage.rect(of: .label("month 9")) ?? .zero
+        run.expect("the month has stayed where it was", name.width > 0 && abs(nameNow.minX - name.minX) < 2 && abs(nameNow.maxY - name.maxY) < 2)
         let now = model.year.month(9)!.pages
         run.expect("behind those that were there, which stay as they are", now.count > made.count && Array(now.prefix(made.count)) == made && model.late.isEmpty)
         stage.fly(to: .all); await run.settle()

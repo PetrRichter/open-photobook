@@ -88,9 +88,11 @@ struct LiveFrame: Equatable {
     /// How far to scroll so that the eye rests on this photo: `eye` goes along a row while the grid moves by one.
     func top(toSee i: Int) -> Double { top(for: Self.top + (Double(i / columns) + (Double(i % columns) + 0.5) / Double(columns)) * pitch) }
 
+    /// So much of the folded side bar's room the open book takes.
+    static let nearer = 28.0
     /// The left page. When the grid takes the whole width, the book becomes a small one in the corner.
     var page: CGRect {
-        let rest = max(size.width - split - Rail.room + 28, 10), t = smooth((share - 0.74) / 0.2), small = min(300, size.width * 0.3)
+        let rest = max(size.width - split - Rail.room + Self.nearer, 10), t = smooth((share - 0.74) / 0.2), small = min(300, size.width * 0.3)
         let large = max(120, min((rest - 76) / 2, (size.height - 276) / tall)), side = mix(large, small / 2, t)
         // In the middle of the rest, but where that is narrow rather towards the edge than over the grid.
         let x = min(mix(split + max(rest / 2, side + 3), size.width - small / 2 - 26, t), size.width - side - 16)

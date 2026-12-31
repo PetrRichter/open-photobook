@@ -198,6 +198,39 @@ private final class YearLibrary: PhotoLibrary {
         #expect(stage.focused.spread == desk.model.year.spreads[0].id && !stage.focused.isAtBack)
     }
 
+    /// The open page goes from the right side to the left one and back; the camera may not go along with it and stop on the edge of the pages.
+    @Test(arguments: [false, true], [false, true]) func theOpenPagesStayInTheMiddle(isCalm: Bool, isQuick: Bool) async {
+        let desk = await Desk(isCalm: isCalm), stage = desk.stage, last = desk.spreads[2].id, before = desk.pages.map(\.id)
+        desk.open(last, in: .canvas)
+        stage.select(nil, page: desk.pages[4].id)
+        desk.tools.addPage(); desk.settle(); desk.tools.addPage(); desk.settle()
+        #expect(desk.pages.count == 8 && stage.focused.spread != last)
+        for _ in 0..<2 { desk.model.undo(); if !isQuick { desk.settle() } }
+        desk.settle()
+        #expect(desk.pages.map(\.id) == before && stage.focused.isClose && stage.focused.spread == last)
+        let there = stage.placement.camera(for: .spread(last), stage.year, loose: stage.loose, size: stage.size, from: stage.camera)
+        #expect(abs(stage.camera.x - there.x) * there.zoom < 2 && abs(stage.camera.y - there.y) * there.zoom < 2)
+    }
+
+    /// New pages take the place of the tray, whose photos lie elsewhere then: the camera does not run after one of them.
+    @Test func aMonthStaysWhereItIsWhenItsTrayMoves() async throws {
+        let desk = await Desk(), stage = desk.stage, last = desk.spreads[2].id
+        stage.fly(to: .month(7)); desk.settle()
+        // Clear of the whole year, which would stay as it is.
+        let whole = stage.placement.camera(for: .all, stage.year, loose: stage.loose, size: stage.size, from: stage.camera)
+        stage.camera.zoom = max(stage.camera.zoom, whole.zoom * 1.2)
+        let photo = try #require(stage.scene.photos.first { $0.home == .loose(7) }), at = stage.camera.toScreen(photo.place.rect, stage.size).middle
+        stage.pan(by: CGSize(width: stage.size.width / 2 - at.x, height: stage.size.height / 2 - at.y))
+        _ = stage.view.step(1 / 60)
+        #expect(!stage.isHome && !stage.focused.isClose)
+        let before = try #require(stage.rect(of: .label("month 7")))
+        desk.model.edit { year in _ = year.edit(monthOf: last) { $0.addSpread(after: last) }; return [] }
+        stage.refresh()
+        let after = try #require(stage.rect(of: .label("month 7")))
+        #expect(desk.pages.count == 8 && stage.scene.photos.first { $0.id == photo.id }?.place.rect != photo.place.rect)
+        #expect(abs(after.minX - before.minX) < 1 && abs(after.maxY - before.maxY) < 1)
+    }
+
     @Test func overTheWholeYearNothingMoves() async {
         let desk = await Desk(), stage = desk.stage
         desk.model.drop(desk.pages[4].placed[0].photo, on: .loose(7)); stage.refresh()
@@ -281,7 +314,9 @@ private final class YearLibrary: PhotoLibrary {
         desk.tools.openCover(true); desk.settle()
         let back = try #require(stage.page(Tools.backID)), front = try #require(stage.page(cover))
         #expect(stage.camera.toScreen(back.place.rect, stage.size).minX > desk.live.frame(stage.size).split)
-        #expect(stage.camera.toScreen(front.place.rect, stage.size).maxX < stage.size.width)
+        let right: Double = stage.camera.toScreen(front.place.rect, stage.size).maxX, left: Double = stage.camera.toScreen(back.place.rect, stage.size).minX
+        #expect(right < stage.size.width)
+        if !hasBar { #expect(abs((left + right) / 2 - desk.live.frame(stage.size).page.maxX) < 2, "one middle with the switch under it") }
     }
 
     @Test func theSideBarMakesWayForThePhotos() async {

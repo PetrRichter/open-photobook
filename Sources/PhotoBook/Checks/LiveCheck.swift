@@ -95,6 +95,8 @@ import QuartzCore
         stage.select(nil, page: first); tools.openCover(true); await run.settle()
         let back = stage.page(Tools.backID).map { stage.camera.toScreen($0.place.rect, stage.size) } ?? .zero
         run.expect("the opened cover leaves the photos alone: \(Int(back.minX)) after \(Int(frame().split))", back.minX > frame().split)
+        let front = stage.page(first).map { stage.camera.toScreen($0.place.rect, stage.size) } ?? .zero, middle = (back.minX + front.maxX) / 2
+        run.expect("it has one middle with the switch under it: \(Int(middle)) and \(Int(frame().page.maxX))", abs(middle - frame().page.maxX) < 2)
         run.shot("10c-open-cover"); await run.dark(true); run.shot("10d-open-cover-dark"); await run.dark(false)
         tools.openCover(false); stage.select(nil, page: nil); await run.settle()
     }

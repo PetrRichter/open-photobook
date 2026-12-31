@@ -226,6 +226,7 @@ final class FlowPlacement: Placement {
         let sheet = sheet(year, loose, size)
         var scene = camera.morph == 1 ? sheet.atPages : camera.rows != 0 ? Self.scene(sheet, camera) : camera.morph == 0 ? sheet.atRows : camera.morph == -1 ? sheet.atWall : Self.scene(sheet, camera)
         scene.labels = Self.names(sheet, camera)
+        shown = (scene.labels, camera)
         scene.edge = clamp((camera.y - size.height / 2 - scene.content.minY - 16) / 60, 0, 1) * clamp(1 - 3 * Self.wallness(camera.morph), 0, 1)
         return scene
     }
@@ -662,9 +663,32 @@ final class FlowPlacement: Placement {
 
     // MARK: Controls and VoiceOver
 
-    /// In the wall in the middle of the month's photos, otherwise beside its name.
-    func makePages(_ month: Int) -> (at: Anchor, side: Pin.Side) { isAtWall ? (.own("month \(month)"), .end) : (.label("month \(month)"), .trailing) }
-    func rect(of own: String, size: CGSize) -> CGRect? { sheet.flatMap { sheet in sheet.cells.first { "month \($0.key)" == own }.map { FlowWall.button($0.value, after: sheet.year.name($0.key)) } } }
+    /// In the wall in the middle of the month's photos, otherwise beside its name; in a month with pages beside its trip's name, which stands there first.
+    func makePages(_ month: Int) -> (at: Anchor, side: Pin.Side) {
+        if isAtWall { return (.own("month \(month)"), .end) }
+        return sheet?.isFilled.contains(month) == true ? (.own("beside \(month)"), .end) : (.label("month \(month)"), .trailing)
+    }
+    func rect(of own: String, size: CGSize) -> CGRect? {
+        guard let sheet else { return nil }
+        if !isAtWall, let month = sheet.isFilled.first(where: { own == "beside \($0)" || own == "room \($0)" }) { return beside(month, sheet, size, isRoom: own.hasPrefix("room")) }
+        return sheet.cells.first { "month \($0.key)" == own }.map { FlowWall.button($0.value, after: sheet.year.name($0.key)) }
+    }
+    private var shown: (labels: [LabelSpot], camera: Camera)?
+    /// What the names in a month's line leave free: a point to begin at, or as room all of it up to the right edge of the pages.
+    private func beside(_ month: Int, _ sheet: Sheet, _ size: CGSize, isRoom: Bool) -> CGRect? {
+        guard let shown, let at = shown.labels.firstIndex(where: { $0.id == "month \(month)" }), shown.labels[at].place.opacity > 0.3 else { return nil }
+        let name = shown.labels[at].place.rect
+        var x: Double = Double(name.minX) + Self.wide(shown.labels[at])
+        for trip in shown.labels[(at + 1)...].prefix(while: { $0.weight != .bold }) where trip.place.opacity > 0.05 {
+            let r = trip.place.rect
+            if r.minY < name.maxY, r.maxY > name.minY { x = max(x, Double(r.minX) + Self.wide(trip)) }
+        }
+        // It begins 8 points before its place, see `StageView.placePins`.
+        x += 20
+        let end: Double = isRoom ? size.width / 2 + sheet.side : x + 1
+        return shown.camera.toScreen(CGRect(x: x, y: name.minY, width: max(end - x, 1), height: name.height), size)
+    }
+    private static func wide(_ label: LabelSpot) -> Double { PagePainter.width(of: .label(label.text, detail: label.detail, weight: label.weight.rawValue, dark: false)) * label.place.rect.height }
 
     func elements(on stage: Stage) -> [(id: String, name: String, rect: CGRect, press: () -> Void)] {
         isAtWall ? [("book", String(localized: "Open the book"), FlowWall.cover(stage.size), { [weak self, weak stage] in if let stage { self?.openBook(stage) } })] : []

@@ -28,7 +28,9 @@ extension Tools {
     /// The photo in the middle of the window, whole, over everything else.
     func layCloser(over scene: inout StageScene) {
         guard let closer, let at = scene.photos.firstIndex(where: { $0.id == closer }) else { return }
-        let room = CGRect(x: Rail.room + 14, y: 66, width: max(stage.size.width - 2 * Rail.room - 28, 100), height: max(stage.size.height - 166, 100)), aspect = scene.photos[at].photo.aspect
+        // Flow's side bar stands further in than that of the others.
+        let side = Rail.width + Rail.trailing(stage.kind) + 14
+        let room = CGRect(x: side, y: 66, width: max(stage.size.width - 2 * side, 100), height: max(stage.size.height - 166, 100)), aspect = scene.photos[at].photo.aspect
         let width = min(room.width, room.height * aspect), k = 1 / stage.camera.zoom, middle = stage.camera.toSpace(room.middle, stage.size)
         var photo = scene.photos[at]
         photo.crop = Crop(); photo.edge = nil; photo.mark = Mark()
