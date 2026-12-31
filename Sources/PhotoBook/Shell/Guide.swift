@@ -262,7 +262,8 @@ import SwiftUI
         // So does the month that fills itself: nobody should miss that.
         let filling = model.fills.keys.compactMap { stage.rect(of: .loose($0)) }
         let pages = stage.scene.pages.map { stage.camera.toScreen($0.place.rect, stage.size) }
-        return pages + filling + [name, frames[.sideBar]].compactMap { $0 }
+        let others: [CGRect] = [name, frames[.sideBar]].compactMap { $0 }
+        return pages + filling + others
     }
 
     // MARK: What it says
