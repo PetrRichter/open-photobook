@@ -156,8 +156,9 @@ final class FlowPlacement: Placement {
                     new.spreads.append((spread.id, box.isNull ? CGRect(x: 0, y: row, width: size.width, height: 1) : box, place, !under.isEmpty, rest))
                     page += high
                     if under.isEmpty { page += 54 } else {
-                        page += 34
-                        for (photo, rect) in zip(under, line(under, height: (size.height * 0.112).rounded())) {
+                        // Under a later trip's pages, which rest lowest, they still end above the bar.
+                        page += 28
+                        for (photo, rect) in zip(under, line(under, height: (size.height * 0.104).rounded())) {
                             new.photos.append(Way(spot: PhotoSpot(id: looseIDs[photo.id]!, photo: photo, home: .loose(month), place: Place(rect: rect, opacity: Self.dimmed, corner: 6, depth: 0.5)), row: rows[photo.id] ?? rect, month: month))
                         }
                         page += 40

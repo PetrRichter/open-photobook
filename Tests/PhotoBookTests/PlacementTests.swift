@@ -428,6 +428,9 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         let name = try #require(scene.labels.first { $0.goal == .spread(later.id) }), page = try #require(scene.pages.first { $0.id == later.left?.id }).place.rect
         #expect(abs(name.place.rect.minX - page.minX) < 0.01 && name.place.rect.maxY < page.minY)
         #expect(camera.y > page.midY + 14.01, "and the pages still make room for the photos below")
+        let below: [CGRect] = scene.photos.filter { $0.home.isLoose && $0.place.rect.minY > page.maxY }.map { camera.toScreen($0.place.rect, size) }
+        let row = try #require(below.min { $0.minY < $1.minY })
+        #expect(row.maxY < size.height - 66, "whose first row ends above the bar")
     }
 
     /// In the smallest window: the book below the buttons, the months above the bar.
