@@ -151,6 +151,9 @@ struct Missing: View {
 extension View {
     /// What a list in the side bar holds: as wide as the controls above it, also when a scroll bar takes room. It goes with `besideItsBar`.
     func asWideAsTheRest() -> some View { frame(width: Rail.inner).frame(maxWidth: .infinity, alignment: .leading) }
+    /// The same inside a scroll view. That lays its content out before it knows of its bar, then centres what has become too wide, 8 points
+    /// too far left, until something changes: so the content is put back to the edge, wherever it was laid.
+    func wideInItsList() -> some View { asWideAsTheRest().visualEffect { content, place in content.offset(x: -place.frame(in: .scrollView).minX) } }
     /// A list in the side bar, whose scroll bar stands in the free strip at its right.
     func besideItsBar() -> some View { padding(.trailing, -Rail.scroller) }
 }
@@ -162,7 +165,7 @@ private struct PageGrid<Content: View>: View {
     static var air: Double { 5 }
     @ViewBuilder let content: Content
     var body: some View {
-        ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.side + 10), spacing: 4, alignment: .top), count: 2), spacing: 6) { content }.padding(Self.air).asWideAsTheRest() }
+        ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.side + 10), spacing: 4, alignment: .top), count: 2), spacing: 6) { content }.padding(Self.air).wideInItsList() }
             .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity).besideItsBar()
     }
 }

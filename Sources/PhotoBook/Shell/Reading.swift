@@ -28,21 +28,25 @@ struct NamedIcon: View {
     init(_ name: LocalizedStringResource, _ icon: String, isOn: Bool = false, sign: Color? = nil) { self.name = name; self.icon = icon; self.isOn = isOn; self.sign = sign }
     var body: some View {
         VStack(spacing: 1) {
-            Image(systemName: icon).font(.ui(size: 13, weight: .medium)).foregroundStyle(sign.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.foreground)).frame(height: ui(17))
+            // Without a colour of its own it takes the one around it. `.foreground` would not: that is the ink.
+            Group { if let sign { symbol.foregroundStyle(sign) } else { symbol } }.frame(height: ui(17))
             // `Color.primary` and not `.primary`: that would be the first step of the colour around it.
             Text(name).font(.ui(size: 10, weight: .medium)).foregroundStyle(isOn ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.foreground)).opacity(isOn ? 1 : 0.7).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, ui(7)).frame(minWidth: ui(46)).fixedSize(horizontal: true, vertical: false)  // in a full bar long names would lie over each other
     }
+    private var symbol: some View { Image(systemName: icon).font(.ui(size: 13, weight: .medium)) }
 }
 
 /// The faint ground of a chosen segment or a field. It gets a line around it for whoever asked macOS for more contrast.
 struct Ground<Outline: InsettableShape>: View {
-    let outline: Outline, strength: Double
+    let outline: Outline, strength: Double, dark: Double
     @Environment(\.colorSchemeContrast) private var contrast
-    init(_ outline: Outline, _ strength: Double) { self.outline = outline; self.strength = strength }
+    @Environment(\.colorScheme) private var scheme
+    /// `dark` is its strength in dark mode, where the glass of a panel leaves little of a faint ground.
+    init(_ outline: Outline, _ strength: Double, dark: Double? = nil) { self.outline = outline; self.strength = strength; self.dark = dark ?? strength }
     var body: some View {
-        outline.fill(.primary.opacity(strength)).overlay { if contrast == .increased { outline.strokeBorder(Color.primary, lineWidth: 1) } }
+        outline.fill(.primary.opacity(scheme == .dark ? dark : strength)).overlay { if contrast == .increased { outline.strokeBorder(Color.primary, lineWidth: 1) } }
     }
 }
 

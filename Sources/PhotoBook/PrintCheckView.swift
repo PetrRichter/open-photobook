@@ -450,10 +450,11 @@ private struct Sign: View {
 struct PanelButton: ButtonStyle {
     let isProminent: Bool; var height = 34.0
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.ui(size: 13, weight: .semibold)).foregroundStyle(isProminent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .padding(.horizontal, ui(13)).frame(height: ui(height))
-            .background { Capsule().fill(isProminent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.09))) }
+            .background { Capsule().fill(isProminent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(scheme == .dark ? 0.2 : 0.09))) }  // dark glass leaves little of a faint ground
             .overlay { Capsule().fill(.black.opacity(configuration.isPressed ? 0.12 : 0)) }
             .opacity(isEnabled ? 1 : 0.4).contentShape(.capsule)
     }
@@ -747,7 +748,7 @@ struct ShapePicker: View {
                 Text(shape.name).font(.ui(size: 11, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
-            .background { if isOn { Ground(RoundedRectangle(cornerRadius: 12), 0.09) } }
+            .background { if isOn { Ground(RoundedRectangle(cornerRadius: 12), 0.09, dark: 0.2) } }
         }
         .buttonStyle(.plain).help(shape.hint).accessibilityLabel(shape.name).accessibilityAddTraits(isOn ? .isSelected : [])
     }

@@ -149,7 +149,7 @@ struct TextTab: View {
                             fonts(field)
                         }
                     }
-                    .padding(.vertical, 2).asWideAsTheRest()
+                    .padding(.vertical, 2).wideInItsList()
                 }
                 .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity).besideItsBar().id(field.part)
             } else { notes.padding(.top, 2); nothing }
@@ -167,7 +167,7 @@ struct TextTab: View {
         let isOn = part == (tools.field?.part ?? tools.part)
         return Button { tools.choose(part) } label: {
             Text(part.name).font(.ui(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary).lineLimit(1).fixedSize()
-                .padding(.horizontal, ui(3)).frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Ground(Capsule(), 0.1) } }.contentShape(.capsule)
+                .padding(.horizontal, ui(6)).frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Ground(Capsule(), 0.1) } }.contentShape(.capsule)
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }

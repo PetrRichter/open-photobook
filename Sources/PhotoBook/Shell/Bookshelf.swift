@@ -465,8 +465,8 @@ private struct PlanWords: View {
         let names = shelf.plan?.chapters.map(\.name).joined(separator: ", ") ?? ""
         VStack(spacing: 2) {
             Text(summary).font(.ui(size: 13)).monospacedDigit()
-            // Its line is always there, so that nothing jumps while photos are counted.
-            Text(verbatim: names.isEmpty ? " " : names).font(.ui(size: 11)).truncationMode(.tail).help(Text(verbatim: names)).accessibilityHidden(names.isEmpty)
+            // Its line is always there, so that nothing jumps while photos are counted. A long list ends in dots; smaller letters would hardly show more of it.
+            Text(verbatim: names.isEmpty ? " " : names).font(.ui(size: 11)).minimumScaleFactor(1).truncationMode(.tail).help(Text(verbatim: names)).accessibilityHidden(names.isEmpty)
             if let limit { Text(limit).font(.ui(size: 12, weight: .semibold)).foregroundStyle(Color.primary).monospacedDigit() }
             Text(shelf.kind == .dates ? "Videos and screenshots are left out." : "Videos are left out.").font(.ui(size: 11))
         }
