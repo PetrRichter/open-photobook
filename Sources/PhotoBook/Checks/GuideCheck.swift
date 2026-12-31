@@ -27,16 +27,23 @@ import BookCore
         guide.start(); await at(.pages); card("the pages"); run.shot("01-pages")
         await press("Make Pages")
         await run.until("the pages are being made") { !model.fills.isEmpty }
-        await run.wait(1); run.shot("02-making")
+        await run.wait(1); run.expect("the card leaves the month to its photos", guide.thing == nil && !guide.isBesideThing); run.shot("02-making")
         await run.until("it says well done", within: 45) { guide.isDone }
-        await run.wait(0.4); run.shot("03-made")
+        run.expect("and only then can the pages be seen", (stage.placement(for: .canvas) as? CanvasPlacement)?.fills.isEmpty == true)
+        await run.wait(0.4); run.shot("03-made"); await run.dark(true); run.shot("03-made-dark"); await run.dark(false)
     } else { guide.start() }
     await at(.canvas); card("Canvas"); run.shot("04-canvas"); await run.dark(true); run.shot("04-canvas-dark"); await run.dark(false)
     guard let month = model.year.months.first(where: { !$0.pages.isEmpty })?.month else { return run.expect("there are pages", false) }
+    run.expect("it names a month that has pages", guide.text.contains("“\(model.year.name(month))”"))
     if let name = stage.rect(of: .label("month \(month)")) { run.click(CGPoint(x: name.minX + 8, y: name.midY)) }  // not Next, but the month itself
     await at(.chapter); card("the chapter"); run.shot("05-chapter")
     await press("Next"); await run.wait(0.25); run.shot("06-flying")
     await at(.photo); card("the pages"); run.shot("06-photo")
+    run.expect("both pages have photos, if the month has two such", {
+        func isFull(_ spread: Spread) -> Bool { spread.left?.placed.isEmpty == false && spread.right?.placed.isEmpty == false }
+        let july = model.year.spreads.filter { $0.month == month }
+        return !july.contains(where: isFull) || july.first { $0.id == stage.focused.spread }.map(isFull) == true
+    }())
     guard let tools = stage.tools as? Tools, let spread = model.year.spreads.first(where: { $0.id == stage.focused.spread }) else { return run.expect("a double page is open", false) }
     stage.back(); await run.settle(); await run.wait(0.3)
     run.expect("whoever goes away can come back", guide.isAway && guide.step == .photo && run.control("Take Me There") != nil); run.shot("07-away")
@@ -73,6 +80,7 @@ import BookCore
         guide.start(); await at(.canvas); card("small, Canvas"); run.shot("20-small-canvas")
         guide.next(); await at(.chapter); card("small, the chapter"); guide.next(); await at(.photo); card("small, the pages"); run.shot("21-small-photo")
         guide.next(); await at(.title); card("small, Text"); run.shot("22-small-title"); guide.next(); await at(.flow); run.shot("23-small-flow"); guide.next(); await at(.live); run.shot("24-small-live")
+        guide.next(); guide.next(); await at(.print); card("small, Save"); run.shot("24-small-print"); guide.back(); guide.back(); await at(.live)
         run.press("\u{1b}", code: 53); await run.wait(0.4)
         run.expect("Escape leaves", !guide.isOn && stage.kind == .live)
         // Every bar and panel in a small window; with PB_LARGE=1 they have to fit as well.

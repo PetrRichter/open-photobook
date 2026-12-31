@@ -144,6 +144,22 @@ private struct Row: PageLayouter {
         #expect(model.year.month(2) == nil && model.problem != nil, "no chapter of a title alone")
     }
 
+    @Test func allPagesAreOneClickAndOneMoreStopsThem() async {
+        defer { clean() }
+        let model = await start()
+        library.isStuck = true
+        model.fillEmpty()
+        #expect(Set(model.fills.keys) == [3, 5, 7])
+        model.cancelFills()
+        #expect(model.fills.isEmpty)
+        library.isStuck = false
+        #expect(await rest(model))
+        #expect(model.year.pages.isEmpty && model.empty == [3, 5, 7])
+        model.fillEmpty()
+        #expect(await rest(model))
+        #expect(model.empty.isEmpty && model.year.months.filter { !$0.pages.isEmpty }.map(\.month) == [3, 5, 7])
+    }
+
     @Test func undoOnlyWaitsForTheMonthItWouldChange() async {
         defer { clean() }
         let model = await start()

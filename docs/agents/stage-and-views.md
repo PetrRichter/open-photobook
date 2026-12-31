@@ -48,7 +48,7 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 
 - The Canvas wall (`WallShape`) gives a month without pages the room its pages will need, so filling moves no other month. In a month with pages only as many loose photos
   count as a usual fill leaves, or a shortened book gets tiny.
-- What stands beside a month's name there shares one line: the name, its detail and "Make pages". `CanvasPlacement.detail` drops the detail first, a pin at the `end` may then reach up to
+- What stands beside a month's name there shares one line: the name, its detail and "Make Pages". `CanvasPlacement.detail` drops the detail first, a pin at the `end` may then reach up to
   its `room`, and all of them change to their `short` form together. New words in that line need a look at the small windows in all languages.
 - Under the open pages lie at most `mostInTray` loose photos, those nearest in time, and never on the next double page; `TrayRest` leads to the others.
 - Flow puts a loose photo under the double page nearest in time, but one that was just taken off stays under its old pages while they are in sight (`noteTakenOff`).
@@ -60,6 +60,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
   (`Stage/Scatter.swift`, drawn by `GreyPhoto`; never put a real photo into the app) lie on the stage, and `StageView.open` lets photos of the book take over from them.
 - The guide (`Shell/Guide.swift`) never blocks a click: it watches (`look`) and follows whoever goes on by themselves. A button it points at says where it is
   with `guideMark`. `PB_DEMO=<few photos> ./check.sh Guide` tries a small book.
+  All its texts are in `Guide.text`. They grow easily: each must fit the card in the smallest window with larger text, in German and French (`Languages`, `PART=Guide`). A month it sends
+  somebody to has pages and is named, for a click on an empty one leads out of the guide. "Well done" for the first pages waits until the stage has played how they fill.
 
 ## The turning page
 

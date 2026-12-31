@@ -4,11 +4,13 @@ import BookCore
 
 /// Stands in for the App Store: sells at once, to nobody.
 @MainActor final class PretendCashier: Cashier {
-    private var owned = false
-    func price() async throws -> String { "€14.99" }
-    func buy() async throws -> Purchase { owned = true; return .bought }
+    static var owned = false
+    /// The check of the offer begins without a connection.
+    static var isOffline = ProcessInfo.processInfo.environment["PB_ONLY"] == "Shop"
+    func price() async throws -> String { if Self.isOffline { throw LibraryError(errorDescription: "offline") }; return "€14.99" }
+    func buy() async throws -> Purchase { Self.owned = true; return .bought }
     func restore() async throws {}
-    func owns() async -> Bool { owned }
+    func owns() async -> Bool { Self.owned }
     func watch(_ changed: @escaping @MainActor () async -> Void) {}
 }
 
@@ -24,7 +26,12 @@ import BookCore
         return shop.isOpen ? [CGRect(x: middle.x - 110, y: middle.y - 194, width: 220, height: 78), CGRect(x: middle.x - 60, y: middle.y + 94, width: 120, height: 42)] : besideThePage()
     }
     await run.settle()
+    shop.offer(); await run.until("it says that the price did not come") { shop.lacksPrice && !shop.isLoading }
+    await run.wait(0.4); run.expect("the button tries again", run.control("Try Again") != nil); run.shot("00-no-price")
+    PretendCashier.isOffline = false
+    await run.press(control: "Try Again")
     await run.until("the price is known") { shop.price != nil }
+    run.expect("nothing was bought by that", shop.isOpen && shop.isSelling && !shop.lacksPrice); shop.close(); await run.wait(0.3)
     model.fill(7)
     await run.until("July is filled", within: 30) { model.fills.isEmpty }; await run.settle()
     guard let tools = stage.tools as? Tools, let spread = model.year.spreads.first(where: { $0.month == 7 }), let page = spread.left?.id ?? spread.right?.id else { return run.expect("July has pages", false) }
@@ -65,8 +72,13 @@ import BookCore
     run.expect("the card for a new book says that it is an extra", run.control("New Book, an extra") != nil)
     await run.real("04c-shelf"); shelf.close(); await run.wait(0.4)
     shelf.open(); await run.wait(0.4)
-    run.expect("the second book is offered", !shelf.isOpen && shop.isOpen); run.shot("05-second-book")
+    run.expect("the second book is offered", !shelf.isOpen && shop.isOpen && shop.reason != nil); run.shot("05-second-book"); await run.dark(true); run.shot("05-second-book-dark"); await run.dark(false)
     await shop.buy(); await run.wait(0.5)
     run.expect("after the purchase the new book goes on by itself", shelf.isOpen && !shop.isOpen && !shop.isSelling); run.shot("06-bought")
+    shelf.close(); await run.settle()
+    // Bought from the menu, where nothing else was wanted.
+    PretendCashier.owned = false; await shop.look(); shop.offer(); await shop.buy(); await run.wait(0.4)
+    run.expect("then the panel itself says thank you", shop.isThanking && run.control("Done") != nil); run.shot("07-thank-you"); await run.dark(true); run.shot("07-thank-you-dark"); await run.dark(false)
+    shop.close(); await run.wait(0.4); run.expect("and closes", !shop.isOpen)
 }
 #endif

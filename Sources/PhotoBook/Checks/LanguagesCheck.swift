@@ -167,6 +167,12 @@ import BookCore
 @MainActor private func guide(_ run: CheckRun, _ size: String) async {
     let stage = run.stage, guide = stage.guide
     if size == "a" { UserDefaults.standard.set(false, forKey: Guide.offered); guide.offer(); await run.until("it is offered") { guide.isOffering }; await run.wait(0.5); run.shot("\(size)-guide-0"); guide.leave() }
+    // The step that a book with pages leaves out has the most to say when it begins.
+    let whole = run.model.year
+    run.model.edit { new in for month in new.months.map(\.month) { new.edit(month: month) { $0.pages = [] } }; return [] }
+    await run.settle(); guide.start(); await run.settle(); await run.wait(0.4); run.shot("\(size)-guide-pages"); guide.leave()
+    while !run.model.year.isLike(whole), run.model.canUndo { run.model.undo() }
+    await run.settle()
     guide.start()
     while guide.isOn, let step = guide.step { await run.settle(); await run.wait(0.4); run.shot("\(size)-guide-\(step.rawValue)"); guide.next() }
     await run.settle()
@@ -176,6 +182,10 @@ import BookCore
     let shop = run.stage.shop
     await run.until("the price is known") { shop.price != nil }
     shop.offer(); await run.wait(0.5); run.shot("\(size)-offer"); await shop.restore(); await run.wait(0.4); run.shot("\(size)-nothing-to-restore"); shop.close()
+    // The longest one: why the offer comes, and a note.
+    shop.offer(because: BookShelf.oneIsFree); await shop.restore(); await run.wait(0.4); run.shot("\(size)-second-book")
+    await shop.buy(); await run.wait(0.4); run.shot("\(size)-thank-you"); shop.close()
+    PretendCashier.owned = false; await shop.look()
 }
 
 /// The menus cannot be drawn into a picture.
