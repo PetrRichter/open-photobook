@@ -918,6 +918,25 @@ private final class NoLibrary: PhotoLibrary {
         #expect(!shelf.isOpen && shelf.sweeps == sweeps + 1)
     }
 
+    /// Coming in while the old one was still on its way out, the print panel now and then stayed out of the window.
+    @Test(.timeLimit(.minutes(5))) func thePrintPanelComesBackOnceTheOldOneHasLeft() async {
+        let desk = await Desk(), list = desk.stage.desk
+        list.toggle(); let first = list.openings; list.came(first)
+        list.close(); list.toggle()
+        #expect(list.panel == .problems && list.shown == nil, "open, and waiting")
+        list.close()
+        #expect(list.panel == nil && list.shown == nil)
+        list.toggle(); list.left(first)
+        for _ in 0..<1000 where list.shown == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        let second = list.openings
+        #expect(list.shown == .problems && second == first + 1)
+        // Word of the old one that comes late is not about the new one.
+        list.came(second); list.left(first)
+        list.close(); list.toggle()
+        #expect(list.shown == nil)
+        desk.stage.desk.close()  // the desk has to last until here
+    }
+
     @Test func commandDeleteInAFieldLeavesThePage() async {
         let desk = await Desk(), stage = desk.stage, tools = desk.tools, menu = ToolCommands(model: desk.model, stage: stage)
         #expect(menu.canRemovePage(tools), "the page is selected")

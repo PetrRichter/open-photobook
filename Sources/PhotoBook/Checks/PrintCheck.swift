@@ -32,6 +32,8 @@ import BookCore
     func isNoteThere() -> Bool { noteFrame.map { CGRect(origin: .zero, size: stage.size).contains($0) } ?? false }
     func onNote(_ x: Double) -> CGPoint { noteFrame.map { CGPoint(x: $0.maxX - x, y: $0.midY) } ?? .zero }
     let next = 57.0, solve = 125.0
+    /// The state alone does not say it: the panel was once open and not in the window.
+    func isListThere() -> Bool { desk.panel == .problems && run.control("Save a Proof…") != nil }
     func has(_ kind: PrintProblem.Kind) -> Bool { desk.problems.contains { $0.kind == kind } }
 
     // A book with one of each: enough pages, a photo zoomed in too far, a text that is too long, an empty page.
@@ -200,7 +202,8 @@ import BookCore
     let proof = model.proof.flatMap { CGPDFDocument($0 as CFURL) }
     run.expect("the front, two double pages and the back, in one file", proof?.numberOfPages == 4 && model.proof?.lastPathComponent == "2025 proof.pdf" && model.saved.isEmpty)
     await run.wait(0.4); run.shot("14-proof-saved"); await run.dark(true); run.shot("14-proof-saved-dark"); await run.dark(false)
-    desk.close(); await run.wait(0.3); run.realClick(save()); await run.wait(0.4)
+    // The list may still wait there until the panel before it has left, and a click must not come sooner than its button.
+    desk.close(); await run.wait(0.3); run.realClick(save()); await run.until("the list is there to save from") { isListThere() }; await run.wait(0.4)
     run.realClick(underTheList()); await run.until("saving starts", within: 3) { model.exporting != nil }
     await run.until("saving ends", within: 30) { model.exporting == nil }
     let sizes = ["2025 pages.pdf", "2025 cover.pdf"].map { (try? FileManager.default.attributesOfItem(atPath: folder.appending(path: $0).path)[.size] as? Int) ?? 0 }
@@ -218,8 +221,6 @@ import BookCore
     // Another printer: its page counts, the sizes the app knows from its template generator, and its own files.
     func pages(_ count: Int) { model.edit { new in new.edit(month: 7) { book in while book.pages.count < count { book.addPage(after: nil) }; book.pages = Array(book.pages.prefix(count)); for i in 4..<count { book.setText(book.pages[i].id, text: "A page for later") } }; return [] } }
     pages(26); await run.settle(); await run.until("Saal prints 26 pages") { desk.problems.isEmpty }
-    /// The state alone does not say it: the panel was once open and not in the window.
-    func isListThere() -> Bool { desk.panel == .problems && run.control("Save a Proof…") != nil }
     desk.close(); desk.toggle(); await run.wait(0.8)  // by then the old one would have left
     await run.expectSoon("closed and opened again at once, the list is there") { isListThere() }; await run.real("15c-opened-at-once")
     desk.close(); await run.expectSoon("closed, it is gone") { run.control("Save a Proof…") == nil }

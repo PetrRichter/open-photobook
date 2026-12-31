@@ -12,8 +12,8 @@ import UniformTypeIdentifiers
     private(set) var shown: Panel? { didSet { if shown != nil, oldValue == nil { openings += 1 } } }
     /// How often it came into the window. Each time it is a new view.
     private(set) var openings = 0
-    /// From the moment the panel comes until its way out has ended.
-    @ObservationIgnored fileprivate var isInWindow = false
+    /// The opening whose panel is in the window, from the moment it comes until its way out has ended.
+    @ObservationIgnored private var inWindow: Int?
     @ObservationIgnored private var coming: Task<Void, Never>?
     private(set) var problems: [PrintProblem] = []
     var mustFix: [PrintProblem] { problems.filter(\.isMustFix) }
@@ -91,14 +91,17 @@ import UniformTypeIdentifiers
         let way = stage.reduceMotion ? nil : animation
         coming?.cancel(); coming = nil
         panel = new
-        guard new != nil, shown == nil, isInWindow else { return withAnimation(way) { shown = new } }
+        guard new != nil, shown == nil, inWindow != nil else { return withAnimation(way) { shown = new } }
         coming = Task { [weak self] in
             let end = ContinuousClock.now + .seconds(1)  // better a try than none
-            while self?.isInWindow == true, ContinuousClock.now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(15)) }
+            while self?.inWindow != nil, ContinuousClock.now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(15)) }
             guard let self, !Task.isCancelled else { return }
             withAnimation(way) { self.shown = new }
         }
     }
+    /// The panel tells of itself. One that leaves late says nothing about the one that came after it.
+    func came(_ opening: Int) { inWindow = opening }
+    func left(_ opening: Int) { if inWindow == opening { inWindow = nil } }
     /// The files are there. The panel takes the keys, so whoever is in the middle of something hears of it afterwards.
     private func tell(_ new: Panel) {
         guard isThere(new) else { return }
@@ -510,6 +513,7 @@ struct PrintPanel: View {
         let desk = stage.desk
         GeometryReader { window in
             if let panel = desk.shown {
+                let opening = desk.openings
                 Group {
                     switch panel {
                     case .problems: problems(desk, room: window.size.height - ui(312) - Self.printer)
@@ -528,12 +532,12 @@ struct PrintPanel: View {
                     desk.show(problem); return .handled
                 }
                 .onExitCommand { desk.close() }
-                .onAppear { desk.isInWindow = true; hasKeys = true }
-                .onDisappear { desk.isInWindow = false; stage.takeKeysBack() }
+                .onAppear { desk.came(opening); hasKeys = true }
+                .onDisappear { desk.left(opening); stage.takeKeysBack() }
                 .onChange(of: stage.shop.isOpen) { if !stage.shop.isOpen { hasKeys = true } }
                 .accessibilityElement(children: .contain).accessibilityLabel("Check for Printing")
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 18).padding(.top, max(58, ui(TopBar.height) + 18))
-                .id(desk.openings).transition(stage.reduceMotion ? .opacity : .scale(scale: 0.94, anchor: UnitPoint(x: 0.9, y: 0.08)).combined(with: .opacity))
+                .id(opening).transition(stage.reduceMotion ? .opacity : .scale(scale: 0.94, anchor: UnitPoint(x: 0.9, y: 0.08)).combined(with: .opacity))
             }
         }
     }
