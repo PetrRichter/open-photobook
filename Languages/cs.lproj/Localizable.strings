@@ -48,6 +48,7 @@
 "Turn the pages as in the printed book" = "Listování jako v tištěné knize";
 "New Book…" = "Nová kniha…";
 "Bring In Books…" = "Převzít knihy…";
+"Show My Books in Finder" = "Zobrazit moje knihy ve Finderu";
 "All Extras…" = "Všechny doplňky…";
 "Check for Printing" = "Zkontrolovat pro tisk";
 "Save for Printing…" = "Uložit pro tisk…";
@@ -76,14 +77,30 @@
 "These pages are being made. A moment, please." = "Tyto stránky se právě vytvářejí. Okamžik, prosím.";
 "Make Pages for All Empty Months" = "Vytvořit stránky pro všechny prázdné měsíce";
 "Make Pages for All Empty Chapters" = "Vytvořit stránky pro všechny prázdné kapitoly";
+"Chapters…" = "Kapitoly…";
+"Rename Chapter…" = "Přejmenovat kapitolu…";
+"The Album Is Gone: Choose Other Photos…" = "Album chybí: vybrat jiné fotky…";
 
 /* Books: new, renamed, deleted, from another copy of the app */
 "Bring Back “%@”" = "Vrátit „%@“";
 "Rename Book" = "Přejmenovat knihu";
 "Rename" = "Přejmenovat";
+"Rename Chapter" = "Přejmenovat kapitolu";
 "Delete “%@”?" = "Smazat „%@“?";
 "Delete" = "Smazat";
-"The book goes to the Trash. Until you quit the app you can bring it back from the book menu, and later from the Trash in Finder. Your photos stay where they are." = "Kniha se přesune do koše. Dokud aplikaci neukončíte, můžete ji vrátit z nabídky knih, později z koše ve Finderu. Vaše fotky zůstanou tam, kde jsou.";
+"The book goes to the Trash. Until you quit the app you can bring it back at the bottom of “Your Books”, and later from the Trash in Finder. Your photos stay where they are." = "Kniha se přesune do koše. Dokud aplikaci neukončíte, můžete ji vrátit dole v části „Vaše knihy“, později z koše ve Finderu. Vaše fotky zůstanou tam, kde jsou.";
+"Start Over…" = "Začít znovu…";
+"Start “%@” Over?" = "Začít „%@“ znovu?";
+"Start Over" = "Začít znovu";
+"All pages go, and the cover begins anew. The book as it is now is kept under Versions. Your photos stay where they are." = "Všechny stránky zmizí a obálka začne znovu. Kniha, jak vypadá teď, zůstane uchovaná v části „Verze“. Vaše fotky zůstanou tam, kde jsou.";
+"Chapters" = "Kapitoly";
+"Add Chapters…" = "Přidat kapitoly…";
+"Add Chapters" = "Přidat kapitoly";
+"New Chapters" = "Nové kapitoly";
+"New chapters come at the end of the book." = "Nové kapitoly se přidají na konec knihy.";
+"Choose Other Photos…" = "Vybrat jiné fotky…";
+"Use These Photos" = "Použít tyto fotky";
+"Its album is gone" = "Jeho album chybí";
 "Replace What You Have Here?" = "Nahradit to, co tu máte?";
 "Replace" = "Nahradit";
 "Keep Mine" = "Ponechat moje";
@@ -106,8 +123,16 @@
 "Make Book" = "Vytvořit knihu";
 "Looking at photos…" = "Prohlížení fotek…";
 "Choose one album or more" = "Vyberte jedno nebo více alb";
+"Choose one album" = "Vyberte jedno album";
+"Some albums chosen" = "Některá alba vybrána";
+"Search Albums" = "Hledat alba";
+"Clear" = "Vymazat";
+"No album has this name" = "Žádné album se tak nejmenuje";
+"For a trip, choose its first and last day." = "U výletu vyberte první a poslední den.";
+"Videos are left out." = "Videa jsou vynechána.";
+"Videos and screenshots are left out." = "Videa a snímky obrazovky jsou vynechány.";
 "No photos there" = "Nejsou tam žádné fotky";
-"There are no albums in Apple Photos." = "V aplikaci Fotky nejsou žádná alba.";
+"There are no albums in Apple Photos. Choose days instead." = "V aplikaci Fotky nejsou žádná alba. Vyberte místo nich dny.";
 "Open %@" = "Otevřít %@";
 "Close %@" = "Zavřít %@";
 
@@ -406,7 +431,7 @@
 "Stop saving" = "Zrušit ukládání";
 "Stop Saving" = "Zrušit ukládání";
 "Stop saving. Large photos may first have to come from iCloud." = "Zrušit ukládání. Velké fotky se možná musí nejdřív stáhnout z iCloudu.";
-"Creates a folder with two files: all pages, and the cover." = "Vytvoří složku se dvěma soubory: všechny stránky a obálka.";
+"Creates a folder with two files for %@, %@: all pages, and the cover." = "Vytvoří složku se dvěma soubory pro %@, %@: všechny stránky a obálka.";
 "%@ for printing" = "%@ pro tisk";
 "%@ pages.pdf" = "%@ stránky.pdf";
 "%@ cover.pdf" = "%@ obálka.pdf";
@@ -421,7 +446,8 @@
 "Print With" = "Tisk u";
 "Size and Printer" = "Velikost a tiskárna";
 "Decide Later" = "Rozhodnout později";
-"Only the shape for now. You can choose the printer at any time." = "Zatím jen formát. Tiskárnu si můžete vybrat kdykoli.";
+"Only the shape for now. Until you choose a printer, the book is counted and saved as for Saal." = "Zatím jen formát. Dokud si nevyberete tiskárnu, kniha se počítá a ukládá jako pro Saal.";
+"Until you choose a printer, the book is counted and saved as for Saal." = "Dokud si nevyberete tiskárnu, kniha se počítá a ukládá jako pro Saal.";
 "The real page size, and below it the printer’s name for it" = "Skutečný rozměr stránky, pod ním název u tiskárny";
 "Switzerland only" = "Jen Švýcarsko";
 "%@ × %@ cm" = "%@ × %@ cm";
@@ -545,8 +571,9 @@
 "Keep a Version" = "Uchovat verzi";
 "Keep This Version" = "Uchovat tuto verzi";
 "Go Back to This Version" = "Vrátit se k této verzi";
-"A version is your whole book as it is now. The app also keeps one by itself before large changes." = "Verze je celá vaše kniha, jak vypadá teď. Před velkými změnami uchová aplikace verzi i sama.";
+"A version is your whole book as it was at one moment. When you go back to one, today’s book is kept too. The app also keeps one by itself before large changes." = "Verze je celá vaše kniha, jak vypadala v jednu chvíli. Když se k některé vrátíte, uchová se i dnešní kniha. Před velkými změnami uchová aplikace verzi i sama.";
 "No versions yet" = "Zatím žádné verze";
+"Make pages first, then you can keep a version." = "Nejdřív vytvořte stránky, pak můžete uchovat verzi.";
 "Kept automatically" = "Uchováno automaticky";
 "Before going back" = "Před návratem";
 "Before bringing in" = "Před převzetím";
@@ -613,7 +640,8 @@
 "Your Books" = "Vaše knihy";
 "Your books, and new ones" = "Vaše knihy i nové";
 "Years in Apple Photos" = "Roky v aplikaci Fotky";
-"Open one, and its book can be made." = "Otevřete některý a vytvořte z něj knihu.";
+"Click a year to make its book." = "Kliknutím na rok vytvoříte jeho knihu.";
+"Your books are saved by themselves on this Mac." = "Vaše knihy se ukládají samy v tomto Macu.";
 "Books that another copy of this app has saved" = "Knihy, které uložila jiná kopie této aplikace";
 "A trip, albums, any days" = "Výlet, alba, pár dní";
 "More about “%@”" = "Více o knize „%@“";
@@ -642,7 +670,7 @@
 "Use Folder" = "Použít složku";
 "Choose the folder with your photos. It is only read, never changed. All your books take their photos from one place at a time: while it is this folder, those from Apple Photos or another folder are missing." = "Vyberte složku se svými fotkami. Bude se jen číst, nikdy se nezmění. Všechny vaše knihy berou fotky vždy z jednoho místa: dokud je to tato složka, chybí ty z aplikace Fotky nebo z jiné složky.";
 "Take All Photos from Apple Photos?" = "Brát všechny fotky z aplikace Fotky?";
-"All your books take their photos from one place at a time. Those from your folder are missing until you choose it again. Your books and your folder stay as they are." = "Všechny vaše knihy berou fotky vždy z jednoho místa. Ty z vaší složky budou chybět, dokud ji znovu nevyberete. Vaše knihy i složka zůstanou, jak jsou.";
+"All your books take their photos from one place at a time. Those from your folder are missing until you choose it again. Your books and your folder stay as they are. Undo starts anew." = "Všechny vaše knihy berou fotky vždy z jednoho místa. Ty z vaší složky budou chybět, dokud ji znovu nevyberete. Vaše knihy i složka zůstanou, jak jsou. Historie kroků zpět začne znovu.";
 "Your folder\nis not there." = "Vaše složka\ntu není.";
 "“%@” cannot be opened. Connect its disk,\nor choose the folder again if it was moved:\nyour books find their photos in it." = "Složku „%@“ nelze otevřít. Připojte její disk,\nnebo ji vyberte znovu, pokud byla přesunuta:\nvaše knihy v ní své fotky najdou.";
 "There are no photos in “%@”.\nAdd some, or choose another folder." = "Ve složce „%@“ nejsou žádné fotky.\nPřidejte nějaké, nebo vyberte jinou složku.";

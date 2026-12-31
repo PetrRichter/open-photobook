@@ -5,14 +5,17 @@ import Foundation
 public struct OwnBook: Codable, Hashable, Identifiable, Sendable {
     /// Where the photos of a chapter come from.
     public struct Chapter: Codable, Hashable, Sendable {
-        public let name: String
+        public internal(set) var name: String
         /// nil is the whole library.
-        public let album: String?
+        public internal(set) var album: String?
         /// Only photos taken from here on, and before there; nil is no limit.
-        public let from: Date?, to: Date?
+        public internal(set) var from: Date?, to: Date?
         public init(name: String, album: String?, from: Date? = nil, to: Date? = nil) {
             self.name = name.trimmingCharacters(in: .whitespacesAndNewlines); self.album = album; self.from = from; self.to = to
         }
+        /// Everything but its name.
+        public var photos: Photos { Photos(album: album, from: from, to: to) }
+        public struct Photos: Hashable, Sendable { let album: String?, from, to: Date? }
         public func takes(_ photo: Photo, clocks: Clocks = .home) -> Bool { let date = clocks.date(photo); return date >= from ?? .distantPast && date < to ?? .distantFuture }
     }
     /// Clear of every year, and small enough for `fixedID`.
@@ -20,7 +23,8 @@ public struct OwnBook: Codable, Hashable, Identifiable, Sendable {
 
     public let number: Int
     public internal(set) var name: String
-    public let chapters: [Chapter]
+    /// Their numbers name files and make ids, so chapters are only added at the end and changed, never taken away or put in another order.
+    public internal(set) var chapters: [Chapter]
     public var id: Int { number }
 
     public init(number: Int, name: String, chapters: [Chapter]) { self.number = number; self.name = name; self.chapters = chapters }
@@ -28,11 +32,12 @@ public struct OwnBook: Codable, Hashable, Identifiable, Sendable {
     /// "3–9 July 2025" or "28 December 2025 – 3 January 2026", for a book without a name.
     public static func name(from: Date, to: Date) -> String { format(from, "y") == format(to, "y") ? dated(days(from, to), format(to, "y")) : span(from, to) }
 
-    /// One chapter for each album, in the order they were taken, those without a date last; a single album is divided by its days, when it has several. Empty albums are left out.
-    public static func chapters(of albums: [(id: String, name: String, photos: [Photo])], clocks: Clocks = .home) -> [Chapter] {
+    /// One chapter for each album, in the order they were taken, those without a date last; a single album is divided by its days, when it has several.
+    /// Empty albums are left out. `dividesOne`: false for chapters that join others in a book.
+    public static func chapters(of albums: [(id: String, name: String, photos: [Photo])], clocks: Clocks = .home, dividesOne: Bool = true) -> [Chapter] {
         func first(_ photos: [Photo]) -> Date { photos.filter { $0.date != .distantPast }.map(clocks.date).min() ?? .distantFuture }
         let full = albums.filter { !$0.photos.isEmpty }.map { ($0, first: first($0.photos)) }.sorted { $0.first < $1.first }.map(\.0)
-        if full.count == 1 {
+        if full.count == 1, dividesOne {
             let days = chapters(byDate: full[0].photos, album: full[0].id, clocks: clocks)
             if days.count > 1 { return days }
         }
@@ -99,5 +104,21 @@ extension YearBook {
         if unreadable.contains(.cover) { return }
         if cover.title == old { cover.title = name }
         if cover.spine == old { cover.spine = name }
+    }
+    /// The title on its first page goes along as long as it is the name.
+    public mutating func renameChapter(_ number: Int, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines), old = self.name(number)
+        guard own?.chapters.indices.contains(number - 1) == true, !name.isEmpty, name != old else { return }
+        own?.chapters[number - 1].name = name
+        guard let at = months.firstIndex(where: { $0.month == number }), let first = months[at].pages.first, first.style == .month, first.title == old else { return }
+        months[at].pages[0].title = name
+    }
+    /// At the end, so that all others keep their numbers.
+    public mutating func addChapters(_ new: [OwnBook.Chapter]) { own?.chapters += new }
+    /// Takes the photos of a chapter from another album or other days. Its name and its pages stay.
+    public mutating func takeChapter(_ number: Int, from new: OwnBook.Chapter) {
+        guard let own, own.chapters.indices.contains(number - 1) else { return }
+        let chapter = OwnBook.Chapter(name: own.chapters[number - 1].name, album: new.album, from: new.from, to: new.to)
+        self.own?.chapters[number - 1] = chapter
     }
 }

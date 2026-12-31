@@ -29,7 +29,7 @@ struct SizeChooser: View {
                         group(Self.waiting, String(localized: "Decide Later"), isChosen: chosen == nil) {
                             VStack(alignment: .leading, spacing: 8) {
                                 ShapePicker(chosen: later, choose: wait)
-                                Text("Only the shape for now. You can choose the printer at any time.").font(.ui(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6)
+                                Text("Only the shape for now. Until you choose a printer, the book is counted and saved as for Saal.").font(.ui(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6)
                             }
                         }
                     }

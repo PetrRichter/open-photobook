@@ -5,6 +5,8 @@ import SwiftUI
 struct Bookshelf: View {
     static var width: Double { ui(452) }
     let model: BookModel, stage: Stage
+    /// How high the window is.
+    @State private var high = 900.0
 
     var body: some View {
         let shelf = stage.shelf, isCalm = stage.reduceMotion
@@ -14,8 +16,10 @@ struct Bookshelf: View {
                 Color.black.opacity(0.08).contentShape(.rect).onTapGesture { shelf.close() }.transition(.opacity).accessibilityHidden(true)
                 Group {
                     if shelf.isNew, shelf.isChoosingSize { NewBookSize(stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
-                    else if shelf.isNew { NewBook(model: model, stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
+                    else if shelf.isNew { NewBook(model: model, stage: stage, isLow: high < ui(720)).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
                     else if shelf.showsVersions { Versions(model: model, stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
+                    else if shelf.showsChapters { Chapters(model: model, stage: stage).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
+                    else if let use = shelf.use { ChapterPhotos(model: model, stage: stage, use: use).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
                     else { AllBooks(model: model, stage: stage).transition(isCalm ? .opacity : .move(edge: .leading).combined(with: .opacity)) }
                 }
                 .frame(width: Self.width).frame(maxHeight: .infinity, alignment: .top).clipShape(.rect(cornerRadius: 26))
@@ -23,11 +27,43 @@ struct Bookshelf: View {
                 .background { RoundedRectangle(cornerRadius: 26).fill(.background.opacity(0.6)) }
                 .background { Color.clear.glassEffect(.regular, in: .rect(cornerRadius: 26)) }
                 .onExitCommand { shelf.close() }
+                // It lies on top: VoiceOver does not wander into the bars behind it.
+                .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
                 .padding(.leading, 12).padding(.top, max(58, ui(TopBar.height) + 18)).padding(.bottom, 20)
                 .transition(isCalm ? .opacity : .move(edge: .leading).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { high = $0 }
+    }
+}
+
+/// VoiceOver begins here when a panel opens, or nobody would hear that it is there.
+private struct HeardFirst: ViewModifier {
+    @AccessibilityFocusState private var isFocused: Bool
+    func body(content: Content) -> some View {
+        content.accessibilityFocused($isFocused).task { try? await Task.sleep(for: .milliseconds(400)); isFocused = true }  // once it stands there
+    }
+}
+
+/// The name of a panel, with the way back and out.
+private struct PanelHead: View {
+    let title: LocalizedStringKey, book: String?, before: LocalizedStringKey, shelf: BookShelf, back: () -> Void
+    init(_ title: LocalizedStringKey, of book: String? = nil, backTo before: LocalizedStringKey, shelf: BookShelf, back: @escaping () -> Void) {
+        self.title = title; self.book = book; self.before = before; self.shelf = shelf; self.back = back
+    }
+    var body: some View {
+        HStack(spacing: 6) {
+            Button(action: back) { Image(systemName: "chevron.left").font(.ui(size: 14, weight: .semibold)).frame(width: ui(28), height: ui(28)).contentShape(.rect) }
+                .buttonStyle(.plain).accessibilityLabel(Text(before)).help(Text(before))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.ui(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
+                if let book { Text(book).font(.ui(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
+            }
+            Spacer()
+            CloseButton { shelf.close() }
+        }
+        .padding(.leading, -6)
     }
 }
 
@@ -39,7 +75,7 @@ private struct AllBooks: View {
         let shelf = stage.shelf, years = model.years ?? []
         VStack(spacing: 0) {
             HStack {
-                Text("Your Books").font(.ui(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
+                Text("Your Books").font(.ui(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader).modifier(HeardFirst())
                 Spacer()
                 CloseButton { shelf.close() }
             }
@@ -55,13 +91,14 @@ private struct AllBooks: View {
                     if !waiting.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(model.photoFolder == nil ? "Years in Apple Photos" : "Years in your folder").font(.ui(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
-                            Text("Open one, and its book can be made.").font(.ui(size: 12)).foregroundStyle(.secondary)
+                            Text("Click a year to make its book.").font(.ui(size: 12)).foregroundStyle(.secondary)
                         }
                         .padding(.top, 8)
                         grid { ForEach(waiting, id: \.self) { card($0, nil) } }
                     }
                 }
-                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 16)
+                // Not centred: a scroll bar that always shows takes its room at the right, and everything stays under the heading.
+                .padding(.leading, 20).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8).padding(.bottom, 16)
             }
             .scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity)
             HStack(spacing: 8) {
@@ -69,7 +106,9 @@ private struct AllBooks: View {
                 if let gone = model.canBringBack { Button("Bring Back “\(gone.name)”") { shelf.bringBack() }.lineLimit(1).disabled(!model.canChange) }
                 Spacer(minLength: 0)
             }
-            .buttonStyle(PanelButton(isProminent: false, height: 30)).padding(.horizontal, 16).padding(.vertical, 12)
+            .buttonStyle(PanelButton(isProminent: false, height: 30)).padding(.horizontal, 16).padding(.top, 12)
+            Text("Your books are saved by themselves on this Mac.").font(.ui(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 12)
         }
         .accessibilityElement(children: .contain).accessibilityLabel("Your Books")
     }
@@ -141,12 +180,14 @@ private struct BookCard: View {
         .onChange(of: own?.name) { Task { await shelf.look(at: number) } }
     }
     /// A year that only waits in Apple Photos has nothing to say yet.
-    private var hasMore: Bool { own != nil || stage.shelf.started.contains(number) }
+    private var hasMore: Bool { own != nil || stage.shelf.started.contains(number) || stage.shelf.kept.contains(number) }
     /// While pages are made or files are written the open book stays open.
     private var canOpen: Bool { model.canChange || model.year.year == number }
     @ViewBuilder private var actions: some View {
         Button("Versions…") { stage.shelf.showVersions(of: number) }.disabled(!canOpen)
+        if own == nil, stage.shelf.started.contains(number) { Button("Start Over…") { stage.shelf.ask(toStartOver: number) }.disabled(!model.canChange) }
         if let own {
+            Button("Chapters…") { stage.shelf.showChapters(of: number) }.disabled(!model.canChange)
             Button("Rename…") { stage.shelf.ask(toRename: own) }.disabled(!canOpen)
             Button("Delete…") { stage.shelf.ask(toDelete: own) }.disabled(!model.canChange || (model.years ?? []).count + model.books.count < 2)
         }
@@ -208,21 +249,11 @@ private struct Versions: View {
     var body: some View {
         let shelf = stage.shelf
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) {
-                Button { shelf.showAll() } label: { Image(systemName: "chevron.left").font(.ui(size: 14, weight: .semibold)).frame(width: ui(28), height: ui(28)).contentShape(.rect) }
-                    .buttonStyle(.plain).accessibilityLabel("Your Books").help("Your Books")
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Versions").font(.ui(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
-                    Text(model.year.title).font(.ui(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                }
-                Spacer()
-                CloseButton { shelf.close() }
-            }
-            .padding(.leading, -6)
-            Text("A version is your whole book as it is now. The app also keeps one by itself before large changes.")
+            PanelHead("Versions", of: model.year.title, backTo: "Your Books", shelf: shelf) { shelf.showAll() }
+            Text("A version is your whole book as it was at one moment. When you go back to one, today’s book is kept too. The app also keeps one by itself before large changes.")
                 .font(.ui(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if shelf.versions.isEmpty {
-                Text("No versions yet").font(.ui(size: 14, weight: .medium)).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(model.year.pages.isEmpty ? "Make pages first, then you can keep a version." : "No versions yet").multilineTextAlignment(.center).font(.ui(size: 14, weight: .medium)).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 2) {
@@ -239,6 +270,9 @@ private struct Versions: View {
                 .buttonStyle(PanelButton(isProminent: true, height: 40)).disabled(!model.canKeepVersion)
         }
         .padding(.leading, 20).padding(.trailing, 16).padding(.top, 14).padding(.bottom, 18)
+        // The newest one shows at once what can be done with it.
+        .onAppear { picked = shelf.versions.first?.id }
+        .onChange(of: shelf.versions.first?.id) { picked = shelf.versions.first?.id }
         .accessibilityElement(children: .contain).accessibilityLabel("Versions")
     }
 }
@@ -281,73 +315,115 @@ private struct VersionRow: View {
     }
 }
 
-// MARK: A new book
+// MARK: Chapters
 
-/// Its cover grows while the photos, the name and the shape are chosen.
-private struct NewBook: View {
+/// The chapters of the open book: their names, where their photos come from, and more of them at the end.
+private struct Chapters: View {
     let model: BookModel, stage: Stage
-    @FocusState private var hasKeys: Bool
-
-    private struct Asked: Equatable { let choice: BookShelf.Choice, looks: Int }
 
     var body: some View {
-        @Bindable var shelf = stage.shelf
+        let shelf = stage.shelf, year = model.year
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) {
-                Button { shelf.showAll() } label: { Image(systemName: "chevron.left").font(.ui(size: 14, weight: .semibold)).frame(width: ui(28), height: ui(28)).contentShape(.rect) }
-                    .buttonStyle(.plain).accessibilityLabel("Your Books").help("Your Books")
-                Text("New Book").font(.ui(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
-                Spacer()
-                CloseButton { shelf.close() }
+            PanelHead("Chapters", of: year.title, backTo: "Your Books", shelf: shelf) { shelf.showAll() }
+            ScrollView {
+                LazyVStack(spacing: 2) { ForEach(Array(year.numbers), id: \.self) { ChapterRow(model: model, shelf: shelf, number: $0) } }
             }
-            .padding(.leading, -6)
-            HStack(alignment: .center, spacing: 18) {
-                StandingBook(book: shelf.draft, photos: [], side: ui(156), isLifted: false) { shelf.picture($0) }.frame(width: ui(156), height: ui(156)).accessibilityHidden(true)
-                    .animation(stage.reduceMotion ? nil : .smooth(duration: 0.25), value: shelf.product)
-                VStack(alignment: .leading, spacing: 12) {
-                    TextField("Name", text: $shelf.name, prompt: (shelf.canMake ? shelf.plan?.name : nil).map { Text($0) } ?? Text("Name"))
-                        .textFieldStyle(.plain).font(.ui(size: 15, weight: .semibold)).padding(.horizontal, ui(14)).frame(height: ui(40))
-                        .background { Ground(Capsule(), 0.06) }.focused($hasKeys).onSubmit { shelf.make() }
-                    ShapePicker(chosen: shelf.shape) { shelf.choose($0) }
-                    PrintWith(product: shelf.size) { shelf.chooseSize() }
+            .scrollBounceBehavior(.basedOnSize).scrollEdgeEffectStyle(.soft, for: .all).frame(maxHeight: .infinity)
+            Text("New chapters come at the end of the book.").font(.ui(size: 13)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            Button { shelf.addChapters() } label: { Text("Add Chapters…").frame(maxWidth: .infinity) }
+                .buttonStyle(PanelButton(isProminent: true, height: 40)).disabled(!model.canChange)
+        }
+        .padding(.leading, 20).padding(.trailing, 16).padding(.top, 14).padding(.bottom, 18)
+        .accessibilityElement(children: .contain).accessibilityLabel("Chapters")
+    }
+}
+
+private struct ChapterRow: View {
+    let model: BookModel, shelf: BookShelf, number: Int
+    @State private var isHovered = false
+
+    var body: some View {
+        let name = model.year.name(number), pages = model.year.month(number).map { yearPages([$0]).count } ?? 0, album = model.album(of: number)?.name.trimmingCharacters(in: .whitespaces)
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.ui(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 10) {
+                    if model.lacksAlbum(number) { Label("Its album is gone", systemImage: "exclamationmark.triangle") } else if let album, album != name { Text(album).truncationMode(.middle) }
+                    if pages > 0 { Text("\(pages) pages").layoutPriority(1) } else { Text("\(model.loose[number]?.count ?? 0) photos").layoutPriority(1) }
                 }
+                .font(.ui(size: 12)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Which photos?").font(.ui(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
-                HStack(spacing: 2) { ForEach(BookShelf.Kind.allCases, id: \.self) { kind($0, shelf) } }
-                    .padding(3).background { Capsule().fill(.primary.opacity(0.05)) }.accessibilityElement(children: .contain).accessibilityLabel("Which photos?")
-            }
-            if shelf.kind == .albums { albums(shelf).frame(maxHeight: .infinity) } else {
-                VStack(spacing: 10) {
-                    day("From", $shelf.from)
-                    day("To", $shelf.to)
-                }
-                .font(.ui(size: 14, weight: .medium)).padding(.horizontal, 4)
-                Spacer(minLength: 0)
-            }
-            Text(summary(shelf)).font(.ui(size: 13)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).frame(maxWidth: .infinity)
-            Button { shelf.make() } label: { Text("Make Book").frame(maxWidth: .infinity) }
+            .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+            Menu { actions } label: { Image(systemName: "ellipsis").font(.ui(size: 13, weight: .bold)).foregroundStyle(.secondary).frame(width: ui(24), height: ui(28)).contentShape(.rect) }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel("More about “\(name)”")
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9).contentShape(.rect)
+        .background { RoundedRectangle(cornerRadius: 14).fill(.primary.opacity(isHovered ? 0.04 : 0)) }
+        .onHover { isHovered = $0 }.contextMenu { actions }
+    }
+    @ViewBuilder private var actions: some View {
+        Button("Rename…") { shelf.ask(toRenameChapter: number) }.disabled(!model.canChange)
+        Button("Choose Other Photos…") { shelf.choosePhotos(for: number) }.disabled(!model.canChange)
+    }
+}
+
+/// Albums or days for the open book.
+private struct ChapterPhotos: View {
+    let model: BookModel, stage: Stage, use: BookShelf.Use
+
+    var body: some View {
+        let shelf = stage.shelf
+        VStack(alignment: .leading, spacing: 14) {
+            head(shelf)
+            PhotoChoice(model: model, shelf: shelf)
+            PlanWords(model: model, shelf: shelf)
+            Button { shelf.usePhotos() } label: { Text(use == .newChapters ? "Add Chapters" : "Use These Photos").frame(maxWidth: .infinity) }
                 .buttonStyle(PanelButton(isProminent: true, height: 40)).disabled(!shelf.canMake)
         }
         .padding(.leading, 20).padding(.trailing, 16).padding(.top, 14).padding(.bottom, 18)
-        .task(id: Asked(choice: shelf.choice, looks: shelf.looks)) { await shelf.count() }
-        .onAppear { hasKeys = true }
+        .task(id: shelf.toCount) { await shelf.count() }
         .onDisappear { stage.takeKeysBack() }
-        .onChange(of: stage.shop.isOpen) { if !stage.shop.isOpen { hasKeys = true } }
-        .accessibilityElement(children: .contain).accessibilityLabel("New Book")
+        .accessibilityElement(children: .contain)
+    }
+    @ViewBuilder private func head(_ shelf: BookShelf) -> some View {
+        switch use {
+        case .newChapters: PanelHead("New Chapters", of: model.year.title, backTo: "Chapters", shelf: shelf) { shelf.showChapters() }
+        case .chapter(let number): PanelHead("Which photos?", of: model.year.name(number), backTo: "Chapters", shelf: shelf) { shelf.showChapters() }
+        }
+    }
+}
+
+// MARK: Choosing photos
+
+/// Albums, or a first and a last day.
+private struct PhotoChoice: View {
+    let model: BookModel, shelf: BookShelf
+    /// The list of albums does not scroll by itself: everything around it does.
+    var isWhole = false
+
+    var body: some View {
+        @Bindable var shelf = self.shelf
+        VStack(alignment: .leading, spacing: 8) {
+            if shelf.use == nil { Text("Which photos?").font(.ui(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader) }
+            HStack(spacing: 2) { ForEach(BookShelf.Kind.allCases, id: \.self) { kind($0) } }
+                .padding(3).background { Capsule().fill(.primary.opacity(0.05)) }.accessibilityElement(children: .contain).accessibilityLabel("Which photos?")
+        }
+        if shelf.kind == .albums { albums($shelf.words).frame(maxHeight: isWhole ? nil : .infinity) } else {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("For a trip, choose its first and last day.").font(.ui(size: 13)).foregroundStyle(.secondary)
+                day("From", $shelf.from)
+                day("To", $shelf.to)
+            }
+            .font(.ui(size: 14, weight: .medium)).padding(.horizontal, 4)
+            if !isWhole { Spacer(minLength: 0) }
+        }
     }
 
     private func day(_ name: LocalizedStringKey, _ date: Binding<Date>) -> some View {
         HStack { Text(name).accessibilityHidden(true); Spacer(); DatePicker(name, selection: date, displayedComponents: .date).labelsHidden() }
     }
 
-    private func summary(_ shelf: BookShelf) -> LocalizedStringKey {
-        guard let plan = shelf.plan else { return "Looking at photos…" }
-        if plan.chapters.isEmpty { return shelf.kind == .albums && shelf.picked.isEmpty ? "Choose one album or more" : "No photos there" }
-        return "\(plan.chapters.count) chapters, \(plan.photos) photos"
-    }
-
-    private func kind(_ kind: BookShelf.Kind, _ shelf: BookShelf) -> some View {
+    private func kind(_ kind: BookShelf.Kind) -> some View {
         let isOn = shelf.kind == kind
         return Button { shelf.kind = kind } label: {
             Text(kind == .albums ? "Albums" : "Dates").font(.ui(size: 13, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary)
@@ -357,12 +433,110 @@ private struct NewBook: View {
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
-    @ViewBuilder private func albums(_ shelf: BookShelf) -> some View {
-        if model.folders.isEmpty { Text(model.photoFolder == nil ? "There are no albums in Apple Photos." : "There are no photos in your folder.").font(.ui(size: 13)).foregroundStyle(.secondary).padding(4) } else {
-            ScrollView {
-                LazyVStack(spacing: 0) { ForEach(shelf.rows, id: \.album.id) { AlbumRow(album: $0.album, depth: $0.depth, shelf: shelf) } }
+    @ViewBuilder private func albums(_ words: Binding<String>) -> some View {
+        let rows = shelf.rows
+        if model.folders.isEmpty {
+            VStack(spacing: 12) {
+                if model.photoFolder == nil {
+                    Text("There are no albums in Apple Photos. Choose days instead.").foregroundStyle(.secondary)
+                    Button("Dates") { shelf.kind = .dates }.buttonStyle(PanelButton(isProminent: false, height: 30))
+                } else { Text("There are no photos in your folder.").foregroundStyle(.secondary) }
             }
-            .scrollBounceBehavior(.basedOnSize).scrollEdgeEffectStyle(.soft, for: .all)
+            .font(.ui(size: 13)).multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: isWhole ? nil : .infinity).padding(.vertical, isWhole ? 20 : 0)
+        } else {
+            VStack(spacing: 6) {
+                if shelf.hasSearch { AlbumSearch(words: words) }
+                if rows.isEmpty { Text("No album has this name").font(.ui(size: 13)).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: isWhole ? nil : .infinity).padding(.vertical, isWhole ? 20 : 0) }
+                else if isWhole { list(rows) }
+                else { ScrollView { list(rows) }.scrollBounceBehavior(.basedOnSize).scrollEdgeEffectStyle(.soft, for: .all) }
+            }
+        }
+    }
+    private func list(_ rows: [(item: Album, depth: Int)]) -> some View {
+        LazyVStack(spacing: 0) { ForEach(rows, id: \.item.id) { AlbumRow(album: $0.item, depth: $0.depth, shelf: shelf) } }
+    }
+}
+
+/// What the choice comes to: chapters by name, photos, about how many pages, and what is not in it.
+private struct PlanWords: View {
+    let model: BookModel, shelf: BookShelf
+
+    var body: some View {
+        let names = shelf.plan?.chapters.map(\.name).joined(separator: ", ") ?? ""
+        VStack(spacing: 2) {
+            Text(summary).font(.ui(size: 13)).monospacedDigit()
+            // Its line is always there, so that nothing jumps while photos are counted.
+            Text(verbatim: names.isEmpty ? " " : names).font(.ui(size: 11)).truncationMode(.tail).help(Text(verbatim: names)).accessibilityHidden(names.isEmpty)
+            if let limit { Text(limit).font(.ui(size: 12, weight: .semibold)).foregroundStyle(Color.primary).monospacedDigit() }
+            Text(shelf.kind == .dates ? "Videos and screenshots are left out." : "Videos are left out.").font(.ui(size: 11))
+        }
+        .foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
+    }
+
+    private var summary: LocalizedStringKey {
+        guard let plan = shelf.plan else { return "Looking at photos…" }
+        if plan.chapters.isEmpty {
+            if shelf.kind == .albums, model.folders.isEmpty { return " " }
+            return shelf.kind == .albums && shelf.picked.isEmpty ? shelf.takesOne ? "Choose one album" : "Choose one album or more" : "No photos there"
+        }
+        // It is only an estimate, and should not look like a count.
+        let pages = plan.pages < 40 ? plan.pages : Int((Double(plan.pages) / 10).rounded()) * 10
+        return "\(plan.chapters.count) chapters, \(plan.photos) photos, about \(pages) pages"
+    }
+    /// What the chosen printer prints, when the book will hardly fit.
+    private var limit: LocalizedStringKey? {
+        guard shelf.use == nil, let size = shelf.size, let plan = shelf.plan, !plan.chapters.isEmpty, !size.ownPages.contains(plan.pages) else { return nil }
+        return "For \(size.printer): \(size.ownPages.lowerBound) to \(size.ownPages.upperBound) pages"
+    }
+}
+
+// MARK: A new book
+
+/// Its cover grows while the photos, the name and the shape are chosen.
+private struct NewBook: View {
+    let model: BookModel, stage: Stage
+    /// In a low window the list of albums would be a slot of two rows: there everything over the button scrolls.
+    let isLow: Bool
+    @FocusState private var hasKeys: Bool
+
+    var body: some View {
+        let shelf = stage.shelf
+        VStack(alignment: .leading, spacing: 14) {
+            PanelHead("New Book", backTo: "Your Books", shelf: shelf) { shelf.showAll() }
+            if isLow {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) { cover(shelf); PhotoChoice(model: model, shelf: shelf, isWhole: true) }.padding(.horizontal, 8).padding(.bottom, 8)
+                }
+                // Room for the shadow of the cover, which a list cuts off.
+                .scrollEdgeEffectStyle(.soft, for: .all).padding(.horizontal, -8).frame(maxHeight: .infinity)
+            } else {
+                cover(shelf)
+                PhotoChoice(model: model, shelf: shelf)
+            }
+            PlanWords(model: model, shelf: shelf)
+            Button { shelf.make() } label: { Text("Make Book").frame(maxWidth: .infinity) }
+                .buttonStyle(PanelButton(isProminent: true, height: 40)).disabled(!shelf.canMake)
+        }
+        .padding(.leading, 20).padding(.trailing, 16).padding(.top, 14).padding(.bottom, 18)
+        .task(id: shelf.toCount) { await shelf.count() }
+        .onAppear { hasKeys = true }
+        .onDisappear { stage.takeKeysBack() }
+        .onChange(of: stage.shop.isOpen) { if !stage.shop.isOpen { hasKeys = true } }
+        .accessibilityElement(children: .contain).accessibilityLabel("New Book")
+    }
+
+    private func cover(_ shelf: BookShelf) -> some View {
+        @Bindable var shelf = shelf
+        return HStack(alignment: .center, spacing: 18) {
+            StandingBook(book: shelf.draft, photos: [], side: ui(156), isLifted: false) { shelf.picture($0) }.frame(width: ui(156), height: ui(156)).accessibilityHidden(true)
+                .animation(stage.reduceMotion ? nil : .smooth(duration: 0.25), value: shelf.product)
+            VStack(alignment: .leading, spacing: 12) {
+                TextField("Name", text: $shelf.name, prompt: (shelf.canMake ? shelf.plan?.name : nil).map { Text($0) } ?? Text("Name"))
+                    .textFieldStyle(.plain).font(.ui(size: 15, weight: .semibold)).padding(.horizontal, ui(14)).frame(height: ui(40))
+                    .background { Ground(Capsule(), 0.06) }.focused($hasKeys).onSubmit { shelf.make() }
+                ShapePicker(chosen: shelf.shape) { shelf.choose($0) }
+                PrintWith(product: shelf.size) { shelf.chooseSize() }
+            }
         }
     }
 }
@@ -374,14 +548,7 @@ private struct NewBookSize: View {
     var body: some View {
         let shelf = stage.shelf
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) {
-                Button { shelf.showForm() } label: { Image(systemName: "chevron.left").font(.ui(size: 14, weight: .semibold)).frame(width: ui(28), height: ui(28)).contentShape(.rect) }
-                    .buttonStyle(.plain).accessibilityLabel("New Book").help("New Book")
-                Text("Size and Printer").font(.ui(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
-                Spacer()
-                CloseButton { shelf.close() }
-            }
-            .padding(.leading, -6)
+            PanelHead("Size and Printer", backTo: "New Book", shelf: shelf) { shelf.showForm() }
             SizeChooser(chosen: shelf.size, later: shelf.size == nil ? shelf.shape : nil, isCalm: stage.reduceMotion, choose: { shelf.choose($0) }, wait: { shelf.decideLater($0) })
         }
         .padding(.leading, 20).padding(.trailing, 16).padding(.top, 14).padding(.bottom, 18)
@@ -394,26 +561,31 @@ private struct AlbumRow: View {
     @Environment(\.accessibilityReduceMotion) private var isCalm
 
     var body: some View {
-        let isOpen = shelf.unfolded.contains(album.id), hasAll = shelf.hasAll(album), has = shelf.has(album), face = shelf.faces[album.id]
+        let isOpen = shelf.unfolded.contains(album.id), canUnfold = album.isFolder && shelf.sought.isEmpty, hasAll = shelf.hasAll(album), has = shelf.has(album), face = shelf.faces[album.id]
         HStack(spacing: 6) {
             Button { withAnimation(isCalm ? nil : .snappy(duration: 0.2)) { if isOpen { shelf.unfolded.remove(album.id) } else { shelf.unfolded.insert(album.id) } } } label: {
                 Image(systemName: "chevron.right").font(.ui(size: 11, weight: .bold)).foregroundStyle(.secondary).rotationEffect(.degrees(isOpen ? 90 : 0))
                     .frame(width: 20, height: Self.height).contentShape(.rect)
             }
-            .opacity(album.isFolder ? 1 : 0).disabled(!album.isFolder).accessibilityHidden(!album.isFolder).accessibilityLabel(isOpen ? "Close \(album.name)" : "Open \(album.name)")
+            .opacity(canUnfold ? 1 : 0).disabled(!canUnfold).accessibilityHidden(!canUnfold).accessibilityLabel(isOpen ? "Close \(album.name)" : "Open \(album.name)")
             Button { shelf.pick(album) } label: {
                 HStack(spacing: 10) {
                     Square(image: face?.first.flatMap { shelf.picture($0) }, side: ui(36)).clipShape(.rect(cornerRadius: 6))
                     Text(album.name.trimmingCharacters(in: .whitespaces)).font(.ui(size: 14, weight: .medium)).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 0)
                     if !album.isFolder, let face { Text(verbatim: "\(face.count)").font(.ui(size: 12)).foregroundStyle(.secondary).monospacedDigit() }
-                    Image(systemName: hasAll ? "checkmark.circle.fill" : has ? "minus.circle.fill" : "circle").font(.ui(size: 18)).foregroundStyle(has ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                    if !shelf.takesOne || !album.isFolder { Image(systemName: hasAll ? "checkmark.circle.fill" : has ? "minus.circle.fill" : "circle").font(.ui(size: 18)).foregroundStyle(has ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary)) }
                 }
                 .padding(.trailing, 6).frame(height: Self.height).contentShape(.rect)
             }
-            .accessibilityLabel(album.name).accessibilityValue(face.map { Text("\($0.count) photos") } ?? Text(verbatim: "")).accessibilityAddTraits(hasAll ? .isSelected : [])
+            .accessibilityLabel(album.name).accessibilityValue(value(face?.count, isPart: has && !hasAll)).accessibilityAddTraits(hasAll ? .isSelected : [])
         }
         .buttonStyle(.plain).padding(.leading, Double(depth) * 16)
         .task(id: shelf.looks) { await shelf.look(into: album) }
+    }
+    /// The number is that of an album; of a folder only the first album was looked at.
+    private func value(_ count: Int?, isPart: Bool) -> Text {
+        if album.isFolder { return isPart ? Text("Some albums chosen") : Text(verbatim: "") }
+        return count.map { Text("\($0) photos") } ?? Text(verbatim: "")
     }
 }

@@ -128,6 +128,14 @@ import BookCore
     shelf.kind = .dates; shelf.from = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 3))!; shelf.to = Calendar.current.date(from: DateComponents(year: 2025, month: 7, day: 24))!
     await run.wait(0.3); await run.until("the days are counted") { shelf.canMake }; run.shot("\(size)-new-dates"); print("name:", shelf.plan?.name ?? "")
     shelf.kind = .albums; shelf.close(); await run.settle()
+    // The chapters of a book of one's own.
+    let year = model.year.year
+    if let album = model.folders.first?.albums.first, let number = model.make("Lake Days", [OwnBook.Chapter(name: "Lake", album: album.id), OwnBook.Chapter(name: "Gone", album: "no album")]) {
+        await model.open(number); await run.settle(); shelf.showChapters(); await run.wait(0.6); await run.real("\(size)-chapters")
+        shelf.addChapters(); shelf.pick(album); await run.until("the photos of the chapter are counted") { shelf.canMake }; await run.wait(0.3); await run.real("\(size)-more-chapters")
+        shelf.close(); await model.delete(then: year); await run.settle()
+        run.expect("the year is open again", model.year.year == year)
+    }
     let form = String(localized: "Make Book")
     await run.expectSoon("the closed form is gone") { run.control(form) == nil }
     // The intro, and what stands there without photos.

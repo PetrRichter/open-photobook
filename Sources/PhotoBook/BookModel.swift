@@ -22,10 +22,21 @@ import UniformTypeIdentifiers
 
     private(set) var year: YearBook {
         didSet {
-            if year.months != oldValue.months { sortLoose() }
+            if year.months != oldValue.months || year.numbers != oldValue.numbers { sortLoose() }
             if let own = year.own, let at = books.firstIndex(where: { $0.number == own.number }), books[at] != own { books[at] = own; sortBooks() }
+            if year.year == oldValue.year, year.own?.chapters.map(\.photos) != oldValue.own?.chapters.map(\.photos) { chaptersChanged() }
         }
     }
+    /// A chapter came, went by an undo, or takes other photos: what the library offers is read anew, as soon as no pages are being made.
+    private func chaptersChanged() {
+        for month in fills.keys where !year.numbers.contains(month) { cancelFill(month) }
+        rereading?.cancel()
+        rereading = Task {
+            while !canChange { try? await Task.sleep(for: .milliseconds(50)); if Task.isCancelled { return } }
+            await offerAgain()
+        }
+    }
+    @ObservationIgnored private var rereading: Task<Void, Never>?
     /// The photos of the year's albums, by month, for months without pages.
     private(set) var offered: [Int: [Photo]] = [:]
     /// Photos that are not on a page: what was left out of a filled month and what came later, or all photos of a month that has no pages yet.
@@ -353,13 +364,12 @@ import UniformTypeIdentifiers
     private func movedAlbums(_ photos: [String: String]) -> [String: String] {
         guard photoFolder != nil, let own = year.own else { return [:] }
         let there = Set(folders.flatMap(\.albums).map(\.id))
-        func bare(_ album: String) -> String { album.hasSuffix("/") ? String(album.dropLast()) : album }
         func home(_ photo: String) -> String { (photo as NSString).deletingLastPathComponent }
         var moved: [String: String] = [:]
-        for album in Set(own.chapters.compactMap(\.album)) where !there.contains(where: { bare($0) == bare(album) }) {
-            let homes = Set(photos.filter { home($0.key) == bare(album) }.values.map(home))
-            let name = (bare(album) as NSString).lastPathComponent
-            let found = homes.isEmpty ? there.filter { !name.isEmpty && (bare($0) as NSString).lastPathComponent == name } : there.filter { homes.contains(bare($0)) }
+        for album in Set(own.chapters.compactMap(\.album)) where !there.contains(where: { Self.bare($0) == Self.bare(album) }) {
+            let homes = Set(photos.filter { home($0.key) == Self.bare(album) }.values.map(home))
+            let name = (Self.bare(album) as NSString).lastPathComponent
+            let found = homes.isEmpty ? there.filter { !name.isEmpty && (Self.bare($0) as NSString).lastPathComponent == name } : there.filter { homes.contains(Self.bare($0)) }
             if homes.count < 2, found.count == 1, let new = found.first { moved[album] = new }
         }
         return moved
@@ -380,8 +390,21 @@ import UniformTypeIdentifiers
         let step = max(1, all.count / 9)
         return Glance(book: book, photos: stride(from: 0, to: all.count, by: step).prefix(9).map { all[$0] }, count: all.count)
     }
-    /// Years with pages.
-    var started: Set<Int> { Set(store.saved().map(\.year) + opened.filter { !$0.value.year.pages.isEmpty }.keys + (year.pages.isEmpty ? [] : [year.year])).subtracting(year.pages.isEmpty ? [year.year] : []) }
+    /// Years with pages. One that was started over still has its files, with nothing in them.
+    var started: Set<Int> {
+        Set(store.saved().map(\.year)).union(opened.keys).union([year.year]).filter { number in
+            if number == year.year { return !year.pages.isEmpty }
+            if let known = opened[number] { return !known.year.pages.isEmpty }
+            return store.hasPages(number)
+        }
+    }
+    /// Years without pages that still have versions to go back to.
+    var kept: Set<Int> { Set(years ?? []).filter { !store.versions(of: $0).isEmpty } }
+    /// Where all books lie. Made when there is none yet, so that it can be shown.
+    func booksFolder() -> URL {
+        try? FileManager.default.createDirectory(at: store.folder, withIntermediateDirectories: true)
+        return store.folder
+    }
 
     // MARK: Books of their own
 
@@ -389,26 +412,30 @@ import UniformTypeIdentifiers
     var canChange: Bool { fills.isEmpty && exporting == nil }
     private func sortBooks() { books.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
 
-    /// Makes a book and returns its number, to open it.
-    func make(_ name: String, _ chapters: [OwnBook.Chapter], for product: PrintProduct = .saal28) -> Int? {
+    /// Makes a book and returns its number, to open it. `isChosen`: somebody wants this product, not only its shape. `front` is the photo its cover was shown with.
+    func make(_ name: String, _ chapters: [OwnBook.Chapter], for product: PrintProduct = .saal28, isChosen: Bool = false, front: Photo? = nil) -> Int? {
         let book = OwnBook(number: store.freeNumber(), name: name, chapters: chapters)
         do {
             try store.save(book)
-            if product != .saal28 {
+            if product != .saal28 || isChosen || front != nil {
                 var cover = Cover(year: book.number, name: name)
-                cover.choose(product)
+                cover.choose(product, forNow: !isChosen)
+                cover.setPhoto(front, on: .front)
                 do { try store.save(cover) } catch { _ = try? store.delete(book.number); throw error }  // or it would come back as a square one
             }
         } catch { problem = String(localized: "The book could not be made. (\(error.localizedDescription))"); return nil }
         books.append(book); sortBooks()
+        if let front { unfinished[book.number] = [.cover(.front, front)] }  // or a face on it may be cut off
         return book.number
     }
 
     /// There has to be something to open instead.
     var canDelete: Bool { canChange && year.own != nil && (years ?? []).count + books.count > 1 }
-    /// Moves the open book to the Trash and opens the newest year.
-    func delete() async {
-        guard canDelete, let own = year.own, let next = years?.first ?? books.first(where: { $0.number != own.number })?.number else { return }
+    /// Moves the open book to the Trash and opens the one somebody came from, or else the newest year.
+    func delete(then home: Int? = nil) async {
+        guard canDelete, let own = year.own else { return }
+        let others = (years ?? []) + books.map(\.number).filter { $0 != own.number }
+        guard let next = others.first(where: { $0 == home }) ?? others.first else { return }
         await open(next)
         guard !isOpen(own.number), let book = opened.removeValue(forKey: own.number) else { return }
         do {
@@ -419,6 +446,8 @@ import UniformTypeIdentifiers
             problem = String(localized: "“\(book.year.title)” could not be moved to the Trash. (\(error.localizedDescription))")
         }
     }
+    /// After the photos come from another place a new model has the same books: what `other` deleted can still be brought back. Its undo steps know the photos of the old place.
+    func takeDeleted(from other: BookModel) { deleted = other.deleted.map { (($0.book.year, YearHistory(), $0.book.unsaved), $0.copy) } }
     /// The last deleted book.
     var canBringBack: OwnBook? { deleted.last?.book.year.own }
     /// Returns its number, to open it.
@@ -430,6 +459,29 @@ import UniformTypeIdentifiers
         books.append(own); sortBooks()
         return own.number
     }
+
+    /// Only a year: a book of one's own is thrown away instead.
+    var canStartOver: Bool { canChange && year.own == nil && !year.pages.isEmpty }
+    /// Takes all pages out of the open year, and what was done to its cover. One step, and the book from before is a version.
+    func startOver() {
+        guard canStartOver, isSaved() else { return }
+        do { try store.keepByItself(year) } catch { problem = String(localized: "The version could not be kept. (\(error.localizedDescription))"); return }
+        edit { $0.startOver(); return [] }
+    }
+
+    /// The album a chapter of the open book takes its photos from; nil when it is gone, or the chapter takes them by date.
+    func album(of number: Int) -> Album? {
+        guard let id = albumID(of: number) else { return nil }
+        return folders.lazy.flatMap(\.albums).first { Self.bare($0.id) == Self.bare(id) }
+    }
+    /// The library, or the chosen folder, does not have that album any more.
+    func lacksAlbum(_ number: Int) -> Bool { albumID(of: number) != nil && album(of: number) == nil }
+    private func albumID(of number: Int) -> String? {
+        guard let own = year.own, own.chapters.indices.contains(number - 1) else { return nil }
+        return own.chapters[number - 1].album
+    }
+    /// "Trips/" is what lies in the folder "Trips" beside its sub-folders.
+    private static func bare(_ album: String) -> String { album.hasSuffix("/") ? String(album.dropLast()) : album }
 
     /// Years and books that another copy of the app has saved in a folder.
     func books(in folder: URL) -> (books: [OtherBook], unreadable: [String]) { save(); return store.look(in: folder) }

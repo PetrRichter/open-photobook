@@ -78,6 +78,8 @@ public struct Cover: Codable, Hashable, Sendable {
     /// True: the pages have the height CEWE's own templates give its two Large books. In a book from before that was known they are as high as the
     /// product's name says, or as somebody typed, until a size is chosen again.
     var knowsHeight: Bool?
+    /// True: somebody chose this printer and size. nil: the printer is still open, or the book is from before this was written down. Ask `leavesPrinterOpen`.
+    public internal(set) var isChosen: Bool?
     /// The pages have numbers; nil is no, as in books saved before there were any. Change it with `YearBook.setPageNumbers`.
     public internal(set) var pageNumbers: Bool?
 

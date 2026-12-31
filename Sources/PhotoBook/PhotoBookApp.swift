@@ -39,6 +39,7 @@ struct PhotoBookApp: App {
         UserDefaults.standard.removeObject(forKey: "year")  // every check starts with the same book
         // Only the intro's own check is someone's first time. These settings are the check build's own: it has another id than the real app.
         Reading.shared.isLarge = env["PB_LARGE"] != nil
+        UserDefaults.standard.removeObject(forKey: BookShelf.lastSize)
         for key in [Intro.seen, Intro.hinted, Guide.offered] { UserDefaults.standard.set(env["PB_ONLY"] != "Intro", forKey: key) }
         let trash = URL(filePath: books).appending(path: "Trash \(ProcessInfo.processInfo.processIdentifier)")
         let store = BookStore(folder: URL(filePath: books)) {
@@ -148,6 +149,7 @@ private struct StaysOpen: ViewModifier {
             model.stopLooking()
             PhotoSource.remember(place, in: settings)
             let new = makeModel()
+            new.takeDeleted(from: model)
             model = new
             stage = Stage(model: new, cashier: PhotoBookApp.makeCashier())
         }
@@ -183,6 +185,7 @@ struct BookCommands: Commands {
             Button { stage.shelf.open() } label: { ExtraName(Text("New Book…"), isLocked: stage.shelf.isNewLocked) }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil || isCovered)
             Button("Your Books") { stage.shelf.toggle() }.keyboardShortcut("o").disabled(!model.canChange || model.years == nil || isCovered)
             Button("Bring In Books…") { stage.shelf.bringIn() }.disabled(!model.canChange || model.years == nil || isCovered)
+            Button("Show My Books in Finder") { stage.desk.show([model.booksFolder()]) }
             Divider()
             Menu("Photos From") {
                 Toggle("Apple Photos", isOn: Binding(get: { model.photoFolder == nil }, set: { _ in bench.takeApplePhotos() }))
@@ -206,6 +209,9 @@ struct BookCommands: Commands {
             if let own = model.year.own {
                 Button("Rename…") { stage.shelf.ask(toRename: own) }.disabled(!model.canChange || isCovered)
                 Button("Delete…") { stage.shelf.ask(toDelete: own) }.disabled(!model.canDelete || isCovered)
+                Divider()
+            } else {
+                Button("Start Over…") { stage.shelf.ask(toStartOver: model.year.year) }.disabled(!model.canStartOver || isCovered)
                 Divider()
             }
             Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(!isPrintable || isCovered)
@@ -252,6 +258,14 @@ struct BookCommands: Commands {
             }
             let empty = model.empty
             Button(model.year.own == nil ? "Make Pages for All Empty Months" : "Make Pages for All Empty Chapters") { empty.forEach(model.fill) }.disabled(empty.isEmpty)
+            if model.year.own != nil {
+                Divider()
+                if let month {
+                    Button("Rename Chapter…") { stage.shelf.ask(toRenameChapter: month) }.disabled(!model.canChange)
+                    if model.lacksAlbum(month) { Button("The Album Is Gone: Choose Other Photos…") { stage.shelf.choosePhotos(for: month) }.disabled(!model.canChange) }
+                }
+                Button("Chapters…") { stage.shelf.showChapters(of: model.year.year) }.disabled(!model.canChange)
+            }
         }.disabled(stage.bookWaits) }
     }
 }

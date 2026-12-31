@@ -11,7 +11,12 @@ import SwiftUI
     private(set) var chosen: Place?
     private(set) var photos: [Photo] = []
     /// The list of places is open.
-    var isChoosing = false
+    var isChoosing = false { didSet { if !isChoosing { words = "" } } }
+    /// What is searched for among the albums.
+    var words = ""
+    /// The search field has the keys.
+    var isTyped = false
+    var hasSearch: Bool { model.folders.flatMap(\.albums).count >= AlbumSearch.least }
     var unfolded: Set<String> = []
     var onlyNew = false
     private(set) var isLoading = false
@@ -51,19 +56,21 @@ import SwiftUI
 
     /// Everything that can be chosen.
     var rows: [Row] {
-        func row(_ album: Album) -> Row { Row(id: album.id, name: name(.album(album)), icon: album.isFolder ? "folder" : "rectangle.stack", place: .album(album), children: (album.children ?? []).map(row)) }
         let year = model.year, chapters = year.numbers.filter { !(model.offered[$0]?.isEmpty ?? true) || year.month($0) != nil }
         let dates = (model.years ?? []).map { year in
             Row(id: "year \(year)", name: String(year), icon: "calendar", place: .year(year), children: (1...12).map { Row(id: "month \(year) \($0)", name: monthNames[$0 - 1], icon: "calendar", place: .month(year, $0), children: []) })
         }
         return [Row(id: "book", name: String(localized: "This Book"), icon: "book", place: .book, children: chapters.map { Row(id: "chapter \($0)", name: year.name($0), icon: "book", place: .chapter($0), children: []) }),
-                Row(id: "dates", name: String(localized: "By Date"), icon: "calendar", place: nil, children: dates)] + model.folders.map(row)
+                Row(id: "dates", name: String(localized: "By Date"), icon: "calendar", place: nil, children: dates)] + albums
     }
-    /// The rows in sight, what is in something after it.
-    var shown: [(row: Row, depth: Int)] {
-        func all(_ rows: [Row], _ depth: Int) -> [(row: Row, depth: Int)] { rows.flatMap { [($0, depth)] + (unfolded.contains($0.id) ? all($0.children, depth + 1) : []) } }
-        return all(rows, 0)
+    private var albums: [Row] {
+        func row(_ album: Album) -> Row { Row(id: album.id, name: name(.album(album)), icon: album.isFolder ? "folder" : "rectangle.stack", place: .album(album), children: (album.children ?? []).map(row)) }
+        return model.folders.map(row)
     }
+    /// The rows in sight, what is in something after it; while something is searched for only albums.
+    var shown: [(item: Row, depth: Int)] { rowsInSight(isSearching ? albums : rows, sought, name: \.name, inside: \.children, isUnfolded: { self.unfolded.contains($0.id) }) }
+    private var sought: String { hasSearch ? words.trimmingCharacters(in: .whitespaces) : "" }
+    var isSearching: Bool { !sought.isEmpty }
 
     func load() async {
         let place = place, year = model.year, offered = model.offered, gone = model.gone
@@ -123,8 +130,7 @@ struct PhotosTab: View {
             }
             ZStack(alignment: .top) {
                 if browser.isChoosing {
-                    ScrollView { LazyVStack(spacing: 0) { ForEach(browser.shown, id: \.row.id) { PlaceRow(row: $0.row, depth: $0.depth, browser: browser) } } }
-                        .scrollEdgeEffectStyle(.soft, for: .all).transition(tools.stage.reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                    places.transition(tools.stage.reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                 } else { grid(photos, pages).transition(.opacity) }
             }
             .frame(maxHeight: .infinity).clipped()
@@ -132,6 +138,16 @@ struct PhotosTab: View {
         }
         .task(id: Asked(place: browser.place, book: year.year, arrivals: tools.model.arrivals)) { await browser.load() }
         .onChange(of: year.year) { browser.bookChanged() }
+    }
+    private var places: some View {
+        @Bindable var browser = self.browser
+        let shown = browser.shown
+        return VStack(spacing: 6) {
+            if browser.hasSearch { AlbumSearch(words: $browser.words, isTyped: $browser.isTyped).onExitCommand { _ = tools.back() }.onDisappear { tools.stage.takeKeysBack() } }
+            if shown.isEmpty { Missing("No album has this name") } else {
+                ScrollView { LazyVStack(spacing: 0) { ForEach(shown, id: \.item.id) { PlaceRow(row: $0.item, depth: $0.depth, browser: browser) } } }.scrollEdgeEffectStyle(.soft, for: .all)
+            }
+        }
     }
     private struct Asked: Equatable { let place: Browser.Place, book, arrivals: Int }
 
@@ -217,12 +233,12 @@ private struct PlaceRow: View {
     @Environment(\.accessibilityReduceMotion) private var isCalm
 
     var body: some View {
-        let isOpen = browser.unfolded.contains(row.id), isChosen = row.place == browser.place
+        let isOpen = browser.unfolded.contains(row.id), canUnfold = !row.children.isEmpty && !browser.isSearching, isChosen = row.place == browser.place
         HStack(spacing: 2) {
             Button { fold(isOpen) } label: {
                 Image(systemName: "chevron.right").font(.ui(size: 10, weight: .bold)).foregroundStyle(.secondary).rotationEffect(.degrees(isOpen ? 90 : 0)).frame(width: 18, height: ui(32)).contentShape(.rect)
             }
-            .opacity(row.children.isEmpty ? 0 : 1).disabled(row.children.isEmpty).accessibilityHidden(row.children.isEmpty).accessibilityLabel(isOpen ? "Close \(row.name)" : "Open \(row.name)")
+            .opacity(canUnfold ? 1 : 0).disabled(!canUnfold).accessibilityHidden(!canUnfold).accessibilityLabel(isOpen ? "Close \(row.name)" : "Open \(row.name)")
             Button { if let place = row.place { browser.choose(place) } else { fold(isOpen) } } label: {
                 HStack(spacing: 7) {
                     Image(systemName: row.icon).font(.ui(size: 12)).foregroundStyle(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(width: 18)

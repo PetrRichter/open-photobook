@@ -84,7 +84,7 @@ import Observation
         #else
         let alert = NSAlert()
         alert.messageText = String(localized: "Take All Photos from Apple Photos?")
-        alert.informativeText = String(localized: "All your books take their photos from one place at a time. Those from your folder are missing until you choose it again. Your books and your folder stay as they are.")
+        alert.informativeText = String(localized: "All your books take their photos from one place at a time. Those from your folder are missing until you choose it again. Your books and your folder stay as they are. Undo starts anew.")
         alert.addButton(withTitle: String(localized: "Use Apple Photos"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         return alert.runModal() == .alertFirstButtonReturn

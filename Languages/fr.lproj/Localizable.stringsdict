@@ -109,9 +109,9 @@
       <key>other</key><string>%lld pages en trop</string>
     </dict>
   </dict>
-  <key>%lld chapters, %lld photos</key>
+  <key>%lld chapters, %lld photos, about %lld pages</key>
   <dict>
-    <key>NSStringLocalizedFormatKey</key><string>%1$#@a@, %2$#@b@</string>
+    <key>NSStringLocalizedFormatKey</key><string>%1$#@a@, %2$#@b@, %3$#@c@</string>
     <key>a</key>
     <dict>
       <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
@@ -127,6 +127,14 @@
       <key>one</key><string>%lld photo</string>
       <key>many</key><string>%lld de photos</string>
       <key>other</key><string>%lld photos</string>
+    </dict>
+    <key>c</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>environ %lld page</string>
+      <key>many</key><string>environ %lld de pages</string>
+      <key>other</key><string>environ %lld pages</string>
     </dict>
   </dict>
 </dict></plist>

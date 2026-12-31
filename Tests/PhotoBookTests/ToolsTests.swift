@@ -894,6 +894,10 @@ private final class NoLibrary: PhotoLibrary {
         #expect(!menu.canRemovePage(tools))
         tools.endTyping()
         #expect(menu.canRemovePage(tools))
+        tools.browser.isTyped = true
+        #expect(!menu.canRemovePage(tools), "and into the search over the albums")
+        tools.browser.isTyped = false
+        #expect(menu.canRemovePage(tools))
     }
 
     @Test func onlyEscapeThrowsACropAway() async {

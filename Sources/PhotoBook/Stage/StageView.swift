@@ -154,5 +154,9 @@ import SwiftUI
 
     /// See `VoiceOver.swift`.
     private(set) lazy var voice = VoiceOver(self)
-    override func accessibilityChildren() -> [Any]? { stage?.intro.scene == nil ? voice.children(and: pins.filter { !$0.host.isHidden }.map(\.host)) : nil }
+    override func accessibilityChildren() -> [Any]? {
+        // What lies over the whole book is all there is then, for VoiceOver as for the eye.
+        if let stage, stage.intro.scene != nil || stage.shelf.isOpen || stage.shop.isOpen { return nil }
+        return voice.children(and: pins.filter { !$0.host.isHidden }.map(\.host))
+    }
 }

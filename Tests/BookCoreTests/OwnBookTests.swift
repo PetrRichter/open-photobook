@@ -99,6 +99,78 @@ private func open(_ own: OwnBook) -> YearBook { YearBook(cover: Cover(year: own.
         #expect(year == YearBook(cover: Cover(year: 2025)))
     }
 
+    /// Their numbers name files, so nothing that is there may move.
+    @Test func chaptersAreAddedAtTheEndAndRenamed() {
+        var book = open(trip(2)), history = YearHistory()
+        var first = MonthBook(year: 12345, month: 1); first.pages = [Page(style: .month, title: "1 July", photos: [shot("a", day(2025, 7, 1))]), Page(title: "1 July")]
+        book.put(first)
+        let before = book
+        book.renameChapter(1, to: " The Lake "); book.renameChapter(1, to: " "); book.renameChapter(7, to: "x")
+        #expect(book.own?.chapters.map(\.name) == ["The Lake", "2 July"] && book.own?.chapters[0].from == before.own?.chapters[0].from)
+        #expect(book.month(1)?.pages.map(\.title) == ["The Lake", "1 July"], "only the opening page has the chapter's name")
+        #expect(history.record(before, book) == [.name, .month(1)])
+        #expect(history.undo(&book) == [.name, .month(1)] && book == before)
+        book.edit(month: 1) { $0.pages[0].title = "By hand" }; book.renameChapter(1, to: "Lake")
+        #expect(book.month(1)?.pages[0].title == "By hand")
+
+        book.addChapters([OwnBook.Chapter(name: "Sea", album: "sea")])
+        #expect(book.numbers == 1...3 && book.name(3) == "Sea" && book.name(2) == "2 July")
+        book.takeChapter(2, from: OwnBook.Chapter(name: "Hike", album: "hike")); book.takeChapter(9, from: OwnBook.Chapter(name: "Hike", album: "hike"))
+        #expect(book.own?.chapters[1] == OwnBook.Chapter(name: "2 July", album: "hike"), "the name is the person's affair")
+        var year = YearBook(cover: Cover(year: 2025))
+        year.renameChapter(1, to: "x"); year.addChapters([OwnBook.Chapter(name: "Sea", album: "sea")])
+        #expect(year == YearBook(cover: Cover(year: 2025)), "a year has its months")
+    }
+
+    /// Going back to a version from before a chapter was added is undone with that chapter's pages.
+    @Test func aBookWithFewerChaptersHasLostTheOthersPages() {
+        let short = open(trip(2)); var long = open(trip(3)), history = YearHistory()
+        var last = MonthBook(year: 12345, month: 3); last.pages = [Page(title: "Late")]
+        long.put(last)
+        let full = long
+        #expect(short.changes(since: long) == [.name, .month(3)])
+        history.record(long, short); long = short
+        history.undo(&long)
+        #expect(long == full)
+    }
+
+    @Test func aYearIsStartedOver() {
+        var book = YearBook(cover: Cover(year: 2025))
+        book.choose(.ceweCompact); book.cover.pageNumbers = true; book.cover.title = "Mine"; book.cover.look = .night
+        var july = MonthBook(year: 2025, month: 7); july.pages = [Page(photos: [shot("a", day(2025, 7, 1))])]; july.aside = [shot("b", day(2025, 7, 2))]
+        book.put(july)
+        book.startOver()
+        var plain = Cover(year: 2025); plain.choose(.ceweCompact); plain.pageNumbers = true
+        #expect(book == YearBook(cover: plain), "printer, size and page numbers stay")
+        let broken = YearBook(cover: Cover(year: 2025, name: "?"), months: [july], unreadable: [.cover])
+        var other = broken; other.startOver()
+        #expect(other.cover == broken.cover && other.pages.isEmpty)
+    }
+
+    /// Said in the form before a photo was looked at, so it only has to be near.
+    @Test func aboutAsManyPagesAsWillBeMade() {
+        func near(_ chapters: [OwnBook.Chapter], _ photos: [[Photo]]) -> Bool {
+            var book = open(OwnBook(number: 12345, name: "Trip", chapters: chapters))
+            for i in chapters.indices {
+                // One in twelve is left out, as `likelyPages` counts on.
+                let kept = photos[i].enumerated().filter { $0.offset % 12 != 5 }.map(\.element)
+                book.put(book.fill(month: i + 1, from: [Source(name: chapters[i].name, photos: kept)], quality: [:]) { _, _ in nil }.book)
+            }
+            let made = book.pages.count, said = likelyPages(chapters, photos: photos)
+            return abs(made - said) <= max(2 * chapters.count, made / 5)
+        }
+        func many(_ name: String, _ count: Int, from start: Date, over days: Double) -> [Photo] { (0..<count).map { shot("\(name)\($0)", start.addingTimeInterval(Double($0) * days * 86_400 / Double(count))) } }
+        let days = (1...14).map { many("d\($0)-", 7, from: day(2025, 7, $0, 8), over: 0.4) }
+        #expect(near(trip(14).chapters, days))
+        #expect(near([OwnBook.Chapter(name: "Hike", album: "h")], [many("h", 120, from: day(2025, 7, 1), over: 9)]))
+        #expect(near([OwnBook.Chapter(name: "Camera Roll", album: "c")], [many("c", 300, from: day(2025, 7, 1), over: 28)]))
+        let months = (1...12).map { OwnBook.Chapter(name: monthNames[$0 - 1], album: nil, from: day(2025, $0, 1, 0), to: day(2025 + $0 / 12, $0 % 12 + 1, 1, 0)) }
+        #expect(near(months, (1...12).map { many("m\($0)-", 400, from: day(2025, $0, 1), over: 27) }))
+        #expect(likelyPages(trip(2).chapters, photos: [[], []]) == 0 && likelyPages(trip(1).chapters, photos: [[shot("a", day(2025, 7, 1))]]) == 2)
+        let shared = [shot("a", day(2025, 7, 1))]
+        #expect(likelyPages(trip(2).chapters, photos: [shared, shared]) == 2, "a photo is only on one page")
+    }
+
     @Test func aMonthByDateHasNoTitleForItsPhotos() {
         let photos = (0..<20).map { shot("p\($0)", day(2025, 7, 14, 1 + $0)) }
         let book = draft(year: 2025, month: 7, sources: [Source(name: "", photos: photos)], aside: [], opener: nil)
@@ -202,6 +274,17 @@ private func open(_ own: OwnBook) -> YearBook { YearBook(cover: Cover(year: own.
         for name in names { try stamp(name, 2) }
         #expect(store.load(year: 2025).unreadable == [.month(7), .cover])
         #expect(store.ownBooks().books.isEmpty && store.ownBooks().unreadable == ["Book 12345"])
+    }
+
+    @Test func aYearThatWasEmptiedHasNoPages() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var july = MonthBook(year: 2025, month: 7)
+        try store.save(MonthBook(year: 2025, month: 6)); try store.save(july)
+        #expect(store.saved().count == 2 && !store.hasPages(2025))
+        july.pages = [Page(title: "July")]; try store.save(july)
+        #expect(store.hasPages(2025) && !store.hasPages(2024))
+        try Data("{broken".utf8).write(to: folder.appending(path: "2025-07.json"))
+        #expect(store.hasPages(2025), "what cannot be read may hold some")
     }
 
     @Test func aBookThatWasNeverWrittenIsNoBook() throws {
