@@ -259,7 +259,13 @@ private func draft(_ begun: MonthBook, _ wish: Wish, _ sources: [Source], _ asid
     let takesFirst = book.pages[0].placed.isEmpty && (part != nil || !hasTrips && sources.contains { $0.name.isEmpty })
     let counts = all.map(\.group.photos.count), stay = all.map { $0.group.photos.count { wish.stay.contains($0.id) } }
     let least = stay.map { max(($0 + fullestPage - 1) / fullestPage, 1) }
-    let shares = sharedOut(wish.pages - (takesFirst ? 0 : 1), by: counts, least: least, most: counts)
+    let opening = takesFirst ? 0 : 1, fewest = least.reduce(opening, +)
+    var shares = sharedOut(wish.pages - opening, by: counts, least: least, most: counts)
+    if fewest > wish.pages, fewest % 2 == 1 {
+        // More pages than were wished for, and an odd number of them: `evenOut` adds one in any case. It is for photos that would wait in the tray; where all have a place it stays with `evenOut`.
+        let most = zip(shares, counts).map { share, count in count > share * fullestPage ? share + 1 : share }
+        shares = sharedOut(fewest + 1 - opening, by: counts, least: shares, most: most)
+    }
     var weaker: [String] = [], new: [Page] = []
     for (one, share) in zip(all, shares) {
         let kept = strongest(one.group.photos, share * fullestPage, stay: wish.stay, quality: wish.quality, day: one.day), ids = Set(kept.map(\.id)), left = one.group.photos.filter { !ids.contains($0.id) }

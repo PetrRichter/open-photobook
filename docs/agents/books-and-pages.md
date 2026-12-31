@@ -43,6 +43,7 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - **How many pages** (`Length.swift`): a wish for a chapter is `MonthBook.length`, one for the book `Cover.length`, which `YearBook.lengths` shares out by photos. nil has to give exactly the pages it
   always gave (`LengthTests` holds them as they were); so nothing of it may run without a wish. With one, up to `fullestPage` photos go on a page, then the weaker ones to the tray, never favourites
   or `byHand`. A trip has a page of its own at least, so a chapter can become longer than wished: `likely` drafts the pages and says what will really come.
+  Where that makes an odd number, the page that `evenOut` would add takes photos from the tray instead.
 - The tray also holds what the app put there by itself, and `MonthBook.leftOut` says which and why: `weaker` is offered again whenever pages are made, all else in the tray stays there. The marks go
   when a photo leaves the tray.
 - A month of a year by date (one nameless `Source`) gets its trips only when pages are made (`BookModel.withTrips`): opening a book must not read all albums, and what the month offers is the same.
