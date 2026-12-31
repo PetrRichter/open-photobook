@@ -100,6 +100,14 @@ private final class NoLibrary: PhotoLibrary {
         #expect(at(thing, avoiding: [CGRect(x: 390, y: 828, width: 660, height: 72)]).maxY <= 490)
     }
 
+    /// With larger text the bar of a photo across both pages stood over the loose photos under it.
+    @Test func itCoversAPhotosEdgeRatherThanTheRowUnderIt() {
+        let photo = CGRect(x: 143, y: 96, width: 1154, height: 578), bar = CGSize(width: 467, height: 60), window = CGRect(x: 6, y: 66, width: 1428, height: 822)
+        let row = stride(from: 200.0, to: 1200, by: 60).map { CGRect(x: $0, y: 700, width: 120, height: 85) }
+        func top(_ weight: Double) -> Double { Double(corner(of: bar, beside: photo, on: [.below, .above, .trailing, .leading], inside: window, avoiding: row, weight: weight).y) }
+        #expect(top(20) == 66 && top(5) == 684)
+    }
+
     @Test func aPhotoThatFillsTheWindowStillHasItsControl() { #expect(window.contains(at(CGRect(x: -50, y: -50, width: 1600, height: 1100)))) }
 }
 
@@ -969,6 +977,13 @@ private final class NoLibrary: PhotoLibrary {
             if height > 450 { #expect(bar <= map - 8, "\(height)") }
             if height >= 592 { #expect(lift == 0, "there is room") }
         }
+    }
+    @Test func aLowListOfLayoutsShowsThatMoreFollow() {
+        #expect(LayoutsTab.side(in: 202, tall: 1, usual: 104, line: 14) == 104, "the second row is in sight anyway")
+        #expect(LayoutsTab.side(in: 600, tall: 1, usual: 130, line: 17.5) == 130)
+        let low = LayoutsTab.side(in: 159, tall: 1, usual: 130, line: 17.5)
+        #expect(low >= 88 && 159 - low - 42.5 >= 12, "\(low)")
+        #expect(LayoutsTab.side(in: 100, tall: 1, usual: 130, line: 17.5) == 130, "too low for that")
     }
     @Test func undoAndRedoLoseTheirNamesBeforeTheTitleLosesItsPages() {
         #expect(TopBar.hasRoomForNames(820, title: 150, named: 160, rest: 500))

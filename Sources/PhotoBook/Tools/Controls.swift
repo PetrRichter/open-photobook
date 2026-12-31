@@ -20,7 +20,8 @@ struct ToolsLayer: View {
             case .photo(let photo):
                 let thing = tools.withItsWords(photo), isTrying = tools.tried != nil
                 let fade: Animation = isTrying ? .easeOut(duration: 0.12) : .easeOut(duration: 0.18).delay(0.3)
-                PlacedBeside(thing: thing, sides: [.below, .above, .trailing, .leading], window: stage.size, avoiding: tools.looseUnder(photo)) {
+                let loose = tools.looseUnder(photo)
+                PlacedBeside(thing: thing, sides: [.below, .above, .trailing, .leading], window: stage.size, avoiding: loose, weight: loose.isEmpty ? 5 : 20) {
                     // Out of the way of what is tried on. It comes back a moment later, or it would blink between two thumbnails.
                     PhotoControl(tools: tools, photo: photo).allowsHitTesting(!isTrying)
                         .animation(fade) { $0.opacity(isTrying ? 0 : 1) }

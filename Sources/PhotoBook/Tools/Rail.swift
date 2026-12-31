@@ -216,24 +216,38 @@ struct LayoutsTab: View {
                 if !tools.isAcross { borders(page) }
                 if tools.isAcross || !page.placed.isEmpty { AcrossSwitch(tools: tools) }
                 if tools.isAcross, page.placed.isEmpty { Missing("A photo lies across both pages.") } else if page.placed.isEmpty { Missing("Put photos on this page, and their layouts are here.") } else {
-                    PageGrid {
-                        VStack(spacing: 2) {
-                            choice(.layout(nil), String(localized: "Automatic"), page, help: String(localized: "The app arranges the photos, in the order they were taken."))
-                            // Not on the page, where its title stands.
-                            HStack(spacing: 4) {
-                                Image(systemName: "sparkles").font(.ui(size: 10, weight: .bold)).foregroundStyle(.tint)
-                                Text("Automatic").font(.ui(size: 11, weight: .medium)).foregroundStyle(.secondary)
-                            }
-                            .accessibilityHidden(true)
-                        }
-                        ForEach(Array(LayoutTemplate.all(for: page.placed.count).enumerated()), id: \.element.id) { i, template in choice(.layout(template), String(localized: "Layout \(i + 1)"), page).accessibilityValue(template.words) }
+                    let templates = LayoutTemplate.all(for: page.placed.count)
+                    GeometryReader { room in
+                        // "Automatic" and one layout are a single row: nothing follows that has to be seen.
+                        let side = templates.count < 2 ? usualSide : Self.side(in: room.size.height, tall: tools.model.year.tall, usual: usualSide, line: ui(14))
+                        layouts(templates, page, side)
                     }
                 }
             } else { Missing("Click a page.") }
         }
     }
-    private func choice(_ choice: Choice, _ name: String, _ page: Page, help: String? = nil) -> some View {
-        ChoiceButton(tools: tools, choice: choice, name: name, corner: 4, help: help) { SmallPage(tools, tools.outcome(choice).pages.first { $0.id == page.id } ?? page, usualSide) }
+    /// How wide the small pages are. In a low window a little smaller, so that the second row shows its upper edge: else nobody would know that more layouts follow.
+    static func side(in height: Double, tall: Double, usual: Double, line: Double) -> Double {
+        // Over the second row: the air of the grid, the first page with its ring and its name, the space between the rows and the ring again.
+        let rest: Double = height - (5 + 8 + 2 + line + 6 + 4), fitting: Double = (rest - 14) / tall
+        return rest - usual * tall >= 12 || fitting < 88 ? usual : min(fitting.rounded(.down), usual)
+    }
+    private func layouts(_ templates: [LayoutTemplate], _ page: Page, _ side: Double) -> some View {
+        PageGrid {
+            VStack(spacing: 2) {
+                choice(.layout(nil), String(localized: "Automatic"), page, side, help: String(localized: "The app arranges the photos, in the order they were taken."))
+                // Not on the page, where its title stands.
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkles").font(.ui(size: 10, weight: .bold)).foregroundStyle(.tint)
+                    Text("Automatic").font(.ui(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                }
+                .accessibilityHidden(true)
+            }
+            ForEach(Array(templates.enumerated()), id: \.element.id) { i, template in choice(.layout(template), String(localized: "Layout \(i + 1)"), page, side).accessibilityValue(template.words) }
+        }
+    }
+    private func choice(_ choice: Choice, _ name: String, _ page: Page, _ side: Double, help: String? = nil) -> some View {
+        ChoiceButton(tools: tools, choice: choice, name: name, corner: 4, help: help) { SmallPage(tools, tools.outcome(choice).pages.first { $0.id == page.id } ?? page, side) }
     }
     /// The border, and what it is chosen for: that is asked for nothing else here.
     private func borders(_ page: Page) -> some View {
@@ -329,8 +343,9 @@ struct ColoursTab: View {
     private func side(in height: Double) -> Double {
         let isPage = tools.side != nil || tools.stage.focused.page != nil, rows = Double((Look.allCases.count + 1) / 2)
         // Under each its name; around it the ring of the chosen one, and the air of the grid.
+        // The 88 is how small a picture of a page may be, which larger text does not change.
         let fitting: Double = (height - 22 - rows * (10 + ui(14))) / rows / (isPage ? tools.model.year.tall : 1)
-        return fitting < ui(88) ? usualSide : min(fitting.rounded(.down), usualSide)
+        return fitting < 88 ? usualSide : min(fitting.rounded(.down), usualSide)
     }
     private func list(side: Double) -> some View {
         PageGrid { ForEach(Look.allCases, id: \.self) { look in

@@ -200,11 +200,48 @@ private final class NoPhotos: PhotoLibrary {
     @Test func inASmallWindowTheCardLeavesTheMonthFree() {
         let window = CGSize(width: 820, height: 592), bar = PlacedBeside.bottomBar(window), inside = Guide.inside(window), size = CGSize(width: 350, height: 330)
         let name = CGRect(x: 500, y: 194, width: 30, height: 14), pages = CGRect(x: 500, y: 212, width: 280, height: 70)
-        let places = Guide.places(for: .canvas, bar: bar, inside: inside, gap: 16)
+        let places = Guide.places(for: .canvas, bar: bar, inside: inside, gap: 16, card: size.width)
         let card = CGRect(origin: corner(of: size, beside: bar, on: places, inside: inside, avoiding: [bar, name, pages], gap: 16), size: size)
         #expect(inside.contains(card) && !card.intersects(name) && !card.intersects(pages) && !card.intersects(bar), "\(card)")
         let wide = CGSize(width: 1440, height: 900)
-        #expect(Guide.places(for: .canvas, bar: PlacedBeside.bottomBar(wide), inside: Guide.inside(wide), gap: 16) == [.leading, .above], "the usual place")
+        #expect(Guide.places(for: .canvas, bar: PlacedBeside.bottomBar(wide), inside: Guide.inside(wide), gap: 16, card: 350) == [.leading, .above], "the usual place")
+    }
+
+    /// With larger text the card lay over the left end of Flow's bar and hid "Canvas": pushed back into the window, it covered less of the bar than of the pages above it.
+    @Test func withoutRoomBesideTheBarTheCardStandsAboveIt() {
+        let window = CGSize(width: 1440, height: 900), inside = Guide.inside(window), size = CGSize(width: 438, height: 173)
+        let bar = CGRect(x: 380, y: 810, width: 682, height: 90), pages = CGRect(x: 144, y: 118, width: 1152, height: 584)
+        for step in [Guide.Step.photo, .title, .flow, .live, .book] {
+            let places = Guide.places(for: step, bar: bar, inside: inside, gap: 16, card: size.width)
+            let card = CGRect(origin: corner(of: size, beside: bar, on: places, inside: inside, avoiding: [bar, pages], gap: 16), size: size)
+            #expect(inside.contains(card) && !card.intersects(bar), "\(step): \(card)")
+        }
+    }
+
+    /// The words for a moment stood above the finished card, over the bar of the photo that was just changed. Now the card says them.
+    @Test func theFinishedCardSaysWhatElseWouldStandAboveIt() async {
+        let tour = await Tour(), guide = tour.guide, stage = tour.stage
+        guide.start(); tour.settle(); tour.next(); tour.next()
+        stage.barWidth = 370
+        let above = CGRect(x: 545, y: 690, width: 350, height: 129), beside = CGRect(x: 10, y: 758, width: 350, height: 130)
+        guide.card = above
+        stage.inform("Something else")
+        #expect(guide.notice == nil && guide.overTheBar > 0, "nothing was done yet: it stands above the card")
+        tour.model.drop(tour.model.year.pages[0].placed[0].photo, on: .swap("p5")); tour.settle()
+        stage.inform("Something else")
+        #expect(guide.isDone && guide.notice == "Something else")
+        guide.card = beside
+        #expect(guide.notice == nil, "it has its place over the bar")
+        guide.leave()
+        #expect(guide.notice == nil)
+    }
+
+    /// Four view names are a short bar, and the words broke into two lines over it.
+    @Test func aNoticeMayBeWiderThanTheBar() {
+        #expect(Notice.width(bar: 370, room: 1440, isBesideCard: false) == 520)
+        #expect(Notice.width(bar: 682, room: 1440, isBesideCard: false) == 682)
+        #expect(Notice.width(bar: 300, room: 462, isBesideCard: false) == 300, "beside the open side bar of a small window")
+        #expect(Notice.width(bar: 370, room: 1082, isBesideCard: true) == 370, "clear of the card")
     }
 
     /// "The photo is in the tray, and still on the cover." came up behind the card.

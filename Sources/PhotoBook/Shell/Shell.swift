@@ -123,7 +123,7 @@ struct TopBar: View {
     /// The names under Undo and Redo go before the page numbers beside the title do. `rest` is what else stands in the bar, with the spaces between.
     static func hasRoomForNames(_ window: Double, title: Double, named: Double, rest: Double) -> Bool { title + named + rest <= window }
     private var hasNames: Bool {
-        let edges = 90.0 + 18, spaces = 10.0 + 8 + 10 + 2  // around the `Spacer`, and a little for roundings
+        let edges = 90.0 + 18, spaces = 10.0 + 2  // between the title and the group, and a little for roundings
         let before: Double = stage.hasBack ? backWidth + 10 : 0, others: Double = groupWidth - stepsWidth
         return Self.hasRoomForNames(Double(stage.windowSize.width), title: titleWidth, named: namedWidth, rest: edges + spaces + before + others)
     }
@@ -139,8 +139,8 @@ struct TopBar: View {
                 Button { stage.shelf.toggle() } label: { title.contentShape(.capsule) }
                     .buttonStyle(.plain).disabled(!model.canChange).help(model.fills.isEmpty ? Text("Your books, and new ones") : Self.later)
                     .accessibilityLabel("Your Books").accessibilityValue(model.year.title).accessibilityHint(model.fills.isEmpty ? Text(verbatim: "") : Self.later)
-            } else { title }
-            Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else { title.frame(maxWidth: .infinity, alignment: .leading) }  // no `Spacer`: with the spaces around it, the page numbers went while there was room for them
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     if model.isUnsaved { GlassButton("Not Saved", "exclamationmark.triangle", hint: Text("Your last change is not saved. Click to try again."), sign: .orange) { _ = model.saveAll() } }
@@ -273,7 +273,8 @@ struct BottomBar: View {
         .overlay(alignment: .top) {
             // Above the guide's card, if that stands over the bar, for it would hide the words.
             let above: Double = max(ui(46), stage.guide.overTheBar - 20) + 10
-            if let words = stage.notice { Notice(words: words).padding(.bottom, above).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
+            let width = Notice.width(bar: stage.barWidth, room: stage.roomWidth, isBesideCard: stage.guide.isInSight && stage.guide.overTheBar == 0)
+            if let words = stage.notice, stage.guide.notice == nil { Notice(words: words).frame(width: width).padding(.bottom, above).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
             else if let view = stage.pointedView, !stage.guide.isOn { ViewWords(kind: view).padding(.bottom, ui(46) + 10).frame(height: 0, alignment: .bottom).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity) }
         }
         .padding(.bottom, 20)
@@ -283,9 +284,13 @@ struct BottomBar: View {
     }
 }
 
-/// `Stage.notice`. No wider than the bar below it, so that it fits beside the open side bar too.
-private struct Notice: View {
+/// `Stage.notice`, as wide as its words, on one line where there is room.
+struct Notice: View {
     let words: String
+    /// The most it may take: more than a short bar below it, but clear of the small map at the right, and of the guide's card where that stands beside the bar.
+    static func width(bar: Double, room: Double, isBesideCard: Bool) -> Double {
+        isBesideCard ? bar : max(bar, min(ui(520), room - 2 * ui(196)))
+    }
     var body: some View {
         Text(words).font(.ui(size: 14, weight: .medium)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, ui(16)).padding(.vertical, ui(10))
