@@ -11,6 +11,10 @@ on:
       only:
         description: 'Only these checks, by name and with a space between (empty: all of them)'
         default: ''
+      languages:
+        description: 'Also every place with words in each language'
+        type: boolean
+        default: false
 concurrency:
   group: checks-${{ github.sha }}
 permissions:
@@ -27,7 +31,9 @@ jobs:
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
           ONLY: ${{ inputs.only }}
+          LANGUAGES: ${{ inputs.languages }}
         run: |
+          if [ "$LANGUAGES" = "true" ]; then MESSAGE="[checks] [languages]"; fi
           case "$ONLY" in *[!A-Za-z\ ]*) echo "names of checks only"; exit 1;; esac
           if [ -n "$ONLY" ]; then echo "matrix={\"include\":[{\"group\":\"only\",\"checks\":\"$ONLY\",\"code\":\"\"}]}" >> "$GITHUB_OUTPUT"; exit 0; fi
           LIST='{"group":"views","checks":"Stage Hands Canvas Flow Live Book Gallery","code":""},{"group":"tools","checks":"Tools Notes Suggest Print","code":""},{"group":"books","checks":"Trips Shapes Intro Shop Guide","code":""},{"group":"sandbox","checks":"Print","code":"","sandbox":"1"}'
