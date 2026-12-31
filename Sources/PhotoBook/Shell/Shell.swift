@@ -183,7 +183,8 @@ struct TopBar: View {
         }
         .padding(.horizontal, ui(14)).frame(height: ui(Self.height))
         .glassEffect(.regular, in: .capsule)
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+        // VoiceOver reads the place also where it has no room.
+        .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: now.detail.isEmpty ? now.title : now.title + ", " + now.detail)).accessibilityAddTraits(.isHeader)
     }
     private func whereabouts(_ detail: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
