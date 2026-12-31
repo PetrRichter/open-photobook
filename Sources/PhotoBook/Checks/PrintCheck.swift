@@ -9,6 +9,11 @@ import BookCore
     await run.until("July is filled", within: 30) { model.fills.isEmpty && model.year.month(7) != nil }
     await run.settle()
 
+    // Nobody has chosen a printer yet, and the list says so. The rest of this check is about a book for Saal.
+    model.edit { $0.choose(.saal28, forNow: true) }
+    desk.toggle(); await run.wait(0.5); run.expect("the printer is still open", desk.lacksPrinter); await run.real("00-printer-open"); await run.dark(true); await run.real("00-printer-open-dark"); await run.dark(false); desk.close()
+    desk.choose(.saal28); await run.settle(); run.expect("Saal's first size can be chosen", !desk.lacksPrinter && desk.product == .saal28)
+
     // SwiftUI tells nobody inside the app where its controls are, so they are clicked where they are known to lie.
     var width: Double { stage.size.width }
     func counter() -> CGPoint { CGPoint(x: width - 100, y: 30) }

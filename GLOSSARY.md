@@ -5,7 +5,8 @@ The words of Open Photobook, for the app, the code and the talk about it. In bra
 - **Book:** a year, or a book of one's own: a trip, some albums, a span of days. *(Buch · kniha · livre · libro · libro (photo book: Fotobuch · fotokniha · livre photo · fotolibro · fotolibro))*
 - **Your Books (bookshelf):** the panel on the left with all books by their covers, where a new one begins. *(Deine Bücher · Vaše knihy · Vos livres · I tuoi libri · Tus libros)*
 - **Version:** the whole book as it was at one moment, to go back to. Kept by hand, or by the app before large changes. *(Fassung · verze · version · versione · versión)*
-- **Chapter:** a part of a book. In a year it is a month. *(Kapitel · kapitola · chapitre · capitolo · capítulo)*
+- **Chapter:** a part of a book. In a year it is a month. Chapters are added at the end of a book. *(Kapitel · kapitola · chapitre · capitolo · capítulo)*
+- **Start over:** take all pages out of a year, whose book from before stays as a version. *(von vorn beginnen · začít znovu · recommencer · ricominciare · empezar de nuevo)*
 - **Double page (spread):** the left and the right page that lie open together. *(Doppelseite · dvojstrana · double page · doppia pagina · doble página)*
 - **Across both pages:** one photo that fills a double page, from edge to edge. It belongs to the left page, and the right one has no photos meanwhile. *(Über beide Seiten · přes obě stránky · sur les deux pages · su entrambe le pagine · en ambas páginas)*
 - **Fold:** the line in the middle of a double page, where the pages go into the binding. *(Falz · ohyb · pli · piega · pliegue)*

@@ -47,7 +47,9 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 - The bookshelf (`Shell/Bookshelf.swift`, state in `Shell/Shelf.swift`) is where books are opened, made, renamed and thrown away, and their versions kept. It looks at closed books through
   `BookModel.glance`, which loads them without opening them.
 - `SizeChooser` is the one list of printers and sizes: in the form for a new book (`BookShelf.isChoosingSize`) and in the print panel (`PrintDesk.Panel.sizes`), which a book without pages
-  opens with “Size” at the top. `BookShelf.size` is nil while only the shape is decided; the book is Saal's then, as ever.
+  opens with “Size” at the top. `BookShelf.size` is nil while only the shape is decided; the book is Saal's then, as ever, and `PrintDesk.lacksPrinter` says that nobody chose it.
+- Only the open book can be renamed, deleted or started over: `BookShelf.onceOpen` opens it for the question, and `goHome` goes back afterwards, also on Cancel. Every new answer to such a question has to call it.
+- Albums and days are chosen in one place, `PhotoChoice`, for a new book and for chapters (`BookShelf.use`). In a low window the form for a new book scrolls as a whole.
 - What grows under the pointer in a list needs air around the list (`PageGrid.air`): a scroll view cuts off what reaches over its edge.
 - "Across Both Pages" is `Choice.across`, `Tools.setAcross` for menu, keys and VoiceOver. The others of both pages go to the tray in the same step. Any chosen layout or number of photos ends it.
   Dropping on it replaces or swaps the photo; a photo added to the empty right page by a click lets both show on their pages again. Title and text wait, so `Tools.fields(of:)` leaves them out.

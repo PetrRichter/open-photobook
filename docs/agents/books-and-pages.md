@@ -8,6 +8,9 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   deleted or replaced book must leave `opened`, or the next save writes its files again.
 - A trip or any other book is a `YearBook` with `own`: its number (10,000 and up) stands where a year has its year, its chapters 1...n where
   a year has months. Ask `year.numbers`, `name(_:)` and `title`; never write `1...12` or a month's name in a view.
+- The number of a chapter names its file and makes ids, so chapters are only added at the end, renamed or given other photos (`addChapters`, `renameChapter`, `takeChapter`), never taken away or put in another
+  order. `BookModel.year` notices when they change, also by an undo, and reads `offered` anew once no pages are being made.
+- A year is never deleted, only started over (`BookModel.startOver`): one undo step, with a version from before. Its files stay, with nothing in them, so ask `BookStore.hasPages` and not whether there are files.
 - A version (`Versions.swift`) is a copy of the files in `Versions` in the book's home, each folder a small `BookStore`. Whatever lists or copies a book's files asks
   `files(of:)`, which does not see versions; deleting a book of its own takes them along. `keepByItself` keeps one unless the newest
   version holds the same (`hasSame` compares what the files say, not their bytes: the order of the names in JSON changes from save to save). A fill asks for it when the chapter
@@ -20,6 +23,7 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   button is off while something would be lost. The check build ends without a question.
 - A day, month or year of a photo is asked of `Clocks` and `bookCalendar`, never of `Calendar.current`: Apple Photos gives a moment, and on a trip overseas the evening belongs to another day than at
   home; and this Mac's calendar may have 13 months. `PhotoLibrary.clocks` knows the places, `Source.clocks` carries them into a fill, `BookModel.day(of:)` says a date in words. In a folder the camera's clock is right already.
+- `likelyPages` tells the form for a new book about how many pages there will be; it shares `photosOnPage` with the pages themselves, so change both ways of dividing together.
 - What a chapter is made of decides how it is made (`Part`): a whole album says its days on its second page, one by dates does not; by dates over more than two weeks 11 photos go on a page (6 when there
   are at most 40), else 6; one cut by years has its months as titles. An odd number of pages is evened out by dividing the fullest one, or the printer's empty page would follow.
 - Making pages again leaves alone what a hand put into the tray (`YearBook.leftOut`), and `put` moves to the tray whatever it does not know. No photo may leave a month by itself.
@@ -88,6 +92,8 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
 - `CoverTable` and `pageCounts` count as the printer does, `ownPages` and `TemplateSizes.pages` as the app does: two empty pages apart where a sheet is one page.
 - In the app every page is `PageSize.trim` wide and `CoverSheet` counts in the same mm, whatever is printed. Only `PrintPDF` makes files of the real
   size (`PrintFormat.scale`); compare points, dpi and real mm with it. A book without a `product` is Saal's 28x28.
+- Whether somebody chose that printer is `Cover.isChosen`, and `leavesPrinterOpen` is the question to ask: a book from before the field, for Saal's first size of its shape, counts as open too.
+  Then the panel says so, and the first save opens the panel; nothing is ever refused for it.
 - Not every printer wants bleed on all four sides of a single page: CEWE and WhiteWall want none at the fold (`bleedsAtFold`). Then the finished page lies elsewhere on odd and even sheets,
   so ask for the trim box of the one sheet, never `sheet.width - 2 * bleed`.
 - How high a page is follows the book's shape: `Page.tall` in mm, `YearBook.tall` as a part of the width; never write `width * side` or a square frame for a

@@ -3,7 +3,7 @@ import AppKit
 import BookCore
 
 /// Run with ./check.sh Trips: a book of two albums made in the sheet, in all four views; books by dates with 14 chapters and with one; a year
-/// from the library by date; changing between them, renaming, deleting and bringing back. books from another folder. Four windows: PART=Albums|Dates|Year|Others picks one.
+/// from the library by date; changing between them, renaming, deleting and bringing back, chapters added and renamed, a year started over, books from another folder. Four windows: PART=Albums|Dates|Year|Others picks one.
 @MainActor func tripsCheck(_ run: CheckRun) async {
     let part = ProcessInfo.processInfo.environment["PB_PART"]
     let model = run.model, stage = run.stage, shelf = stage.shelf
@@ -57,6 +57,7 @@ import BookCore
         await run.real("01-new-book"); await run.dark(true); await run.real("01-new-book-dark"); await run.dark(false)
         type("\r")
         await opened("Summer")
+        run.expect("the photo from the form is on its cover, and the printer is still open", model.year.cover.front != nil && model.year.cover.leavesPrinterOpen)
         fits("the new book"); run.shot("02-summer-empty")
         await fillAll(within: 25)
         run.expect("the pages have the album's name and days", model.year.pages[0].title == short.name && model.year.pages.contains { $0.title.hasSuffix("July") })
@@ -97,6 +98,20 @@ import BookCore
         shelf.close(); model.edit { $0.cover.subtitle = "Something bold"; return [] }; await run.settle()
         shelf.goBack(to: kept); await run.until("the book is as it was") { model.year.isLike(alps) }; await run.settle()
         run.expect("what was there is kept too", model.versions.count >= 2 && model.canUndo)
+
+        // Its chapters: another name, and one more.
+        let four = model.year
+        shelf.showChapters(); await run.wait(0.8); await run.real("19-chapters"); await run.dark(true); await run.real("19-chapters-dark"); await run.dark(false)
+        shelf.ask(toRenameChapter: 1); await run.wait(0.4); shelf.isRenamingChapter = false; await run.wait(0.4); shelf.newName = "First Days"; shelf.renameChapter(); await run.settle()
+        run.expect("the chapter has its new name, also on its first page", model.year.name(1) == "First Days" && model.year.month(1)?.pages.first?.title == "First Days")
+        shelf.addChapters(); await run.wait(0.5)
+        if let third = trips.first { shelf.pick(third) }
+        await run.until("the photos are counted") { shelf.canMake }; await run.wait(0.3); await run.real("20-more-chapters")
+        shelf.usePhotos(); await run.until("it has its photos") { model.canFill(3) }; await run.settle()
+        run.expect("a chapter more, and the others as they were", model.year.numbers == 1...3 && model.year.month(2) == four.month(2)); await run.real("21-three-chapters")
+        shelf.close(); await run.settle(); fits("three chapters"); run.shot("22-three-chapters-canvas")
+        while !model.year.isLike(four), model.canUndo { model.undo() }
+        await run.settle(); run.expect("undone, the chapter is gone", model.year.numbers == 1...2 && model.loose[3] == nil)
     }
     if part == "Dates" {
         // What the first window made is there when the app starts again.
@@ -126,10 +141,11 @@ import BookCore
 
         shelf.folder = books.appending(path: "Nothing"); shelf.bringIn()
         run.expect("an empty folder is explained", model.problem?.contains("no books") == true); model.problem = nil; await run.wait(0.5)
+        shelf.toggle(); await run.wait(0.5); await run.real("14b-shelf-before")
         shelf.folder = books.appending(path: "Other"); shelf.bringIn(); await run.wait(0.8)
         run.expect("it asks about the year only", shelf.isReplacing && shelf.differing == "“2025”")
         shelf.isReplacing = false; await run.wait(0.4); shelf.bringIn(replacing: false); await opened("2019")
-        run.expect("the new ones are here", model.years == [2025, 2024, 2019] && model.books.contains(own))
+        run.expect("the new ones are here, and the shelf has folded away", model.years == [2025, 2024, 2019] && model.books.contains(own) && !shelf.isOpen)
         stage.changeYear(2025); await opened("2025")
         run.expect("mine was kept", model.year.cover.title == "Made Here" && model.canUndo)
         shelf.bringIn(); await run.wait(0.8); shelf.isReplacing = false; await run.wait(0.4); shelf.bringIn(replacing: true)
@@ -165,6 +181,12 @@ import BookCore
         })
         stage.fly(to: .month(6)); await run.wait(0.25); run.shot("11a-flying"); stage.fly(to: .all); await run.settle()
         model.fill(3); await run.until("March is filled", within: 25) { model.fills.isEmpty }; await run.settle(); run.shot("12-march-by-date")
+        // Started over, and back.
+        let filled = model.year
+        shelf.ask(toStartOver: 2024); run.expect("it asks before a year is started over", shelf.isStartingOver); await run.wait(0.4); shelf.isStartingOver = false; await run.wait(0.4)
+        shelf.startOver(); await run.until("the year is empty") { model.year.pages.isEmpty }; await run.settle(); run.shot("12b-started-over")
+        shelf.toggle(); await run.wait(1); run.expect("it waits with the other years, and its versions are there", !shelf.started.contains(2024) && shelf.kept.contains(2024)); await run.real("12c-shelf"); shelf.close()
+        model.undo(); await run.settle(); run.expect("one undo brings all of it back", model.year.isLike(filled))
         stage.show(.live); await run.settle(); run.shot("13-year-by-date-live")
         stage.show(.flow); await run.settle(); (stage.placement(for: .flow) as! FlowPlacement).morph(to: -1, stage: stage); await run.settle(); await run.wait(1); run.shot("14-year-by-date-flow")
     }

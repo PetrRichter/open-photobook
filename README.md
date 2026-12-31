@@ -17,6 +17,7 @@
 - **Words when you ask for them.** "Suggest" offers titles and captions from the place, the date and what is in your photos, "Add Place" writes the town.
   Both work on your Mac alone: the app brings its own list of towns, and Apple's model in macOS finds the words, if it is switched on. Nothing is written without your click.
 - **You change everything by dragging.** Swap photos, move them to another page, carry whole double pages, crop, try a layout or a cover before you choose it.
+- **Books that go on.** Rename a chapter, give it another album, or add chapters at the end; start a year over when it was only a try.
 - **Versions of your book.** Keep one before you try something bold, and go back whenever you like. The app also keeps one by itself before large changes.
 - **Faces stay in the picture.** Where a layout or the cover crops a photo, it keeps the faces, or whatever draws the eye, until you choose the visible part yourself.
 - **Four views of the same book:** *Canvas* shows every page at once, *Flow* scrolls from a wall of photos into finished pages, *Live* puts your library beside the open book, and *Book* lets you leaf through it.
@@ -29,7 +30,10 @@
 - **PDF files for printers** such as Saal Digital, CEWE and WhiteWall. You upload and order there yourself.
 - **A proof to share:** one small PDF of the whole book, for the family to look through before you order.
 
-It reads Apple Photos or a folder of photos, and changes neither. The app makes no network connections; a photo that is only in iCloud is loaded by macOS.
+Your books save themselves on your Mac. **File, Show My Books in Finder** leads to the folder they are in, *PhotoBook*: copy it to back them up, or to take them to another Mac,
+and choose it there under **File, Bring In Books**. Their versions come along; the photos have to be in Apple Photos there too, or in the same folder.
+
+It reads Apple Photos or a folder of photos, and changes neither. Videos are left out, and so are screenshots where photos come by date. The app makes no network connections; a photo that is only in iCloud is loaded by macOS.
 
 ## What you need
 
