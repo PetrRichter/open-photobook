@@ -20,8 +20,9 @@ import QuartzCore
     func spot(_ id: PhotoID) -> PhotoSpot? { stage.scene.photos.first { $0.id == id } }
     func pointIn(_ p: CGPoint?) async { stage.view.point(to: p); await run.wait(0.7) }
 
-    /// Long enough for every spring; the soft light behind the book takes longer.
-    func rest() async { await run.wait(0.8) }
+    /// Long enough for every spring; the soft light behind the book takes longer. A flight over many months takes more than that, and on a slow Mac the more so:
+    /// until it has landed, `inGrid` says where a photo is just then, and the grid moves on under the pointer.
+    func rest() async { await run.wait(0.8); await run.until("the flight lands", within: 5) { !stage.isFlying } }
 
     // From Canvas.
     stage.fly(to: .spread(open.id)); await run.settle()

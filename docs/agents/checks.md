@@ -50,6 +50,7 @@ Run workflow; the field there takes the names of only some checks). `[baseline]`
 Writing a check that holds on any Mac and with any photos: take positions from the scene (`stage.rect(of:)`, `stage.view.frame(ofPin:)`, `control`), wait for a state with `until` or `expectSoon`,
 keep whatever is dragged 64 points clear of the window's edges (there Canvas moves along under it, `Drag.push`), give a time to `quick` and not to `expect`, and ask `run.july(atLeast:)` before `july[4]`: an index too far ends the app without a word.
 Let every step start at a place of its own (`from` in `BookCheck`), or one that goes wrong makes all after it wrong as well.
+A flight takes up to 1.35 s, longer on a slow Mac: wait until `stage.isFlying` is false before taking a place to point at or to click, or the grid moves on under the pointer.
 What only shows for a while is held until it was looked at, as `SuggestCheck` holds the model's answer; a picture alone can take a second at GitHub.
 Compare a remembered book with `model.year.isLike(before)`, never with `==`: what a photo shows is found out in the background and written into the book.
 
