@@ -133,6 +133,8 @@ struct ShopPanel: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // While it fades out it still lies over the whole window, and would take the next click for itself.
+        .allowsHitTesting(shop.isOpen)
     }
 
     @ViewBuilder private var offer: some View {

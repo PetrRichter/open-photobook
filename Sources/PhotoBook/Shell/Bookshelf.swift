@@ -35,6 +35,8 @@ struct Bookshelf: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { high = $0 }
+        // While it leaves it still lies over the whole window, and would take the next click for itself.
+        .allowsHitTesting(shelf.isOpen)
     }
 }
 
