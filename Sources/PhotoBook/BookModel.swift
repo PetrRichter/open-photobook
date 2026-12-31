@@ -42,6 +42,8 @@ import UniformTypeIdentifiers
     private(set) var gone: Set<String> = []
     /// The library knows not one photo of the open book: it is another one than its pages were made from, and all it has would count as new.
     @ObservationIgnored private var isElsewhere = false
+    /// What the months offer says something about the photos of this book. Not while the folder or its disk is away, or when the library is another one: then every photo looks like a stranger.
+    var knowsItsPhotos: Bool { !isElsewhere && offered.values.contains { !$0.isEmpty } }
     /// Counts what came from the library while the app ran, so that lists of photos know they are out of date.
     private(set) var arrivals = 0
     private var history = YearHistory()

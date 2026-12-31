@@ -113,7 +113,10 @@ extension Tools {
         if let side, stage.focused.photo != nil { stage.select(nil, page: stage.focused.page); change { $0.cover.setPhoto(nil, on: side); return [] }; stage.say(String(localized: "Taken off the cover")) } else { stage.removeSelected(); stage.refresh() }
     }
     /// Only the tray of a month holds this photo in the book: it came from another album by hand. What the month's own album has would be in the tray again at once.
-    private func onlyTray(_ photo: Photo) -> Int? { isOffered(photo.id) ? nil : model.year.months.first { $0.aside.contains { $0.id == photo.id } }?.month }
+    private func onlyTray(_ photo: Photo) -> Int? {
+        guard model.knowsItsPhotos, !isOffered(photo.id) else { return nil }
+        return model.year.months.first { $0.aside.contains { $0.id == photo.id } }?.month
+    }
     func canRemoveFromBook(_ photo: Photo) -> Bool {
         guard let month = onlyTray(photo) else { return false }
         return !model.isFilling(month)

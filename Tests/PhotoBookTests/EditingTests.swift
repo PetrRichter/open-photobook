@@ -27,14 +27,14 @@ private final class Drawer: PhotoLibrary {
 /// A July of four pages with the photos p0 to p8, close to its first double page, and a March of m0 to m2 without pages.
 @MainActor private final class Desk {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), model: BookModel, stage: Stage, tools: Tools
-    init() async {
+    init(isAway: Bool = false) async {
         let year = bookCalendar.component(.year, from: .now)
         func photo(_ name: String, _ month: Int, _ i: Int) -> Photo {
             let day = bookCalendar.date(from: DateComponents(year: year, month: month, day: 5 + i, hour: 12))!
             return Photo(id: "\(name)\(i)", width: 4000, height: 3000, date: day)
         }
         let july: [Photo] = (0..<9).map { photo("p", 7, $0) }, march: [Photo] = (0..<3).map { photo("m", 3, $0) }
-        model = BookModel(library: Drawer(july + march, year), store: BookStore(folder: folder), layouter: TreeLayouter())
+        model = BookModel(library: Drawer(isAway ? [] : july + march, year), store: BookStore(folder: folder), layouter: TreeLayouter())
         await model.start()
         var book = MonthBook(year: year, month: 7), rest = july[...]
         book.pages = [4, 3, 1, 1].map { (count: Int) -> Page in
@@ -110,7 +110,8 @@ private final class Drawer: PhotoLibrary {
             let p = stage.camera.toSpace(point, stage.size)
             return !stage.scene.pages.contains { $0.place.rect.contains(p) } && stage.placement.target(of: stage.drag!, at: p, stage: stage) == nil
         }
-        #expect(goal(try #require(points.first(where: isFree))) == nil, "and beside the pages")
+        let free = try #require(points.first(where: isFree))
+        #expect(goal(free) == nil, "and beside the pages")
         stage.drop(); #expect(desk.model.year == before)
         // Out of the book into the side bar: that takes it off its page.
         stage.pickUp(desk.spot("p1"), at: CGPoint(x: 300, y: 300))
@@ -163,6 +164,12 @@ private final class Drawer: PhotoLibrary {
         tools.removePhoto()
         #expect(desk.model.year.month(7)?.aside.map(\.id) == ["p1"] && desk.stage.focused.photo == nil && desk.said == "Removed from the book")
         desk.model.undo(); #expect(desk.model.year == before)
+    }
+    /// The disk of the folder is away: nothing is offered then, and every photo looks like one from elsewhere.
+    @Test func withoutItsPhotosNothingLeavesTheTray() async {
+        let desk = await Desk(isAway: true), photo = desk.pages[0].placed[1].photo
+        desk.model.drop(photo, on: .loose(7))
+        #expect(desk.model.year.month(7)?.aside.map(\.id) == ["p1"] && !desk.tools.canRemoveFromBook(photo))
     }
     @Test func aPhotoOfTheBookIsNeverOnlyTriedOn() async {
         let desk = await Desk(), tools = desk.tools
@@ -265,7 +272,7 @@ private final class Drawer: PhotoLibrary {
     }
     @Test func aCommandPutsTheLargePhotoBackFirst() async {
         let desk = await Desk(), tools = desk.tools
-        let commands: [(String, () -> Void)] = [("layout", { tools.nextLayout(1) }), ("crop", { tools.startCrop() }), ("move", { tools.movePhoto(1) }), ("swap", { tools.swapPhoto(1) }), ("page", { tools.addPage() }), ("cover", { tools.putOnCover() })]
+        let commands: [(String, () -> Void)] = [("layout", { tools.nextLayout(1) }), ("crop", { tools.startCrop() }), ("move", { tools.movePhoto(1) }), ("swap", { tools.swapPhoto(1) }), ("page", { tools.addPage() }), ("cover", { tools.putOnCover() }), ("title", { tools.type(.title(desk.pages[0].id)) })]
         for (name, act) in commands {
             tools.endCrop(keep: false); desk.stage.refresh(); desk.open(0); desk.select("p1")
             tools.look(at: desk.spot("p1").id); desk.settle()
@@ -274,6 +281,8 @@ private final class Drawer: PhotoLibrary {
             #expect(tools.closer == nil, "\(name)")
             while desk.model.year.page(of: "p1")?.id != desk.pages[0].id || desk.pages.count > 4, desk.model.canUndo { desk.model.undo() }
         }
+        #expect(tools.typing == .title(desk.pages[0].id), "the words are typed in sight")
+        tools.endTyping()
     }
     @Test func inFlowsRowsAPhotoIsLookedAtAndLeadsToItsPage() async {
         let desk = await Desk(), stage = desk.stage, tools = desk.tools
