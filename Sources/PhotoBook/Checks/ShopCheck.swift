@@ -23,7 +23,12 @@ import BookCore
     let besideThePage = run.smallPictures
     run.smallPictures = {
         let middle = CGPoint(x: stage.window.width / 2, y: stage.window.height / 2)
-        return shop.isOpen ? [CGRect(x: middle.x - 110, y: middle.y - 194, width: 220, height: 78), CGRect(x: middle.x - 60, y: middle.y + 94, width: 120, height: 42)] : besideThePage()
+        guard shop.isOpen else { return besideThePage() }
+        // The squares are left out beside a reason and in the thanks: there the title stands in their place.
+        let squares = CGRect(x: middle.x - 110, y: middle.y - 194, width: 220, height: 78), hasSquares = shop.reason == nil && !shop.isThanking
+        // The white words on the blue button; in dark mode the ink is as light as they are.
+        let words = CGRect(x: middle.x - 60, y: middle.y + 94, width: 120, height: 42), isDark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return (hasSquares ? [squares] : []) + (isDark ? [] : [words])
     }
     await run.settle()
     shop.offer(); await run.until("it says that the price did not come") { shop.lacksPrice && !shop.isLoading }
@@ -74,7 +79,7 @@ import BookCore
     shelf.open(); await run.wait(0.4)
     run.expect("the second book is offered", !shelf.isOpen && shop.isOpen && shop.reason != nil)
     await run.expectSoon("the form of the book that was made is gone") { run.control("Make Book") == nil }
-    run.shot("05-second-book"); await run.dark(true); run.shot("05-second-book-dark"); await run.dark(false); await run.real("05b-second-book-real")
+    run.shot("05-second-book"); await run.dark(true); run.shot("05-second-book-dark"); await run.real("05b-second-book-real-dark"); await run.dark(false); await run.real("05b-second-book-real")
     await shop.buy(); await run.wait(0.5)
     run.expect("after the purchase the new book goes on by itself", shelf.isOpen && !shop.isOpen && !shop.isSelling)
     await run.expectSoon("and its form is there") { run.control("Make Book") != nil }

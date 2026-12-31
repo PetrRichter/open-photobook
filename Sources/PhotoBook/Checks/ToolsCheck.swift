@@ -47,6 +47,7 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     func all(_ page: Page) -> [LayoutTemplate] { LayoutTemplate.all(for: page.placed.count) }
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
     stage.select(nil, page: spread.left!.id); tools.show(.layouts); await run.settle(); await run.wait(0.6); run.shot("Layouts-1")
+    run.inLine("the layouts, just opened,", "Automatic", with: "Across Both Pages")
     tools.keep(.layout(all(spread.left!).first { $0.id.hasPrefix("full") }!)); await run.settle()
     stage.select(nil, page: spread.right!.id); tools.keep(.layout(all(spread.right!).first { $0.id.hasPrefix("p(") }!)); await run.settle(); run.shot("Layouts-2-canvas")
     run.expect("the page the side bar works on is marked", tools.markedPage == spread.right!.id && !stage.view.selection.isHidden)
@@ -179,11 +180,13 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
         guard let page = stage.page(id)?.place.rect else { return run.expect("the page is there to zoom in on", false) }
         let mm = page.width / PageSize.trim, out = 6 * mm, wide = both ? 2 * page.width + 2 * out : 66 * mm, high = 34 * mm
         let foot = CGRect(x: isLeft ? page.minX - out : page.maxX + out - wide, y: page.maxY + out - high, width: wide, height: high)
-        stage.camera = Camera.framing(foot, in: CGRect(x: 20, y: 80, width: stage.size.width - 40, height: stage.size.height - 170), of: stage.size)
+        let bar = both ? Rail.room : 0  // the folded side bar lies over the outer corner otherwise
+        stage.camera = Camera.framing(foot, in: CGRect(x: 20, y: 80, width: stage.size.width - 40 - bar, height: stage.size.height - 170), of: stage.size)
         await run.settle(); await run.wait(0.6)
     }
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
     stage.select(nil, page: left.id); tools.show(.text); tools.scope = .book; await run.settle(); await run.wait(0.5); run.shot("Numbers-1-off")
+    if run.control("Add Title") != nil { run.inLine("the texts, just opened,", "Add Title", with: "Page Numbers in the Whole Book") }
     await run.press(control: "Page Numbers in the Whole Book"); await run.settle(); await run.wait(0.4)
     run.expect("nothing covers the number, and nothing says so", !tools.isPageNumberCovered)
     run.expect("the switch is on", tools.hasPageNumbers)
@@ -255,6 +258,8 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     let bar = CGPoint(x: stage.size.width + stage.inset / 2, y: stage.window.height / 2)
     tools.pickUp(old, at: bar); stage.moveDrag(to: CGPoint(x: bar.x, y: bar.y + 40)); await run.wait(0.4); run.shot("\(name)-0i-over-the-side-bar")
     run.expect("\(name): over the side bar a drop would do nothing", stage.drag != nil && stage.drag?.goal == nil)
+    run.expect("\(name): the photo in the hand is seen above the side bar", stage.carried?.photo.id == old.id)
+    await run.real("\(name)-0j-over-the-side-bar-real")
     stage.drop(); await run.settle(); run.expect("\(name): and does nothing", model.year.isLike(before))
     run.press("\u{1b}", code: 53); await run.settle()
     run.expect("\(name): Escape folds the side bar", tools.open == nil && stage.inset == 0 && stage.focused.isClose)
@@ -626,6 +631,11 @@ extension CheckRun {
         return found
     }
     func control(_ name: String) -> CGRect? { controls { $0 == name }.first }
+    /// What a list in the side bar holds begins where the controls above it do, but for the air around a small page.
+    func inLine(_ what: String, _ name: String, with above: String) {
+        guard let one = control(name), let other = control(above) else { return expect("\(what) “\(name)” and “\(above)” are there", false) }
+        expect("\(what) stand in line with what is above: \(one.minX), \(other.minX)", (-1...8).contains(one.minX - other.minX))
+    }
     /// The swatches and thumbnails on the tool strip keep their colours in `shot`, and the pointer over them its white edge.
     func keepSmallPictures() {
         smallPictures = { self.controls { name in ["Photo, ", "Foto, ", "Fotka, "].contains { name.hasPrefix($0) } } + self.controls { $0.hasPrefix("Layout ") || $0.hasPrefix("Rozvržení ") || $0.hasPrefix("Photo ") || $0 == String(localized: "Photo in the tray") || smallNames.contains($0.replacing(", an extra", with: "")) }.map { $0.insetBy(dx: $0.height > 40 ? 4 : 0, dy: $0.height > 40 ? 4 : 0) }.filter { $0.height > 34 } }

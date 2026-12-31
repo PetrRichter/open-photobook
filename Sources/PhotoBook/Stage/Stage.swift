@@ -43,7 +43,10 @@ import SwiftUI
     /// How wide the view switch is, with the view's own controls beside it: the tray ends before it.
     var barWidth = 0.0
     /// The photo that is being dragged.
-    @ObservationIgnored var drag: Drag?
+    @ObservationIgnored var drag: Drag? { didSet { carry() } }
+    /// A photo out of the side bar, while the pointer is still over it: the glass would hide the one on the stage, so the tools show it above.
+    private(set) var carried: Carried?
+    struct Carried: Equatable { let photo: Photo, point: CGPoint, size: CGSize }
     /// The print check.
     @ObservationIgnored private(set) lazy var desk = PrintDesk(self)
     /// The book menu's sheet.
@@ -672,8 +675,8 @@ import SwiftUI
             } else {
                 let count = year.month(month).map { yearPages([$0]).count } ?? 0
                 let left = loose[month]?.count ?? 0
-                new.detail = count > 0 ? String(localized: "\(count) pages") : String(localized: "\(left) photos")
-                new.short = new.detail
+                new.short = count > 0 ? String(localized: "\(count) pages") : String(localized: "\(left) photos")
+                new.detail = new.short
                 if count > 0, left > 0 { new.detail += "  ·  " + String(localized: "\(left) in Tray") }
             }
         } else if !showsYear, focused.isClose || kind != .canvas { new.title = focused.isAtBack ? String(localized: "Back of the cover") : String(localized: "Cover") }
@@ -804,6 +807,14 @@ import SwiftUI
         }
         drag = now
         wake()
+    }
+    private func carry() {
+        var new: Carried?
+        if let drag, drag.isFromSideBar, drag.point.x > size.width {
+            let was = drag.start.photos.first { $0.id == drag.id } ?? drag.new
+            new = Carried(photo: drag.photo, point: drag.point, size: Drag.heldSize(was.place.rect, drag.photo.aspect, zoom: camera.zoom))
+        }
+        if new != carried { carried = new }
     }
     func drop() {
         guard let done = drag else { return }

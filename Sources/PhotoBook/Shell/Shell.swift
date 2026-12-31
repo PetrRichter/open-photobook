@@ -175,21 +175,22 @@ struct TopBar: View {
 
     /// Changes at once: animating glass costs 5 to 10 ms a frame, and this changes in the middle of flights.
     private var title: some View {
+        let now = stage.whereabouts
         // The trip's name is there whole or not at all.
-        ViewThatFits(in: .horizontal) {
-            words(stage.whereabouts.detail)
-            if stage.whereabouts.short != stage.whereabouts.detail { words(stage.whereabouts.short) }
+        return ViewThatFits(in: .horizontal) {
+            words(now.detail)
+            if now.short != now.detail { words(now.short) }
         }
         .padding(.horizontal, ui(14)).frame(height: ui(Self.height))
         .glassEffect(.regular, in: .capsule)
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+        // VoiceOver says the trip's name also where there is no room for it.
+        .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: now.detail.isEmpty ? now.title : now.title + ", " + now.detail)).accessibilityAddTraits(.isHeader)
     }
     private func words(_ detail: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             if !stage.hasBack { Image(systemName: "books.vertical").font(.ui(size: 14, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true) }
             Text(stage.whereabouts.title).font(.ui(size: 20, weight: .bold)).monospacedDigit().lineLimit(1).truncationMode(.middle).frame(maxWidth: 420).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
-            // VoiceOver says the trip's name also where there is no room for it.
-            if !detail.isEmpty { Text(detail).font(.ui(size: 13, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).accessibilityLabel(stage.whereabouts.detail) }
+            if !detail.isEmpty { Text(detail).font(.ui(size: 13, weight: .medium)).foregroundStyle(.secondary).lineLimit(1) }
             if !stage.hasBack { Image(systemName: "chevron.down").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary).baselineOffset(2).accessibilityHidden(true) }
         }
     }

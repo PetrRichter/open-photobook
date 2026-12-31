@@ -28,7 +28,7 @@ struct NamedIcon: View {
     init(_ name: LocalizedStringResource, _ icon: String, isOn: Bool = false, sign: Color? = nil) { self.name = name; self.icon = icon; self.isOn = isOn; self.sign = sign }
     var body: some View {
         VStack(spacing: 1) {
-            // Only a warning gets a style of its own: `.foreground` would not take over the tint around it.
+            // Only a warning has a colour of its own. Without one it takes the tint around it, which `.foreground` would not: that is the ink.
             Group { if let sign { symbol.foregroundStyle(sign) } else { symbol } }.frame(height: ui(17))
             // `Color.primary` and not `.primary`: that would be the first step of the colour around it.
             Text(name).font(.ui(size: 10, weight: .medium)).foregroundStyle(isOn ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.foreground)).opacity(isOn ? 1 : 0.7).lineLimit(1).fixedSize()
@@ -40,11 +40,13 @@ struct NamedIcon: View {
 
 /// The faint ground of a chosen segment or a field. It gets a line around it for whoever asked macOS for more contrast.
 struct Ground<Outline: InsettableShape>: View {
-    let outline: Outline, strength: Double
+    let outline: Outline, strength: Double, dark: Double
     @Environment(\.colorSchemeContrast) private var contrast
-    init(_ outline: Outline, _ strength: Double) { self.outline = outline; self.strength = strength }
+    @Environment(\.colorScheme) private var scheme
+    /// `dark` is its strength in dark mode, where the glass of a panel leaves little of a faint ground.
+    init(_ outline: Outline, _ strength: Double, dark: Double? = nil) { self.outline = outline; self.strength = strength; self.dark = dark ?? strength }
     var body: some View {
-        outline.fill(.primary.opacity(strength)).overlay { if contrast == .increased { outline.strokeBorder(Color.primary, lineWidth: 1) } }
+        outline.fill(.primary.opacity(scheme == .dark ? dark : strength)).overlay { if contrast == .increased { outline.strokeBorder(Color.primary, lineWidth: 1) } }
     }
 }
 

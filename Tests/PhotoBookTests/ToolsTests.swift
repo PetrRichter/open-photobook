@@ -369,6 +369,22 @@ private final class NoLibrary: PhotoLibrary {
         #expect(!desk.stage.scene.photos.contains { $0.photo.id == "z" })
     }
 
+    /// The glass of the side bar hides the photo on the stage, so the tools show it above, as large as it will be beside the bar.
+    @Test func aPhotoInTheHandIsSeenOverTheSideBar() async throws {
+        let desk = await Desk(), stage = desk.stage, photo = Photo(id: "x", width: 4000, height: 3000, date: .now)
+        desk.tools.show(.photos); desk.settle()
+        let over = CGPoint(x: stage.size.width + 40, y: 300), beside = CGPoint(x: stage.size.width - 40, y: 300)
+        desk.tools.pickUp(photo, at: over)
+        let carried = try #require(stage.carried)
+        let diagonal: Double = hypot(Double(carried.size.width), Double(carried.size.height))
+        #expect(carried.photo.id == "x" && carried.point == over)
+        #expect(abs(diagonal - 120) < 0.01)
+        stage.moveDrag(to: beside); #expect(stage.carried == nil, "the stage shows it there")
+        stage.moveDrag(to: over); #expect(stage.carried != nil)
+        stage.cancelDrag(); #expect(stage.carried == nil)
+        desk.tools.pickUp(photo, at: over); stage.drop(); #expect(stage.carried == nil)
+    }
+
     @Test func theBookMakesRoomForTheOpenSideBar() async {
         for kind in ViewKind.allCases {
             let desk = await Desk(), stage = desk.stage

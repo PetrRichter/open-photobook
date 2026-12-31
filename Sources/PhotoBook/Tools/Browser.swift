@@ -145,7 +145,7 @@ struct PhotosTab: View {
         return VStack(spacing: 6) {
             if browser.hasSearch { AlbumSearch(words: $browser.words, isTyped: $browser.isTyped).onExitCommand { _ = tools.back() }.onDisappear { tools.stage.takeKeysBack() }.asWideAsTheRest() }
             if shown.isEmpty { Missing("No album has this name").asWideAsTheRest() } else {
-                ScrollView { LazyVStack(spacing: 0) { ForEach(shown, id: \.item.id) { PlaceRow(row: $0.item, depth: $0.depth, browser: browser) } }.asWideAsTheRest() }.scrollEdgeEffectStyle(.soft, for: .all)
+                ScrollView { LazyVStack(spacing: 0) { ForEach(shown, id: \.item.id) { PlaceRow(row: $0.item, depth: $0.depth, browser: browser) } }.wideInItsList() }.scrollEdgeEffectStyle(.soft, for: .all)
             }
         }
     }
@@ -163,7 +163,7 @@ struct PhotosTab: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(side), spacing: 4), count: 3), spacing: 4) {
                         ForEach(photos) { BrowserPhoto(tools: tools, photo: $0, page: pages[$0.id], isPaper: papers.contains($0.id), side: side) }
                     }
-                    .padding(air).asWideAsTheRest()
+                    .padding(air).wideInItsList()
                 }
                 .disabled(browser.isOld).opacity(browser.isOld ? 0.35 : 1).overlay { if browser.isOld { ProgressView().controlSize(.small) } }.animation(.easeInOut(duration: 0.2), value: browser.isOld)
                 .scrollIndicators(.automatic).scrollEdgeEffectStyle(.soft, for: .all)

@@ -47,6 +47,12 @@ struct Drag {
         return (base.preview(dropping: photo, on: goal).map { var page = $0; if let subject { page.see(subject, in: photo.id) }; return page }, nil)
     }
 
+    /// How large a photo is in the hand, in points of the window, wherever it was taken from.
+    static func heldSize(_ from: CGRect, _ aspect: Double, zoom: Double) -> CGSize {
+        let across = hypot(Double(from.width), Double(from.height)), diagonal = clamp(across * zoom * 0.72, 120, 250), height: Double = diagonal / hypot(aspect, 1)
+        return CGSize(width: height * aspect, height: height)
+    }
+
     /// Near the edge of the window the space moves along, in points per second.
     static func push(at point: CGPoint, _ size: CGSize, _ kind: ViewKind) -> CGSize? {
         if point.x > size.width { return nil }  // still over the side bar it comes from

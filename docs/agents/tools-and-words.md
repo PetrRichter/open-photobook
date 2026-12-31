@@ -27,7 +27,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   through `pageAtHand` and `atHand`. In Flow it is a page in sight or none: beside a month without pages the nearest one lies outside the window.
 - `StageScene.lay` shows a tried page as it would be kept: photos that leave are unseen, those that join come from the tray, and `PhotoSpot.edge` goes with them.
 - `Tools.thumb` loads six at a time, the newest wish first, and forgets what was scrolled past: whatever is in sight asks again when the next picture arrives.
-- A photo from the side bar that is nowhere on the stage is dragged as `Drag.new`; it joins the book only with the drop.
+- A photo from the side bar that is nowhere on the stage is dragged as `Drag.new`; it joins the book only with the drop. While it is over the side bar, whose glass lies above the stage, `Stage.carried` shows it.
 - **Suggest** (`Tools/Suggest.swift`): facts first (`PageFacts.plain`), then Apple's model on this Mac (`written`), whose answers pass `fault`: every word must come from the facts,
   from `Thing` (what Vision sees) or from the short list of words that claim nothing. Loosen it only by adding words there. Tests never ask the real model. All languages but English and German always come from facts:
   a new one needs its scenes (`others` in `Things.swift`), seasons, spans and the words `at` and `and` in `Suggest.swift`.
@@ -46,8 +46,7 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   The narrowest place is the side bar's row of symbols ("Layouts", "Design", "Spine", …): a word has 54 points at 10 pt, about eleven letters, and what is wider is cut off.
   Checks find controls by English names, so they run in English unless `PB_LANG` says otherwise.
 - A text with `minimumScaleFactor` also gets smaller when a list beside it wants its height: such a group needs `.fixedSize(horizontal: false, vertical: true)`.
-- `.foregroundStyle(.foreground)` does not take over a tint set around it: leave the style out instead.
-- Inside `.foregroundStyle(.tint)` the style `.primary` is the tint too; `Color.primary` is the ink. The ground of a chosen segment or a field is `Ground`, which has a line around it with "Increase contrast".
+- Inside `.foregroundStyle(.tint)` the style `.primary` is the tint too; `Color.primary` is the ink. An explicit `.foregroundStyle(.foreground)` on a symbol comes out as ink, not as the tint around it: set none. The ground of a chosen segment or a field is `Ground`, which has a line around it with "Increase contrast".
 - Heights and widths of the app's own controls go through `ui(_:)`, like fonts through `Font.ui`, or the words outgrow them with "Larger Text and Buttons".
   `PB_LARGE=1` starts any check that way; the smallest window is 900 instead of 820 points wide then (`Reading.leastWidth`). A button that is only a symbol gets its name under it: `NamedIcon`, `ToolButton(word:)`; a cross that closes, plain arrows and text alignment need none.
 - The bookshelf (`Shell/Bookshelf.swift`, state in `Shell/Shelf.swift`) is where books are opened, made, renamed and thrown away, and their versions kept. It looks at closed books through
@@ -62,8 +61,9 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
 - Albums and days are chosen in one place, `PhotoChoice`, for a new book and for chapters (`BookShelf.use`). In a low window the form for a new book scrolls as a whole.
 - The offer (`Shell/Shop.swift`) says why it came (`offer(because:)`) where the thing that was clicked does not say it, and thanks only when nothing was wanted: else what was wanted goes on by
   itself. `PretendCashier.isOffline` and `.owned` play a missing price and a refund.
-- A scroll bar that always shows (with a mouse, or the setting; GitHub's Macs have it) takes some 17 points from a list. In the side bar what a list holds is `asWideAsTheRest` and the
+- A scroll bar that always shows (with a mouse, or the setting; GitHub's Macs have it) takes some 17 points from a list. In the side bar what a list holds is `wideInItsList` and the
   list stands `besideItsBar`, so that its bar lies in the free strip beside the symbols. Ask `ScrollBars.shared`, never `NSScroller` itself: nothing would draw again when the answer changes. A list inside such a list shows no bar of its own.
+  A scroll view first lays its content out without the bar and then centres it: `wideInItsList` puts it back to the edge. `asWideAsTheRest` alone is for what does not scroll.
 - What grows under the pointer in a list needs air around the list (`PageGrid.air`): a scroll view cuts off what reaches over its edge.
 - "Across Both Pages" is `Choice.across`, `Tools.setAcross` for menu, keys and VoiceOver. The others of both pages go to the tray in the same step. Any chosen layout or number of photos ends it.
   Dropping on it replaces or swaps the photo; a photo added to the empty right page by a click lets both show on their pages again. Title and text wait, so `Tools.fields(of:)` leaves them out.
