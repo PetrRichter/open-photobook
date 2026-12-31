@@ -196,12 +196,14 @@ import BookCore
         await run.frames("flying over a year of 2,400 photos") { stage.fly(to: .month(6)); await run.wait(1.2); stage.fly(to: .all); await run.settle() }
         // In flight only the layers of the buttons move.
         await run.wait(0.3)  // a covered window lays its buttons out a moment later
-        run.expect("the buttons stand at their months after a flight", model.loose.keys.allSatisfy { month in
-            guard let button = stage.view.frame(ofPin: "make \(month)"), let room = stage.rect(of: .own("month \(month)")) else { return false }
+        let astray = model.loose.keys.sorted().filter { month in
+            guard let button = stage.view.frame(ofPin: "make \(month)"), let room = stage.rect(of: .own("month \(month)")) else { return true }
             // At the right end of its place, or, wider than that, from its beginning into the gap to the next month.
             let isInside = abs(button.maxX - room.maxX) <= 1, isOver = button.maxX > room.maxX && abs(button.minX - room.minX + 8) <= 1
-            return (isInside || isOver) && abs(button.midY - room.midY) <= 1
-        })
+            return !((isInside || isOver) && abs(button.midY - room.midY) <= 1)
+        }
+        for month in astray { print("month \(month): the button at", stage.view.frame(ofPin: "make \(month)") as Any, "its place", stage.rect(of: .own("month \(month)")) as Any) }
+        run.expect("the buttons stand at their months after a flight", astray.isEmpty)
         stage.fly(to: .month(6)); await run.wait(0.25); run.shot("11a-flying"); stage.fly(to: .all); await run.settle()
         model.fill(3); await run.until("March is filled", within: 25) { model.fills.isEmpty }; await run.settle(); run.shot("12-march-by-date")
         // Started over, and back.

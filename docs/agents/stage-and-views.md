@@ -30,6 +30,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
 - Where every book was left is in the settings (`Stage.places`), only for a stage that was given `settings`: a test without them remembers nothing.
 - With less motion a scene that comes while the camera moves, or with a photo in the hand, does not fade: people would see everything twice.
 - A layer over the stage must take the size it is offered. One that asks for the stage's size makes the window grow.
+- While the camera moves only the layers of the controls on the stage follow (`placePins(flies:)`), and clicks and VoiceOver go by their frames. The frames are set with the frame that stands still, or at
+  the latest in `step` when all comes to rest: a flight may end in a frame that moved.
 - SwiftUI glass that changes size costs 5 to 10 ms a frame. Do not animate it while the camera flies.
 - Words of a cover are cut to its paper (`PagePainter.texts`) and fill their picture to the last pixel, or a line of the photo shows at the edge on a screen that is no Retina one.
 - The controls of Book leave when the pointer rests, but not under a pointer that is on one (`StageView.isOnControl`), nor with VoiceOver, Switch Control or the keys on a control.

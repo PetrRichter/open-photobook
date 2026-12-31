@@ -149,6 +149,37 @@ private final class YearLibrary: PhotoLibrary {
         #expect(stage.kind == .canvas)
     }
 
+    /// Clicks go by the frames of the buttons, and in a flight only their layers move. How a flight ends depends on how many frames it had, so it is flown with many clocks.
+    @Test func theButtonsAreWhereTheyAreSeenAfterEveryFlight() async throws {
+        let desk = await Desk(isCalm: false, hasPages: false), stage = desk.stage
+        func buttons() -> [String: CGRect] {
+            var all: [String: CGRect] = [:]
+            for (pin, host, _) in stage.view.pins where pin.id.hasPrefix("make ") && !host.isHidden { all[pin.id] = host.frame }
+            return all
+        }
+        /// As the window does it: when nothing moves any more there is no other frame.
+        func rest(_ clock: Double) -> Bool {
+            for _ in 0..<2000 where !stage.view.step(1 / clock) { return true }
+            return false
+        }
+        stage.fly(to: .all); desk.settle()
+        let home = buttons()
+        try #require(home.count == 3)
+        for i in 0..<20 {
+            let clock = 60 + Double(i)
+            stage.fly(to: .month(7))
+            try #require(rest(clock))
+            stage.fly(to: .all)
+            try #require(rest(clock))
+            let now = buttons()
+            let astray = home.keys.filter { id in
+                guard let was = home[id], let there = now[id] else { return true }
+                return abs(there.minX - was.minX) > 1 || abs(there.minY - was.minY) > 1
+            }
+            #expect(astray.isEmpty, "\(clock) frames a second: \(astray.sorted())")
+        }
+    }
+
     @Test func anotherSizeOfTheWindowDoesNotEndAFlightHalfway() async {
         let desk = await Desk(isCalm: false), stage = desk.stage, goal = desk.spreads[2].id
         stage.fly(to: .spread(goal))

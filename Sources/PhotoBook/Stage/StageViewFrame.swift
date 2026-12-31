@@ -17,7 +17,11 @@ extension StageView {
         let moves = stage.advance(dt)
         movesThings = draw(stage.camera, dt)
         let goesOn = movesThings || moves || turns
-        if !goesOn { stage.rested() }
+        if !goesOn {
+            // The last bit of a flight is too small to be seen, so this frame may be the last and still have moved only the layers of the controls: clicks would go to where they were.
+            placePins()
+            stage.rested()
+        }
         return goesOn
     }
 
