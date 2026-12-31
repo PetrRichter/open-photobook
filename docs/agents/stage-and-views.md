@@ -54,6 +54,8 @@ Rules of `Sources/PhotoBook/Stage`, `Views`, `PageTurner*.swift` and `Shell/Intr
   place each time, so the camera costs nothing, and it stays the same object while its photo is in the book. `Placement.elements` is only for what is not in the book itself.
 - Its actions call what the menus call, through `Stage.arrive(at:)`, which first opens the pages: far away `Stage.look` takes back what is selected. Something new that can be
   done by dragging gets a step in `Tools/ByKey.swift`, the Page menu and `deeds`, and says in a few words what happened (`Stage.say`, silent for the pointer).
+- A flight counts frames, each 0.05 s at most, so on a slow Mac it takes longer than its seconds. What waits for one asks `isFlying` and never a clock: `PrintDesk.show` gave up after
+  1.6 s, selected its photo on the way, and `Stage.look` took it back.
 - SwiftUI: `.accessibilityElement(children: .ignore)` on a button takes its press away; add `.accessibilityAction`.
 
 ## Single views

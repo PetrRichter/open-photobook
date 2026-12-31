@@ -122,11 +122,14 @@ import UniformTypeIdentifiers
         stage.fly(to: problem.spread.map { .spread($0) } ?? problem.month.map { .month($0) } ?? .all)
         let side = side(of: problem)
         guard fix != nil || side != nil else { return }
-        going = Task {
-            // The camera flies in some views, in others pages turn or photos spring to their places.
+        going = Task { [weak onStage = self.stage] in
+            // The camera flies in some views, in others pages turn or photos spring to their places. A flight is waited for until it has landed, however long it takes:
+            // it counts frames and not seconds, so a slow Mac needs longer, and Canvas takes back whatever is selected before the pages are open.
             let end = ContinuousClock.now + .seconds(1.6)
-            repeat { try? await Task.sleep(for: .milliseconds(30)) } while !Task.isCancelled && ContinuousClock.now < end && (stage.isFlying || stage.kind != .canvas && !stage.view.isResting)
-            if Task.isCancelled { return }
+            try? await Task.sleep(for: .milliseconds(30))
+            while !Task.isCancelled, let now = onStage, now.isFlying || ContinuousClock.now < end && now.kind != .canvas && !now.view.isResting { try? await Task.sleep(for: .milliseconds(30)) }
+            // The stage may be another one before this is over, see `Workbench`.
+            guard !Task.isCancelled, let stage = onStage else { return }
             // Spine and back lie beside the front only while the cover is open.
             if let side, let tools = stage.tools as? Tools, stage.focused.isClose, stage.focused.spread == problem.spread {
                 if !tools.isCoverOpen {

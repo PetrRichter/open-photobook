@@ -156,6 +156,22 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.stage.arrival == nil && desk.stage.focused.photo == nil && desk.stage.isHome)
     }
 
+    /// On a slow Mac the flight takes longer than its seconds; the photo was selected on the way then, and taken back before the pages were open.
+    @Test func aPrintProblemSelectsItsPhotoHoweverLongTheFlightTakes() async throws {
+        _ = NSApplication.shared  // what is found is also said to VoiceOver
+        let desk = await Desk(isCalm: false), stage = desk.stage, id = desk.pages[4].placed[0].id
+        let problem = try #require(PrintCheck.problems(in: desk.model.year, gone: [id]).first { $0.kind == .missingPhoto(id, page: desk.pages[4].id) })
+        stage.fly(to: .all); desk.settle()
+        stage.desk.show(problem)
+        for _ in 0..<5 { _ = stage.view.step(1 / 60) }
+        try await Task.sleep(for: .seconds(2))
+        #expect(stage.isFlying && stage.focused.photo == nil, "it is still on its way")
+        desk.settle()
+        for _ in 0..<1000 where stage.focused.photo == nil { try await Task.sleep(for: .milliseconds(10)) }
+        desk.settle()
+        #expect(stage.focused.isClose && stage.focused.spread == problem.spread && stage.focused.photo == PhotoID(photo: id))
+    }
+
     @Test func aPhotoGoesToTheTrayAndBack() async {
         let desk = await Desk(), before = desk.model.year, id = desk.pages[0].placed[1].id
         desk.act("Take off the Page", on: desk.element(id))
