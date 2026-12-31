@@ -34,8 +34,6 @@
 "Pages %lld and %lld" = "Pagine %lld e %lld";
 "%lld of %lld" = "%lld di %lld";
 "cannot be read" = "illeggibile";
-"Make pages" = "Crea pagine";
-"Make pages for %@" = "Crea pagine: %@";
 "Stop making pages for %@" = "Interrompi la creazione delle pagine: %@";
 "Waiting…" = "In attesa…";
 "Looking…" = "Analisi…";
@@ -80,6 +78,10 @@
 "Chapters…" = "Capitoli…";
 "Rename Chapter…" = "Rinomina capitolo…";
 "The Album Is Gone: Choose Other Photos…" = "L’album non c’è più: scegli altre foto…";
+"Make All Pages" = "Crea tutte le pagine";
+"All Pages" = "Tutte le pagine";
+"Stop Making Pages" = "Interrompi la creazione delle pagine";
+"Pages are being made. This is possible again afterwards." = "Si stanno creando delle pagine. Dopo sarà di nuovo possibile.";
 
 /* Books: new, renamed, deleted, from another copy of the app */
 "Bring Back “%@”" = "Recupera “%@”";
@@ -154,6 +156,7 @@
 "Open Apple Photos" = "Apri l’app Foto";
 "Your photos stay on this Mac. Your library is never changed." = "Le tue foto restano su questo Mac. La tua libreria non viene mai modificata.";
 "Click %@ to arrange the photos of %@." = "Fai clic su %@ per disporre le foto: %@.";
+"Another year, or a trip? Click “%@” at the top left." = "Un altro anno, o un viaggio? Fai clic su “%@” in alto a sinistra.";
 "Hint" = "Suggerimento";
 
 /* The guide */
@@ -162,7 +165,7 @@
 "Take Me There" = "Portami lì";
 "Make Pages" = "Crea pagine";
 "Your first pages are ready." = "Le tue prime pagine sono pronte.";
-"Shall we show you how to change them? It takes two minutes, and you can stop at any time." = "Vuoi vedere come si modificano? Bastano due minuti, e puoi interrompere quando vuoi.";
+"Shall we show you how to change them? It takes two minutes, and you can stop at any time. You also find it in the Help menu." = "Vuoi vedere come si modificano? Bastano due minuti, e puoi interrompere quando vuoi. Trovi la visita guidata anche nel menu Aiuto.";
 "Well done." = "Ben fatto.";
 "First, the pages." = "Prima le pagine.";
 "This is your whole book." = "Questo è tutto il tuo libro.";
@@ -174,10 +177,14 @@
 "Book is for leafing through." = "Book serve per sfogliare.";
 "And then print it." = "E poi si stampa.";
 "These are your first pages." = "Queste sono le tue prime pagine.";
+"These are your first pages. Photos that look almost the same were left out and wait in the tray under the pages." = "Queste sono le tue prime pagine. Le foto quasi uguali sono rimaste fuori e aspettano nel vassoio sotto le pagine.";
 "Your photos are being looked at and arranged. This takes a moment." = "Le tue foto vengono analizzate e disposte. Ci vuole un momento.";
-"Click “Make pages” beside %@, and its photos are arranged for you." = "Accanto a “%@” fai clic su “Crea pagine”: le foto vengono disposte per te.";
-"Canvas shows everything at once. Click a month to go closer." = "Canvas mostra tutto insieme. Fai clic su un mese per avvicinarti.";
-"Canvas shows everything at once. Click a chapter to go closer." = "Canvas mostra tutto insieme. Fai clic su un capitolo per avvicinarti.";
+"Click “Make Pages” beside %@, and its photos are arranged for you." = "Accanto a “%@” fai clic su “Crea pagine”: le foto vengono disposte per te.";
+"Your book is square, for %@. “Size”, at the top right, chooses another shape or printer." = "Il tuo libro è quadrato, per %@. Con “Dimensioni”, in alto a destra, scegli un altro formato o un’altra tipografia.";
+"Your book is landscape, for %@. “Size”, at the top right, chooses another shape or printer." = "Il tuo libro è orizzontale, per %@. Con “Dimensioni”, in alto a destra, scegli un altro formato o un’altra tipografia.";
+"Your book is portrait, for %@. “Size”, at the top right, chooses another shape or printer." = "Il tuo libro è verticale, per %@. Con “Dimensioni”, in alto a destra, scegli un altro formato o un’altra tipografia.";
+"Canvas shows everything at once. Click “%@” to go closer." = "Canvas mostra tutto insieme. Fai clic su “%@” per avvicinarti.";
+"Scroll or pinch to zoom, drag the empty ground to move." = "Scorri o pizzica per ingrandire, trascina lo sfondo vuoto per spostarti.";
 "Click two pages to open them. “Back”, at the top left, leads out again." = "Fai clic su due pagine per aprirle. “Indietro”, in alto a sinistra, ti riporta fuori.";
 "“Undo”, at the top right, takes it back." = "“Annulla”, in alto a destra, torna indietro.";
 "Drag the photo in its frame. Press Return when it looks right." = "Trascina la foto nella sua cornice. Premi Invio quando ti piace.";
@@ -185,15 +192,19 @@
 "Click “Replace”, or drag the photo onto another one." = "Fai clic su “Sostituisci”, oppure trascina la foto su un’altra.";
 "Click any photo on these two pages." = "Fai clic su una foto qualsiasi di queste due pagine.";
 "Pages can have a title, a text, and words under each photo." = "Le pagine possono avere un titolo, un testo e una didascalia sotto ogni foto.";
+"Pages can have a title and a text. Words under your photos are an extra." = "Le pagine possono avere un titolo e un testo. Le didascalie sotto le foto sono un extra.";
 "Type a few words, then press Return." = "Scrivi qualche parola, poi premi Invio.";
 "Type what you like, then click beside the pages." = "Scrivi quello che vuoi, poi fai clic accanto alle pagine.";
 "Click “Add Title” in the side bar, then type." = "Nella barra laterale fai clic su “Aggiungi titolo”, poi scrivi.";
 "Click the words in the side bar, then type." = "Nella barra laterale fai clic sul testo, poi scrivi.";
 "Click “Text” at the right." = "Fai clic su “Testo” a destra.";
 "One row after the other, from beginning to end. Scroll to move through it." = "Una riga dopo l’altra, dall’inizio alla fine. Scorri per andare avanti.";
-"All your photos stand beside the open book. Click one, and it is on the page." = "Tutte le tue foto sono accanto al libro aperto. Fai clic su una, ed è sulla pagina.";
+"All your photos stand beside the open book. Click one without a sign, and it is on the page. A small book means it is already in: a click shows where." = "Tutte le tue foto sono accanto al libro aperto. Fai clic su una senza segno, ed è sulla pagina. Un piccolo libro vuol dire che c’è già: un clic mostra dove.";
 "Turn the pages as in the printed book: drag a corner, or press the arrow keys." = "Sfoglia come nel libro stampato: trascina un angolo, oppure premi i tasti freccia.";
-"“Save” makes the files for the print shop. The number of pages beside it shows what still needs a look.\n\nYou find this guide again in the Help menu." = "“Salva” crea i file per la tipografia. Accanto, il numero di pagine mostra che cosa c’è ancora da guardare.\n\nRitrovi questa visita guidata nel menu Aiuto.";
+"Make the pages of the other months the same way." = "Crea allo stesso modo le pagine degli altri mesi.";
+"Make the pages of the other chapters the same way." = "Crea allo stesso modo le pagine degli altri capitoli.";
+"“Save” makes the files for the printer: %@. Click the number of pages beside it to see what is missing, or to choose another printer or size." = "“Salva” crea i file per la tipografia: %@. Accanto, fai clic sul numero di pagine per vedere che cosa manca, o per scegliere un’altra tipografia o altre dimensioni.";
+"You find this guide again in the Help menu." = "Ritrovi questa visita guidata nel menu Aiuto.";
 
 /* The side bar, the controls at a photo or a text, and the Page menu */
 "Layouts" = "Layout";
@@ -278,6 +289,7 @@
 "Take off the Page" = "Togli dalla pagina";
 "Take off the Cover" = "Togli dalla copertina";
 "Remove from Book" = "Rimuovi dal libro";
+"Take off the page. The photo goes to the tray." = "Togli dalla pagina. La foto va nel vassoio.";
 "Take Photo off the Page" = "Togli foto dalla pagina";
 "Take Photo off the Cover" = "Togli foto dalla copertina";
 "Not Sharp" = "Sfocata";
@@ -286,8 +298,7 @@
 "Add Note on Photo" = "Aggiungi nota sulla foto";
 "%lld in Tray" = "%lld nel vassoio";
 "Photos that are on no page. They are not printed." = "Foto che non sono su nessuna pagina. Non vengono stampate.";
-"Loose photo" = "Foto sciolta";
-"Loose photos, %lld" = "Foto sciolte, %lld";
+"Photo in the tray" = "Foto nel vassoio";
 
 /* Where photos come from */
 "This Book" = "Questo libro";
@@ -562,6 +573,9 @@
 "The looks Warm, Sky, Forest and Night" = "Gli stili Caldo, Cielo, Bosco e Notte";
 "Words under and on your photos" = "Testo sotto le foto e sulle foto";
 "Books you have made always stay yours to change and print" = "I libri che hai creato puoi sempre modificarli e stamparli";
+"One trip or album book is free, and years always are. To make another, delete that one or unlock all extras." = "Un libro di viaggio o di album è gratis, e gli anni lo sono sempre. Per crearne un altro, elimina il primo o sblocca tutti gli extra.";
+"The price could not be loaded." = "Impossibile caricare il prezzo.";
+"All extras are unlocked. Thank you." = "Tutti gli extra sono sbloccati. Grazie.";
 "Unlock" = "Sblocca";
 "Unlock for %@" = "Sblocca per %@";
 "Restore Purchase" = "Ripristina acquisto";
@@ -637,7 +651,6 @@
 "A photo could not be prepared for printing." = "Impossibile preparare una foto per la stampa.";
 
 /* All books, how many photos, and what the views are for */
-"Photos on this page" = "Foto su questa pagina";
 "Photos on This Page" = "Foto su questa pagina";
 "Photos on this page: %lld" = "Foto su questa pagina: %lld";
 "No other photos are left here. Add some from Photos." = "Qui non restano altre foto. Aggiungine da “Foto”.";
@@ -684,6 +697,7 @@
 "These books take their photos from a folder. Choose it under File, Photos From." = "Questi libri prendono le foto da una cartella. Sceglila in “File”, “Foto da”.";
 "Looking at your folder…" = "Lettura della tua cartella…";
 "Looking at your folder… %lld of %lld" = "Lettura della tua cartella… %lld di %lld";
+"Looking through your photos…" = "Lettura delle tue foto…";
 "Years in your folder" = "Anni nella tua cartella";
 "Everything in your folder" = "Tutto nella tua cartella";
 "Choose another photo from your folder" = "Scegli un’altra foto dalla tua cartella";

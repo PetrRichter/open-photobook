@@ -67,8 +67,10 @@ import SwiftUI
 
     /// Another book of one's own belongs to the extras.
     var isNewLocked: Bool { !stage.shop.extras.allowsBook(beside: model.books.count) }
+    /// Why the offer comes although one such book could be made. Whoever chose the wrong days for the first one reads here how to start again.
+    static var oneIsFree: String { String(localized: "One trip or album book is free, and years always are. To make another, delete that one or unlock all extras.") }
     func open() {
-        guard !isNewLocked else { return stage.shop.offer { self.open() } }
+        guard !isNewLocked else { return stage.shop.offer(because: Self.oneIsFree) { self.open() } }
         if !isOpen || !isNew { plan = nil }  // photos may have come since
         if model.canChange { makeWay(); begin(); words = ""; move { show(form: true) } }
     }

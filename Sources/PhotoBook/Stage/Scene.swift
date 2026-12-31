@@ -181,7 +181,7 @@ struct Pin: Identifiable {
     func settle(_ camera: Camera, content: CGRect, size: CGSize, isFree: Bool, dt: Double) -> Camera
     /// The spread at this point of the space, if pointing at it should show more of it.
     func spread(at point: CGPoint, camera: Camera) -> UUID?
-    /// Where an empty month's "Make pages" button goes: beside the month's name, never on its photos.
+    /// Where an empty month's "Make Pages" button goes: beside the month's name, never on its photos.
     func makePages(_ month: Int) -> (at: Anchor, side: Pin.Side)
     /// Photos can be picked up here.
     func canDrag(_ camera: Camera, size: CGSize) -> Bool

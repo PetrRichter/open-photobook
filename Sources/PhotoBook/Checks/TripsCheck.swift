@@ -123,6 +123,8 @@ import BookCore
         run.expect("a chapter for each of 14 days", shelf.plan?.chapters.count == 14 && shelf.plan?.name == "1–24 July 2025"); await run.real("06-dates")
         shelf.make(); await opened("1–24 July 2025")
         run.shot("07-days-empty")
+        NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))  // so that SwiftUI names its controls
+        await run.expectSoon("all pages are one click away") { run.control("Make All Pages") != nil }
         await fillAll(within: 25)
         await views("08-days")
         shelf.open(); shelf.from = day(7, 18); shelf.to = day(7, 18); await run.wait(0.1)

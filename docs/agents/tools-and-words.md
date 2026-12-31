@@ -51,9 +51,11 @@ Rules of `Sources/PhotoBook/Tools` and of anything that shows words.
   opens with “Size” at the top. `BookShelf.size` is nil while only the shape is decided; the book is Saal's then, as ever, and `PrintDesk.lacksPrinter` says that nobody chose it.
 - Only the open book can be renamed, deleted or started over: `BookShelf.onceOpen` opens it for the question, and `goHome` goes back afterwards, also on Cancel. Every new answer to such a question has to call it.
 - Albums and days are chosen in one place, `PhotoChoice`, for a new book and for chapters (`BookShelf.use`). In a low window the form for a new book scrolls as a whole.
+- The offer (`Shell/Shop.swift`) says why it came (`offer(because:)`) where the thing that was clicked does not say it, and thanks only when nothing was wanted: else what was wanted goes on by
+  itself. `PretendCashier.isOffline` and `.owned` play a missing price and a refund.
 - What grows under the pointer in a list needs air around the list (`PageGrid.air`): a scroll view cuts off what reaches over its edge.
 - "Across Both Pages" is `Choice.across`, `Tools.setAcross` for menu, keys and VoiceOver. The others of both pages go to the tray in the same step. Any chosen layout or number of photos ends it.
   Dropping on it replaces or swaps the photo; a photo added to the empty right page by a click lets both show on their pages again. Title and text wait, so `Tools.fields(of:)` leaves them out.
 - `Tools.pageToJoin` says where "Put on Page" lays a loose photo; nil means that there is no such page in sight. At the cover the photo then goes to its own month (`BookModel.putInItsMonth`), but where the
-  chapter has no pages yet "Make pages for …" is offered instead: ask `canPutOnPage` before offering it.
-- "Photos on this page" is `Choice.count`: the smallest photos go to the tray, favourites last, the nearest in time join (`YearBook.setCount`).
+  chapter has no pages yet "Make Pages for …" is offered instead: ask `canPutOnPage` before offering it.
+- "Photos on This Page" is `Choice.count`: the smallest photos go to the tray, favourites last, the nearest in time join (`YearBook.setCount`).

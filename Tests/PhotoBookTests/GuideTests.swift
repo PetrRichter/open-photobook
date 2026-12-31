@@ -25,7 +25,16 @@ private final class NoPhotos: PhotoLibrary {
 @MainActor private final class Tour {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), model: BookModel, stage: Stage, tools: Tools
     var guide: Guide { stage.guide }
-    init(photos count: Int = 7) async {
+    private static func nine(_ month: Int, of year: Int) -> MonthBook {
+        var book = MonthBook(year: year, month: month)
+        book.pages = (0..<9).map { i in
+            var page = Page(photos: [Photo(id: "\(month) \(i)", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_750_000_000 + Double(i)))])
+            page.fitAtOnce()
+            return page
+        }
+        return book
+    }
+    init(photos count: Int = 7, isWholeYear: Bool = false) async {
         model = BookModel(library: NoPhotos(), store: BookStore(folder: folder), layouter: TreeLayouter())
         await model.start()
         let photos = (0..<count).map { Photo(id: "p\($0)", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_750_000_000 + Double($0))) }
@@ -33,7 +42,12 @@ private final class NoPhotos: PhotoLibrary {
         if count > 4 { pages.append(Page(photos: Array(photos[4...]))) }
         for i in pages.indices { pages[i].fitAtOnce() }
         book.pages = pages
-        model.edit { $0.put(book); return [] }
+        model.edit { new in
+            new.put(book)
+            // A whole year of nine pages each: the last double page of every month has an empty side.
+            if isWholeYear { for month in 1...12 { new.put(Self.nine(month, of: new.year)) } }
+            return []
+        }
         stage = Stage(model: model)
         stage.view.setFrameSize(CGSize(width: 1440, height: 900))
         tools = Tools(model: model, stage: stage)
@@ -84,6 +98,29 @@ private final class NoPhotos: PhotoLibrary {
         tour.guide.start(); tour.settle()
         tour.stage.fly(to: .spread(tour.model.year.spreads.first { $0.month == 7 }!.id)); tour.settle()
         #expect(tour.guide.step == .photo)
+    }
+
+    /// Which double page lies in the middle of the window is chance, and the last one of a month often has an empty side.
+    @Test func whoClicksTheMonthIsShownTwoFullPages() async throws {
+        let tour = await Tour(isWholeYear: true), july = tour.model.year.spreads.filter { $0.month == 7 }
+        func isFull(_ spread: Spread) -> Bool { spread.left?.placed.isEmpty == false && spread.right?.placed.isEmpty == false }
+        let last = try #require(july.last)
+        #expect(!isFull(last) && july.contains(where: isFull))
+        tour.guide.start(); tour.settle()
+        tour.stage.fly(to: .around(last.id)); tour.settle()
+        #expect(tour.guide.step == .chapter && tour.stage.focused.spread == last.id)
+        tour.next()
+        let shown = try #require(july.first { $0.id == tour.stage.focused.spread }, "still in July")
+        #expect(tour.guide.step == .photo && isFull(shown))
+    }
+
+    @Test func theCanvasNamesAMonthThatHasPages() async {
+        let tour = await Tour()
+        tour.guide.start(); tour.settle()
+        #expect(tour.guide.step == .canvas && tour.guide.text.contains("“\(tour.model.year.name(7))”"))
+        #expect(tour.guide.text.contains("“\(tour.model.year.title)”"), "and says where another year or a trip begins")
+        while tour.guide.step != .print { tour.next() }
+        #expect(tour.guide.text.contains(tour.stage.desk.product.printer))
     }
 
     @Test func itNoticesAPhotoHoweverItIsChanged() async {

@@ -29,7 +29,7 @@ struct LooseTray: View {
                 .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
                 .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { width = $0 }
                 .background { pile(photos, isShort: false).fixedSize().onGeometryChange(for: Double.self) { Double($0.size.width) } action: { whole = $0 }.hidden() }
-                .accessibilityLabel("Loose photos, \(photos.count)").accessibilityAddTraits(tools.isTrayOpen ? .isSelected : []).help("Photos that are on no page. They are not printed.")
+                .accessibilityLabel("\(photos.count) in Tray").accessibilityAddTraits(tools.isTrayOpen ? .isSelected : []).help("Photos that are on no page. They are not printed.")
             }
             .padding(.trailing, Self.edge).padding(.bottom, 20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
@@ -70,7 +70,7 @@ struct LooseTray: View {
                         .onTapGesture { tools.putOnPage(photo) }
                         .contextMenu { deeds(photo) }
                         .focusable(interactions: .activate).onKeyPress(keys: [.return, .space], phases: .down) { _ in tools.putOnPage(photo); return .handled }
-                        .accessibilityElement().accessibilityLabel(tools.model.day(of: photo).map { String(localized: "Photo, \($0), in the tray") } ?? String(localized: "Loose photo")).accessibilityValue(tools.model.favourites.contains(photo.id) ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(.isButton).accessibilityAction { tools.putOnPage(photo) }.help("Put on Page")
+                        .accessibilityElement().accessibilityLabel(tools.model.day(of: photo).map { String(localized: "Photo, \($0), in the tray") } ?? String(localized: "Photo in the tray")).accessibilityValue(tools.model.favourites.contains(photo.id) ? Text("Favourite") : Text(verbatim: "")).accessibilityAddTraits(.isButton).accessibilityAction { tools.putOnPage(photo) }.help("Put on Page")
                 }
             }
             .padding(.horizontal, 9)

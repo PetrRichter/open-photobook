@@ -80,7 +80,7 @@ extension Tools {
                 let isInRows = isInRows  // there one would not see where it went
                 add(String(localized: "Put on Page"), "plus") { self.putOnPage(photo.photo); if isInRows { self.showOnItsPage(photo.photo) } }
             } else if let month = chapterToMake(for: photo.photo) {
-                add(String(localized: "Make pages for \(model.year.name(month))"), "sparkles") { self.makePages(of: month) }
+                add(String(localized: "Make Pages for \(model.year.name(month))"), "sparkles") { self.makePages(of: month) }
             }
             if canCoverChange { add(String(localized: "Put Photo on Cover"), "book.closed") { self.putOnCover(photo.photo) } }
             if !photo.id.isInGrid { add(String(localized: "Look Closer"), "plus.magnifyingglass") { self.look(at: photo.id) } }

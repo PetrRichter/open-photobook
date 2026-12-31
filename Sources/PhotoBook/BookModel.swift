@@ -106,6 +106,13 @@ import UniformTypeIdentifiers
     /// How far the look at that folder has come, while there is one.
     var looking: FolderPhotos.Look? { (library as? PhotoSource)?.looking }
     var hasSavedBooks: Bool { let own = store.ownBooks(); return store.isLocked || !store.saved().isEmpty || !store.covers().isEmpty || !own.books.isEmpty || !own.unreadable.isEmpty }
+    /// Somebody has made pages before. A book of one's own that has only its name and chapters is not one of them yet.
+    var hasSavedPages: Bool {
+        if store.isLocked || !store.saved().isEmpty { return true }
+        let own = store.ownBooks()
+        if !own.unreadable.isEmpty { return true }
+        return own.books.contains { let book = store.load(year: $0.number, own: $0); return !book.pages.isEmpty || !book.unreadable.isEmpty }
+    }
     /// Nothing to show: no photos, and no book.
     var isEmpty: Bool { years == [] && books.isEmpty && year.pages.isEmpty }
     @ObservationIgnored private(set) var isStarting = false
@@ -143,9 +150,14 @@ import UniformTypeIdentifiers
     /// The book that was chosen last: one that takes longer to load does not open over it.
     @ObservationIgnored private var asked: Int?
 
+    /// Another place for the photos was chosen, and a new model opens the books. This one may still be at its first look, which can take minutes:
+    /// a book it opened then would be saved, and remembered as the last one, over what the new one does.
+    @ObservationIgnored private var isLeft = false
+    func leave() { isLeft = true; stopLooking() }
+
     func open(_ number: Int) async {
         asked = number
-        guard fills.isEmpty, exporting == nil, !isOpen(number) else { return }
+        guard !isLeft, fills.isEmpty, exporting == nil, !isOpen(number) else { return }
         let store = store, own = books.first { $0.number == number }
         let read = opened[number] == nil ? await Task.detached { store.load(year: number, own: own) }.value : nil
         await readFavourites()
@@ -154,7 +166,7 @@ import UniformTypeIdentifiers
         // The year that closes could be changed until this moment; pages being made belong to it, so then it stays open.
         // The year that opens may have been opened and changed meanwhile too, so what is known of it counts, not what was read. A book may
         // have been deleted meanwhile.
-        guard asked == number, fills.isEmpty, exporting == nil, !isOpen(number), own == nil || books.contains(where: { $0.number == number }), let next = opened[number] ?? read.map({ ($0, YearHistory(), []) }) else { return }
+        guard !isLeft, asked == number, fills.isEmpty, exporting == nil, !isOpen(number), own == nil || books.contains(where: { $0.number == number }), let next = opened[number] ?? read.map({ ($0, YearHistory(), []) }) else { return }
         if years != nil { opened[year.year] = (year, history, unsaved); unfinished[year.year] = wanted.union(missed) }
         opened[number] = nil
         stopLooking()
@@ -800,6 +812,8 @@ import UniformTypeIdentifiers
 
     /// Makes the pages of a month. One month at a time; the others wait in line.
     func fill(_ month: Int) { line(up: month, onlyLate: false) }
+    /// The whole book at one click.
+    func fillEmpty() { empty.forEach(fill) }
     /// Makes pages for photos that came later, behind those the month has.
     func fillLate(_ month: Int) { if late[month] != nil { line(up: month, onlyLate: true) } }
     /// They are no news any more.
@@ -818,6 +832,7 @@ import UniformTypeIdentifiers
         fills[month] = nil
         if filling?.month == month { filling?.work.cancel() }
     }
+    func cancelFills() { Array(fills.keys).forEach(cancelFill) }
     private func fillNext() {
         guard filling == nil, let month = waiting.first else { return }
         waiting.removeFirst()
@@ -835,7 +850,7 @@ import UniformTypeIdentifiers
     /// The photos of a month as they are now, read anew.
     private func sources(for month: Int) async throws -> [Source] {
         guard await isFolderThere() else { throw LibraryError(errorDescription: awayText) }  // or nothing could be looked at, and all near-identical photos would be in
-        fills[month]?.text = String(localized: "Looking…")  // no longer than "Make pages": it stands in the same room beside the month's name
+        fills[month]?.text = String(localized: "Looking…")  // no longer than "Make Pages": it stands in the same room beside the month's name
         let number = year.year, sources = await photos(of: month, in: number, sorted: sorted(in: number))
         await readFavourites()
         // The album was deleted or emptied since the book was opened.

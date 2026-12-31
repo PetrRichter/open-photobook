@@ -621,7 +621,7 @@ extension CheckRun {
     func control(_ name: String) -> CGRect? { controls { $0 == name }.first }
     /// The swatches and thumbnails on the tool strip keep their colours in `shot`, and the pointer over them its white edge.
     func keepSmallPictures() {
-        smallPictures = { self.controls { name in ["Photo, ", "Foto, ", "Fotka, "].contains { name.hasPrefix($0) } } + self.controls { $0.hasPrefix("Layout ") || $0.hasPrefix("Rozvržení ") || $0.hasPrefix("Photo ") || $0 == String(localized: "Loose photo") || smallNames.contains($0.replacing(", an extra", with: "")) }.map { $0.insetBy(dx: $0.height > 40 ? 4 : 0, dy: $0.height > 40 ? 4 : 0) }.filter { $0.height > 34 } }
+        smallPictures = { self.controls { name in ["Photo, ", "Foto, ", "Fotka, "].contains { name.hasPrefix($0) } } + self.controls { $0.hasPrefix("Layout ") || $0.hasPrefix("Rozvržení ") || $0.hasPrefix("Photo ") || $0 == String(localized: "Photo in the tray") || smallNames.contains($0.replacing(", an extra", with: "")) }.map { $0.insetBy(dx: $0.height > 40 ? 4 : 0, dy: $0.height > 40 ? 4 : 0) }.filter { $0.height > 34 } }
     }
     /// Clicks a control through the window. A control that has only just come is waited for a moment, as a hand would;
     /// one that never comes is said together with what is there, which mostly tells why.
@@ -642,6 +642,6 @@ extension CheckRun {
     /// In the side bar, where the date stands in its name.
     var photoNotInTheBook: CGRect? { controls { $0.hasPrefix("Photo, ") && $0.hasSuffix("not in the book") }.first }
     /// The first one in the open tray of Book.
-    var photoInTheTray: CGRect? { controls { $0.hasPrefix("Photo, ") && $0.hasSuffix(", in the tray") || $0 == "Loose photo" }.first }
+    var photoInTheTray: CGRect? { controls { $0.hasPrefix("Photo, ") && $0.hasSuffix(", in the tray") || $0 == "Photo in the tray" }.first }
 }
 #endif

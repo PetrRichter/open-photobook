@@ -66,6 +66,20 @@ private struct SlowGrid: PageLayouter {
         #expect(bench.model.year.pages.count == 2 && bench.model.year.pages.allSatisfy { !$0.needsLayout }, "with the layout that was on its way")
     }
 
+    /// The first look at a large place goes on after another one was chosen.
+    @Test func whatWasLeftOpensNoBookAnyMore() async throws {
+        let room = try Room(), old = bench(room).model
+        var july = MonthBook(year: 2025, month: 7)
+        july.pages = [Page(photos: LakeLibrary.photos)]
+        try BookStore(folder: room.folder).save(july)
+        old.leave()
+        await old.start()
+        #expect(old.year.pages.isEmpty && !old.isArranging, "or it would lay out and save pages beside the new one")
+        let new = bench(room).model
+        await new.start()
+        #expect(new.year.month(7)?.pages.isEmpty == false)
+    }
+
     @Test func whatCannotBeSavedStaysOpenWithItsPhotos() async throws {
         let room = try Room(), bench = bench(room), old = bench.model, stage = bench.stage
         await old.start()

@@ -239,7 +239,7 @@ final class CanvasPlacement: Placement {
     private static func width(_ name: String, _ detail: String, _ height: Double) -> Double {
         PagePainter.width(of: .label(name, detail: detail, weight: NSFont.Weight.bold.rawValue, dark: false)) * height
     }
-    private static let button = String(localized: "Make pages")
+    private static let button = String(localized: "Make Pages")
     /// The longest detail that leaves the next name alone, and the words of the button that may stand beside this one.
     private func detail(of block: Block, _ title: Double, _ wall: Wall, _ camera: Camera, _ size: CGSize) -> String {
         var choice: [String] = [], end = block.rect.maxX + 20
@@ -448,6 +448,6 @@ struct TrayRest: View {
                 .padding(.horizontal, ui(15)).frame(height: ui(46)).contentShape(.capsule)
         }
         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
-        .accessibilityLabel("Loose photos, \(count)").help("Photos that are on no page. They are not printed.")
+        .accessibilityLabel("\(count) in Tray").help("Photos that are on no page. They are not printed.")
     }
 }

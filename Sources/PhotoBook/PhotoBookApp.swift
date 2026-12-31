@@ -133,7 +133,8 @@ private struct StaysOpen: ViewModifier {
         stage = Stage(model: model, cashier: PhotoBookApp.makeCashier(), settings: settings)
     }
 
-    var canChange: Bool { model.canChange && !isChanging && !stage.intro.isAsking }
+    /// Not while macOS asks for the photos. Once it is answered, the first look at a large place can take long, and it may be the wrong one.
+    var canChange: Bool { model.canChange && !isChanging && (!stage.intro.isAsking || model.access == true) }
     func takeFolder() { if let folder = PhotoSource.askForFolder(model.photoFolder) { take(.folder(folder)) } }
     func takeApplePhotos() { if model.photoFolder != nil, model.years == nil || model.isEmpty || PhotoSource.confirmApplePhotos() { take(.applePhotos) } }
 
@@ -146,7 +147,7 @@ private struct StaysOpen: ViewModifier {
             // Whatever the old book still writes would lie over what is done in the new one.
             while model.isArranging { try? await Task.sleep(for: .milliseconds(50)) }
             guard model.canChange, model.saveAll() else { return }
-            model.stopLooking()
+            model.leave()
             PhotoSource.remember(place, in: settings)
             let new = makeModel()
             new.takeDeleted(from: model)
@@ -258,8 +259,7 @@ struct BookCommands: Commands {
                 Button("Make Pages for New Photos") { model.fillLate(month) }.disabled(model.late[month] == nil || !model.canFill(month))
                 Divider()
             }
-            let empty = model.empty
-            Button(model.year.own == nil ? "Make Pages for All Empty Months" : "Make Pages for All Empty Chapters") { empty.forEach(model.fill) }.disabled(empty.isEmpty)
+            Button(model.year.own == nil ? "Make Pages for All Empty Months" : "Make Pages for All Empty Chapters") { model.fillEmpty() }.disabled(model.empty.isEmpty)
             if model.year.own != nil {
                 Divider()
                 if let month {

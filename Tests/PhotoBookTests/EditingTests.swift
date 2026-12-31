@@ -127,7 +127,7 @@ private final class Drawer: PhotoLibrary {
         #expect(tools.pageToJoin(march) == nil && tools.chapterToMake(for: march) == 3)
         tools.putOnPage(march); #expect(desk.model.year == before)
         let titles = tools.menu(for: .photo(desk.spot("m0")))?.items.map(\.title) ?? []
-        #expect(titles.first == "Make pages for March" && !titles.contains("Put on Page"))
+        #expect(titles.first == "Make Pages for March" && !titles.contains("Put on Page"))
         desk.model.drop(desk.spot("p8").photo, on: .loose(7)); stage.refresh(); desk.settle()
         let join = tools.pageToJoin(desk.spot("p8").photo)
         #expect(desk.pages.contains { $0.id == join })

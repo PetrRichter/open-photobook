@@ -25,7 +25,8 @@ private final class NoLibrary: PhotoLibrary {
 @MainActor private final class Till: Cashier {
     var owned = false, answer = Purchase.bought, error: (any Error)?
     func price() async throws -> String { if let error { throw error }; return "€9.99" }
-    func buy() async throws -> Purchase { if let error { throw error }; if answer == .bought { owned = true }; return answer }
+    var meanwhile: (() -> Void)?
+    func buy() async throws -> Purchase { meanwhile?(); if let error { throw error }; if answer == .bought { owned = true }; return answer }
     func restore() async throws { if let error { throw error } }
     func owns() async -> Bool { owned }
     func watch(_ changed: @escaping @MainActor () async -> Void) { self.changed = changed }
@@ -36,7 +37,8 @@ private final class NoLibrary: PhotoLibrary {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), model: BookModel, stage: Stage, tools: Tools, cashier = Till()
     var shop: Shop { stage.shop }
     var page: UUID { model.year.month(7)!.pages[0].id }
-    init(sells: Bool = true) async {
+    init(sells: Bool = true, isOnline: Bool = true) async {
+        if !isOnline { cashier.error = LibraryError(errorDescription: "no connection") }
         model = BookModel(library: NoLibrary(), store: BookStore(folder: folder) { try FileManager.default.removeItem(at: $0) }, layouter: TreeLayouter())
         await model.start()
         var book = MonthBook(year: model.year.year, month: 7), a = Page(photos: []); a.title = "Lake"; a.fitAtOnce(); book.pages = [a]
@@ -69,7 +71,7 @@ private final class NoLibrary: PhotoLibrary {
         desk.makeTrip("One")
         #expect(shelf.isNewLocked)
         shelf.open()
-        #expect(!shelf.isOpen && desk.shop.isOpen)
+        #expect(!shelf.isOpen && desk.shop.isOpen && desk.shop.reason == BookShelf.oneIsFree, "and why, or it looks as if the app were blocked")
         await desk.shop.look(); #expect(desk.shop.price == "€9.99")
         await desk.shop.buy()
         #expect(shelf.isOpen && !desk.shop.isOpen && !desk.shop.isSelling && !shelf.isNewLocked, "what was wanted goes on by itself")
@@ -141,6 +143,33 @@ private final class NoLibrary: PhotoLibrary {
         desk.cashier.error = LibraryError(errorDescription: "no connection"); await shop.buy()
         #expect(shop.note?.contains("no connection") == true && !shop.isBusy)
         desk.cashier.error = nil; desk.cashier.owned = true; await shop.restore()
-        #expect(!shop.isOpen && !shop.isSelling)
+        #expect(shop.isThanking && !shop.isSelling, "nothing was wanted that would show that it worked")
+        shop.close()
+        #expect(!shop.isOpen && !shop.isThanking)
+        await shop.look()
+        #expect(!shop.isOpen)
+    }
+
+    @Test func aPriceThatDoesNotComeIsSaidAndAskedForAgain() async {
+        let desk = await Desk(isOnline: false), shop = desk.shop
+        #expect(shop.lacksPrice && shop.price == nil && !shop.isLoading)
+        desk.cashier.error = nil
+        await shop.look()
+        #expect(!shop.lacksPrice && shop.price == "€9.99" && shop.isSelling)
+        desk.tools.keep(.look(.warm))
+        #expect(shop.isOpen && shop.reason == nil)
+    }
+
+    /// Escape while the App Store still works on it.
+    @Test func aPurchaseThatIsOnItsWayKeepsWhatWasWanted() async {
+        let desk = await Desk(), shop = desk.shop
+        desk.cashier.meanwhile = { shop.close() }
+        desk.tools.keep(.look(.warm)); await shop.buy()
+        #expect(desk.look == .warm && !shop.isOpen)
+        desk.cashier.owned = false; await desk.cashier.changed?()
+        desk.cashier.answer = .cancelled
+        desk.tools.keep(.look(.sky)); await shop.buy()
+        desk.cashier.meanwhile = nil; desk.cashier.owned = true; await desk.cashier.changed?()
+        #expect(desk.look == .warm, "but not after it was cancelled")
     }
 }

@@ -251,13 +251,13 @@ private struct HowMany: View {
     var body: some View {
         let most = now + tools.free.count, last = max(9, now)
         VStack(alignment: .leading, spacing: 6) {
-            Text("Photos on this page").font(.ui(size: 12, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 4)
+            Text("Photos on This Page").font(.ui(size: 12, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 4)
             HStack(spacing: 0) { ForEach(1...last, id: \.self) { number($0, isThere: $0 <= most) } }
                 .padding(3).background { Capsule().fill(.primary.opacity(0.05)) }
             if most < last { Text(most == now ? "No other photos are left here. Add some from Photos." : "Photos still left here: \(most - now). Add others from Photos.").font(.ui(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain).accessibilityLabel("Photos on this page")
+        .accessibilityElement(children: .contain).accessibilityLabel("Photos on This Page")
     }
     private func number(_ count: Int, isThere: Bool) -> some View {
         let choice = Choice.count(count), isOn = count == now, isTried = tools.tried == choice
