@@ -181,8 +181,8 @@ public struct YearBook: Hashable, Sendable {
         case .loose(let number):
             guard numbers.contains(number), !unreadable.contains(.month(number)) else { return [] }
             if page(of: photo.id) == nil, month(number)?.aside.contains(where: { $0.id == photo.id }) == true { return [] }
-            let old = lift(photo.id)
-            edit(month: number) { $0.aside.append(photo) }
+            let old = lift(photo.id), kept = old.placed.map { MonthBook.Kept(caption: $0.caption, focus: $0.focus) }
+            edit(month: number) { $0.aside.append(photo); $0.keep(kept, for: photo.id) }
             return old.pages
         case .add(let id):
             guard let page = page(id), !page.placed.contains(where: { $0.id == photo.id }) else { return [] }
@@ -191,9 +191,9 @@ public struct YearBook: Hashable, Sendable {
             return old.pages.union([id])
         case .replace(let other):
             guard photo.id != other, let page = page(of: other), let theirs = page.placed.first(where: { $0.id == other }) else { return [] }
-            let old = lift(photo.id), copies = lift(other, except: page.id).pages
+            let lay = isAcross(page.id), old = lift(photo.id), copies = lift(other, except: page.id).pages
             change(page.id) { $0.exchange([other: Placed(photo: photo, slot: .none, focus: old.placed?.focus, caption: old.placed?.caption, subject: old.placed?.subject)]) }
-            edit(monthOf: page.id) { $0.aside.append(theirs.photo) }
+            edit(monthOf: page.id) { $0.putAside([theirs], across: lay ? other : nil) }
             return old.pages.union(copies).union([page.id])
         case .swap(let other):
             guard photo.id != other, let there = page(of: other), let theirs = there.placed.first(where: { $0.id == other }) else { return [] }
@@ -216,8 +216,8 @@ public struct YearBook: Hashable, Sendable {
         guard let page = page(id), count > 0, count != page.placed.count else { return [] }
         if count < page.placed.count {
             func worth(_ placed: Placed) -> (Int, Double) { (favourites.contains(placed.id) ? 1 : 0, placed.slot.width * placed.slot.height) }
-            let small = page.placed.sorted { worth($0) < worth($1) }.prefix(page.placed.count - count).map(\.photo), ids = Set(small.map(\.id))
-            edit(monthOf: id) { $0.aside += small }
+            let small = Array(page.placed.sorted { worth($0) < worth($1) }.prefix(page.placed.count - count)), ids = Set(small.map(\.id))
+            edit(monthOf: id) { $0.putAside(small) }
             change(id) { $0.placed.removeAll { ids.contains($0.id) } }
         } else {
             let here = page.placed.isEmpty ? pageBefore(id) : page.placed.map(\.photo), used = Set(page.placed.map(\.id))
@@ -225,8 +225,11 @@ public struct YearBook: Hashable, Sendable {
             let near = free.filter { !used.contains($0.id) }.map { ($0, far($0)) }.sorted { ($0.1 < Self.twinTime ? 1 : 0, $0.1, $0.0.id) < ($1.1 < Self.twinTime ? 1 : 0, $1.1, $1.0.id) }
             let new = near.prefix(count - page.placed.count).map(\.0)
             if new.isEmpty { return [] }
-            for photo in new { _ = lift(photo.id) }
-            change(id) { $0.placed = ($0.placed + new.map { Placed(photo: $0, slot: .none) }).sorted { ($0.photo.date, $0.id) < ($1.photo.date, $1.id) } }
+            let joining = new.map { photo -> Placed in
+                let old = lift(photo.id).placed
+                return Placed(photo: photo, slot: .none, focus: old?.focus, caption: old?.caption, subject: old?.subject)
+            }
+            change(id) { $0.placed = ($0.placed + joining).sorted { ($0.photo.date, $0.id) < ($1.photo.date, $1.id) } }
         }
         change(id) { $0.endAcross(); $0.template = nil; $0.fitAtOnce() }
         return self.page(id)?.needsLayout == true ? [id] : []
@@ -240,21 +243,41 @@ public struct YearBook: Hashable, Sendable {
         edit(monthOf: pageID) { book in if let at = book.pages.firstIndex(where: { $0.id == pageID }) { change(&book.pages[at]) } }
     }
 
-    /// Takes a photo off every other page and out of every tray: months saved before there was a year may share one.
+    /// Takes a photo off every other page and out of every tray: months saved before there was a year may share one. `placed` is what it had there, or on its page before it came
+    /// to the tray. A photo that is gone from its page does not lie across it again when it comes back, and what was chosen for both pages stays behind.
     private mutating func lift(_ id: String, except kept: UUID? = nil) -> (pages: Set<UUID>, placed: Placed?) {
         var pages: Set<UUID> = [], placed: Placed?
         for m in months.indices {
             for p in months[m].pages.indices where months[m].pages[p].id != kept {
                 guard let at = months[m].pages[p].placed.firstIndex(where: { $0.id == id }) else { continue }
+                let lay = months[m].pages[p].across == id && months[m].across(on: months[m].pages[p].id) != nil
                 placed = months[m].pages[p].placed.remove(at: at)
+                if lay { placed?.focus = nil }
+                if months[m].pages[p].across == id { months[m].pages[p].across = nil }
                 pages.insert(months[m].pages[p].id)
             }
-            if months[m].aside.contains(where: { $0.id == id }) { months[m].aside.removeAll { $0.id == id } }
+            guard let photo = months[m].aside.first(where: { $0.id == id }) else { continue }
+            if placed == nil, let kept = months[m].kept?[id] { placed = Placed(photo: photo, slot: .none, focus: kept.focus, caption: kept.caption) }
+            months[m].aside.removeAll { $0.id == id }
         }
         return (pages, placed)
     }
 
     // MARK: Filling and arranging
+
+    /// The first page of a month, empty, for whoever makes the pages by hand. `waiting` are the photos that lie there: they go to the tray, for once there are pages only that shows
+    /// what is on none. Returns the page; nil when the month has pages, or its file cannot be read.
+    public mutating func begin(month number: Int, with waiting: [Photo]) -> UUID? {
+        guard month(number)?.pages.isEmpty ?? true else { return nil }
+        let known = Set(held(by: months))
+        var pages = [Page()]
+        dress(&pages, for: number)
+        return edit(month: number) { month in
+            month.pages = pages
+            month.aside += waiting.filter { !known.contains($0.id) }
+            return pages[0].id
+        }
+    }
 
     /// A new version of a month, not in the book yet: arrange its pages, then `put` it there.
     /// A photo another month already has, on a page or loose, stays there and is left out of this one without an event. So is what was taken off this month's pages: `put` leaves it in the tray.
@@ -324,7 +347,11 @@ public struct YearBook: Hashable, Sendable {
     public mutating func put(_ new: MonthBook) -> Set<UUID> {
         guard new.year == year else { return [] }
         var new = new, known = Set(new.pages.flatMap { $0.placed.map(\.id) } + new.aside.map(\.id))
-        if let old = month(new.month) { new.aside += (old.aside + old.pages.flatMap { $0.placed.map(\.photo) }).filter { known.insert($0.id).inserted } }
+        if let old = month(new.month) {
+            new.aside += old.aside.filter { known.insert($0.id).inserted }
+            for page in old.pages { new.putAside(page.placed.filter { known.insert($0.id).inserted }, across: old.across(on: page.id)) }
+            for (id, kept) in old.kept ?? [:] where new.kept?[id] == nil { new.keep(kept, for: id) }
+        }
         let taken = photos(outside: new.month)
         for p in new.pages.indices { new.pages[p].placed.removeAll { taken.contains($0.id) } }
         new.aside.removeAll { taken.contains($0.id) }

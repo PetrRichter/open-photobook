@@ -33,7 +33,7 @@ extension YearBook {
         }
         var waiting: Set<UUID> = []
         for m in months.indices {
-            for i in months[m].aside.indices { if let photo = new(months[m].aside[i]) { months[m].aside[i] = photo } }
+            for i in months[m].aside.indices { if let photo = new(months[m].aside[i]) { months[m].aside[i] = photo; months[m].keep(.init(caption: months[m].kept?[photo.id]?.caption), for: photo.id) } }
             for p in months[m].pages.indices {
                 var page = months[m].pages[p], isNew = false
                 for i in page.placed.indices {
@@ -65,7 +65,9 @@ extension YearBook {
             return other
         }
         for m in months.indices {
+            let kept = months[m].kept ?? [:]
             months[m].aside = months[m].aside.map(new)
+            for (id, one) in kept { months[m].keep(one, for: photos[id] ?? id) }
             for p in months[m].pages.indices {
                 for i in months[m].pages[p].placed.indices { months[m].pages[p].placed[i].photo = new(months[m].pages[p].placed[i].photo) }
                 if let id = months[m].pages[p].across, let other = photos[id] { months[m].pages[p].across = other }

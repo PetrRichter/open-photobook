@@ -110,9 +110,34 @@ private func everyPhoto(_ year: YearBook) -> [String] { year.months.flatMap { $0
         expect([], "another photo on the right") { $0.drop(photo("loose"), on: .add(pages[1])) }
         expect([], "another photo on the left") { $0.drop(photo("loose"), on: .add(pages[0])) }
         expect([], "to the tray") { $0.drop(photo("wide", w: 6000, h: 2000), on: .loose(7)) }
-        expect([], "to the tray and back, nothing lies across by itself") { $0.drop(photo("wide", w: 6000, h: 2000), on: .loose(7)); $0.drop(photo("a"), on: .add(pages[0])) }
+        expect([], "to the tray, and another one in its place") { $0.drop(photo("wide", w: 6000, h: 2000), on: .loose(7)); $0.drop(photo("a"), on: .add(pages[0])) }
+        expect([], "to the tray and back, nothing lies across by itself") { $0.drop(photo("wide", w: 6000, h: 2000), on: .loose(7)); $0.drop(photo("wide", w: 6000, h: 2000), on: .add(pages[0])) }
+        expect([], "back in the place of another one") { year in
+            year.drop(photo("wide", w: 6000, h: 2000), on: .loose(7)); year.drop(photo("a"), on: .add(pages[0])); year.drop(photo("wide", w: 6000, h: 2000), on: .replace("a"))
+        }
         expect([], "more photos asked for") { $0.setCount(2, on: pages[0], from: $0.months[0].aside) }
         #expect(year.pages[0].across == nil)
+    }
+
+    /// The crop for both pages goes when the photo shows on one again, whatever the way there.
+    @Test func aCropForBothPagesStaysOnBothPages() {
+        var year = book()
+        year.layAcross("wide", of: year.pages[1].id)
+        let pages = year.pages.map(\.id), wide = photo("wide", w: 6000, h: 2000), both = Focus(x: 0.2, y: 0.5, zoom: 2)
+        year.edit(month: 7) { $0.setFocus("wide", both) }
+        let made = year
+        func focus(_ change: (inout YearBook) -> Void) -> Focus? {
+            year = made; change(&year); year.forgetCrops(since: made)
+            return year.page(of: "wide")?.placed.first { $0.id == "wide" }?.focus
+        }
+        #expect(focus { _ in } == both, "as long as it lies across it stays")
+        #expect(focus { $0.moveSpread(pages[0], to: pages[2]) } == both)
+        #expect(focus { $0.movePage(pages[0], to: pages[1]) } == nil)
+        #expect(focus { $0.drop(photo("loose"), on: .add(pages[1])) } == nil)
+        #expect(focus { $0.drop(wide, on: .add(pages[3])) } == nil)
+        #expect(focus { $0.drop(wide, on: .loose(7)); $0.drop(wide, on: .add(pages[3])) } == nil)
+        let other = Focus(x: 0.7, y: 0.5, zoom: 1.5)
+        #expect(focus { $0.movePage(pages[0], to: pages[1]); $0.edit(month: 7) { $0.setFocus("wide", other) } } == other, "one chosen since is somebody's wish")
     }
 
     @Test func anotherShapeOfTheBookKeepsIt() {

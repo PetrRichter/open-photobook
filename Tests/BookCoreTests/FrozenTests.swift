@@ -33,6 +33,10 @@ private let automaticVersion = """
 private let laterCover = """
 {"design":"full","knowsHeight":true,"look":"white","product":"cewe-portrait","spine":"2025","subtitle":"","text":"","title":"2025","year":2025}
 """
+/// Saved after photos in the tray kept their caption and their visible part.
+private let laterMonth = """
+{"aside":[{"date":773053200,"height":3000,"id":"tray","width":4000}],"kept":{"tray":{"caption":"Lunch","focus":{"x":0.25,"y":0.5,"zoom":1.5}}},"month":2,"pages":[],"year":2025}
+"""
 
 /// What a book on somebody's disk holds must be read by every later version of the app, and written again as it was.
 @Suite struct FrozenFiles {
@@ -87,6 +91,12 @@ private let laterCover = """
         #expect(notes.map(\.kind) == [.plain, .paper, .bubble] && notes.map(\.text) == ["Plain", "Paper", "Bubble"])
         #expect(notes[1].turn == 0.2 && notes[1].style == TextStyle(face: .script, size: 18, align: .left, colour: .red) && notes[2].tip == Note.Point(x: 90, y: 240))
         #expect(book.pages[2].across == "wide" && shownPages(book.pages)[2].isAcross && book.pages[3].look == .sky)
+    }
+
+    @Test func whatThePhotosInTheTrayHadIsThere() throws {
+        let data = Data(laterMonth.utf8), book = try JSONDecoder().decode(MonthBook.self, from: data)
+        #expect(book.kept?["tray"]?.caption == "Lunch" && book.kept?["tray"]?.focus == Focus(x: 0.25, y: 0.5, zoom: 1.5))
+        #expect(try sorted(JSONEncoder().encode(book)) == sorted(data))
     }
 
     @Test func everythingOnTheCoverIsThere() throws {
