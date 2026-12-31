@@ -422,7 +422,8 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         let (year, before) = try await demoYear(), view = FlowPlacement()
         let july = year.spreads.filter { $0.month == 7 }, names = view.scene(year, loose: before, camera: Camera(morph: 1), size: size, focus: Focused()).labels.filter { $0.id.hasPrefix("trip ") }
         let later = try #require(july.filter { spread in names.contains { $0.goal == .spread(spread.id) } }.dropFirst().first, "July has a second trip")
-        let first = try #require(((later.left?.placed ?? []) + (later.right?.placed ?? [])).first).photo
+        let placed: [Placed] = (later.left?.placed ?? []) + (later.right?.placed ?? [])
+        let first = try #require(placed.first).photo
         var loose = before
         loose[7, default: []].append(Photo(id: "x", width: 4000, height: 3000, date: first.date))
         let camera = view.camera(for: .spread(later.id), year, loose: loose, size: size, from: Camera(morph: 1))
