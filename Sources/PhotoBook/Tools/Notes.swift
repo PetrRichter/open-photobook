@@ -10,7 +10,11 @@ enum Grip: Hashable { case paper, width, turn, tip }
 
 /// A note under the hand, and how it lay when it was taken.
 struct Grasp {
-    let grip: Grip, field: Field, start: Note, drawn: Note.Drawn, from: Note.Point
+    let grip: Grip
+    /// On the page where it is now. `start`, `drawn` and `from` are counted from the corner of that page.
+    var field: Field, start: Note, drawn: Note.Drawn, from: Note.Point
+    /// Where it was taken: only when it is let go of does the book hear that it has changed pages.
+    let home: Field
     /// Where it has snapped to, in mm: lines across the whole page.
     var across: Double?, down: Double?
 }
@@ -34,7 +38,7 @@ extension Tools {
     // MARK: Making, copying and removing
 
     func addNote() {
-        guard let page else { return }
+        guard let page, !isRefused(page.id) else { return }
         if !stage.shop.extras.allowsCaptions(in: model.year) { return stage.shop.offer { if self.stage.focused.page == page.id { self.addNote() } } }
         endTyping(); endCrop(keep: true)
         let kind = newKind, edge = kind.padding, at = page.room(width: kind.width + 2 * edge, height: 12 + 2 * edge)
@@ -42,7 +46,7 @@ extension Tools {
     }
     /// Plain words where the selected photo is calm, in a colour that can be read there.
     func addWordsOnPhoto() {
-        guard let page, let photo = selectedPhoto, let seat = seat(of: photo), case .page = photo.home else { return }
+        guard let page, let photo = selectedPhoto, let seat = seat(of: photo), case .page = photo.home, !isRefused(page.id) else { return }
         if !stage.shop.extras.allowsCaptions(in: model.year) { return stage.shop.offer { if self.stage.focused.photo == photo.id { self.addWordsOnPhoto() } } }
         endCrop(keep: true)
         let area = page.noteArea, x = max(seat.slot.x + 6, area.x + 3), y = max(seat.slot.y + 5, area.y + 3)
@@ -70,18 +74,56 @@ extension Tools {
     func duplicateNote() {
         guard let field = note, let id = field.page, let page = model.year.page(id), let old = note(field), !old.text.isEmpty else { return }
         endTyping()
-        var new = Note(old.kind, old.text, x: old.x, y: old.y, width: old.width, turn: old.turn, tip: old.tip, style: old.style)
+        lay(old, on: page)
+    }
+    /// The same note once more, with an id of its own: in the same place, or a little aside where one lies already.
+    private func lay(_ old: Note, on page: Page) {
+        func moved(_ step: Double) -> Note { Note(old.kind, old.text, x: old.x + step, y: old.y + step, width: old.width, turn: old.turn, tip: old.tip.map { .init(x: $0.x + step, y: $0.y + step) }, style: old.style) }
+        let there = (page.notes ?? []).map { page.drawn($0).middle }
+        func isFree(_ note: Note) -> Bool { let middle = page.drawn(note).middle; return there.allSatisfy { hypot($0.x - middle.x, $0.y - middle.y) > 5 } }
         // At the edge of the page it goes the other way.
-        for step in [7.0, -7] {
-            new.x = old.x + step; new.y = old.y + step; new.tip = old.tip.map { .init(x: $0.x + step, y: $0.y + step) }
-            let a = page.drawn(old).middle, b = page.drawn(new).middle
-            if hypot(a.x - b.x, a.y - b.y) > 5 { break }
+        let new = [0.0, 7, -7, 14, -14].lazy.map(moved).first(where: isFree) ?? moved(7)
+        write(new, on: page.id)
+        select(note: .note(page.id, new.id))
+    }
+
+    // MARK: From one page to another
+
+    private var selected: Note? { let field: Field? = note; return self.note(field) }
+    var canCopyNote: Bool { typing == nil && grasp == nil && selected?.text.isEmpty == false }
+    func copyNote() { if canCopyNote { copiedNote = selected } }
+    func cutNote() { if canCopyNote { copyNote(); removeNote() } }
+    var canPasteNote: Bool { copiedNote != nil && typing == nil && grasp == nil && stage.focused.isClose && page.map { !model.isFilling(.page($0.id), in: model.year) } ?? false }
+    func pasteNote() {
+        guard canPasteNote, let page, let copied = copiedNote else { return }
+        if !stage.shop.extras.allowsCaptions(in: model.year) { return stage.shop.offer { if self.stage.focused.page == page.id { self.pasteNote() } } }
+        endCrop(keep: true)
+        lay(copied, on: page)
+    }
+
+    func canMoveNote(toPage step: Int) -> Bool { grasp == nil && selected?.text.isEmpty == false && note?.page.map { page(beside: $0, step) != nil } ?? false }
+    /// To the same place of the page so many places on, which comes into sight.
+    func moveNote(toPage step: Int) {
+        guard canMoveNote(toPage: step), let from = note?.page, let to = page(beside: from, step)?.id else { return }
+        endTyping()
+        guard let moved = selected else { return }
+        move(moved, from: from, to: to)
+        guard let spread = model.year.spreads.first(where: { $0.left?.id == to || $0.right?.id == to })?.id else { return }
+        stage.arrive(at: spread) { [weak self] in if self?.model.year.page(to)?.note(moved.id) != nil { self?.select(note: .note(to, moved.id)) } }
+        sayMoved(to: to)
+    }
+    /// Off one page and onto the other in one step, with the id it has.
+    private func move(_ note: Note, from: UUID, to: UUID) {
+        var gone = note
+        gone.text = ""
+        change { year in
+            if var page = year.page(from) { page.put(gone); year.put(page) }
+            if var page = year.page(to) { page.put(note); year.put(page) }
+            return []
         }
-        write(new, on: id)
-        select(note: .note(id, new.id))
     }
     func removeNote() {
-        guard let field = note, let id = field.page, var old = note(field) else { return }
+        guard let field = note, let id = grasp?.home.page ?? field.page, var old = note(field) else { return }
         endTyping()
         note = nil; held = nil; grasp = nil
         old.text = ""
@@ -136,11 +178,27 @@ extension Tools {
     func grasp(_ field: Field, _ grip: Grip, at point: CGPoint) {
         stopTrying()
         guard let start = note(field), let (note, page) = drawn(field) else { return }
-        grasp = Grasp(grip: grip, field: field, start: start, drawn: note, from: mm(point, on: page))
+        grasp = Grasp(grip: grip, field: field, start: start, drawn: note, from: mm(point, on: page), home: field)
         held = (page.id, start)
         stage.toolsChanged(); hands.place()
     }
+    /// The hand has carried the note over another open page: it lies there from now on, still at the same place under the hand.
+    private func changePage(at point: CGPoint) {
+        guard let now = grasp, now.grip == .paper, let old = spot(of: now.field), !now.start.text.isEmpty,
+              let new = stage.scene.pages.first(where: { $0.id != old.id && $0.month != nil && isOpen($0) && onScreen($0.place.rect).contains(point) }),
+              model.year.page(new.id) != nil, !model.isFilling(.page(new.id), in: model.year) else { return }
+        if typing != nil { endTyping() }
+        let a = onScreen(old.place.rect), b = onScreen(new.place.rect), k = old.width / a.width, x = (a.minX - b.minX) * k, y = (a.minY - b.minY) * k
+        var start = now.start
+        start.x += x; start.y += y; start.tip = start.tip.map { Note.Point(x: $0.x + x, y: $0.y + y) }
+        let field = Field.note(new.id, start.id)
+        grasp = Grasp(grip: .paper, field: field, start: start, drawn: now.drawn.moved(x: x, y: y), from: Note.Point(x: now.from.x + x, y: now.from.y + y), home: now.home)
+        held = (new.id, start)
+        note = field
+        stage.select(nil, page: new.id)
+    }
     func moveNote(to point: CGPoint) {
+        changePage(at: point)
         guard var now = grasp, let spot = spot(of: now.field), let page = model.year.page(spot.id) else { return }
         let p = mm(point, on: spot), old = now.drawn, near = 6 * spot.width / onScreen(spot.place.rect).width
         var new = now.start
@@ -179,13 +237,20 @@ extension Tools {
     func letGo(keep: Bool = true) {
         guard let done = grasp, let page = done.field.page, var new = note(done.field) else { return }
         grasp = nil
-        if !keep { new = done.start } else if new != done.start, let drawn = drawn(done.field)?.note {
+        let home = done.home.page ?? page, hasMoved = page != home
+        if !keep, hasMoved {  // back to where it was taken; the book has it there still
+            held = nil; note = done.home
+            stage.select(nil, page: home)
+            stage.toolsChanged(); hands.place()
+            return
+        }
+        if !keep { new = done.start } else if new != done.start || hasMoved, let drawn = drawn(done.field)?.note {
             // Where it lies, not where it was pulled to beyond the edge.
             new.width = drawn.slot.width; new.x = drawn.slot.x; new.y = drawn.slot.y
             if new.tip != nil { new.tip = drawn.tip }
         }
         held = new.text.isEmpty ? (page, new) : nil
-        if new != done.start, !new.text.isEmpty { write(new, on: page) }
+        if hasMoved { move(new, from: home, to: page) } else if new != done.start, !new.text.isEmpty { write(new, on: page) }
         stage.toolsChanged(); hands.place()
     }
     /// With the arrow keys, in mm.
@@ -281,11 +346,11 @@ struct NoteList: View {
                 HStack(spacing: 6) {
                     Image(systemName: "plus")
                     Text("Add Note")
-                    if !tools.stage.shop.extras.allowsCaptions(in: tools.model.year) { Image(systemName: "lock.fill").font(.ui(size: 9, weight: .bold)).foregroundStyle(.secondary) }
+                    if tools.hasLockedWords { SmallLock() }
                 }
                 .font(.ui(size: 13, weight: .semibold)).frame(maxWidth: .infinity).frame(height: ui(34)).background { Capsule().fill(.primary.opacity(0.08)) }.contentShape(.capsule)
             }
-            .buttonStyle(.plain).help("Words anywhere on the page, also on photos").accessibilityLabel("Add Note")
+            .buttonStyle(.plain).help("Words anywhere on the page, also on photos").accessibilityLabel(asExtra(String(localized: "Add Note"), tools.hasLockedWords))
             let all = tools.notes(of: page.id)
             if !all.isEmpty {
                 ScrollView {

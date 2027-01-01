@@ -86,7 +86,7 @@ import SwiftUI
         }
         say("Any photo you have"); if let spot = photo(left.placed[0].id) { await click(spot) }; tools.show(.photos); await beat(0.8)
         for _ in 0..<2 {
-            guard let spare = run.control("Photo, not in the book") else { break }
+            guard let spare = run.photoNotInTheBook else { break }
             await click(spare.middle); await beat(0.5); shot("5b-replace")
         }
         say("Try layouts"); tools.show(.layouts); await beat(0.6)

@@ -134,6 +134,8 @@ struct Focused: Equatable {
     /// The spread fills the window, so its tools fit.
     var isClose = false
     var hoveredSpread: UUID?
+    /// Book is turned past its last page: closed, with the back up. `spread` is still the last one, but nobody sees it.
+    var isAtBack = false
 }
 
 /// `around` shows a spread among its neighbours; that is where a view with more overview arrives.
@@ -149,16 +151,23 @@ enum Anchor: Hashable { case photo(PhotoID), page(UUID), spread(UUID), loose(Int
 
 /// A SwiftUI control that travels with something on the stage.
 struct Pin: Identifiable {
-    /// `inside` lies on its lower edge and never leaves the window, `end` at its right end, `hint` under what lies there.
-    enum Side { case middle, above, below, trailing, inside, end, hint }
+    /// `inside` lies on its lower edge and never leaves the window, `top` the same on its upper edge, `end` at its right end, `hint` under what lies there.
+    enum Side { case middle, above, below, trailing, inside, top, end, hint }
     let id: String
     let anchor: Anchor
     var side = Side.middle
     var staysInDrag = false
     /// Clicks go through to the stage.
     var isTouchable = true
+    /// How far one at the `end` may reach over the right edge of its place, where there is something of its own beside it.
+    var room: Anchor?
     /// Called with true while there is only room for an icon.
     let view: (_ isSmall: Bool) -> AnyView
+    /// With fewer words, for those at the `end`: all of them have the same form, or some would look like another control.
+    var short: (() -> AnyView)?
+    var isAtPhoto: Bool { if case .photo = anchor { true } else { false } }
+    enum Form { case whole, short, icon }
+    func view(_ form: Form) -> AnyView { form == .short ? short?() ?? view(true) : view(form == .icon) }
 }
 
 /// Decides where things are, and adds the view's own gestures. `scene` is pure: the same input gives the same answer.
@@ -173,7 +182,7 @@ struct Pin: Identifiable {
     func settle(_ camera: Camera, content: CGRect, size: CGSize, isFree: Bool, dt: Double) -> Camera
     /// The spread at this point of the space, if pointing at it should show more of it.
     func spread(at point: CGPoint, camera: Camera) -> UUID?
-    /// Where an empty month's "Make pages" button goes: beside the month's name, never on its photos.
+    /// Where an empty month's "Make Pages" button goes: beside the month's name, never on its photos.
     func makePages(_ month: Int) -> (at: Anchor, side: Pin.Side)
     /// Photos can be picked up here.
     func canDrag(_ camera: Camera, size: CGSize) -> Bool
@@ -356,6 +365,19 @@ extension YearBook {
             photos = [PhotoSpot(id: PhotoNames.cover(.front, placed.id), photo: placed.photo, home: .cover(.front), place: Place(rect: inner), crop: crop)]
         }
         return (PageSpot(id: id, side: .front, paper: cover.look.paper, ink: cover.look.ink, words: Array(words), width: front.width, month: nil, spread: id, place: Place(rect: rect)), photos)
+    }
+}
+
+extension Spread {
+    /// The time between this photo and the nearest one on these pages.
+    func gap(to photo: Photo) -> TimeInterval {
+        [left, right].compactMap { $0 }.flatMap(\.placed).map { abs($0.photo.date.timeIntervalSince(photo.date)) }.min() ?? .infinity
+    }
+    /// The ids of the photos taken closest to those on these pages, at most `count`.
+    func nearest(_ count: Int, of photos: [Photo]) -> Set<String> {
+        if photos.count <= count { return Set(photos.map(\.id)) }
+        let gaps = photos.map { (id: $0.id, gap: gap(to: $0)) }
+        return Set(gaps.sorted { ($0.gap, $0.id) < ($1.gap, $1.id) }.prefix(count).map(\.id))
     }
 }
 

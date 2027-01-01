@@ -72,6 +72,11 @@ extension Placed {
         return left < clear.x - little || left + subject.width * whole.width > clear.x + clear.width + little
             || top < clear.y - little || top + subject.height * whole.height > clear.y + clear.height + little
     }
+    /// A face lies under what is drawn over the photo there, such as the title of a cover.
+    func hasFace(under area: Slot) -> Bool {
+        guard let subject, subject.hasFaces, slot != .none else { return false }
+        return slot.box(of: subject, aspect: photo.aspect, focus: shown).grown(-0.5).touches(area)
+    }
     /// The visible part that shows the faces whole, zoomed in as far as now or, if need be, less. nil when there is none.
     func showingFaces(on paper: Slot) -> Focus? {
         var new = self

@@ -14,10 +14,12 @@ struct WallShape: Equatable {
     private(set) var lines: [Line] = [], width = 1.0, between = betweenY
     static let monthStretch = 2.5
 
-    /// How many places a month needs: its spreads or, if that is more, those its photos will fill, and one for loose photos.
-    static func places(spreads: Int, photos: Int) -> Int {
+    /// How many places a month needs: its spreads or, if that is more, those its photos will fill, and one for loose photos. In a month with pages
+    /// loose photos count only as far as filling leaves some: a book that was cut short is not drawn small for hundreds of them.
+    static func places(spreads: Int, placed: Int, loose: Int) -> Int {
+        let photos = spreads == 0 ? loose : placed + min(loose, max(placed, 26))
         // Measured: about 6 photos on a page, and 8 of 100 are near-identical.
-        max(spreads, Int(((1 + Double(photos) / 6.5).rounded(.up) / 2).rounded(.up))) + 1
+        return max(spreads, Int(((1 + Double(photos) / 6.5).rounded(.up) / 2).rounded(.up))) + 1
     }
     static func height(_ rows: Int, _ high: Double = high) -> Double { Double(rows) * (high + gapY) - gapY }
     /// How high the cover is: at most three rows.

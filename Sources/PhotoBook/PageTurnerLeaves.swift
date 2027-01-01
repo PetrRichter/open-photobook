@@ -22,6 +22,8 @@ struct Leaf {
     fileprivate var goal: CGPoint
     /// It falls onto the other side, not back.
     fileprivate(set) var turns = false
+    /// Inside a quick fan, where a small picture is enough. Settled as it is laid, so that no page changes its sharpness in sight.
+    fileprivate(set) var isSmall = false
     fileprivate var from = CGPoint.zero, time = 0.0, duration = 1.0, wait = 0.0, isArc = false, lift = 0.2, push = 0.0
 
     /// 0 lies where it was, 1 is turned.
@@ -161,11 +163,14 @@ struct Leaves {
             leaves[leaves.count - 1].fall(turned: isOnTheWay)
             if !isOnTheWay { next = wanted == place ? nil : wanted; return hurry() }
         }
-        let from = landing
+        var from = landing
         if wanted == from { next = nil; return }
         let isForward = wanted > from
         if let leaf = leaves.last, leaf.hand != nil || !leaf.turns || leaf.isForward != isForward { next = wanted; return hurry() }
         next = nil
+        // A key that is held asks faster than pages turn. Leaves that have not started make way for one fan that goes all the way, so the book keeps up with the hand.
+        let isHurried = leaves.count(where: { $0.wait > 0 }) > 3
+        if isHurried { leaves.removeAll { $0.wait > 0 }; from = landing }
         var spans: [(low: Int, high: Int, isBoard: Bool)] = []
         let low = min(from, wanted), high = max(from, wanted), a = max(low, 1), b = min(high, last)
         if low == 0 { spans.append((0, 1, true)) }
@@ -175,6 +180,8 @@ struct Leaves {
         for (i, span) in (isForward ? spans : spans.reversed()).enumerated() {
             var leaf = Leaf(low: span.low, high: span.high, isForward: isForward, isBoard: span.isBoard, half: tall / 2, corner: tall / 2)
             leaf.fall(turned: true)
+            let isFirst = isForward ? span.low == a : span.high == b, isLast = isForward ? span.high == b : span.low == a
+            leaf.isSmall = sheets > 2 && !span.isBoard && !isLast && (isHurried || !isFirst)
             if sheets > 1, !span.isBoard { leaf.lift = 0.08 + 0.05 * Double(i % 3) } else if span.isBoard { leaf.duration = 1.1 }
             if let before = leaves.last {
                 let gap = before.isBoard && leaf.isBoard ? 1.1 : before.isBoard || leaf.isBoard ? 0.5 : sheets > 1 ? 0.09 : 0.16

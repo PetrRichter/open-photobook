@@ -15,15 +15,35 @@ def clean(name):
     name = re.sub(r"^Stadt ", "", re.split(r"[(/,]", name)[0].strip())
     return {"New York City": "New York"}.get(name, name)
 
+# Some parts of a city are in the list as towns of their own, though people name the city: by name, country, and how many km from its middle at most.
+# Not Brooklyn and Queens, people say those.
+known_parts = {
+    ("New York", "US"): (10, {"Manhattan"}),
+    ("Las Vegas", "US"): (16, {"Paradise", "Winchester", "Spring Valley"}),  # the Strip is not in Las Vegas itself
+    ("Shanghai", "CN"): (9, {"Pudong", "Hongkou", "Huangpu", "Luwan", "Xuhui", "Changning", "Putuo", "Yangpu"}),
+    ("London", "GB"): (3, {"King's Cross", "City of Westminster", "City of London", "Holborn", "Clerkenwell"}),
+}
+prague, parts_of_prague = None, []
+
 places, districts = [], []
 for line in open(sys.argv[1], encoding="utf-8"):
     f = line.rstrip("\n").split("\t")
     name, kind, land, people = clean(f[1]), f[7], f[8], int(f[14])
     if not name or not re.fullmatch("[A-Z]{2}", land) or kind in ("PPLQ", "PPLH", "PPLW", "PPLCH"): continue  # left or destroyed
     # "Paris 16 Passy", "Praha 4" are parts too.
-    (districts if kind == "PPLX" or re.search(r"\D \d\d?( |$)", name) else places).append([float(f[4]), float(f[5]), land, people, name])
+    place = [float(f[4]), float(f[5]), land, people, name]
+    (districts if kind == "PPLX" or re.search(r"\D \d\d?( |$)", name) else places).append(place)
+    if land == "CZ" and name == "Prague": prague = place
+    elif land == "CZ" and f[10] == "52": parts_of_prague.append(place)  # the city is a region of its own
 
 def km(a, b): return math.hypot(a[0] - b[0], (a[1] - b[1]) * math.cos(math.radians(a[0]))) * 111.2
+
+# The parts known by name first, with the people of the city like all others.
+for (name, land), (reach, parts) in known_parts.items():
+    city = max((p for p in places if p[4] == name and p[2] == land), key=lambda p: p[3])
+    for p in places:
+        if p[4] in parts and p[2] == land and km(p, city) < reach: p[3], p[4] = city[3], city[4]
+for p in parts_of_prague: p[3], p[4] = prague[3], prague[4]
 
 # A part of a town gets the town's name: the one that pulls most and is large enough to reach there.
 cells = {}
@@ -34,6 +54,13 @@ for d in districts:
     if reach:
         town = max(reach, key=lambda p: p[3] / (km(d, p) + 0.5) ** 2)
         d[3], d[4] = town[3], town[4]
+
+# Everything in Jerusalem is Jerusalem, whichever side of the city it is on: any finer name says something about whose it is. Only the name changes: each part
+# keeps its own people, so Bethany and Bethlehem beside it reach as far as before. The country is only there to find the city's name in other languages.
+in_jerusalem = {"Old City", "East Jerusalem", "West Jerusalem", "Wadi al-Joz", "Nayot", "Qiryat HaYovel", "Shu‘fāţ", "Bayt Ḩanīnā", "Şūr Bāhir"}
+jerusalem = max((p for p in places if p[4] == "Jerusalem" and p[2] == "IL"), key=lambda p: p[3])
+for p in places + districts:
+    if p[4] in in_jerusalem and p[2] in ("IL", "PS") and km(p, jerusalem) < 7: p[2], p[4] = jerusalem[2], jerusalem[4]
 
 # Sorted from south to north. For each place 16 bytes: latitude and longitude in 1/100,000 degrees, where its name starts, its country,
 # 8 times the binary logarithm of its people, the length of its name. Then all names, each once.

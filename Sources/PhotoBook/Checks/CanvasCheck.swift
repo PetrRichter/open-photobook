@@ -49,6 +49,7 @@ private struct InRows: PageLayouter {
         stage.fly(to: .month(7)); await run.settle()
         model.fill(7)
         await run.until("July is looked at") { model.fills[7]?.progress ?? 0 > 0.4 }; await run.wait(0.2); run.shot("04-july-looking")
+        run.expect("what was done in March can be undone meanwhile", model.canUndo)
         await run.dark(true); run.shot("04-july-looking-dark"); await run.dark(false)
         await run.until("July begins to show", within: 30) { !canvas.fills.isEmpty }
         for (i, time) in [0.45, 0.8, 1.2, 1.7, 2.3].enumerated() { await run.until("the show goes on") { canvas.fills.first?.time ?? 9 > time }; run.shot("05-july-\(i + 1)") }
@@ -128,10 +129,12 @@ private struct InRows: PageLayouter {
     print("from", here.rect, "to", block.rect)
     await run.drag(from: spot(a.id), to: room.middle)
     // As a hand looks for it: at the edges behind which it still lies, until it is there. August may be in another line of the wall.
+    // The whole page has to be clear of the edges: at a corner near one the window would move on under the pointer.
     await run.until("the window moves along", within: 8) {
-        guard let at = stage.scene.pages.first(where: { $0.id == august.id }).map({ stage.camera.toScreen($0.place.rect, stage.size).middle }) else { return false }
-        if room.contains(at) { return true }
-        stage.view.pressMove(to: CGPoint(x: at.x < room.minX ? 4 : at.x > room.maxX ? stage.size.width - 4 : at.x, y: at.y < room.minY ? 4 : at.y > room.maxY ? stage.size.height - 4 : at.y), time: CACurrentMediaTime())
+        guard let at = stage.scene.pages.first(where: { $0.id == august.id }).map({ stage.camera.toScreen($0.place.rect, stage.size) }) else { return false }
+        if room.contains(at) { stage.view.pressMove(to: at.middle, time: CACurrentMediaTime()); return true }
+        let x = at.minX < room.minX ? 4 : at.maxX > room.maxX ? stage.size.width - 4 : at.midX, y = at.minY < room.minY ? 4 : at.maxY > room.maxY ? stage.size.height - 4 : at.midY
+        stage.view.pressMove(to: CGPoint(x: x, y: y), time: CACurrentMediaTime())
         return false
     }
     run.expect("only the camera moved", stage.camera.zoom == start.zoom && model.year.isLike(year))
@@ -203,6 +206,39 @@ private struct InRows: PageLayouter {
     run.expect("Escape goes back to the year", stage.isHome)
     twice(middle(july[2])); await run.settle()
     run.expect("twice on a spread is no way in and out again", stage.focused.isClose)
+    // The menu's Zoom Out, first thing after flying there.
+    let near = stage.camera.zoom
+    stage.zoomStep(-0.5); await run.settle()
+    run.expect("zooming out with the keys stays out", stage.camera.zoom < near * 0.8)
+
+    // Undo takes away the pages that are open: the camera goes to the last ones that are left.
+    if let tools = stage.tools as? Tools, let last = july.last?.left {
+        stage.fly(to: .spread(july.last!.id)); await run.settle()
+        stage.select(nil, page: last.id); tools.addPage(); tools.addPage(); await run.settle()
+        run.expect("the new pages are open", stage.focused.isClose && stage.focused.spread != july.last!.id)
+        while !model.year.isLike(year), model.canUndo { model.undo() }
+        await run.settle(); await run.wait(0.2); await run.settle()
+        run.expect("the camera is not left at an empty place", stage.focused.isClose && stage.focused.spread == july.last!.id)
+        let there = canvas.camera(for: .spread(july.last!.id), model.year, loose: stage.loose, size: stage.size, from: stage.camera)
+        run.expect("and they stand in the middle", abs(stage.camera.x - there.x) * there.zoom < 2 && abs(stage.camera.y - there.y) * there.zoom < 2)
+        run.shot("15-new-pages-undone")
+
+        // Far more photos in the tray than its row can hold.
+        model.edit { year in
+            let ids = (year.month(7)?.pages ?? []).dropFirst(4).map(\.id)
+            year.edit(month: 7) { book in for id in ids { book.deletePage(id) } }
+            return []
+        }
+        await run.settle(); stage.fly(to: .month(7)); await run.settle(); run.shot("21-full-tray-month")
+        stage.fly(to: .spread(july[1].id)); await run.settle()
+        run.expect("the row holds some of them, and a button says how many there are", canvas.waiting(on: stage) > CanvasPlacement.mostInTray)
+        run.shot("21-full-tray"); await run.dark(true); run.shot("21-full-tray-dark"); await run.dark(false)
+        tools.showLoose(); await run.settle(); await run.wait(0.5); run.shot("21-full-tray-side-bar")
+        run.expect("the side bar shows what is not in the book", tools.open == .photos && tools.browser.onlyNew)
+        tools.show(nil); tools.browser.onlyNew = false
+        stage.show(.book); tools.isTrayOpen = true; await run.settle(); await run.wait(0.5); run.shot("21-full-tray-book"); tools.isTrayOpen = false
+        stage.show(.canvas); model.edit { $0 = year; return [] }; await run.settle()
+    }
     stage.fly(to: .all); await run.settle()
 
     // The wall for other books and windows.
@@ -215,6 +251,7 @@ private struct InRows: PageLayouter {
     model.edit { $0.months.removeAll { $0.month != 7 }; return [] }; await run.settle(); await windows("one")
     run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.settle(); run.shot("20-one")
     model.edit { $0.months = []; return [] }; await run.settle(); await windows("empty")
+    run.expect("every “Make pages” has the same form", Set(stage.view.pins.filter { $0.pin.side == .end && !$0.host.isHidden }.map(\.form)).count == 1)
     model.edit { $0 = year; return [] }  // for KEEP=1
     run.expect("no problem came up", model.problem == nil)
 }

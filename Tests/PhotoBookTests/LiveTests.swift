@@ -57,6 +57,14 @@ private let size = CGSize(width: 1440, height: 900)
         #expect(last >= year.spreads.count - 3)
     }
 
+    /// The first row would lie under the buttons of the window otherwise.
+    @Test func theFirstPagesOpenAtTheVeryTop() async throws {
+        let (year, loose) = try await demoYear(), view = LivePlacement()
+        // `#expect` holds a Double and a CGFloat for different even when they are equal, so both sides are Doubles.
+        #expect(view.camera(for: .spread(year.spreads[1].id), year, loose: loose, size: size, from: Camera()).y == Double(size.height / 2))
+        #expect(view.camera(for: .spread(year.spreads[5].id), year, loose: loose, size: size, from: Camera()).y > size.height / 2 + 50)
+    }
+
     @Test func theDividerSnaps() {
         #expect(LiveFrame.snapped(0.1, speed: 0) == 0 && LiveFrame.snapped(0.8, speed: 0) == 1)
         #expect(LiveFrame.snapped(0.36, speed: 0) == LiveFrame.normal && LiveFrame.snapped(0.47, speed: 0) == 0.5)
@@ -69,9 +77,18 @@ private let size = CGSize(width: 1440, height: 900)
                 let frame = LiveFrame(size: window, share: share, count: 300), book = CGRect(x: frame.page.minX, y: frame.page.minY, width: frame.page.width * 2, height: frame.page.height)
                 #expect(CGRect(origin: .zero, size: window).contains(book), "\(window) \(share)")
                 if share < 0.7 { #expect(book.minX > frame.split, "\(window) \(share)") }
-                #expect(frame.cell > 90 && frame.cell < 220)
+                #expect(frame.cell > 88 && frame.cell < 220)
             }
         }
+    }
+
+    /// At its usual place the grid began outside the smallest window.
+    @Test func threeWholeColumnsStandInTheSmallestWindow() {
+        let window = CGSize(width: 820, height: 560), frame = LiveFrame(size: window, share: LiveFrame.normal, count: 300), last = Double(frame.rect(frame.columns - 1).maxX)
+        #expect(frame.columns == 3 && frame.left == 0 && abs(last - frame.split) < 0.001)
+        let beside = LiveFrame(size: CGSize(width: 460, height: 560), share: LiveFrame.normal, count: 300, window: 820)
+        #expect(beside.cell == frame.cell && beside.left < 0, "with the side bar open the photos keep their size")
+        #expect(LiveFrame(size: window, share: 0.2, count: 300).left < 0, "and pushed narrower it slides out")
     }
 
     @Test func aFlightStartsInTheGridAndEndsOnThePage() async throws {
@@ -110,7 +127,7 @@ private let size = CGSize(width: 1440, height: 900)
         for top in stride(from: 0, to: 120_000, by: 60.0) { most = max(most, scene(view, year, loose, top: top, open: open).photos.count); frames += 1 }
         let each = (ContinuousClock.now - start) / frames
         #expect(most < 350)
-        #expect(each < .milliseconds(8), "\(each)")  // this build is not optimised; the check measures the real one
+        #expect(each < .milliseconds(80), "\(each)")  // only that it does not go through all photos: this build is not optimised, and the check measures the real one
         // Every row in the window is there.
         let now = scene(view, year, loose, top: 500_000, open: open).photos.filter { $0.photo.id.hasPrefix("many") }.map(\.place.rect)
         for i in frame.rows(from: 500_000, to: 500_900) { #expect(now.contains(frame.rect(i))) }

@@ -5,7 +5,7 @@ struct LiveControls: View {
     let model: BookModel, stage: Stage, live: LivePlacement
 
     var body: some View {
-        let shown = live.shown, this = model.year.own == nil ? String(localized: "This Year") : String(localized: "This Book"), name = shown.source == .year ? this : shown.sourceName
+        let shown = live.shown, this = String(localized: "This Book"), name = shown.source == .year ? this : shown.sourceName
         HStack(spacing: 2) {
             Menu {
                 Button(this) { live.show(.year, name: this, albums: [], on: stage) }
@@ -59,23 +59,25 @@ private struct AlbumItem: View {
 /// The glass between photos and book. The stage itself follows the hand; this is only its picture, and its keys.
 struct LiveDivider: View {
     let shown: LivePlacement.Shown, nudge: (Double) -> Void
+    @Environment(\.accessibilityReduceMotion) private var isCalm
+    @FocusState private var isFocused: Bool
 
     var body: some View {
-        let isLit = shown.nearSplit || shown.isSplitting
+        let isLit = shown.nearSplit || shown.isSplitting || isFocused
         ZStack {
             Color.clear.frame(width: 6).glassEffect(.regular, in: .rect(cornerRadius: 3))
             Capsule().fill(isLit ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(width: 4, height: 26)
                 .frame(width: 24, height: 58).glassEffect(.regular, in: .capsule)
                 .opacity(shown.isCovered ? 0 : 1).animation(.smooth(duration: 0.2), value: shown.isCovered)
                 .scaleEffect(shown.isSplitting ? 1.18 : isLit ? 1.1 : 1)
-                .animation(.spring(duration: 0.35, bounce: 0.4), value: isLit)
-                .animation(.spring(duration: 0.35, bounce: 0.4), value: shown.isSplitting)
+                .animation(isCalm ? nil : .spring(duration: 0.35, bounce: 0.4), value: isLit)
+                .animation(isCalm ? nil : .spring(duration: 0.35, bounce: 0.4), value: shown.isSplitting)
         }
         .frame(width: 34, height: max(shown.height, 1))
         .opacity(shown.isHere ? 1 : 0).animation(.smooth(duration: 0.3), value: shown.isHere)
-        .accessibilityElement().accessibilityLabel("Photos and book")
+        .accessibilityElement().accessibilityLabel("Photos and book").accessibilityValue(shown.share.formatted(.percent.precision(.fractionLength(0))))
         .accessibilityAdjustableAction { nudge($0 == .increment ? 0.08 : -0.08) }
-        .focusable().focusEffectDisabled()
+        .focusable().focused($isFocused).focusEffectDisabled()  // the handle shows it
         .onMoveCommand { if $0 == .left { nudge(-0.08) } else if $0 == .right { nudge(0.08) } }
     }
 }
@@ -109,10 +111,20 @@ struct LivePages: View {
         }
         .frame(height: ui(34)).glassEffect(.regular.interactive(), in: .capsule).fixedSize().padding(4)
         .opacity(shown.isHere ? 1 : 0).animation(.smooth(duration: 0.3), value: shown.isHere)
+        .opacity(shown.arePagesCovered ? 0 : 1).animation(.smooth(duration: 0.2), value: shown.arePagesCovered)
     }
     private func button(_ name: LocalizedStringKey, _ icon: String, _ step: Int) -> some View {
         Button { turn(step) } label: { Image(systemName: icon).font(.ui(size: 12, weight: .semibold)).frame(width: ui(36), height: ui(34)).contentShape(.capsule) }
             .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(name).help(name)
+    }
+}
+
+/// In the middle of a grid without photos, in the words of the side bar.
+struct LiveEmpty: View {
+    let shown: LivePlacement.Shown
+    var body: some View {
+        Text(shown.empty == .allUsed ? "All of them are in the book" : "No photos here").font(.ui(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true).frame(width: ui(190))
     }
 }
 

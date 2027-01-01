@@ -18,15 +18,20 @@ import PDFKit
     func at(_ p: Note.Point, _ page: UUID) -> CGPoint { tools.onScreen(Slot(x: p.x, y: p.y, width: 0, height: 0), on: stage.page(page)!).origin }
     func shown() -> Note.Drawn { tools.drawn(tools.note)!.note }
     /// Takes hold of something with real mouse events, and stops on the way for a picture.
-    func pull(from a: CGPoint, to b: CGPoint, _ name: String, _ picture: String) async {
+    /// With `rest` it stops as soon as the hand is that far to the right, until the stage has caught up.
+    func pull(from a: CGPoint, to b: CGPoint, _ name: String, _ picture: String, rest: Double? = nil) async {
         run.mouse(.leftMouseDown, a)
-        await run.frames(name) { for i in 1...50 { let t = smooth(Double(i) / 50); run.mouse(.leftMouseDragged, CGPoint(x: mix(a.x, b.x, t), y: mix(a.y, b.y, t))); await run.wait(0.012); if i == 28 { run.shot(picture) } } }
+        var isDone = false
+        await run.frames(name) { for i in 1...50 { let t = smooth(Double(i) / 50); run.mouse(.leftMouseDragged, CGPoint(x: mix(a.x, b.x, t), y: mix(a.y, b.y, t))); await run.wait(0.012)
+            if let rest { if !isDone, mix(a.x, b.x, t) >= rest { isDone = true; await run.wait(CheckRun.isSlow ? 2 : 0.5); run.shot(picture) } } else if i == 28 { run.shot(picture) }
+        } }
         run.mouse(.leftMouseUp, b); await run.settle()
     }
 
     // A paper note, typed where it appears.
     stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
     stage.select(nil, page: left.id); tools.show(.text); await run.settle(); tools.choose(.notes); await run.wait(0.4); run.shot("01-none-yet")
+    let button = run.control("Add Note") ?? .zero
     await run.press(control: "Add Note"); await run.settle(); run.shot("02-new")
     run.expect("nothing is in the book before the first letter", model.year.isLike(before) && tools.typing?.part == .notes)
     await run.frames("typing a note") { await type("Lunch with a view, and nobody else around") }
@@ -68,10 +73,13 @@ import PDFKit
     // Words on a photo, from the photo itself.
     if let photo = stage.scene.photos.filter({ $0.home == .page(right.id) }).max(by: { $0.place.rect.height < $1.place.rect.height }) {
         stage.select(photo.id, page: right.id); await run.wait(0.5); run.shot("15-photo")
-        await run.press(control: "Words on Photo"); await run.settle(); run.shot("16-words-empty"); await type("Above the clouds"); await run.settle(); run.shot("17-words-on-photo"); tools.endTyping()
+        await run.press(control: "Add Note on Photo"); await run.settle(); run.shot("16-words-empty"); await type("Above the clouds"); await run.settle(); run.shot("17-words-on-photo"); tools.endTyping()
         run.expect("the words are on the page", model.year.page(right.id)?.notes?.count == 2)
     }
-    tools.show(.text); await run.settle(); await run.wait(0.4); run.shot("18-side-bar"); await run.dark(true); run.shot("19-side-bar-dark"); await run.dark(false)
+    tools.show(.text); await run.settle(); await run.wait(0.4); run.shot("18-side-bar")
+    let now = run.control("Add Note") ?? .zero
+    run.expect("“Add Note” stands where it stood without a note", button.width > 0 && abs(now.minX - button.minX) < 1 && abs(now.maxX - button.maxX) < 1 && abs(now.minY - button.minY) < 1)
+    await run.dark(true); run.shot("19-side-bar-dark"); await run.dark(false)
     tools.show(nil); tools.select(note: nil); stage.select(nil, page: nil); await run.settle()
 
     // The same everywhere.
@@ -79,7 +87,10 @@ import PDFKit
     let turner = (stage.placement(for: .book) as! BookPlacement).turner
     stage.view.point(to: CGPoint(x: 330, y: 884)); await run.settle()
     await run.same("the notes", turner, CGRect(origin: .zero, size: stage.size))
-    run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.55); run.shot("22-turning"); await run.settle()
+    run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!))
+    // While the leaf is still over the right page, the notes on the left one are in sight. How long that takes depends on the Mac.
+    for _ in 0..<60 { if let leaf = turner.leaves.leaves.first, leaf.progress > 0.12 { break }; await run.wait(0.02) }
+    run.shot("22-turning"); await run.settle()
     let pages = [model.year.page(left.id)!, model.year.page(right.id)!]
     await print(run, pages, "23-print-file", "24-screen")
     // Without photos, whose fine grain is scaled in two ways, every difference is one of the notes.
@@ -88,6 +99,20 @@ import PDFKit
     var steps = 0
     while !model.year.isLike(before), model.canUndo, steps < 30 { model.undo(); steps += 1 }
     run.expect("everything undone in 9 steps, it took \(steps)", model.year.isLike(before) && steps == 9)
+
+    // Over the fold with the hand, back by the menu, and once more by Copy and Paste.
+    stage.show(.canvas); stage.fly(to: .spread(spread.id)); await run.settle()
+    stage.select(nil, page: left.id); tools.addNote(); await run.settle(); await type("Over there"); tools.endTyping(); await run.settle()
+    await pull(from: at(shown().middle, left.id), to: at(.init(x: 80, y: 90), right.id), "a note over the fold", "27-over-the-fold", rest: Double(tools.onScreen(stage.page(right.id)!.place.rect).minX))
+    run.shot("28-other-page")
+    run.expect("the note is on the other page, and only there", model.year.page(left.id)?.notes == nil && model.year.page(right.id)?.notes?.count == 1 && tools.note?.page == right.id)
+    tools.moveNote(toPage: -1); await run.settle()
+    run.expect("the menu moves it back", model.year.page(left.id)?.notes?.count == 1 && model.year.page(right.id)?.notes == nil && tools.note?.page == left.id)
+    stage.view.copy(nil as Any?); tools.select(note: nil); stage.select(nil, page: right.id); await run.wait(0.2); stage.view.paste(nil); await run.settle(); run.shot("29-pasted")
+    run.expect("the same note is on both pages", model.year.page(right.id)?.notes?.map(\.text) == ["Over there"] && model.year.page(left.id)?.notes?.count == 1)
+    steps = 0
+    while !model.year.isLike(before), model.canUndo, steps < 30 { model.undo(); steps += 1 }
+    run.expect("undone in 4 steps, it took \(steps)", model.year.isLike(before) && steps == 4)
     run.expect("no problem came up", model.problem == nil)
 }
 

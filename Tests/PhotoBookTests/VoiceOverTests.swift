@@ -13,6 +13,12 @@ private final class NoLibrary: PhotoLibrary {
     func years() async -> [Int] { [] }
     func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
     func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
+    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
+    func clocks(_ photos: [Photo]) async -> Clocks { .home }
+    func favourites() async -> Set<String> { [] }
+    func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
+    func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
 }
 
 /// A July of three double pages and a photo in the tray, without a window. The photos' ids would be heard if they got into a name.
@@ -150,6 +156,22 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.stage.arrival == nil && desk.stage.focused.photo == nil && desk.stage.isHome)
     }
 
+    /// On a slow Mac the flight takes longer than its seconds; the photo was selected on the way then, and taken back before the pages were open.
+    @Test func aPrintProblemSelectsItsPhotoHoweverLongTheFlightTakes() async throws {
+        _ = NSApplication.shared  // what is found is also said to VoiceOver
+        let desk = await Desk(isCalm: false), stage = desk.stage, id = desk.pages[4].placed[0].id
+        let problem = try #require(PrintCheck.problems(in: desk.model.year, gone: [id]).first { $0.kind == .missingPhoto(id, page: desk.pages[4].id) })
+        stage.fly(to: .all); desk.settle()
+        stage.desk.show(problem)
+        for _ in 0..<5 { _ = stage.view.step(1 / 60) }
+        try await Task.sleep(for: .seconds(2))
+        #expect(stage.isFlying && stage.focused.photo == nil, "it is still on its way")
+        desk.settle()
+        for _ in 0..<1000 where stage.focused.photo == nil { try await Task.sleep(for: .milliseconds(10)) }
+        desk.settle()
+        #expect(stage.focused.isClose && stage.focused.spread == problem.spread && stage.focused.photo == PhotoID(photo: id))
+    }
+
     @Test func aPhotoGoesToTheTrayAndBack() async {
         let desk = await Desk(), before = desk.model.year, id = desk.pages[0].placed[1].id
         desk.act("Take off the Page", on: desk.element(id))
@@ -166,7 +188,10 @@ private final class NoLibrary: PhotoLibrary {
         let desk = await Desk(), before = desk.model.year, pages = desk.pages, id = pages[1].placed[1].id
         func name(_ key: VoiceOver.Key) -> String { desk.elements().first { $0.key == key }?.accessibilityLabel() ?? "" }
         desk.act("Lay across Both Pages", on: desk.element(id))
-        #expect(desk.model.year.isAcross(pages[0].id) && desk.model.year.page(of: id)?.id == pages[0].id && desk.stage.view.voice.said == "Now across both pages")
+        #expect(desk.model.year.isAcross(pages[0].id) && desk.model.year.page(of: id)?.id == pages[0].id)
+        // The photo of the cover was on these pages and is in the tray now. Both are heard, first what was done.
+        #expect(desk.model.year.page(of: "secret0") == nil && desk.model.year.cover == before.cover)
+        #expect(desk.stage.view.voice.said == "Now across both pages. The photo from the cover is in the tray, and still on the cover.")
         #expect(desk.stage.focused.photo?.photo == id && desk.stage.focused.page == pages[0].id)
         #expect(name(.page(pages[0].id)) == "Page 1, left, A photo lies across both pages" && name(.page(pages[1].id)) == "Page 2, right, A photo lies across both pages")
         #expect(name(.photo(PhotoID(photo: id))).contains("Across both pages") && !desk.elements().contains { $0.key == .words(.title(pages[0].id)) }, "the title is not on the page")
@@ -175,6 +200,11 @@ private final class NoLibrary: PhotoLibrary {
         #expect(!desk.model.year.isAcross(pages[0].id) && desk.stage.view.voice.said == "On one page again" && desk.model.year.page(pages[0].id)?.placed.map(\.id) == [id])
         desk.model.undo(); desk.model.undo()
         #expect(desk.model.year == before)
+        // Laid itself, the photo of the cover stays on a page, and there is nothing to add.
+        desk.stage.refresh(); desk.settle()
+        desk.act("Lay across Both Pages", on: desk.element("secret0"))
+        #expect(desk.model.year.isAcross(pages[0].id) && desk.model.year.page(of: "secret0")?.id == pages[0].id)
+        #expect(desk.stage.view.voice.said == "Now across both pages")
     }
 
     @Test func aPhotoMovesFromPageToPageAndSwaps() async {
@@ -195,7 +225,7 @@ private final class NoLibrary: PhotoLibrary {
     @Test func pagesAndDoublePagesMoveAndLayoutsChange() async {
         let desk = await Desk(), before = desk.model.year, ids = desk.pages.map(\.id)
         func element(_ key: VoiceOver.Key) -> Spoken { desk.elements().first { $0.key == key }! }
-        #expect(desk.names(element(.spread(ids[0]))) == ["Move Double Page Forward"])
+        #expect(desk.names(element(.spread(ids[0]))) == ["Move Double Page Forward", "Add Empty Double Page", "Remove Double Page"])
         desk.act("Move Double Page Forward", on: element(.spread(ids[0])))
         #expect(desk.pages.map(\.id) == [ids[2], ids[3], ids[0], ids[1], ids[4], ids[5]] && desk.stage.focused.spread == ids[0] && desk.stage.view.voice.said == "Now pages 3 and 4")
         desk.model.undo(); #expect(desk.model.year == before)
@@ -204,7 +234,7 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.pages.map(\.id).suffix(2) == [ids[5], ids[4]])
         desk.model.undo(); desk.stage.refresh(); desk.settle()
         desk.act("Next Layout", on: element(.page(ids[0])))
-        #expect(desk.model.year.page(ids[0])?.template == LayoutTemplate.all(for: 4)[1].id && desk.stage.view.voice.said == "Layout 2")
+        #expect(desk.model.year.page(ids[0])?.template == LayoutTemplate.all(for: 4)[1].id && desk.stage.view.voice.said?.hasPrefix("Layout 2, ") == true, "with where its largest photo lies")
         desk.model.undo(); #expect(desk.model.year == before)
     }
 

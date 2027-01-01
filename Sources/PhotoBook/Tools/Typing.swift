@@ -69,15 +69,21 @@ extension Tools {
     }
 
     /// Captions belong to the extras; those that are there can always be changed.
-    func isLocked(_ field: Field) -> Bool { [.captions, .notes].contains(field.part) && !stage.shop.extras.allowsCaptions(in: model.year) }
+    func isLocked(_ field: Field) -> Bool { [.captions, .notes].contains(field.part) && hasLockedWords }
+    /// The same for a new caption or note.
+    var hasLockedWords: Bool { !stage.shop.extras.allowsCaptions(in: model.year) }
 
     func type(_ field: Field, at point: CGPoint? = nil) {
         if isLocked(field) { return stage.shop.offer { if self.stage.focused.page == field.page { self.type(field) } } }
-        endTyping(); endCrop(keep: true); stopTrying()
+        if isRefused(field.page) { return }
+        if [.coverTitle, .subtitle, .spine, .back].contains(field), model.refusesCover() { return }
+        endTyping(); endCrop(keep: true); endCloser(); stopTrying()
         if field == .spine || field == .back, !isCoverOpen { openCover(true) }
         let page: UUID? = switch field { case .title(let id), .text(let id), .caption(let id, _), .note(let id, _): id; case .back: Self.backID; case .spine: Self.spineID; default: coverID }
         stage.select(nil, page: page)
         typing = field; typingNumber += 1; part = field.part
+        if field.part == .captions { lastCaption = field }
+        spineBefore = field == .coverTitle && model.year.spineFollowsTitle ? model.year.cover.spine : nil
         note = field.part == .notes ? field : nil
         if open != nil, open != .text { open = .text }
         stage.toolsChanged()
@@ -95,7 +101,7 @@ extension Tools {
             case .text(let id): if var page = year.page(id) { page.text = new; page.fitAtOnce(); year.put(page) }
             case .caption(let id, let photo): if var page = year.page(id), let at = page.placed.firstIndex(where: { $0.id == photo }) { page.placed[at].caption = new.isEmpty ? nil : new; page.fitAtOnce(); year.put(page) }
             case .note(let id, _): if var page = year.page(id), let note { page.put(note); year.put(page) }
-            case .coverTitle: year.cover.title = new
+            case .coverTitle: year.setCoverTitle(new, spineBefore: spineBefore)
             case .subtitle: year.cover.subtitle = new
             case .spine: year.cover.spine = new
             case .back: year.cover.text = new
@@ -112,10 +118,22 @@ extension Tools {
         hands.endTyping()
         stage.toolsChanged()
     }
+    /// Where Tab goes from here: through the captions of the page, between its title and its text, and between the two on the cover.
+    func field(beside field: Field, _ step: Int) -> Field? {
+        let page: UUID?, isCaption = field.part == .captions
+        switch field {
+        case .note, .spine, .back: return nil  // each by itself
+        case .title(let id), .text(let id), .caption(let id, _): page = id
+        case .coverTitle, .subtitle: page = coverID
+        }
+        let all = fields(of: page).filter { $0.part != .notes && ($0.part == .captions) == isCaption }
+        guard let at = all.firstIndex(of: field), all.indices.contains(at + step) else { return nil }
+        return all[at + step]
+    }
     /// The end of this text is not printed.
     func isCut(_ field: Field) -> Bool {
         switch field {
-        case .title: false
+        case .title(let id): model.year.shownPage(id)?.titleIsCut ?? false
         case .text(let id): model.year.page(id)?.textIsCut ?? false
         case .caption(let id, let photo): model.year.shownPage(id).map { page in page.placed.firstIndex { $0.id == photo }.map { page.captionIsCut($0) } ?? false } ?? false
         case .note: drawn(field)?.note.isCut ?? false
@@ -123,5 +141,43 @@ extension Tools {
         case .spine: model.year.cover.tooLong(on: sheet).contains(.spine)
         case .back: model.year.cover.tooLong(on: sheet).contains(.back)
         }
+    }
+}
+
+extension YearBook {
+    /// In a book with a name of its own title and spine begin as this name, and they stay together until one is written differently.
+    var spineFollowsTitle: Bool {
+        guard let name = own?.name, !cover.spine.isEmpty else { return false }
+        return cover.spine == cover.title.onOneLine || cover.title.isEmpty && cover.spine == name
+    }
+    /// `spineBefore`: the spine goes along, and stays as it was when the front is to have no words.
+    mutating func setCoverTitle(_ new: String, spineBefore: String?) {
+        cover.title = new
+        if let spineBefore { let line = new.onOneLine; cover.spine = line.isEmpty ? spineBefore : line }
+    }
+}
+
+extension String {
+    /// Every run of line breaks and tabs is one space, and there are none at the ends: for a text that has only one line.
+    var onOneLine: String {
+        let parts: [String] = split(whereSeparator: { $0.isNewline || $0 == "\t" }).map { $0.trimmingCharacters(in: .whitespaces) }
+        return parts.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}
+
+/// What is typed in one go is one step to take back. A new one begins with a paste, when something marked is replaced, when letters are taken away after
+/// some were written or the other way round, somewhere else in the text, and after a pause.
+struct Strokes {
+    static let pause = 2.0
+    private var last: (isDeleting: Bool, isLong: Bool, end: Int, time: Double)?
+
+    /// This change begins a new step. `range` is what goes, as `NSString` counts.
+    mutating func isNewStep(_ range: NSRange, with new: String, at time: Double) -> Bool {
+        let isLong = new.count > 1, isDeleting = new.isEmpty, end = range.location + (new as NSString).length
+        defer { last = (isDeleting, isLong, end, time) }
+        // One letter can count as two, and an accent chosen from macOS's list takes the place of the plain letter.
+        let takesMarked = range.length > (isDeleting ? 2 : 1)
+        guard let last, !isLong, !last.isLong, !takesMarked, isDeleting == last.isDeleting else { return true }
+        return time - last.time > Self.pause || range.location != last.end && NSMaxRange(range) != last.end
     }
 }

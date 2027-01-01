@@ -27,6 +27,8 @@ import BookCore
     library.isAllowed = false
     run.press("\r", code: 36); await run.wait(0.9)
     run.expect("the four views are explained, and still nobody has asked", intro.scene == .views && model.access == nil)
+    NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))  // so that SwiftUI names its controls
+    await run.expectSoon("the buttons say where the photos come from") { run.control("Use Apple Photos") != nil && run.control("Use a Folder Instead…") != nil }
     run.shot("02-views"); await run.dark(true); run.shot("02-views-dark"); await run.dark(false)
     run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.wait(0.5); run.shot("02-views-small")
     run.window?.setContentSize(CGSize(width: 1440, height: 900)); await run.wait(0.3)

@@ -23,12 +23,31 @@ import Metal
     /// The page as it is now or, until that is drawn, as it was.
     func picture(_ id: UUID?) -> IOSurface? { id.flatMap { kept[$0]?.picture } }
 
+    /// Pages, and the cover, on which a photo could not be loaded, and since when. It may only have been out of reach for a moment.
+    private var gaps: [UUID: (leaf: Leaf, since: Date)] = [:], coverGap: Date?
+    private func fillGaps() {
+        let old = gaps.filter { Date.now.timeIntervalSince($0.value.since) > 30 }, isCover = coverGap.map { Date.now.timeIntervalSince($0) > 30 } ?? false
+        if old.isEmpty, !isCover { return }
+        for (id, gap) in old { gaps[id] = nil; again(gap.leaf) }
+        if isCover { coverGap = nil; coverOf = nil }
+        next()
+    }
+    /// One that has changed since is drawn anyway.
+    private func again(_ leaf: Leaf) { if kept[leaf.page.id]?.leaf == leaf, !missing.contains(leaf) { missing.insert(leaf, at: 0) } }
+    /// These photos were edited.
+    func forget(_ photos: Set<String>) {
+        for (leaf, _) in kept.values where leaf.page.placed.contains(where: { photos.contains($0.id) }) { again(leaf) }
+        if let cover = coverOf?.cover, [cover.front, cover.back].contains(where: { $0.map { photos.contains($0.photo.id) } ?? false }) { coverOf = nil }
+        next()
+    }
+
     /// Draws what is missing, the pages around the open ones first.
     func want(_ year: YearBook, around place: Int) {
+        fillGaps()
         guard year != self.year else { return }
         self.year = year
         let numbers = year.pageNumbers, pages = shownPages(year.pages).enumerated().map { Leaf(page: $0.element, number: numbers?[$0.offset]) }, ids = Set(pages.map(\.page.id))
-        kept = kept.filter { ids.contains($0.key) }
+        kept = kept.filter { ids.contains($0.key) }; gaps = gaps.filter { ids.contains($0.key) }
         missing = pages.enumerated().filter { kept[$0.element.page.id]?.leaf != $0.element && !$0.element.page.needsLayout }
             .sorted { abs($0.offset / 2 + 1 - place) > abs($1.offset / 2 + 1 - place) }.map(\.element)
         next()
@@ -39,8 +58,8 @@ import Metal
             coverIsRunning = true
             let cover = year.cover, count = year.pages.count, library = library
             Task(priority: .userInitiated) {
-                let picture = await Self.sheet(cover, pages: count, library)
-                coverIsRunning = false; coverOf = (cover, count)
+                let (picture, isWhole) = await Self.sheet(cover, pages: count, library)
+                coverIsRunning = false; coverOf = (cover, count); coverGap = isWhole ? nil : Date.now
                 if let picture { self.cover = picture; arrivals += 1; arrived() }
                 next()
             }
@@ -51,23 +70,25 @@ import Metal
             running.insert(page.id)
             let library = library
             Task(priority: .utility) {
-                let picture = await PagePainter.picture(of: page, number: leaf.number, pixels: Self.pixels, from: library)
+                let (picture, isWhole) = await PagePainter.drawn(page, number: leaf.number, pixels: Self.pixels, from: library)
                 running.remove(page.id)
+                if isWhole { gaps[page.id] = nil } else { gaps[page.id] = (leaf, Date.now) }
                 if let picture { kept[page.id] = (leaf, picture); arrivals += 1; arrived() }
                 next()
             }
         }
     }
 
-    /// The printed sheet without its bleed.
-    private nonisolated static func sheet(_ cover: Cover, pages: Int, _ library: PhotoLibrary) async -> IOSurface? {
+    /// The printed sheet without its bleed, and whether all photos are on it.
+    private nonisolated static func sheet(_ cover: Cover, pages: Int, _ library: PhotoLibrary) async -> (IOSurface?, isWhole: Bool) {
         let size = CoverSheet(pages: pages, cover.format), area = size.trimmed, k = 1100 / area.height, items = cover.items(on: size)
-        var photos: [String: CGImage] = [:]
+        var photos: [String: CGImage] = [:], isWhole = true
         for case .photo(let placed) in items {
             let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.shown)
-            photos[placed.id] = try? await library.image(placed.id, pixels: Int(max(whole.width, whole.height) * k))
+            photos[placed.id] = await PagePainter.photo(placed.id, pixels: Int(max(whole.width, whole.height) * k), from: library)
+            if photos[placed.id] == nil { isWhole = false }
         }
-        return drawnSurface(Int((area.width * k).rounded()), 1100, opaque: true) { context in
+        let picture = drawnSurface(Int((area.width * k).rounded()), 1100, opaque: true) { context in
             context.interpolationQuality = .high
             context.scaleBy(x: k * PageText.mmPerPoint, y: k * PageText.mmPerPoint)
             func box(_ s: Slot) -> CGRect { let u = 1 / PageText.mmPerPoint; return CGRect(x: (s.x - area.x) * u, y: (area.height - s.y + area.y - s.height) * u, width: s.width * u, height: s.height * u) }
@@ -77,6 +98,7 @@ import Metal
                 case .photo(let placed):
                     guard let image = photos[placed.id] else { continue }
                     context.saveGState(); context.clip(to: box(placed.slot))
+                    if image.hasClearParts { context.setFillColor(.white); context.fill(box(placed.slot)) }
                     context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.shown)))
                     context.restoreGState()
                 case .text(let string, let font, let points, let slot, let turned): PageText.draw(string, font: font, size: points, ink: cover.look.ink, in: box(slot), turned: turned, context)
@@ -84,6 +106,7 @@ import Metal
                 }
             }
         }
+        return (picture, isWhole)
     }
 }
 
@@ -97,6 +120,7 @@ import Metal
         init(_ source: Source, _ page: PageSpot, _ photos: [PhotoSpot], _ width: Int, _ height: Int) { self.source = source; self.page = page; self.photos = photos; self.width = width; self.height = height }
     }
     private var kept: [UUID: Entry] = [:], wrapped: [ObjectIdentifier: (surface: IOSurface, texture: MTLTexture)] = [:], clock = 0
+    private var soft: (surface: IOSurface, texture: MTLTexture)?
     private static let most = 8
     let kit: TurnerKit
     /// White paper.
@@ -107,7 +131,7 @@ import Metal
         blank.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt8](repeating: 255, count: 4), bytesPerRow: 4)
     }
 
-    func forget() { kept = [:]; wrapped = [:] }
+    func forget() { kept = [:]; wrapped = [:]; soft = nil }
     /// Once a frame.
     func tick() {
         clock += 1
@@ -121,6 +145,20 @@ import Metal
         guard let texture = texture(of: surface) else { return nil }
         if wrapped.count > 24 { wrapped = [:] }
         wrapped[id] = (surface, texture)
+        return texture
+    }
+    /// The cover sheet with smaller versions of itself, or the words on the spine, only a few pixels wide there, break up into specks.
+    func sheet(_ surface: IOSurface, _ work: MTLCommandBuffer) -> MTLTexture? {
+        if let soft, soft.surface === surface { return soft.texture }
+        guard let whole = wrap(surface) else { return nil }
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: whole.width, height: whole.height, mipmapped: true)
+        d.usage = [.renderTarget, .shaderRead]; d.storageMode = .private
+        guard let texture = kit.device.makeTexture(descriptor: d), let copy = work.makeBlitCommandEncoder() else { return whole }
+        let origin = MTLOrigin(x: 0, y: 0, z: 0), size = MTLSize(width: whole.width, height: whole.height, depth: 1)
+        copy.copy(from: whole, sourceSlice: 0, sourceLevel: 0, sourceOrigin: origin, sourceSize: size, to: texture, destinationSlice: 0, destinationLevel: 0, destinationOrigin: origin)
+        copy.generateMipmaps(for: texture)
+        copy.endEncoding()
+        soft = (surface, texture)
         return texture
     }
     private func texture(of surface: IOSurface) -> MTLTexture? {
@@ -142,9 +180,14 @@ import Metal
         // The same choice as in `StageView.draw`.
         var pictures: [Pictures.Picture] = []
         for spot in entry.photos {
-            let r = spot.place.rect, aspect = spot.photo.aspect, across = max(r.width, r.height * aspect) * max(spot.crop.zoom, 1)
-            guard let best = stage.pictures.best(spot.photo.id, Pictures.size(for: max(across, across / aspect) * scale)) else { return nil }
-            pictures.append(best)
+            let r = spot.place.rect
+            func best(_ aspect: Double) -> Pictures.Picture? {
+                let across = max(r.width, r.height * aspect) * max(spot.crop.zoom, 1)
+                return stage.pictures.best(spot.photo.id, Pictures.size(for: max(across, across / aspect) * scale, aspect: aspect))
+            }
+            guard let first = best(spot.photo.aspect) else { return nil }
+            let real = first.aspect(of: spot.photo)
+            pictures.append(real == spot.photo.aspect ? first : best(real) ?? first)
         }
         let page = entry.page, k = page.place.rect.width / page.width
         // The words, then every note where it lies.
@@ -182,7 +225,7 @@ import Metal
                 draw.setFragmentTexture(blank, index: 0)
                 draw.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
             }
-            if r.width > 0, r.height > 0 { put(picture.surface, r, Crop(x: spot.crop.x, y: spot.crop.y, zoom: max(spot.crop.zoom, 1)).part(of: spot.photo.aspect, in: r.size), isPhoto: true) }
+            if r.width > 0, r.height > 0 { put(picture.surface, r, Crop(x: spot.crop.x, y: spot.crop.y, zoom: max(spot.crop.zoom, 1)).part(of: picture.aspect(of: spot.photo), in: r.size), isPhoto: true) }
         }
         for (picture, rect) in words { put(picture, rect, CGRect(x: 0, y: 0, width: 1, height: 1), isPhoto: false) }
         draw.endEncoding()

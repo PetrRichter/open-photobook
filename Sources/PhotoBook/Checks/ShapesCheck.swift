@@ -42,12 +42,15 @@ import BookCore
     await run.press(control: "CEWE"); await run.wait(0.5); await both("new-4-cewe")
     await resize(820, 560); await run.real("new-6-small-window"); await resize(1440, 900)
     await run.press(control: "CEWE"); await run.wait(0.5); await run.press(control: "Bookfactory"); await run.wait(0.5); await run.real("new-5-bookfactory")
-    run.expect("another printer opens", run.control(PrintProduct.bookfactoryJumbo.called) != nil); await resize(820, 560)
+    run.expect("another printer opens", run.control(PrintProduct.bookfactoryJumbo.called.withTimes) != nil); await resize(820, 560)
     shelf.showForm(); await run.wait(0.5); await run.real("new-7-small-window-form")
+    if let first = model.folders.first.flatMap({ run.control($0.name) }), let length = run.control("Automatic") {
+        run.expect("an album is in sight over the number of pages: \(length.minY - first.minY) points", length.minY - first.minY > 40)
+    } else { run.expect("the albums and the number of pages are there", false) }
     run.expect("the button is in the window", run.control("Make Book").map { $0.maxY < run.stage.size.height - 8 } == true)
     await resize(1440, 900)
     shelf.chooseSize(); await run.wait(0.5); await run.press(control: "CEWE"); await run.wait(0.5)
-    await run.press(control: PrintProduct.ceweLandscape.called); await run.wait(0.5)
+    await run.press(control: PrintProduct.ceweLandscape.called.withTimes); await run.wait(0.5)
     run.expect("a click on a size chooses it and goes back to the form", shelf.size == .ceweLandscape && !shelf.isChoosingSize)
     await both("new-8-chosen")
     shelf.make(); await run.until("the new book is open") { model.year.own != nil && !shelf.isOpen }; await run.settle()
@@ -112,11 +115,12 @@ import BookCore
     desk.toggle(); await run.wait(0.4); shot("00-square"); await dark("00-square")
     await run.press(control: product.shape.name); await run.wait(0.2); shot("00-changing"); await run.settle()
     run.expect("a click on the little page gives the same printer's book of this shape", desk.product == product)
-    shot("00-chosen"); await dark("00-chosen"); desk.close()
+    shot("00-chosen"); await dark("00-chosen"); desk.close(); await run.wait(0.4)
     run.expect("all pages have the shape, with the photos they had", model.year.pages.allSatisfy { $0.height == model.year.pageHeight && !$0.needsLayout } && model.year.pages.map { $0.placed.map(\.photo) } == before.pages.map { $0.placed.map(\.photo) })
 
     // Canvas.
     shot("01-canvas"); await dark("01-canvas")
+    if product.shape == .landscape { run.expect("the buttons at all names say as much", Set(stage.view.pins.filter { $0.pin.side == .end && !$0.host.isHidden }.map(\.form)).count == 1) }
     stage.fly(to: .month(7)); await run.settle(); shot("02-month")
     stage.fly(to: .spread(some.id)); await run.settle(); shot("03-spread")
     run.expect("the spread is open", stage.focused.isClose && stage.focused.spread == some.id)
@@ -134,6 +138,7 @@ import BookCore
     stage.view.point(to: aside); flow.morph(to: 1, stage: stage); await run.settle()
 
     // Live.
+    stage.view.point(to: nil)  // over the grid it would open the small preview
     stage.show(.live); stage.fly(to: .spread(some.id)); await run.settle(); await run.wait(0.4); shot("11-live"); await dark("11-live")
     let live = stage.placement(for: .live) as! LivePlacement, left = live.frame(stage.size).page
     stage.step(1); await run.wait(0.35); shot("12-live-turning"); await run.settle()
@@ -167,6 +172,7 @@ import BookCore
     }
     stage.step(1); for i in 1...3 { await run.wait(0.22); shot("22-opening-\(i)") }; await rest()
     book.open(model.year.spreads.count, stage); await run.wait(2.2); stage.view.point(to: aside); await run.settle(); shot("23-back")
+    run.expect("at the back nothing of the last pages is left to touch", stage.focused.isAtBack && !tools.hasRail && stage.hit(CGPoint(x: turner.shape.cover.maxX + 40, y: turner.shape.middle.y)) == nil)
     stage.show(.canvas); stage.fly(to: .all); await run.settle()
 }
 #endif

@@ -51,6 +51,16 @@ import Testing
         #expect(try JSONDecoder().decode(MonthBook.self, from: JSONEncoder().encode(b)) == b)
     }
 
+    @Test func aChoiceCanBeTakenBackAndLeavesNothingInTheFile() async throws {
+        let before = try await book()
+        var b = before
+        b.setFocus("a", Focus(x: 0, y: 1, zoom: 2))
+        #expect(b != before)
+        b.setFocus("a", nil)
+        #expect(b == before)
+        #expect(!String(decoding: try JSONEncoder().encode(b), as: UTF8.self).contains("focus"))
+    }
+
     @Test(arguments: [(0.0, "red"), (0.5, "green"), (1.0, "blue")])
     func thePDFShowsTheChosenPart(x: Double, expected: String) async throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")

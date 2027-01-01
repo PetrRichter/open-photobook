@@ -1,3 +1,4 @@
+import AppKit
 import BookCore
 import Foundation
 import Testing
@@ -156,16 +157,13 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         #expect(view.underTheEye(year, loose: loose, camera: far, size: size)?.isClose == false)
     }
 
+    /// Also at a month at the edge of a wall that is hardly larger than it: pulled back, the camera would be over another month, and the title and the menus with it.
     @Test(arguments: shapes) func canvasRestsWhereFlyingEnds(product: PrintProduct) async throws {
         let (year, loose) = try await demoYear(product)
         let view = CanvasPlacement(), content = view.scene(year, loose: loose, camera: Camera(), size: size, focus: Focused()).content
-        for goal in [Goal.all, .month(7), .spread(year.spreads[0].id), .spread(year.spreads.last!.id)] {
+        for goal in [Goal.all, .month(3), .month(5), .month(7), .spread(year.spreads[0].id), .spread(year.spreads.last!.id)] {
             let camera = view.camera(for: goal, year, loose: loose, size: size, from: Camera())
             let later = view.settle(camera, content: content, size: size, isFree: true, dt: 0.5)
-            if case .month = goal, product.shape == .portrait {  // so close to the whole wall that it glides to the wall's middle, with the month in sight
-                #expect(CGRect(origin: .zero, size: size).contains(later.toScreen(view.wall!.block(7)!.rect, size)))
-                continue
-            }
             #expect(hypot(later.x - camera.x, later.y - camera.y) * camera.zoom < 0.5 && abs(later.zoom / camera.zoom - 1) < 0.001, "\(goal) \(camera) \(later)")
         }
     }
@@ -271,7 +269,194 @@ private func isNear(_ a: CGRect, _ b: CGRect, _ by: Double = 0.001) -> Bool { ab
         }
     }
 
+    /// In Flow the name of a month's first trip stands beside the month's own: a button there comes after both.
+    @Test(arguments: [0.0, 1]) func inFlowTheButtonComesAfterTheTrip(morph: Double) async throws {
+        let (year, loose) = try await demoYear(), flow = FlowPlacement()
+        let camera = flow.camera(for: .month(7), year, loose: loose, size: size, from: Camera(morph: morph))
+        let labels = flow.scene(year, loose: loose, camera: camera, size: size, focus: Focused()).labels
+        #expect(flow.makePages(7).at == .own("beside 7") && flow.makePages(5).at == .label("month 5"))
+        let place = try #require(flow.rect(of: "beside 7", size: size)), room = try #require(flow.rect(of: "room 7", size: size))
+        let at = try #require(labels.firstIndex { $0.id == "month 7" })
+        for name in [labels[at], labels[at + 1]] {
+            let wide: Double = PagePainter.width(of: .label(name.text, detail: name.detail, weight: name.weight.rawValue, dark: false)) * name.place.rect.height
+            #expect(camera.toScreen(name.place.rect, size).minX + wide < place.minX - 8, "\(name.text)")
+        }
+        #expect(room.minX == place.minX && room.width > 100 && room.maxX < size.width)
+    }
+
+    /// A book with one short chapter: the count of its photos goes before the words of the button do.
+    @Test(arguments: ["18 July", "Zermatt", "Dubrovnik by the Sea"]) func makePagesHasRoomForItsWordsInASmallBook(name: String) {
+        let own = OwnBook(number: 12_345, name: name, chapters: [OwnBook.Chapter(name: name, album: nil, from: .now, to: .now)])
+        let year = YearBook(cover: Cover(year: 12_345, months: []), own: own)
+        let loose = [1: Self.photos(6)], canvas = CanvasPlacement(), camera = canvas.camera(for: .all, year, loose: loose, size: size, from: Camera())
+        _ = canvas.scene(year, loose: loose, camera: camera, size: size, focus: Focused())
+        let room = canvas.rect(of: "room 1", size: size)
+        #expect(room?.width ?? 0 > PagePainter.nameWidth("Make Pages", height: 12) + 35 && room?.maxX ?? .infinity <= size.width, "\(String(describing: room))")
+    }
+    private static func photos(_ count: Int, _ month: Int = 7) -> [Photo] {
+        (0..<count).map { i -> Photo in
+            let isTall = i % 3 == 0, seconds: Double = 1_735_689_600 + Double(i) * 7200
+            return Photo(id: "\(month) \(i)", width: isTall ? 3000 : 4000, height: isTall ? 4000 : 3000, date: Date(timeIntervalSince1970: seconds))
+        }
+    }
+
+    @Test(arguments: shapes) func loosePhotosLeaveTheNamesAlone(product: PrintProduct) async throws {
+        var (year, _) = try await demoYear(product)
+        year.months = []
+        for count in [1, 2, 3, 6, 20, 90] {
+            let loose = Dictionary(uniqueKeysWithValues: (1...12).map { ($0, Self.photos(count, $0)) }), canvas = CanvasPlacement()
+            _ = canvas.scene(year, loose: loose, camera: Camera(), size: size, focus: Focused())
+            for block in canvas.wall!.blocks {
+                for place in CanvasPlacement.pile(block.loose, in: block) {
+                    let high: Double = place.rect.width * abs(sin(place.turn)) + place.rect.height * cos(place.turn), top: Double = place.rect.midY - high / 2
+                    #expect(top > block.rect.minY + WallShape.title - 0.01, "\(count) photos")
+                    #expect(top + high < block.rect.maxY + 40, "\(count) photos: the next name begins there")
+                }
+            }
+        }
+    }
+
+    @Test(arguments: shapes) func noNameRunsIntoTheNext(product: PrintProduct) async throws {
+        let (filled, some) = try await demoYear(product)
+        var loose = some
+        for month in [1, 2, 4, 6, 8, 9, 10, 11, 12] { loose[month] = Self.photos(35, month) }
+        let canvas = CanvasPlacement()
+        for goal in [Goal.all, .month(7), .month(9)] {
+            let camera = canvas.camera(for: goal, filled, loose: loose, size: size, from: Camera())
+            let labels = canvas.scene(filled, loose: loose, camera: camera, size: size, focus: Focused()).labels.filter { $0.weight == .bold }
+            for (a, b) in zip(labels, labels.dropFirst()) where a.place.rect.minX < b.place.rect.minX {
+                let wide = PagePainter.width(of: .label(a.text, detail: a.detail, weight: NSFont.Weight.bold.rawValue, dark: false)) * a.place.rect.height
+                #expect(a.place.rect.minX + wide < b.place.rect.minX, "\(goal): \(a.text) \(a.detail), \(b.text)")
+            }
+        }
+    }
+
+    /// The row under the open pages ends above the next ones, also with the side bar open, and never holds more than can be picked.
+    @Test(arguments: [CGSize(width: 1440, height: 900), CGSize(width: 1090, height: 900), CGSize(width: 820, height: 560)])
+    func theOpenTrayLiesBetweenThePages(window: CGSize) async throws {
+        var (year, _) = try await demoYear()
+        year.edit(month: 7) { $0.aside += Self.photos(300) }
+        let loose = [7: year.month(7)!.aside], canvas = CanvasPlacement(), spread = year.spreads.first { $0.month == 7 }!
+        let camera = canvas.camera(for: .spread(spread.id), year, loose: loose, size: window, from: Camera())
+        let scene = canvas.scene(year, loose: loose, camera: camera, size: window, focus: Focused(spread: spread.id, isClose: true))
+        let tray = scene.photos.filter { $0.home.isLoose && $0.place.depth >= 4 }, others = scene.pages.filter { $0.spread != spread.id }.map(\.place.rect)
+        #expect(tray.count == CanvasPlacement.mostInTray)
+        // The row is at least 48 points high; where the gap is lower than that, in the smallest window, it may reach over a little.
+        if window.height > 800 { #expect(tray.allSatisfy { photo in !others.contains { $0.intersects(photo.place.rect) } }) }
+        #expect(tray.allSatisfy { $0.place.rect.minY * camera.zoom > (canvas.wall!.spreads.first { $0.spread.id == spread.id }!.rect.maxY) * camera.zoom + 10 })
+    }
+
+    /// With the side bar open in the smallest window the row is still a row, in the order the photos were taken, and not a pile.
+    @Test func theOpenTrayIsARowBesideTheSideBar() async throws {
+        var (year, _) = try await demoYear()
+        year.edit(month: 7) { $0.aside = Self.photos(20) }
+        let loose = [7: year.month(7)!.aside], canvas = CanvasPlacement(), spread = year.spreads.first { $0.month == 7 }!, window = CGSize(width: 462, height: 560)
+        canvas.inset = 358
+        let camera = canvas.camera(for: .spread(spread.id), year, loose: loose, size: window, from: Camera())
+        let scene = canvas.scene(year, loose: loose, camera: camera, size: window, focus: Focused(spread: spread.id, isClose: true))
+        let tray = scene.photos.filter { $0.home.isLoose && $0.place.depth >= 4 }.sorted { ($0.photo.date, $0.photo.id) < ($1.photo.date, $1.photo.id) }.map { camera.toScreen($0.place.rect, window) }
+        #expect(tray.count == 20)
+        for (a, b) in zip(tray, tray.dropFirst()) { #expect(b.midX - a.midX > 10) }
+        #expect(tray.allSatisfy { $0.minX > 0 && $0.maxX < window.width })
+    }
+
+    @Test func aFullTrayDoesNotMakeTheWallSmall() {
+        #expect(WallShape.places(spreads: 0, placed: 0, loose: 100) == WallShape.places(spreads: 7, placed: 80, loose: 20), "a usual fill")
+        #expect(WallShape.places(spreads: 5, placed: 60, loose: 330) <= 12)
+    }
+
     // MARK: Flow
+
+    @Test func whatIsTakenOffAPageStaysUnderItWhileItIsInSight() async throws {
+        let (year, loose) = try await demoYear(), spreads = year.spreads.filter { $0.month == 7 }
+        let photo = spreads[2].left!.placed[0].photo
+        // Taken as if at the time of the double page before, where it would go otherwise.
+        let view = FlowPlacement(), camera = view.camera(for: .spread(spreads[2].id), year, loose: loose, size: size, from: Camera(morph: 1))
+        _ = view.scene(year, loose: loose, camera: camera, size: size, focus: Focused())
+        var after = year
+        after.drop(Photo(id: "x", width: 4000, height: 3000, date: spreads[0].left!.placed[0].photo.date), on: .replace(photo.id))
+        let old = Photo(id: photo.id, width: photo.width, height: photo.height, date: spreads[0].left!.placed[0].photo.date), left = [7: after.month(7)!.aside.map { $0.id == photo.id ? old : $0 }]
+        func spread(_ scene: StageScene) -> UUID? {
+            let at = scene.photos.first { $0.photo.id == photo.id }!.place.rect
+            return scene.pages.filter { $0.month == 7 && $0.place.rect.maxY < at.minY }.max { $0.place.rect.maxY < $1.place.rect.maxY }?.spread
+        }
+        view.noteTakenOff(after, left, camera, size)
+        #expect(spread(view.scene(after, loose: left, camera: camera, size: size, focus: Focused())) == spreads[2].id)
+        // Once those pages are out of sight, the next change sorts it by its time.
+        var later = left
+        later[5] = Array(loose[5]!.dropLast())
+        let top = view.camera(for: .all, after, loose: left, size: size, from: Camera(morph: 1))
+        view.noteTakenOff(after, later, top, size)
+        #expect(spread(view.scene(after, loose: later, camera: camera, size: size, focus: Focused())) == spreads[0].id)
+    }
+
+    @Test func aJumpToAMonthLeavesNoOtherName() async throws {
+        let (year, loose) = try await demoYear()
+        for morph in [0.0, 1] {
+            let view = FlowPlacement(), camera = view.camera(for: .month(7), year, loose: loose, size: size, from: Camera(morph: morph))
+            let labels = view.scene(year, loose: loose, camera: camera, size: size, focus: Focused()).labels.filter { $0.place.opacity > 0 && camera.toScreen($0.place.rect, size).minY < 76 - 0.01 }
+            #expect(labels.isEmpty, "\(morph): \(labels.map(\.text))")
+        }
+    }
+
+    /// Wherever a flight to a double page ends, the names at the top stand beside or below each other, and the month before is gone.
+    @Test(arguments: [CGSize(width: 1440, height: 900), CGSize(width: 820, height: 560), CGSize(width: 1700, height: 860), CGSize(width: 1440, height: 700)], shapes)
+    func aDoublePageComesToRestBelowWholeNames(window: CGSize, product: PrintProduct) async throws {
+        var (year, loose) = try await demoYear(product)
+        let july = year.spreads.filter { $0.month == 7 }, later = try #require(july.first { $0.trip != july[0].trip })
+        // So that photos lie under it: they were why it came to rest higher.
+        let photo = try #require([later.left, later.right].compactMap { $0 }.flatMap(\.placed).first?.photo)
+        year.drop(photo, on: .loose(7)); loose[7] = year.month(7)!.aside
+        for spread in [july[0], later, july[1]] {
+            let view = FlowPlacement(), camera = view.camera(for: .spread(spread.id), year, loose: loose, size: window, from: Camera(morph: 1))
+            let labels = view.scene(year, loose: loose, camera: camera, size: window, focus: Focused()).labels.filter { $0.place.opacity > 0.01 }
+            let places: [CGRect] = labels.map { camera.toScreen($0.place.rect, window) }
+            let inSight: [CGRect] = places.filter { $0.minY < window.height }.sorted { $0.minY < $1.minY }
+            for (a, b) in zip(inSight, inSight.dropFirst()) {
+                let isBeside: Bool = b.minY - a.minY < 8, isBelow: Bool = b.minY >= a.maxY
+                #expect(isBeside || isBelow, "\(a) \(b)")
+            }
+            #expect(!labels.contains { $0.goal == .month(5) }, "\(spread.number)")
+        }
+    }
+
+    /// A small book with one chapter: two rows show nearly the whole photos, one would be tall strips of them.
+    @Test func aFewPhotosInALargeCellAreNoStrips() {
+        let cell = CGRect(x: 0, y: 400, width: 1440, height: 511)
+        func rows(_ aspects: [Double], _ cell: CGRect) -> Int { Set(FlowWall.mosaic(aspects, in: cell).map(\.minY)).count }
+        #expect(rows([1.33, 1.33, 0.75, 1.5, 1.33, 1.33], cell) == 2)
+        #expect(rows(Array(repeating: 0.56, count: 6), cell) == 1, "upright ones are cut less in one row")
+        #expect(rows([1.33, 1.33, 0.75], cell) == 1)
+    }
+
+    /// Its name stands over the page and not half way to the place beside the month's name, also where loose photos below want the pages higher.
+    @Test func theNameOfALaterTripStandsOverItsPages() async throws {
+        let (year, before) = try await demoYear(), view = FlowPlacement()
+        let july = year.spreads.filter { $0.month == 7 }, names = view.scene(year, loose: before, camera: Camera(morph: 1), size: size, focus: Focused()).labels.filter { $0.id.hasPrefix("trip ") }
+        let later = try #require(july.filter { spread in names.contains { $0.goal == .spread(spread.id) } }.dropFirst().first, "July has a second trip")
+        let placed: [Placed] = (later.left?.placed ?? []) + (later.right?.placed ?? [])
+        let first = try #require(placed.first).photo
+        var loose = before
+        loose[7, default: []].append(Photo(id: "x", width: 4000, height: 3000, date: first.date))
+        let camera = view.camera(for: .spread(later.id), year, loose: loose, size: size, from: Camera(morph: 1))
+        let scene = view.scene(year, loose: loose, camera: camera, size: size, focus: Focused())
+        let name = try #require(scene.labels.first { $0.goal == .spread(later.id) }), page = try #require(scene.pages.first { $0.id == later.left?.id }).place.rect
+        #expect(abs(name.place.rect.minX - page.minX) < 0.01 && name.place.rect.maxY < page.minY)
+        #expect(camera.y > page.midY + 14.01, "and the pages still make room for the photos below")
+        let below: [CGRect] = scene.photos.filter { $0.home.isLoose && $0.place.rect.minY > page.maxY }.map { camera.toScreen($0.place.rect, size) }
+        let row = try #require(below.min { $0.minY < $1.minY })
+        #expect(row.maxY < size.height - 66, "whose first row ends above the bar")
+    }
+
+    /// In the smallest window: the book below the buttons, the months above the bar.
+    @Test func theWallLeavesTheBarsAlone() {
+        let window = CGSize(width: 820, height: 560)
+        for tall in [0.67, 1, 1.29] {
+            #expect(FlowWall.cover(window, tall).minY >= 60 && FlowWall.cover(window, tall).maxY < FlowWall.hero(window).maxY)
+        }
+        for count in 1...14 { #expect(FlowWall.cells(count, window).allSatisfy { $0.maxY <= window.height - 66 && FlowWall.photos($0).height > 30 }) }
+        #expect(abs(FlowWall.cells(12, size).last!.maxY - size.height) < 0.001)
+    }
 
     @Test func aShortMonthIsTheMonthInTheMiddle() async throws {
         let (year, before) = try await demoYear()
