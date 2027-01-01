@@ -2,7 +2,7 @@
 public struct TextStyle: Codable, Hashable, Sendable {
     /// Fonts every Mac has, with the letters of all the app's languages.
     public enum Face: String, Codable, CaseIterable, Sendable {
-        case avenir, helvetica, futura, condensed, baskerville, georgia, didot, bodoni, clarendon, typewriter, handwriting, script
+        case avenir, helvetica, futura, condensed, baskerville, georgia, didot, bodoni, clarendon, typewriter, handwriting, script, brush
 
         public var title: String {
             switch self {
@@ -18,6 +18,7 @@ public struct TextStyle: Codable, Hashable, Sendable {
             case .typewriter: "AmericanTypewriter-Semibold"
             case .handwriting: "BradleyHandITCTT-Bold"
             case .script: "SnellRoundhand-Bold"
+            case .brush: "SignPainter-HouseScript"
             }
         }
         /// For more than a few words, and for small letters.
@@ -32,10 +33,10 @@ public struct TextStyle: Codable, Hashable, Sendable {
             case .clarendon: "Superclarendon-Regular"
             case .typewriter: "AmericanTypewriter"
             case .script: "SnellRoundhand"
-            case .futura, .didot, .handwriting: title
+            case .futura, .didot, .handwriting, .brush: title
             }
         }
-        var hasSerifs: Bool { [.baskerville, .georgia, .didot, .bodoni, .clarendon, .typewriter, .script].contains(self) }
+        var hasSerifs: Bool { [.baskerville, .georgia, .didot, .bodoni, .clarendon, .typewriter, .script, .brush].contains(self) }
     }
     public enum Align: String, Codable, CaseIterable, Sendable { case left, center, right }
     public enum Colour: String, Codable, CaseIterable, Sendable {

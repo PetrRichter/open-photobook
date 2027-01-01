@@ -26,7 +26,7 @@ enum Field: Hashable {
     var isTitle: Bool { part == .title || part == .spine }
     /// In points as the app counts. The least is what printers can still print; on the cover the room decides, see `Tools.sizes`.
     var sizes: ClosedRange<Double> {
-        switch self { case .title: 10...120; case .text: 8...30; case .caption: 7...18; case .note: 8...72; case .coverTitle: 16...72; case .subtitle: 10...36; case .spine: 8...28; case .back: 8...24 }
+        switch self { case .title: 10...120; case .text: 8...30; case .caption: 7...18; case .note: 8...72; case .coverTitle: 16...120; case .subtitle: 10...36; case .spine: 8...28; case .back: 8...24 }
     }
 }
 
@@ -53,16 +53,24 @@ extension Page {
         if case .note(_, let id) = field, case .align(.left) = change, note(id)?.align != .left { var new = self[styleOfNote: id] ?? TextStyle(); new.align = .left; self[styleOfNote: id] = new }
     }
 }
-extension Cover { mutating func set(_ field: Field, _ change: TextChange) { if let at = field.onCover { self[keyPath: at] = change.made(to: self[keyPath: at]) } } }
+extension Cover {
+    mutating func set(_ field: Field, _ change: TextChange) {
+        guard let at = field.onCover, let words = field.ofCover else { return }
+        var new = change.made(to: self[keyPath: at])
+        // Some designs have their words in the middle or on the right by themselves: there the left side has to be said.
+        if case .align(let align) = change { var style = new ?? TextStyle(); style.align = align == plainAlign(of: words) ? nil : align; new = style == TextStyle() ? nil : style }
+        self[keyPath: at] = new
+    }
+}
 
 extension Tools {
     /// The parts the side bar offers, and the text it sets: the one that is typed, or else the first of the chosen part.
-    var parts: [Field.Part] { side != nil ? [.title, .subtitle, .spine, .back] : page != nil ? [.title, .text, .captions, .notes] : [] }
+    var parts: [Field.Part] { side != nil ? (model.year.cover.design.hasWords ? [.title, .subtitle] : []) + [.spine, .back] : page != nil ? [.title, .text, .captions, .notes] : [] }
     var field: Field? {
         if let typing { return typing }
         let part = parts.contains(part) ? part : .title
         if part == .notes { return note ?? notes(of: page?.id).last }
-        if side != nil { return switch part { case .subtitle: .subtitle; case .spine: .spine; case .back: .back; default: .coverTitle } }
+        if side != nil { return switch part { case .subtitle: .subtitle; case .spine: .spine; case .back: .back; default: model.year.cover.design.hasWords ? .coverTitle : nil } }
         if part == .captions, let caption { return caption }
         let all = fields(of: page?.id)
         if part == .captions, let lastCaption, all.contains(lastCaption) { return lastCaption }
@@ -83,11 +91,13 @@ extension Tools {
         if let note = note(field) { var style = note.style ?? TextStyle(); style.align = note.align; return style }
         return (field.onPage.flatMap { at in field.page.flatMap { model.year.page($0) }?[keyPath: at] } ?? field.onCover.flatMap { model.year.cover[keyPath: $0] }) ?? TextStyle()
     }
+    /// The font of a text on the cover until another one is chosen.
+    func plainFont(of field: Field) -> String { model.year.cover.plainFont(of: field.ofCover ?? .title) }
     func points(of field: Field) -> Double {
         if let note = note(field) { return note.points }
         if let page = field.page.flatMap({ model.year.shownPage($0) }) { return field.part == .title ? page.titlePoints : field.part == .text ? page.textPoints : page.captionPoints }
         if let size = style(of: field).size { return size }
-        return switch field { case .subtitle: Cover.subtitleSize; case .spine: Cover.spineSize; case .back: Cover.textSize; default: Cover.titleSize }
+        return model.year.cover.plainSize(of: field.ofCover ?? .title)
     }
     /// As large as it is drawn: on the cover `points` is only the wish, and a long text or a thin spine makes it smaller.
     func drawnPoints(of field: Field) -> Double { field.ofCover.map { model.year.cover.size(of: $0, on: sheet) } ?? points(of: field) }
@@ -100,7 +110,7 @@ extension Tools {
         return switch change {
         case .face(let face): style.face == face
         case .size(let size): style.size == size
-        case .align(let align): (style.align ?? .left) == align
+        case .align(let align): (style.align ?? field.ofCover.map { model.year.cover.plainAlign(of: $0) } ?? .left) == align
         case .colour(let colour): style.colour == colour
         }
     }
@@ -111,7 +121,12 @@ extension Field.Part {
 }
 extension TextStyle.Face {
     /// The names of fonts are the same everywhere.
-    var name: String { switch self { case .condensed: String(localized: "Condensed"); case .typewriter: String(localized: "Typewriter"); case .handwriting: String(localized: "Handwriting"); case .script: String(localized: "Script"); default: rawValue.capitalized } }
+    var name: String { switch self { case .condensed: String(localized: "Condensed"); case .typewriter: String(localized: "Typewriter"); case .handwriting: String(localized: "Handwriting"); case .script: String(localized: "Script"); case .brush: String(localized: "Brush"); default: rawValue.capitalized } }
+}
+extension Cover.Place {
+    var name: LocalizedStringResource { switch self { case .top: "Title at the Top"; case .middle: "Title in the Middle"; case .bottom: "Title at the Bottom" } }
+    var word: LocalizedStringResource { switch self { case .top: "Top"; case .middle: "Middle"; case .bottom: "Bottom" } }
+    var icon: String { switch self { case .top: "inset.filled.topthird.rectangle"; case .middle: "inset.filled.center.rectangle"; case .bottom: "inset.filled.bottomthird.rectangle" } }
 }
 extension TextStyle.Colour {
     var name: String { switch self { case .white: String(localized: "White"); case .black: String(localized: "Black"); case .grey: String(localized: "Grey"); case .gold: String(localized: "Gold"); case .red: String(localized: "Red"); case .green: String(localized: "Green"); case .navy: String(localized: "Navy") } }
@@ -163,7 +178,8 @@ struct TextTab: View {
     @ViewBuilder private var notes: some View { if tools.part == .notes, tools.side == nil, let page = tools.page { NoteList(tools: tools, page: page) } }
     /// Why there is no text to set here.
     @ViewBuilder private var nothing: some View {
-        if tools.part != .notes, tools.isAcross { Missing("A photo lies across both pages. The title and the text wait until it is on one page again.")
+        if tools.side != nil { Missing("The front is only its photo. For a title choose another design.")
+        } else if tools.part != .notes, tools.isAcross { Missing("A photo lies across both pages. The title and the text wait until it is on one page again.")
         } else if tools.part == .notes { Missing("Words anywhere on the page, also on its photos.") } else { Missing("Put photos on this page, and words can stand under them.") }
     }
 
@@ -264,6 +280,7 @@ struct TextTab: View {
             if case .title = field {
                 HStack(spacing: 0) { ForEach(Page.TitlePlace.allCases, id: \.self) { place in symbol(.titlePlace(place), place.name, place.icon, word: place.word).frame(maxWidth: .infinity) } }
             }
+            if case .coverTitle = field { CoverPlaces(tools: tools) }
             HStack(spacing: 0) {
                 dot(field, nil)
                 ForEach(TextStyle.Colour.allCases, id: \.self) { colour in Spacer(minLength: 0); dot(field, colour) }
@@ -276,9 +293,7 @@ struct TextTab: View {
         if tools.scope == .book { return Text("Size, colour and font are for the whole book.") }
         return tools.model.year.own == nil ? Text("Size, colour and font are for the whole month.") : Text("Size, colour and font are for the whole chapter.")
     }
-    private func symbol(_ choice: Choice, _ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil) -> some View {
-        ToolButton(name, icon, word: word, isOn: tools.isChosen(choice)) { tools.keep(choice) }.onHover { tools.hover(choice, $0) }
-    }
+    private func symbol(_ choice: Choice, _ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil) -> some View { ChoiceSymbol(tools: tools, choice: choice, name: name, icon: icon, word: word) }
     private func dot(_ field: Field, _ colour: TextStyle.Colour?) -> some View {
         let choice = Choice.text(field, .colour(colour)), isOn = tools.isChosen(choice), name = colour?.name ?? String(localized: "Automatic Colour")
         return Button { tools.keep(choice) } label: {
@@ -294,7 +309,7 @@ struct TextTab: View {
     /// The words themselves in every font.
     private func fonts(_ field: Field) -> some View {
         let sample = tools.string(field).sample ?? field.part.name
-        let look = tools.side != nil ? tools.model.year.cover.look : tools.page?.appearance ?? .white, plain = tools.note(field)?.plainFont(look) ?? (field.isTitle ? look.titleFont : look.textFont)
+        let look = tools.side != nil ? tools.model.year.cover.look : tools.page?.appearance ?? .white, plain = tools.note(field)?.plainFont(look) ?? (field.ofCover != nil ? tools.plainFont(of: field) : field.isTitle ? look.titleFont : look.textFont)
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) {
             font(field, nil, plain, sample)
             ForEach(TextStyle.Face.allCases, id: \.self) { face in font(field, face, field.isTitle ? face.title : face.text, sample) }
@@ -314,6 +329,21 @@ struct TextTab: View {
         }
         .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.animation(.snappy(duration: 0.18), value: isTried)
         .help(label).accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton).accessibilityAction { tools.keep(choice) }
+    }
+}
+
+private struct ChoiceSymbol: View {
+    let tools: Tools, choice: Choice, name: LocalizedStringResource, icon: String, word: LocalizedStringResource?
+    var body: some View { ToolButton(name, icon, word: word, isOn: tools.isChosen(choice)) { tools.keep(choice) }.onHover { tools.hover(choice, $0) } }
+}
+/// Where the title of the cover stands, on the designs that leave it open.
+struct CoverPlaces: View {
+    let tools: Tools
+    var body: some View {
+        let places = tools.model.year.cover.design.places
+        if !places.isEmpty {
+            HStack(spacing: 0) { ForEach(Cover.Place.allCases.filter(places.contains), id: \.self) { place in ChoiceSymbol(tools: tools, choice: .coverPlace(place), name: place.name, icon: place.icon, word: place.word).frame(maxWidth: .infinity) } }
+        }
     }
 }
 

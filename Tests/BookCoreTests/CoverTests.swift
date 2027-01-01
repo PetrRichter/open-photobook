@@ -68,11 +68,51 @@ import Testing
                 #expect(slot.x > left + 1 && slot.x + slot.width < right - 1)
                 #expect(slot.y > sheet.bleedY + 5 && slot.y + slot.height < sheet.height - sheet.bleedY - 5)
             }
-            #expect(texts == 4)
+            #expect(texts == (design.hasWords ? 4 : 2))
         }
         var wordy = Cover(year: 2026)
         wordy.text = String(repeating: "Far too much to say. ", count: 200); wordy.spine = wordy.text
         #expect(wordy.tooLong(on: sheet) == [.back, .spine])
+    }
+
+    /// On each design, at each place its title can have: where the words and the photo are.
+    @Test(arguments: [PrintProduct.saal28, .saal19], Cover.Design.allCases) func everyPlaceKeepsTheTitleOnTheBoardAndWhereItBelongs(product: PrintProduct, design: Cover.Design) throws {
+        var cover = Cover(year: 2026, months: [month(1, pages: 1)])
+        cover.choose(product); cover.design = design; cover.title = "Bali 2026"; cover.subtitle = "15 – 29 October"; cover.spine = ""
+        let sheet = CoverSheet(pages: 40, cover.format), board = sheet.trimmedFront
+        for place in design.places.isEmpty ? [nil] : design.places.map(Optional.some) {
+            cover.place = place
+            let photo = try #require(cover.placed(.front, on: sheet)).slot
+            let words = cover.items(on: sheet).compactMap { if case .text(_, let font, _, let slot, _) = $0 { (font, slot) } else { nil } }
+            #expect(words.count == (design.hasWords ? 2 : 0))
+            for (_, slot) in words {
+                #expect(slot.y > board.y + 5 && slot.y + slot.height < board.y + board.height - 5, "\(design) \(String(describing: place))")
+                if let place {
+                    let middle = (slot.y + slot.height / 2 - board.y) / board.height
+                    #expect(place == .top ? middle < 0.4 : place == .middle ? abs(middle - 0.5) < 0.15 : middle > 0.6, "\(design) \(place) \(middle)")
+                }
+                let isOver = slot.y < photo.y + photo.height && slot.y + slot.height > photo.y
+                #expect(isOver == (design == .full || design == .over))
+            }
+            if words.count == 2 { #expect(!words[0].1.touches(words[1].1), "\(design)") }
+            if design == .photo || design == .over { #expect(photo == sheet.front) }
+            #expect((cover.covered(on: sheet) != nil) == (design == .full || design == .over))
+        }
+        // A place that only another design has changes nothing, and waits for it.
+        cover.place = .middle
+        #expect(cover.titlePlace == (design.places.contains(.middle) ? .middle : design.places.first))
+    }
+    /// White on a photo; on paper, when there is no photo, in the colour of the look.
+    @Test func aTitleOnThePhotoIsWhiteUntilAColourIsChosen() {
+        let sheet = CoverSheet(pages: 26)
+        func ink(_ cover: Cover) -> Look.Ink? { for case .text("2026", let font, _, _, false) in cover.items(on: sheet) { return font.ink }; return nil }
+        var cover = Cover(year: 2026, months: [month(1, pages: 1)])
+        cover.design = .over
+        #expect(ink(cover) == TextStyle.Colour.white.ink)
+        cover.titleStyle = TextStyle(colour: .gold)
+        #expect(ink(cover) == TextStyle.Colour.gold.ink)
+        cover.titleStyle = nil; cover.front = nil
+        #expect(ink(cover) == nil)
     }
 
     /// The slider of a text goes only over sizes that the cover really draws.

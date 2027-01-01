@@ -116,6 +116,7 @@ Rules of `Sources/BookCore`. Names: [`GLOSSARY.md`](../../GLOSSARY.md).
   so ask for the trim box of the one sheet, never `sheet.width - 2 * bleed`.
 - How high a page is follows the book's shape: `Page.tall` in mm, `YearBook.tall` as a part of the width; never write `width * side` or a square frame for a
   page. `Page.height` is nil in a square book, so its files stay as they were. Change the shape only with `YearBook.choose` or `setSizes`.
+- A cover design brings its own side, font and size for the words (`plainAlign`, `plainFont`, `plainSize`), used until somebody chooses one. `Cover.place` is a wish too: ask `titlePlace`. "Only the Photo" keeps the title in the book and only leaves it off the front: ask `design.hasWords`.
 - `Cover.items(on:)` decides where everything on the cover goes; the screen and the PDF both draw that list.
 - `PrintCheck` measures with the code that draws. A new way for a page or the cover to go wrong in print gets its `Kind` there.
   What stands for many pages (`smallText`, `faintText`) is one problem with their number in `pages`, and its fix changes all of them.

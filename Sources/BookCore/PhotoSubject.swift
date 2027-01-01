@@ -161,7 +161,7 @@ extension YearBook {
     }
     private func coverIsCropped(as old: YearBook, on side: Cover.Side) -> Bool {
         let a = cover.picture(on: side), b = old.cover.picture(on: side)
-        return a?.photo.id == b?.photo.id && a?.focus == b?.focus && old.tall == tall && (side == .back || old.cover.design == cover.design)
+        return a?.photo.id == b?.photo.id && a?.focus == b?.focus && old.tall == tall && (side == .back || (old.cover.design, old.cover.titlePlace) == (cover.design, cover.titlePlace))
     }
 
     /// Those of them that are cropped now and whose subject is still not known. Ask when the pages have their layout. One across both pages always counts:

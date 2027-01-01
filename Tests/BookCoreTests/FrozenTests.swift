@@ -161,14 +161,15 @@ private let wishedCover = """
             for word in words.split(separator: " ") { #expect(Word(rawValue: String(word)) != nil, "\(type): \(word)") }
         }
         expectAll(Look.self, "white warm sky forest night")
-        expectAll(TextStyle.Face.self, "avenir helvetica futura condensed baskerville georgia didot bodoni clarendon typewriter handwriting script")
+        expectAll(TextStyle.Face.self, "avenir helvetica futura condensed baskerville georgia didot bodoni clarendon typewriter handwriting script brush")
         expectAll(TextStyle.Align.self, "left center right")
         expectAll(TextStyle.Colour.self, "white black grey gold red green navy")
         expectAll(Note.Kind.self, "plain paper bubble")
         expectAll(Page.Style.self, "month normal")
         expectAll(Page.Border.self, "none thin wide")
         expectAll(Page.TitlePlace.self, "above below over")
-        expectAll(Cover.Design.self, "full framed")
+        expectAll(Cover.Design.self, "full framed over band above photo")
+        expectAll(Cover.Place.self, "top middle bottom")
     }
     @Test func everyLayoutInSavedBooksIsStillThere() {
         let lines = frozenLayouts.split(separator: "\n")

@@ -11,7 +11,7 @@ extension Tools {
         case nil: []
         case Self.backID: [.back]
         case Self.spineID: [.spine]
-        case let id?: id == coverID ? [.coverTitle, .subtitle] : words(on: id)
+        case let id?: id == coverID ? model.year.cover.design.hasWords ? [.coverTitle, .subtitle] : [] : words(on: id)
         }
     }
     /// Under a photo across both pages title and text wait.

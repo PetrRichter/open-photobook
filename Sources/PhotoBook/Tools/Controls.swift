@@ -246,7 +246,7 @@ extension Page.Border {
     /// Where three of them stand beside each other.
     var word: LocalizedStringKey { switch self { case .none: "None"; case .thin: "Thin"; case .wide: "Wide" } }
 }
-extension Cover.Design { var name: String { switch self { case .full: String(localized: "Full Photo"); case .framed: String(localized: "Framed") } } }
+extension Cover.Design { var name: String { switch self { case .full: String(localized: "Full Photo"); case .over: String(localized: "Title on Photo"); case .band: String(localized: "Photo and Strip"); case .above: String(localized: "Title Above"); case .framed: String(localized: "Framed"); case .photo: String(localized: "Only the Photo") } } }
 
 // MARK: The controls
 

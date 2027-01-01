@@ -355,6 +355,7 @@ extension YearBook {
                 return .paper(Slot(x: x, y: y, width: min(s.x + s.width, front.width) - x, height: min(s.y + s.height, front.height) - y))
             case .text(let string, let font, let size, let slot, let turned):
                 return slot.x >= sheet.front.x ? .text(string, font: font, size: size, moved(slot), turned: turned) : nil
+            case .line(let slot): return .line(moved(slot))
             case .photo, .note: return nil
             }
         }

@@ -296,7 +296,7 @@ import BookCore
                 place: { [weak self] in self?.tools?.id(of: side).flatMap { self?.seen(self?.page($0)?.place) } }, press: { [weak self] in self?.on(side) { _ in } },
                 isSelected: { [weak self] in self?.tools.map { $0.side == side && $0.stage.focused.photo == nil } ?? false }, kids: { [weak self] board in
             guard let self, let cover = facts?.year.cover else { return [] }
-            let fields: [Field] = switch side { case .front: [.coverTitle, .subtitle]; case .spine: [.spine]; case .back: [.back] }
+            let fields: [Field] = switch side { case .front: cover.design.hasWords ? [.coverTitle, .subtitle] : []; case .spine: [.spine]; case .back: [.back] }
             let picture = side == .front ? cover.front : side == .back ? cover.back : nil
             return fields.filter { self.tools?.string($0).isEmpty == false }.map { self.words($0, in: board) } + (picture.map { [self.photo($0.photo, .cover(side), in: board)] } ?? [])
         })

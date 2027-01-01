@@ -204,6 +204,7 @@ struct LayoutsTab: View {
     var body: some View {
         switch tools.side {
         case .front?:
+            CoverPlaces(tools: tools)
             PageGrid { ForEach(Cover.Design.allCases, id: \.self) { design in
                 ChoiceButton(tools: tools, choice: .design(design), name: design.name, corner: 4) { if let cover = tools.outcome(.design(design)).cover { SmallPage(tools, cover, usualSide) } }
             } }

@@ -259,6 +259,7 @@ struct SuggestBar: View {
     private var font: Font {
         let look = tools.side != nil ? tools.model.year.cover.look : tools.page?.appearance ?? .white, face = tools.style(of: field).face, size = field.isShort && field.part != .captions ? 17.0 : 14
         if let note = tools.note(field) { return .custom(face?.text ?? note.plainFont(look), fixedSize: 15 * Reading.shared.scale) }
+        if tools.side != nil, face == nil { return .custom(tools.plainFont(of: field), fixedSize: size * Reading.shared.scale) }
         return .custom(field.isTitle ? face?.title ?? look.titleFont : face?.text ?? look.textFont, fixedSize: size * Reading.shared.scale)
     }
 
