@@ -19,7 +19,7 @@
   holds the moments, `PB_PICTURES=1` saves pictures to `.build/show`. Something new worth seeing gets its moment there.
 - `PB_DEMO=<sample year> ./check.sh Pictures` fills a year and takes the pictures of all views, light and dark, for the README and the website.
   `PB_COVER` (part of a file name) picks the cover photo, `PB_SPREAD` the open double page of July,
-  `PB_PAGES` the photos on it (`a.jpeg,b.jpeg/c.jpeg`).
+  `PB_PAGES` the photos on it (`a.jpeg,b.jpeg/c.jpeg`), `PB_LAYOUTS` the ready-made layouts of its two pages.
 - `./make-app.sh store` builds the App Store version into `.build/store`: in Apple's sandbox, with an id and books of its own. `SANDBOX=1 ./check.sh <Name>` runs a
   check in the same sandbox; its photos have to lie beside this folder. At GitHub every test run builds the store version, and `[checks]` runs Print in the sandbox.
 - What no check can try, because it needs a person, their photos or a dialog: before an upload to the App Store choose a folder in the store build, quit, start again, and the photos
