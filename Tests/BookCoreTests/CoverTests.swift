@@ -115,6 +115,19 @@ import Testing
         #expect(ink(cover) == nil)
     }
 
+    /// The line of "Title Above" has the colour of the title, and is not there without one.
+    @Test func theLineGoesWithTheTitle() {
+        let sheet = CoverSheet(pages: 26)
+        func lines(_ cover: Cover) -> [Look.Ink?] { cover.items(on: sheet).compactMap { if case .line(_, let ink) = $0 { .some(ink) } else { nil } } }
+        var cover = Cover(year: 2026, months: [month(1, pages: 1)])
+        cover.design = .above; cover.subtitle = "15 – 29 October"
+        #expect(lines(cover) == [nil])
+        cover.titleStyle = TextStyle(colour: .gold)
+        #expect(lines(cover) == [TextStyle.Colour.gold.ink])
+        cover.title = ""
+        #expect(lines(cover).isEmpty)
+    }
+
     /// The slider of a text goes only over sizes that the cover really draws.
     @Test(arguments: [PrintProduct.saal28, .saal19]) func everySizeThatIsOfferedIsDrawn(product: PrintProduct) {
         var cover = Cover(year: 2026)

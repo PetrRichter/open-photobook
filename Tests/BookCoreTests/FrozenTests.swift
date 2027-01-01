@@ -52,6 +52,11 @@ private let wishedCover = """
 {"design":"full","length":120,"look":"white","spine":"2025","subtitle":"","text":"","title":"2025","year":2025}
 """
 
+/// Saved after the title could stand at the top, in the middle or at the bottom of a cover.
+private let placedCover = """
+{"design":"over","look":"white","place":"bottom","spine":"2025","subtitle":"","text":"","title":"2025","titleStyle":{"face":"brush"},"year":2025}
+"""
+
 /// What a book on somebody's disk holds must be read by every later version of the app, and written again as it was.
 @Suite struct FrozenFiles {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -118,6 +123,12 @@ private let wishedCover = """
         #expect(month.length == 12 && month.byHand == ["b"] && month.leftOut?.useful == ["bill"] && month.leftOut?.weaker == ["tray"] && cover.length == 120)
         #expect(try sorted(JSONEncoder().encode(month)) == sorted(Data(wishedMonth.utf8)))
         #expect(try sorted(JSONEncoder().encode(cover)) == sorted(Data(wishedCover.utf8)))
+    }
+
+    @Test func thePlaceOfTheTitleIsThere() throws {
+        let cover = try JSONDecoder().decode(Cover.self, from: Data(placedCover.utf8))
+        #expect(cover.design == .over && cover.place == .bottom && cover.titleStyle?.face == .brush)
+        #expect(try sorted(JSONEncoder().encode(cover)) == sorted(Data(placedCover.utf8)))
     }
 
     @Test func everythingOnTheCoverIsThere() throws {

@@ -122,8 +122,8 @@ public struct Cover: Codable, Hashable, Sendable {
         case photo(Placed)
         /// `turned` text runs down the spine: its lines are as long as the slot is high.
         case text(String, font: Lettering, size: Double, Slot, turned: Bool)
-        /// A thin line in the colour of the words.
-        case line(Slot)
+        /// A thin line in the colour of the title; nil is the look's.
+        case line(Slot, ink: Look.Ink?)
         /// Only on pages.
         case note(Note.Drawn)
     }
@@ -256,7 +256,7 @@ public struct Cover: Codable, Hashable, Sendable {
         return Slot(x: photo.x - (width - photo.width) / 2, y: y, width: width, height: bottom - y)
     }
 
-    /// The thin line of "Title Above" with the paper over and under it.
+    /// The thin line under the title of "Title Above" with the paper over and under it.
     private static let lineRoom = 8.0
     /// Title and subtitle, centred in the height they have; a text that is not there is 0 high.
     private func frontWords(_ sheet: CoverSheet) -> (title: Slot, subtitle: Slot, line: Slot?, big: Double, small: Double, isCut: Bool) {
@@ -268,7 +268,7 @@ public struct Cover: Codable, Hashable, Sendable {
             return (slot(bottom - big.height, big.height, to: 0.6), slot(bottom - small.height - max(min(big.height * 0.16, big.height - small.height), 0), small.height, from: 0.64), nil, big.size, small.size, isCut)
         }
         let gap = design == .above ? Self.lineRoom : 0, top = band.y + (band.height - big.height - gap - small.height) / 2
-        let line = gap > 0 && !(title + subtitle).isEmpty ? slot(top + big.height + gap / 2, 0.3) : nil
+        let line = gap > 0 && !title.isEmpty ? slot(top + big.height + gap / 2, 0.3) : nil
         return (slot(top, big.height), slot(top + big.height + gap, small.height), line, big.size, small.size, isCut)
     }
 
@@ -281,7 +281,7 @@ public struct Cover: Codable, Hashable, Sendable {
             let words = frontWords(sheet)
             if words.isCut { cut.insert(.front) }
             if !title.isEmpty { items.append(.text(title, font: lettering(.title), size: words.big, words.title, turned: false)) }
-            if let line = words.line { items.append(.line(line)) }
+            if let line = words.line { items.append(.line(line, ink: lettering(.title).ink)) }
             if !subtitle.isEmpty { items.append(.text(subtitle, font: lettering(.subtitle), size: words.small, words.subtitle, turned: false)) }
         }
 

@@ -62,7 +62,7 @@ extension Page {
 private extension Cover.Item {
     func covers(_ part: Slot) -> Bool {
         switch self {
-        case .paper(let slot), .line(let slot), .text(_, _, _, let slot, _): return slot.touches(part)
+        case .paper(let slot), .line(let slot, _), .text(_, _, _, let slot, _): return slot.touches(part)
         case .photo(let placed): return placed.slot.touches(part)
         case .note(let note):
             if note.around.touches(part) { return true }

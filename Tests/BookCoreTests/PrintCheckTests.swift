@@ -225,6 +225,33 @@ import Testing
         return year
     }
 
+    @Test func aFaceUnderATitleThatMovedIsSaidAgain() async throws {
+        var year = try await cover(photo("wide"), faceAt: 0.5)
+        year.cover.front?.subject = PhotoSubject(x: 0.45, y: 0.05, width: 0.1, height: 0.9, hasFaces: true)
+        func accepted() -> [Bool] { PrintCheck.problems(in: year).filter { $0.kind == .faceUnderTitle }.map(\.isAccepted) }
+        let found = try #require(PrintCheck.problems(in: year).first { $0.kind == .faceUnderTitle })
+        #expect(found.state?.split(separator: " ").count == 7, "as in books saved before titles could move")
+        year.accept(found)
+        #expect(accepted() == [true])
+        year.cover.place = .top
+        #expect(accepted() == [false])
+        year.cover.place = nil; year.cover.design = .over
+        #expect(accepted() == [false])
+        year.cover.design = .full
+        #expect(accepted() == [true])
+    }
+    /// It may be somebody's own design: no fix puts a title and paper around it.
+    @Test func onlyThePhotoStaysOnlyThePhoto() async throws {
+        var year = try await cover(photo("small", w: 1800, h: 1350), faceAt: 0.02)
+        for problem in PrintCheck.problems(in: year) { #expect(problem.kind != .softCover(.front) || year.fixing(problem)?.year.cover.design == .framed) }
+        year.cover.design = .photo
+        let found = PrintCheck.problems(in: year)
+        #expect(found.contains { $0.kind == .softCover(.front) })
+        for problem in found { #expect(year.fixing(problem).map { $0.year.cover.design == .photo } != false) }
+        year.cover.setPhoto(nil, on: .front)
+        for problem in PrintCheck.problems(in: year) { #expect(year.fixing(problem).map { $0.year.cover.design == .photo } != false) }
+    }
+
     @Test func aFaceUnderTheCoversTitleIsFoundAndShown() async throws {
         // A photo as high as this has room to move up.
         let tall = try await cover(photo("tall", w: 3000, h: 5000), faceAt: 0.7, Focus(x: 0.5, y: 0.4))

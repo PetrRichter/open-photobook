@@ -95,7 +95,7 @@ import Metal
             for item in items {
                 switch item {
                 case .paper(let slot): context.setFillColor(.ink(cover.look.paper)); context.fill(box(slot))
-                case .line(let slot): context.setFillColor(.ink(cover.look.ink)); context.fill(box(slot))
+                case .line(let slot, let ink): context.setFillColor(.ink(ink ?? cover.look.ink)); context.fill(box(slot))
                 case .photo(let placed):
                     guard let image = photos[placed.id] else { continue }
                     context.saveGState(); context.clip(to: box(placed.slot))
