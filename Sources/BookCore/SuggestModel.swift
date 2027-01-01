@@ -8,6 +8,17 @@ extension PageFacts {
         ["en", "de"].contains(language) && SystemLanguageModel.default.isAvailable && SystemLanguageModel.default.supportsLocale(Locale(identifier: language))
     }
 
+    /// Why the model finds nothing now though this Mac has it; nil also where it could not help with these photos.
+    public enum Missing: Sendable { case switchedOff, loading }
+    public func missingModel(for language: String) -> Missing? {
+        guard ["en", "de"].contains(language), !things.isEmpty, kind != .text || language != "de" else { return nil }
+        return switch SystemLanguageModel.default.availability {
+        case .unavailable(.appleIntelligenceNotEnabled): .switchedOff
+        case .unavailable(.modelNotReady): .loading
+        default: nil
+        }
+    }
+
     /// Asks the model once, about a second. What comes back can be offered; it may be nothing.
     public func written(in language: String) async throws -> [String] {
         if things.isEmpty { return [] }  // it would only write about its examples

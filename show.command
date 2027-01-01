@@ -1,11 +1,11 @@
 #!/bin/bash
-# Double-click to show Open Photobook to someone: it plays its best moments by itself for about a minute, then you can try it.
+# Double-click to show Open Photobook to someone: it plays its best moments by itself for a minute or two, then you can try it.
 # Uses the demo photos in ../demo-12 (or PB_DEMO) and a throwaway book; real books and Apple Photos are never touched.
 set -eo pipefail
 cd "$(dirname "$0")"
 DEMO=${PB_DEMO:-$(cd .. && pwd)/demo-12}
 PROGRAM=".build/Open Photobook Check.app/Contents/MacOS/PhotoBook" SHOW="$PWD/.build/show"
-[ -d "$DEMO" ] || { echo "No demo photos at $DEMO"; exit 1; }
+[ -d "$DEMO" ] || { echo "No demo photos at $DEMO. How to get some: README.md, \"By hand\"."; exit 1; }
 READY="$PWD/.build/show-ready-$(printf %s "$DEMO" | cksum | cut -d" " -f1)"  # other photos, other book
 rm -rf "$SHOW"; mkdir -p "$SHOW/books"
 echo "Getting ready..."

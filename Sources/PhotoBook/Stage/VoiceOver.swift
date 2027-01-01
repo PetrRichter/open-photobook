@@ -171,14 +171,16 @@ import BookCore
             case (.softPhoto(let id, let page), .page(let here)) where id == photo.id && page == here: String(localized: "Too small for its place")
             case (.cutFace(let id, let page), .page(let here)) where id == photo.id && page == here: problem.title
             case (.onFold(let id, let page, _), .page(let here)) where id == photo.id && page == here: problem.title
+            case (.missingPhoto(let id, let page), .page(let here)) where id == photo.id && page == here: problem.title
+            case (.missingCover(let side), .cover(let here)) where side == here: problem.title
+            case (.faceUnderTitle, .cover(.front)): problem.title
             case (.softCover(let side), .cover(let here)) where side == here: String(localized: "Too small for its place")
             case (.cutCoverFace(let side), .cover(let here)) where side == here: problem.title
             default: nil
             }
         }
         let isAcross = home.page.flatMap { facts.spread(of: $0) }?.isAcross == true
-        // That is the date of a photo without one.
-        let date = photo.date == .distantPast ? nil : photo.date.formatted(date: .long, time: .shortened)
+        let date = stage?.model.day(of: photo)
         return listed([String(localized: "Photo"), date, shape, facts.state.favourites.contains(photo.id) ? String(localized: "Favourite") : nil, isAcross ? String(localized: "Across both pages") : nil, caption, home.isLoose ? String(localized: "In the tray") : nil] + problems)
     }
 
@@ -191,8 +193,8 @@ import BookCore
         var all: [Any] = [cover(in: view)] + chapters.map { chapter($0, in: view) }
         if stage.kind == .live {
             // Its photos come and go while the grid scrolls, so they are asked for each time.
-            all.append(element(.grid, .group, in: view, name: { String(localized: "Photos") }, place: { [weak self] in self?.rectOfGrid },
-                               lasts: false, kids: { [weak self] grid in self?.own(in: grid) ?? [] }))
+            let deeds: () -> [Spoken.Deed] = { [weak self] in self?.deedsOfGrid ?? [] }, kids: (Spoken) -> [Any] = { [weak self] grid in self?.own(in: grid) ?? [] }
+            all.append(element(.grid, .group, in: view, name: { String(localized: "Photos") }, place: { [weak self] in self?.rectOfGrid }, deeds: deeds, lasts: false, kids: kids))
         } else { all += own(in: view) }
         // The words that are being typed.
         if let tools, tools.typing != nil { all += NSAccessibility.unignoredChildren(from: [tools.hands!]) }
@@ -201,6 +203,15 @@ import BookCore
     private var rectOfGrid: CGRect? {
         guard let stage else { return nil }
         return union(stage.placement.elements(on: stage).map { seen($0.rect) })
+    }
+    /// It holds only the photos that are in the window.
+    private var deedsOfGrid: [Spoken.Deed] {
+        guard let live = stage?.placement as? LivePlacement else { return [] }
+        func deed(_ name: String, _ step: Double) -> Spoken.Deed? {
+            guard let stage, live.canScroll(step, on: stage) else { return nil }
+            return Spoken.Deed(name: name) { [weak self] in live.scroll(step, on: stage) { if let grid = self?.elements[.grid] { NSAccessibility.post(element: grid, notification: .layoutChanged) } } }
+        }
+        return [deed(String(localized: "Next Photos"), 1), deed(String(localized: "Previous Photos"), -1)].compactMap { $0 }
     }
     private func own(in parent: Any) -> [Any] {
         guard let stage else { return [] }
@@ -333,16 +344,22 @@ import BookCore
 
     private func deeds(spread id: UUID) -> [Spoken.Deed] {
         guard let tools else { return [] }
-        return [(-1, String(localized: "Move Double Page Back")), (1, String(localized: "Move Double Page Forward"))].filter { tools.canMoveSpread(id, $0.0) }.map { step, name in
-            .init(name: name) { [weak self] in self?.stage?.arrive(at: id) { tools.moveSpread(id, step) } }
+        func deed(_ name: String, _ act: @escaping (Tools) -> Void) -> Spoken.Deed { .init(name: name) { [weak self] in self?.stage?.arrive(at: id) { act(tools) } } }
+        var all: [Spoken.Deed] = []
+        if tools.canMoveSpread(id, -1) { all.append(deed(String(localized: "Move Double Page Back")) { $0.moveSpread(id, -1) }) }
+        if tools.canMoveSpread(id, 1) { all.append(deed(String(localized: "Move Double Page Forward")) { $0.moveSpread(id, 1) }) }
+        if tools.canChangeSpread(id) {
+            all.append(deed(String(localized: "Add Empty Double Page")) { $0.addSpread(after: id) })
+            all.append(deed(String(localized: "Remove Double Page")) { $0.removeSpread(id) })
         }
+        return all
     }
     private func deeds(page id: UUID) -> [Spoken.Deed] {
         guard let tools, let page = facts?.page(id) else { return [] }
         func deed(_ name: String, _ act: @escaping (Tools) -> Void) -> Spoken.Deed { .init(name: name) { [weak self] in self?.on(page: id) { $0.stage.select(nil, page: id); act($0) } } }
         let isAcross = facts?.spread(of: id)?.isAcross == true
         var all = (isAcross ? [] : [Field.title(id), .text(id)]).map { field in deed(tools.string(field).isEmpty ? field.add : field.edit) { $0.type(field) } }
-        all.append(deed(String(localized: "Add Note")) { $0.addNote() })
+        all.append(deed(asExtra(String(localized: "Add Note"), tools.hasLockedWords)) { $0.addNote() })
         if !page.placed.isEmpty { all += [deed(String(localized: "Next Layout")) { $0.nextLayout(1) }, deed(String(localized: "Previous Layout")) { $0.nextLayout(-1) }] }
         if isAcross || page.placed.count == 1 { all.append(deed(acrossName(isAcross)) { $0.setAcross(!isAcross) }) }
         all.append(deed(String(localized: "Add Empty Page")) { $0.addPage() })
@@ -363,7 +380,12 @@ import BookCore
         let replace = deed(String(localized: "Replace…")) { if $0.open != .photos { $0.show(.photos) } }
         let toCover = deed(String(localized: "Put Photo on Cover"), onPages: false) { $0.putOnCover() }
         switch home {
-        case .loose(let month): return (facts?.spreads.contains { $0.month == month } == true ? [deed(String(localized: "Put on Page"), onPages: false) { $0.putOnPage(photo) }] : []) + [toCover]
+        case .loose(let month):
+            var all: [Spoken.Deed] = []
+            if facts?.spreads.contains(where: { $0.month == month }) == true { all.append(deed(String(localized: "Put on Page"), onPages: false) { $0.putOnPage(photo) }) }
+            all.append(toCover)
+            if tools.canRemoveFromBook(photo) { all.append(deed(String(localized: "Remove from Book"), onPages: false) { $0.removeFromBook(photo) }) }
+            return all
         case .cover: return [crop, replace, deed(String(localized: "Take off the Cover")) { $0.removePhoto() }]
         case .page(let page):
             let caption = Field.caption(page, photo.id)
@@ -375,17 +397,18 @@ import BookCore
             let isAcross = facts?.spread(of: page)?.isAcross == true
             all.append(deed(acrossName(isAcross)) { $0.setAcross(!isAcross) })
             return all + [deed(String(localized: "Next Layout")) { $0.nextLayout(1) }, deed(String(localized: "Previous Layout")) { $0.nextLayout(-1) }, crop,
-                          deed(tools.string(caption).isEmpty ? caption.add : caption.edit) { $0.type(caption) }, deed(String(localized: "Words on Photo")) { $0.addWordsOnPhoto() }, replace, toCover]
+                          deed(asExtra(tools.string(caption).isEmpty ? caption.add : caption.edit, tools.isLocked(caption))) { $0.type(caption) },
+                          deed(asExtra(String(localized: "Add Note on Photo"), tools.hasLockedWords)) { $0.addWordsOnPhoto() }, replace, toCover]
         }
     }
 
     // MARK: Telling that something changed
 
-    private var told: (year: YearBook, kind: ViewKind, spread: UUID?)?
+    private var told: (year: YearBook, kind: ViewKind, spread: UUID?)?  // no spread behind the closed back
     /// VoiceOver looks at the stage again when the book, the view or the open pages are others, but only if it ever did.
     func sceneChanged() {
         guard made > 0, let view, view.window != nil, let stage, tools?.typing == nil else { return }
-        let now = (stage.year, stage.kind, stage.focused.spread)
+        let now = (stage.year, stage.kind, stage.focused.isAtBack ? nil : stage.focused.spread)
         if let told, told.kind == now.1, told.spread == now.2, told.year == now.0 { return }
         told = now
         NSAccessibility.post(element: view, notification: .layoutChanged)
@@ -437,6 +460,15 @@ extension Page {
 // MARK: The stage's part
 
 extension Stage {
+    /// Flow shows several double pages at once; in the other views it is asked about the open one.
+    func isInSight(_ spread: UUID) -> Bool {
+        if kind != .flow { return true }
+        let pages = scene.pages.filter { $0.spread == spread }, homes = Set(pages.map { $0.month == nil ? Home.cover(.front) : .page($0.id) })
+        let rects = camera.morph == 1 ? pages.map(\.place.rect) : scene.photos.filter { homes.contains($0.home) }.map(\.place.rect)
+        guard let first = rects.first else { return false }
+        return CGRect(x: 0, y: 60, width: size.width, height: max(size.height - 120, 1)).contains(camera.toScreen(rects.reduce(first) { $0.union($1) }, size).middle)
+    }
+
     /// Opens a double page if it is not open yet, and does something there as soon as it is. With `onPages` Flow shows its pages for it, not its rows.
     func arrive(at spread: UUID, onPages: Bool = false, _ act: @escaping () -> Void) {
         func isThere(after time: Double) -> Bool {
@@ -445,18 +477,10 @@ extension Stage {
             case .flow: return camera.morph == 1 && focused.isClose || camera.morph == 0 && !onPages
             // The leaf has to lie down first; it starts to turn with the next frame.
             case .book where time < 0.1 && !reduceMotion || (placement as? BookPlacement)?.turner.leaves.isResting == false: return false
-            default: return focused.isClose && focused.spread == spread
+            default: return focused.isClose && focused.spread == spread && !focused.isAtBack
             }
         }
-        /// Flow shows several at once.
-        func isInSight() -> Bool {
-            if kind != .flow { return true }
-            let pages = scene.pages.filter { $0.spread == spread }, homes = Set(pages.map { $0.month == nil ? Home.cover(.front) : .page($0.id) })
-            let rects = camera.morph == 1 ? pages.map(\.place.rect) : scene.photos.filter { homes.contains($0.home) }.map(\.place.rect)
-            guard let first = rects.first else { return false }
-            return CGRect(x: 0, y: 60, width: size.width, height: max(size.height - 120, 1)).contains(camera.toScreen(rects.reduce(first) { $0.union($1) }, size).middle)
-        }
-        if isThere(after: 1), isInSight() { return act() }
+        if isThere(after: 1), isInSight(spread) { return act() }
         if onPages { (placement as? FlowPlacement)?.openPages(self) }
         fly(to: .spread(spread))
         if isThere(after: 0) { return act() }

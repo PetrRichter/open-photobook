@@ -37,6 +37,186 @@
       <key>other</key><string>%lld fotos</string>
     </dict>
   </dict>
+  <key>About %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Unas %lld página</string>
+      <key>many</key><string>Unas %lld de páginas</string>
+      <key>other</key><string>Unas %lld páginas</string>
+    </dict>
+  </dict>
+  <key>The whole book: about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Todo el libro: unas %lld página</string>
+      <key>many</key><string>Todo el libro: unas %lld de páginas</string>
+      <key>other</key><string>Todo el libro: unas %lld páginas</string>
+    </dict>
+  </dict>
+  <key>There are only photos for about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Las fotos solo alcanzan para unas %lld página</string>
+      <key>many</key><string>Las fotos solo alcanzan para unas %lld de páginas</string>
+      <key>other</key><string>Las fotos solo alcanzan para unas %lld páginas</string>
+    </dict>
+  </dict>
+  <key>It takes at least about %lld pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Hace falta al menos %lld página</string>
+      <key>many</key><string>Hacen falta al menos unas %lld de páginas</string>
+      <key>other</key><string>Hacen falta al menos unas %lld páginas</string>
+    </dict>
+  </dict>
+  <key>About %lld photos will wait in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Unas %lld foto esperará en la bandeja</string>
+      <key>many</key><string>Unas %lld de fotos esperarán en la bandeja</string>
+      <key>other</key><string>Unas %lld fotos esperarán en la bandeja</string>
+    </dict>
+  </dict>
+  <key>About %lld more photos will wait in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Unas %lld foto más esperará en la bandeja</string>
+      <key>many</key><string>Unas %lld de fotos más esperarán en la bandeja</string>
+      <key>other</key><string>Unas %lld fotos más esperarán en la bandeja</string>
+    </dict>
+  </dict>
+  <key>%lld receipts and documents are in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld recibo o documento está en la bandeja</string>
+      <key>many</key><string>%lld de recibos y documentos están en la bandeja</string>
+      <key>other</key><string>%lld recibos y documentos están en la bandeja</string>
+    </dict>
+  </dict>
+  <key>%lld photos had no room on these pages and are in the tray</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld foto no cabía en estas páginas y está en la bandeja</string>
+      <key>many</key><string>%lld de fotos no cabían en estas páginas y están en la bandeja</string>
+      <key>other</key><string>%lld fotos no cabían en estas páginas y están en la bandeja</string>
+    </dict>
+  </dict>
+  <key>%lld new photos</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld foto nueva</string>
+      <key>many</key><string>%lld de fotos nuevas</string>
+      <key>other</key><string>%lld fotos nuevas</string>
+    </dict>
+  </dict>
+  <key>%lld suggestions</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld sugerencia</string>
+      <key>many</key><string>%lld de sugerencias</string>
+      <key>other</key><string>%lld sugerencias</string>
+    </dict>
+  </dict>
+  <key>%lld photos were moved in your folder and found again.</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld foto se movió en tu carpeta y se ha vuelto a encontrar.</string>
+      <key>many</key><string>%lld de fotos se movieron en tu carpeta y se han vuelto a encontrar.</string>
+      <key>other</key><string>%lld fotos se movieron en tu carpeta y se han vuelto a encontrar.</string>
+    </dict>
+  </dict>
+  <key>%lld photos were cropped or turned since their pages were made. These pages are arranged anew: please look at them. Undo brings the old ones back.</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld foto se recortó o giró desde que se hizo su página. Esta página se ha vuelto a ordenar: échale un vistazo. Deshacer recupera la anterior.</string>
+      <key>many</key><string>%lld de fotos se recortaron o giraron desde que se hicieron sus páginas. Estas páginas se han vuelto a ordenar: échales un vistazo. Deshacer recupera las anteriores.</string>
+      <key>other</key><string>%lld fotos se recortaron o giraron desde que se hicieron sus páginas. Estas páginas se han vuelto a ordenar: échales un vistazo. Deshacer recupera las anteriores.</string>
+    </dict>
+  </dict>
+  <key>%lld months have no pages and will not be printed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld mes no tiene páginas y no se imprimirá</string>
+      <key>many</key><string>%lld de meses no tienen páginas y no se imprimirán</string>
+      <key>other</key><string>%lld meses no tienen páginas y no se imprimirán</string>
+    </dict>
+  </dict>
+  <key>%lld chapters have no pages and will not be printed</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%lld capítulo no tiene páginas y no se imprimirá</string>
+      <key>many</key><string>%lld de capítulos no tienen páginas y no se imprimirán</string>
+      <key>other</key><string>%lld capítulos no tienen páginas y no se imprimirán</string>
+    </dict>
+  </dict>
+  <key>Add %lld Empty Pages</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Añadir %lld página vacía</string>
+      <key>many</key><string>Añadir %lld de páginas vacías</string>
+      <key>other</key><string>Añadir %lld páginas vacías</string>
+    </dict>
+  </dict>
   <key>%lld more pages needed</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
@@ -47,6 +227,18 @@
       <key>one</key><string>Falta %lld página</string>
       <key>many</key><string>Faltan %lld de páginas</string>
       <key>other</key><string>Faltan %lld páginas</string>
+    </dict>
+  </dict>
+  <key>%lld photos are missing</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+    <key>n</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Falta %lld foto</string>
+      <key>many</key><string>Faltan %lld de fotos</string>
+      <key>other</key><string>Faltan %lld fotos</string>
     </dict>
   </dict>
   <key>%lld pages too many</key>
@@ -61,9 +253,9 @@
       <key>other</key><string>Sobran %lld páginas</string>
     </dict>
   </dict>
-  <key>%lld chapters, %lld photos</key>
+  <key>%lld chapters, %lld photos, about %lld pages</key>
   <dict>
-    <key>NSStringLocalizedFormatKey</key><string>%1$#@a@, %2$#@b@</string>
+    <key>NSStringLocalizedFormatKey</key><string>%1$#@a@, %2$#@b@, %3$#@c@</string>
     <key>a</key>
     <dict>
       <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
@@ -79,6 +271,14 @@
       <key>one</key><string>%lld foto</string>
       <key>many</key><string>%lld de fotos</string>
       <key>other</key><string>%lld fotos</string>
+    </dict>
+    <key>c</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>aprox. %lld página</string>
+      <key>many</key><string>aprox. %lld de páginas</string>
+      <key>other</key><string>aprox. %lld páginas</string>
     </dict>
   </dict>
 </dict></plist>

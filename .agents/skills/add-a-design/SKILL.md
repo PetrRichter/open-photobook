@@ -11,6 +11,8 @@ Books save the raw value or id of each design. Add new ones; keep the existing n
 
 1. `Sources/BookCore/Look.swift`: a `case` with `paper`, `ink` and, if it uses the serif fonts, `hasSerifs`. The paper is printed: muted colours, and ink against paper with a contrast of at least 7 to 1.
 2. Its shown name in `extension Look` in `Sources/PhotoBook/Tools/Controls.swift`, as `String(localized:)`, with its translations in `Languages`.
+3. Its name in the line "The looks Warm, Sky, Forest and Night" in `Sources/PhotoBook/Shell/Shop.swift`, in all languages: every look but White is an extra in the App Store version, and this
+   line says what is sold. No compiler error or test points to it.
 
 The compiler points to every `switch` that lacks it. All views, the turning page and the PDF read these values, so nothing else is needed.
 
@@ -27,6 +29,8 @@ The compiler points to every `switch` that lacks it. All views, the turning page
 - stripes and corners: `found.append(LayoutTemplate(.cut(...)))` in `rich`.
 
 Ids are made from the plan, so changing a plan changes its id: add a new line rather than edit one. `plain` is what the app takes by itself; add there only what never covers a photo.
+
+Whatever is new is added to the lists in `Tests/BookCoreTests/FrozenTests.swift` and `FrozenLayouts.swift`, which make sure that later versions still know it. Never change what stands there.
 
 ## Done when
 

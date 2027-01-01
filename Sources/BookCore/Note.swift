@@ -39,6 +39,8 @@ public extension Note.Kind {
     var padding: Double { switch self { case .plain: 0; case .paper: 6; case .bubble: 5 } }
     /// Of the words, for a new note.
     var width: Double { switch self { case .plain: 80; case .paper: 56; case .bubble: 46 } }
+    /// The colour of its own paper; nil when the words lie on whatever is there.
+    internal var ownPaper: Look.Ink? { switch self { case .plain: nil; case .paper: Look.hex(0xFFF6D3); case .bubble: Look.hex(0xFFFFFF) } }
 }
 
 // MARK: On its page
@@ -168,8 +170,7 @@ extension Note {
         /// The shadow is many faint shapes, each a little larger: so it is the same at every size, also in the PDF, where macOS would make its own shadows coarse.
         /// For print nothing may be see-through: `under` then says which notes lie on this one. The rest of the shadows is already in what lies below, see `shade` and `shadow`.
         public func draw(origin: Slot, height: Double, under upper: [Drawn]? = nil, _ context: CGContext) {
-            if kind != .plain {
-                let paper = kind == .paper ? Look.hex(0xFFF6D3) : Look.hex(0xFFFFFF)
+            if let paper = kind.ownPaper {
                 if upper == nil { shadow(origin: origin, height: height, context) }
                 fill(0, Self.shaded(paper, by: 0), origin: origin, height: height, context)
                 if let upper = upper?.filter({ $0.reach.touches(reach) }), !upper.isEmpty, let shape = shape(0) {
@@ -184,7 +185,7 @@ extension Note {
                 }
             }
             turned(origin: origin, height: height, context) { k in
-                PageText.draw(string, font: font, size: size, ink: font.ink ?? Look.white.ink, in: CGRect(x: -slot.width / 2 * k, y: -slot.height / 2 * k, width: slot.width * k, height: slot.height * k), context)
+                PageText.draw(string, font: font, size: size, ink: font.ink ?? Look.white.ink, in: CGRect(x: -slot.width / 2 * k, y: -slot.height / 2 * k, width: slot.width * k, height: slot.height * k), isPrint: upper != nil, context)
             }
         }
 

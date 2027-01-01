@@ -76,8 +76,8 @@ public struct Placed: Codable, Hashable, Identifiable, Sendable {
 
     /// How many of the photo's pixels are printed on an inch.
     public var dpi: Double { Double(photo.width) / (slot.covered(byAspect: photo.aspect, focus: focus).width / 25.4) }
-    /// Likely to look soft in print. 150 is our rule of thumb, not Saal's.
-    public var isSoft: Bool { dpi < 150 }
+    /// Likely to look soft in print, on the app's own page. `PrintFormat.sharpness` says how it is in another book.
+    public var isSoft: Bool { dpi < PrintProduct.softDpi }
 }
 
 public struct Page: Codable, Hashable, Identifiable, Sendable {
@@ -151,7 +151,18 @@ public struct MonthBook: Codable, Hashable, Sendable {
     public let month: Int
     public var pages: [Page] = []
     /// The tray: photos left out of the book that can be put back.
-    public var aside: [Photo] = []
+    public var aside: [Photo] = [] { didSet { if kept != nil { keepOnly(aside) }; if leftOut != nil || byHand != nil { trayChanged() } } }
+    /// What photos of the tray had on their page, by their ids: they have it again when they are put back. nil when none had anything, as in books saved before there was this.
+    public internal(set) var kept: [String: Kept]?
+    public struct Kept: Codable, Hashable, Sendable { public var caption: String?; public var focus: Focus? }
+    /// How many pages somebody wished for this chapter alone; nil leaves it to the photos, or to the wish for the whole book (`Cover.length`).
+    public var length: Int?
+    /// Photos of the tray that the app left there by itself, by their ids, and why. nil when there are none, as in books saved before there was this.
+    public internal(set) var leftOut: LeftOut?
+    /// `weaker`: the pages that were wished for had no room; they come back when more are. `useful`: receipts, documents and the like.
+    public struct LeftOut: Codable, Hashable, Sendable { public internal(set) var weaker, useful: [String]? }
+    /// Photos that a hand put on their page: a wish for fewer pages leaves them there. nil when there are none, as in books saved before there was this.
+    public internal(set) var byHand: [String]?
 
     public init(year: Int, month: Int) { self.year = year; self.month = month }
 
@@ -164,16 +175,55 @@ public struct MonthBook: Codable, Hashable, Sendable {
         return nil
     }
 
+    /// Photos that are on no page any more go to the tray, each with its caption and the visible part somebody chose. `across`: the one that lay across both pages; what was chosen
+    /// for both fits no other place.
+    mutating func putAside(_ photos: [Placed], across: String? = nil) {
+        aside += photos.map(\.photo)
+        for one in photos { keep(Kept(caption: one.caption, focus: one.id == across ? nil : one.focus), for: one.id) }
+    }
+    /// Only for a photo of the tray.
+    mutating func keep(_ new: Kept?, for id: String) {
+        guard aside.contains(where: { $0.id == id }) else { return }
+        var all = kept ?? [:]
+        all[id] = new.flatMap { $0.caption == nil && $0.focus == nil ? nil : $0 }
+        kept = all.isEmpty ? nil : all
+    }
+    private mutating func keepOnly(_ photos: [Photo]) {
+        guard let old = kept else { return }
+        let ids = Set(photos.map(\.id)), rest = old.filter { ids.contains($0.key) }
+        if rest.count != old.count { kept = rest.isEmpty ? nil : rest }
+    }
+
+    /// What left the tray is there no longer because of the app, and what lies in it is on no page.
+    private mutating func trayChanged() {
+        let ids = Set(aside.map(\.id))
+        leaveOut(weaker: leftOut?.weaker ?? [], useful: leftOut?.useful ?? [])
+        if let hand = byHand, hand.contains(where: ids.contains) { let rest = hand.filter { !ids.contains($0) }; byHand = rest.isEmpty ? nil : rest }
+    }
+    /// Remembers of the tray's photos those that the app left there by itself.
+    mutating func leaveOut(weaker: [String], useful: [String]) {
+        let ids = Set(aside.map(\.id)), new = LeftOut(weaker: weaker.filter(ids.contains), useful: useful.filter(ids.contains))
+        func some(_ all: [String]?) -> [String]? { all.flatMap { $0.isEmpty ? nil : $0 } }
+        let kept = LeftOut(weaker: some(new.weaker), useful: some(new.useful))
+        leftOut = kept.weaker == nil && kept.useful == nil ? nil : kept
+    }
+    /// A hand has put it on one of these pages.
+    mutating func putByHand(_ id: String) { if page(of: id) != nil, byHand?.contains(id) != true { byHand = (byHand ?? []) + [id] } }
+    mutating func forgetHand(_ id: String) { if let hand = byHand, hand.contains(id) { byHand = hand.count == 1 ? nil : hand.filter { $0 != id } } }
+
     // Every edit returns the pages whose photos need a new layout.
 
     @discardableResult
     public mutating func remove(_ photoID: String) -> Set<UUID> {
         guard let at = position(photoID) else { return [] }
-        aside.append(pages[at.page].placed.remove(at: at.slot).photo)
+        putAside([pages[at.page].placed[at.slot]], across: across(on: pages[at.page].id))
+        pages[at.page].placed.remove(at: at.slot)
+        if pages[at.page].across == photoID { pages[at.page].across = nil }
         return [pages[at.page].id]
     }
 
-    public mutating func setFocus(_ photoID: String, _ focus: Focus) {
+    /// nil leaves the visible part to the app.
+    public mutating func setFocus(_ photoID: String, _ focus: Focus?) {
         guard let at = position(photoID) else { return }
         pages[at.page].placed[at.slot].focus = focus
     }
@@ -193,6 +243,17 @@ public struct MonthBook: Codable, Hashable, Sendable {
         let page = Page(id: UUID(), like: at > 0 ? pages[at - 1] : nil)
         pages.insert(page, at: at)
         return page.id
+    }
+    /// Two empty pages after the double page this one is on, so that all others stay as they face each other. Returns the left one.
+    @discardableResult
+    public mutating func addSpread(after pageID: UUID) -> UUID? {
+        let end = blankEnd
+        guard let place = (pages + (end.map { [$0] } ?? [])).firstIndex(where: { $0.id == pageID }) else { return nil }
+        if let end { pages.append(end) }  // away from the end of the month it is a page like any other
+        let at = place - place % 2 + 2, new = [Page(id: UUID(), like: pages[at - 1]), Page(id: UUID(), like: pages[at - 1])]
+        pages.insert(contentsOf: new, at: at)
+        dropBlankEnd()
+        return new[0].id
     }
 
     /// Puts a page where another one is; the pages in between move up or down.
@@ -238,6 +299,14 @@ public struct MonthBook: Codable, Hashable, Sendable {
 
     public mutating func deletePage(_ pageID: UUID) {
         guard let at = pages.firstIndex(where: { $0.id == pageID }) else { return }
-        aside += pages.remove(at: at).placed.map(\.photo)
+        putAside(pages[at].placed, across: across(on: pageID))
+        pages.remove(at: at)
+    }
+    /// Both pages of the double page this one is on go, and their photos to the tray.
+    public mutating func deleteSpread(_ pageID: UUID) {
+        guard let place = yearPages([self]).firstIndex(where: { $0.id == pageID }) else { return }
+        let left = place - place % 2, gone = Array(pages[left..<min(left + 2, pages.count)]), across = across(on: pageID)
+        for page in gone { putAside(page.placed, across: across) }
+        pages.removeSubrange(left..<left + gone.count)
     }
 }

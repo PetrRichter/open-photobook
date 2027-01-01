@@ -17,7 +17,11 @@ extension StageView {
         let moves = stage.advance(dt)
         movesThings = draw(stage.camera, dt)
         let goesOn = movesThings || moves || turns
-        if !goesOn { stage.rested() }
+        if !goesOn {
+            // The last bit of a flight is too small to be seen, so this frame may be the last and still have moved only the layers of the controls: clicks would go to where they were.
+            placePins()
+            stage.rested()
+        }
         return goesOn
     }
 
@@ -86,7 +90,9 @@ extension StageView {
             body.isVisible = true
             if wasHidden { layer.isHidden = false; body.picture = nil; body.size = -1; body.arriving = 0; if isOpening { stand(body) } }
             let w = max(v[2], 0), h = max(v[3], 0)
-            let aspect = body.spot.photo.aspect
+            // It may have been cropped or turned since its page was made: then the picture's own shape counts, as in print.
+            var aspect: Double { body.picture?.aspect(of: body.spot.photo) ?? body.spot.photo.aspect }
+            var part: CGRect { w > 0 && h > 0 ? Crop(x: v[8], y: v[9], zoom: max(v[10], 1)).part(of: aspect, in: CGSize(width: w, height: h)) : CGRect(x: 0, y: 0, width: 1, height: 1) }
             if !body.isPlaced { place() }
             func place() {
                 body.isPlaced = !body.isMoving
@@ -106,7 +112,7 @@ extension StageView {
                     edge.isHidden = false; edge.backgroundColor = .ink(paper); edge.opacity = layer.opacity; edge.zPosition = z - 0.01
                     edge.bounds = layer.bounds.insetBy(dx: -v[15], dy: -v[15]); edge.position = layer.position; edge.setAffineTransform(layer.affineTransform())
                 } else if let edge = body.edge { edge.removeFromSuperlayer(); body.edge = nil }
-                layer.contentsRect = w > 0 && h > 0 ? Crop(x: v[8], y: v[9], zoom: max(v[10], 1)).part(of: aspect, in: CGSize(width: w, height: h)) : CGRect(x: 0, y: 0, width: 1, height: 1)
+                layer.contentsRect = part
                 if let tile = body.tile {
                     tile.bounds = layer.bounds; tile.position = layer.position; tile.setAffineTransform(layer.affineTransform()); tile.cornerRadius = layer.cornerRadius
                     tile.opacity = Float(clamp(v[5], 0, 1)); tile.zPosition = body.depth * 10 + 1.998
@@ -123,14 +129,19 @@ extension StageView {
                 } else if !body.shadow.isHidden { body.shadow.isHidden = true }
             }
             // The picture.
-            let across = max(w, h * aspect) * max(v[10], 1), size = Pictures.size(for: max(across, across / aspect) * pixels)
+            func wanted() -> Int {
+                let real = aspect, across = max(w, h * real) * max(v[10], 1)
+                return Pictures.size(for: max(across, across / real) * pixels, aspect: real)
+            }
+            let size = wanted()
             if size != body.size || picturesChanged || body.picture == nil {
                 let best = pictures.best(body.spot.photo.id, size)
                 body.size = size
                 if let best, best.surface !== body.picture?.surface {
                     if body.picture == nil, !wasHidden, body.tile == nil { body.arriving = 1; layer.opacity = 0; isMoving = true }
                     body.picture = best
-                    layer.contents = best.surface; layer.backgroundColor = nil
+                    layer.contents = best.surface; layer.contentsRect = part; layer.backgroundColor = nil
+                    body.size = wanted()  // of another shape it needs other pixels
                 } else if best == nil { layer.contents = nil; layer.backgroundColor = CGColor(gray: 0.5, alpha: 0.16) }
             }
             if collects { wish(body) }
@@ -290,7 +301,7 @@ extension StageView {
     private func text(of spot: LabelSpot) -> PagePainter.Text { .label(spot.text, detail: spot.detail, weight: spot.weight.rawValue, dark: isDark || spot.isOnPhoto) }
     func width(of spot: LabelSpot) -> Double { PagePainter.width(of: text(of: spot)) * spot.place.rect.height }
 
-    /// The selected photo, and where a dragged one will land.
+    /// The selected photo or page, and where a dragged photo will land.
     private func outline(_ camera: Camera, _ dt: Double) -> Bool {
         guard let stage else { return false }
         let px = 1 / camera.zoom
@@ -300,8 +311,15 @@ extension StageView {
             selection.position = CGPoint(x: body.shown[0], y: body.shown[1])
             selection.setAffineTransform(CGAffineTransform(rotationAngle: body.shown[4]))
             selection.borderColor = accent; selection.borderWidth = 3 * px; selection.cornerRadius = max(body.shown[6], 0) + 3 * px
+        } else if stage.drag == nil, let page = stage.tools?.markedPage, let body = pages.first(where: { $0.spot.id == page }), body.isVisible {
+            // Only a thin line around the paper, so that the page can be judged as it is.
+            let rect = body.rect.insetBy(dx: -1.5 * px, dy: -1.5 * px)
+            selection.isHidden = false
+            selection.setAffineTransform(.identity)
+            selection.bounds = CGRect(origin: .zero, size: rect.size); selection.position = rect.middle
+            selection.borderColor = accent.copy(alpha: 0.6); selection.borderWidth = 1.5 * px; selection.cornerRadius = 0
         } else { selection.isHidden = true }
-        if let drag = stage.drag, drag.preview != nil, let spot = stage.scene.photos.first(where: { drag.goal == .cover(.front) ? $0.home == .cover(.front) : $0.id == drag.id }), !spot.home.isLoose || drag.goal == .cover(.front), !drag.isLeavingItsPage {
+        if let spot = landingSpot {
             landing.isHidden = false; landing.opacity = 1; outlineShown = 0
             landing.frame = spot.place.rect
             landing.zPosition = spot.place.depth * 10 + 2.5
@@ -314,6 +332,14 @@ extension StageView {
         landing.isHidden = outlineShown == 0; landing.opacity = Float(outlineShown)
         if let rect = outlineGoal { landing.frame = rect; landing.zPosition = 24.5; landing.backgroundColor = accent.copy(alpha: 0.07); landing.borderColor = accent; landing.borderWidth = 2.5 * px }
         return outlineShown != goal
+    }
+
+    /// The photo that shows where the one in the hand would come to lie; on the cover that is another spot than the one in the hand.
+    private var landingSpot: PhotoSpot? {
+        guard let stage, let drag = stage.drag, drag.preview != nil, !drag.isLeavingItsPage else { return nil }
+        let photos = stage.scene.photos
+        if case .cover(let side) = drag.goal { return photos.first { $0.home == .cover(side) } }
+        return photos.first { $0.id == drag.id && !$0.home.isLoose }
     }
 
     func shown(photo id: PhotoID) -> CGRect? { photos.first { $0.spot.id == id }?.rect }

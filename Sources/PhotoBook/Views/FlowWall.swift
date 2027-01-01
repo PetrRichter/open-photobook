@@ -10,14 +10,18 @@ enum FlowWall {
 
     static func hero(_ size: CGSize) -> CGRect { CGRect(x: 0, y: 0, width: size.width, height: (size.height * 0.4).rounded()) }
     static func cover(_ size: CGSize, _ tall: Double = 1) -> CGRect {
-        let hero = hero(size), high = (hero.height * 0.74).rounded(), side = high / tall
-        return CGRect(x: (hero.midX - side / 2).rounded(), y: (hero.midY - high / 2 + 10).rounded(), width: side, height: high)
+        // In a low window it would reach under the title and the buttons.
+        let hero = hero(size), bar = 20 + 40 * Reading.saved, high = min(hero.height * 0.74, hero.maxY - 14 - bar).rounded(), side = high / tall
+        return CGRect(x: (hero.midX - side / 2).rounded(), y: max(hero.midY - high / 2 + 10, bar).rounded(), width: side, height: high)
     }
+
+    /// What stays free for the bar at the bottom: in a low window it would lie over most of the last row, in a high one it covers little.
+    static func foot(_ size: CGSize) -> Double { 76 * clamp((900 - size.height) / 200, 0, 1) }
 
     /// As many rows as give cells the shape of two photos side by side.
     static func cells(_ count: Int, _ size: CGSize) -> [CGRect] {
         guard count > 0 else { return [] }
-        let top = hero(size).maxY + gap, room = size.height - top
+        let top = hero(size).maxY + gap, room = size.height - top - foot(size)
         func ugly(_ rows: Int) -> Double { abs(log(size.width / (Double(count) / Double(rows)).rounded(.up) / (room / Double(rows)) / 1.9)) }
         let rows = (1...count).min { ugly($0) < ugly($1) }!
         return (0..<rows).flatMap { row -> [CGRect] in
@@ -34,7 +38,15 @@ enum FlowWall {
 
     /// Rows of the same height that end at the same edge. Very wide or tall photos are cut a little.
     static func mosaic(_ aspects: [Double], in cell: CGRect) -> [CGRect] {
-        let count = aspects.count, gap = 1.5, rows = min(max(Int((0.74 * Double(count) * cell.height / cell.width).squareRoot().rounded()), 1), max(count, 1)), h = (cell.height + gap) / Double(rows)
+        let count = aspects.count, gap = 1.5
+        var rows = min(max(Int((0.74 * Double(count) * cell.height / cell.width).squareRoot().rounded()), 1), max(count, 1))
+        // A few photos in a large cell would be one row of tall strips: rather two rows, if that cuts the photos less.
+        let shape: Double = cell.width / cell.height, strip: Double = shape / Double(max(count, 1))
+        if rows == 1, count > 3, strip < 0.52 {
+            func cut(_ tile: Double) -> Double { aspects.map { abs(log(tile / $0)) }.reduce(0, +) }
+            if cut(4 * strip) < cut(strip) { rows = 2 }
+        }
+        let h = (cell.height + gap) / Double(rows)
         return (0..<rows).flatMap { row -> [CGRect] in
             let mine = aspects[(row * count / rows)..<((row + 1) * count / rows)].map { clamp($0, 0.66, 1.6) }
             let k = (cell.width - gap * Double(mine.count - 1)) / mine.reduce(0, +)

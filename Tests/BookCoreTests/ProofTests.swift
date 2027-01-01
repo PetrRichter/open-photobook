@@ -50,7 +50,9 @@ import Testing
         let page = format.knowsPage ? format.product.page : nil
         let wide = page?.width ?? format.product.nominal, high = page?.height ?? format.product.nominalHigh ?? wide
         for sheet in file.sheets[1...3] { #expect(near(sheet.width, 2 * wide) && near(sheet.height, high), "\(sheet.width) x \(sheet.height)") }
-        for sheet in [file.sheets[0], file.sheets[4]] {
+        // The last one shows the spine beside the back.
+        let cover = CoverSheet(pages: 6, format), spine = cover.spine * format.scale
+        for (sheet, wide) in [(file.sheets[0], wide), (file.sheets[4], wide + spine)] {
             #expect((0...12).contains(sheet.width - wide) && (0...22).contains(sheet.height - high), "a side of the cover, \(sheet.width) x \(sheet.height), is a little larger than a page")
         }
         for sheet in file.sheets {
@@ -60,7 +62,7 @@ import Testing
 
         func says(_ page: Int, _ words: String) -> Bool { text.page(at: page)?.string?.contains(words) == true }
         #expect(says(0, "Our summer") && !says(0, "Twelve months") && !says(0, "spine"))
-        #expect(says(4, "Twelve months") && !says(4, "Our summer") && !says(4, "spine"))
+        #expect(says(4, "Twelve months") && !says(4, "Our summer") && says(4, "spine"))
         #expect(says(1, "Title of page 2") && says(2, "Title of page 3") && says(2, "Title of page 4") && says(2, "Cheese!") && says(3, "Title of page 5"))
 
         // The front photo fills its side; the borderless one its page up to the fold; the other one is where the app shows it.

@@ -20,6 +20,7 @@ import QuartzCore
         let env = ProcessInfo.processInfo.environment
         guard let name = env["PB_ONLY"], let shots = env["PB_SHOTS"] else { return }
         setvbuf(stdout, nil, _IONBF, 0)
+        CrashWords.listen()
         guard let check = checks[name] else { print("no check called \(name); there are", checks.keys.sorted()); exit(1) }
         // Behind other windows macOS would slow the check's clock down.
         let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "check")
@@ -28,6 +29,7 @@ import QuartzCore
         if env["SANDBOX"] != nil { run.expect("runs in Apple's sandbox", env["APP_SANDBOX_CONTAINER_ID"] != nil) }
         // The intro's check goes through the first start itself.
         await run.until("the year is open", within: 20) { stage.size.width > 100 && (name == "Intro" || model.years != nil && !model.loose.isEmpty) }
+        model.isUseful = { _, _ in false }  // what Apple says of a painted picture says nothing; a check that needs receipts names them
         run.window?.ignoresMouseEvents = true  // whoever works on this Mac meanwhile does not disturb the check
         run.stage.view.point(to: nil)
         // PB_SIZE=1280x800 gives pictures of 2560 x 1600, which the App Store takes; 1440 x 900 does not fit under the menu bar of a small screen.
@@ -62,7 +64,7 @@ import QuartzCore
     }
 
     private let started = CACurrentMediaTime()
-    private var clock: String { String(format: "%4.1f s  ", CACurrentMediaTime() - started) }
+    var clock: String { String(format: "%4.1f s  ", CACurrentMediaTime() - started) }
     func expect(_ what: String, _ isTrue: Bool) { print("\(clock)\(what): \(isTrue)"); if !isTrue { failed += 1 } }
     func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
     @discardableResult func until(_ what: String, within seconds: Double = 10, _ isDone: () -> Bool) async -> Bool {
@@ -72,6 +74,23 @@ import QuartzCore
     }
     /// Like `expect`, for what may take a moment.
     func expectSoon(_ what: String, within seconds: Double = 3, _ isTrue: () -> Bool) async { if await until(what, within: seconds, isTrue) { expect(what, true) } }
+    /// Answers the question that is open by clicking one of its buttons, as a person does: the one with this name, else Cancel, else the only one.
+    /// Taking a question back in code is something only a check can do, and AppKit crashed now and then when its sheet was closed
+    /// that way in the middle of a layout (three of ten runs of Trips).
+    func answer(_ name: String? = nil) async {
+        guard await until("the question is there", within: 5, { window?.attachedSheet != nil }) else { return }
+        await wait(0.5)  // it has come in
+        func buttons(_ view: NSView) -> [NSButton] {
+            let own: [NSButton] = (view as? NSButton).map { [$0] } ?? []
+            return own + view.subviews.flatMap(buttons)
+        }
+        let all: [NSButton] = window?.attachedSheet?.contentView.map(buttons) ?? []
+        var wanted: NSButton?
+        if let name { wanted = all.first { $0.title == name } } else { wanted = all.first { $0.keyEquivalent == "\u{1b}" } ?? all.last }
+        guard let wanted else { return expect("the question has the button “\(name ?? "Cancel")” among \(all.map(\.title))", false) }
+        wanted.performClick(nil)
+        await until("the question is gone", within: 5) { window?.attachedSheet == nil }
+    }
     /// A time this Mac should keep to.
     func quick(_ what: String, _ milliseconds: Double, under limit: Double) {
         if Self.isSlow { print("\(clock)\(what): \(String(format: "%.1f", milliseconds)) of \(Int(limit)) ms, not judged here") } else { expect(what, milliseconds < limit) }
@@ -127,8 +146,9 @@ import QuartzCore
             if let event = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(event) }
         }
     }
-    func scroll(_ dy: Int32, dx: Int32 = 0, isWheel: Bool = false) {
+    func scroll(_ dy: Int32, dx: Int32 = 0, isWheel: Bool = false, isCommand: Bool = false) {
         guard let event = CGEvent(scrollWheelEvent2Source: nil, units: isWheel ? .line : .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0) else { return }
+        event.flags = isCommand ? .maskCommand : []
         // An event without a window counts from the bottom of the screen.
         let at = stage.view.convert(stage.view.pointer ?? CGPoint(x: stage.size.width / 2, y: stage.size.height / 2), to: nil)
         event.location = CGPoint(x: at.x, y: (NSScreen.screens.first?.frame.height ?? 0) - at.y)

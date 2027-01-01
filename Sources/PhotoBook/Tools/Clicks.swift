@@ -53,8 +53,8 @@ extension Tools {
         switch event.specialKey {
         case .leftArrow where stage.focused.photo != nil: return selectPhoto(-1)
         case .rightArrow where stage.focused.photo != nil: return selectPhoto(1)
-        case .tab: selectNext(1); return true
-        case .backTab: selectNext(-1); return true
+        case .tab where !event.modifierFlags.contains(.control): return selectNext(1)
+        case .backTab where !event.modifierFlags.contains(.control): return selectNext(-1)
         case .carriageReturn, .enter:
             if stage.desk.press() { return true }  // the print check's note offers its fix first
             if stage.focused.photo != nil, !(selectedPhoto?.home.isLoose ?? true) { startCrop(); return true }
@@ -71,8 +71,10 @@ extension Tools {
     func select(_ side: Cover.Side) { stage.select(nil, page: id(of: side)) }
     var selectedPhoto: PhotoSpot? { stage.focused.photo.flatMap { id in stage.scene.photos.first { $0.id == id } } }
 
-    /// Through the open pages and their photos, then the month's loose photos.
-    private func selectNext(_ step: Int) {
+    /// Through the open pages and their photos, then the month's loose photos, and round again. With "Keyboard navigation" on in macOS Tab goes on
+    /// to the bars after the last one: false.
+    private func selectNext(_ step: Int) -> Bool {
+        let goesOn = NSApplication.shared.isFullKeyboardAccessEnabled
         let pages = stage.scene.pages.filter { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 }
         var things: [(photo: PhotoID?, page: UUID?, note: Field?)] = []
         for page in pages {
@@ -81,10 +83,13 @@ extension Tools {
             things += stage.scene.photos.filter { $0.home == .page(page.id) || $0.home == .cover(.front) && page.id == coverID || $0.home == .cover(.back) && page.id == Self.backID }.map { ($0.id, page.id, nil) }
         }
         if let month = pages.first?.month { things += stage.scene.photos.filter { $0.home == .loose(month) && $0.place.opacity > 0.3 }.map { ($0.id, nil, nil) } }
-        if things.isEmpty { return }
+        if things.isEmpty { return !goesOn }
         let now = things.firstIndex { $0.photo == stage.focused.photo && $0.page == stage.focused.page && $0.note == note }
-        let next = things[((now ?? (step > 0 ? -1 : 0)) + step + things.count) % things.count]
+        let at = now.map { $0 + step } ?? (step > 0 ? 0 : things.count - 1)
+        if goesOn, !things.indices.contains(at) { return false }
+        let next = things[(at + things.count) % things.count]
         if next.note != nil || note != nil { select(note: next.note) }
         if next.note == nil { stage.select(next.photo, page: next.page) }
+        return true
     }
 }

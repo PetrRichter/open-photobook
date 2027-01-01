@@ -2,6 +2,7 @@ import AppKit
 import BookCore
 import CoreGraphics
 import Foundation
+import IOSurface
 @testable import PhotoBook
 import Testing
 
@@ -13,7 +14,16 @@ private final class NoLibrary: PhotoLibrary {
     func years() async -> [Int] { [] }
     func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
     func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
+    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
+    func clocks(_ photos: [Photo]) async -> Clocks { .home }
+    func favourites() async -> Set<String> { [] }
+    func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
+    func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
 }
+
+/// The print check goes on in the background when its test has ended, and needs its stage until then.
+@MainActor private var kept: [Stage] = []
 
 /// The tools over a July of two pages, close to its spread, without a window.
 @MainActor private final class Desk {
@@ -48,6 +58,22 @@ private final class NoLibrary: PhotoLibrary {
     deinit { try? FileManager.default.removeItem(at: folder) }
 }
 
+@Suite struct ClearPictures {
+    /// Its left half is red, the right one clear, as around a logo.
+    @Test func whatIsClearInAPictureIsWhiteOnTheScreenToo() throws {
+        let context = try #require(CGContext(data: nil, width: 40, height: 30, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 20, height: 30))
+        let logo = try #require(context.makeImage()), surface = try #require(Pictures.Picture(logo, atMost: 40)).surface
+        #expect(logo.hasClearParts)
+        surface.lock(options: [], seed: nil)
+        defer { surface.unlock(options: [], seed: nil) }
+        let bytes = surface.baseAddress.assumingMemoryBound(to: UInt8.self)  // blue, green, red
+        let left = 5 * 4, right = 35 * 4
+        #expect(bytes[left + 2] > 200 && bytes[left] < 100)
+        for i in 0..<3 { #expect(bytes[right + i] > 250) }
+    }
+}
+
 @Suite struct PlacingControls {
     let window = CGRect(x: 10, y: 56, width: 1420, height: 830), size = CGSize(width: 280, height: 42)
     func at(_ thing: CGRect, _ sides: [Beside] = [.below, .above, .trailing, .leading], avoiding: [CGRect] = []) -> CGRect { CGRect(origin: corner(of: size, beside: thing, on: sides, inside: window, avoiding: avoiding), size: size) }
@@ -72,6 +98,26 @@ private final class NoLibrary: PhotoLibrary {
     @Test func itGoesAboveWhenTheBarIsBelow() {
         let thing = CGRect(x: 600, y: 500, width: 300, height: 300)
         #expect(at(thing, avoiding: [CGRect(x: 390, y: 828, width: 660, height: 72)]).maxY <= 490)
+    }
+
+    /// With larger text the bar of a photo across both pages stood over the loose photos under it.
+    @Test func itCoversAPhotosEdgeRatherThanTheRowUnderIt() {
+        let photo = CGRect(x: 143, y: 96, width: 1154, height: 578), bar = CGSize(width: 467, height: 60), window = CGRect(x: 6, y: 66, width: 1428, height: 822)
+        let row = stride(from: 200.0, to: 1200, by: 60).map { CGRect(x: $0, y: 700, width: 120, height: 85) }
+        func top(_ weight: Double) -> Double { Double(corner(of: bar, beside: photo, on: Beside.photo(over: row).sides, inside: window, avoiding: row, weight: weight).y) }
+        #expect(top(Beside.photo(over: row).weight) == 66 && top(5) == 684)
+    }
+
+    /// In the smallest window with larger text it stood at the right, over the middle of the photo and under the side bar. The bars are as wide as in German and in French.
+    @Test(arguments: [467.0, 427.0]) func inTheSmallestWindowItStaysClearOfTheSideBar(width: Double) {
+        let photo = CGRect(x: 148, y: 80, width: 604, height: 302), window = CGRect(x: 6, y: 66, width: 888, height: 514), sideBar = CGRect(x: 793, y: 132, width: 95, height: 338)
+        let row = (0..<30).map { CGRect(x: 230 + Double($0) * 14, y: 402, width: 40, height: 50) }, beside = Beside.photo(over: row), bar = CGSize(width: width, height: 60)
+        let frame = CGRect(origin: corner(of: bar, beside: photo, on: beside.sides, inside: window, avoiding: row, weight: beside.weight), size: bar)
+        #expect(frame.minY == 66 && !frame.intersects(sideBar), "\(frame)")
+    }
+
+    @Test func aPhotoWithNothingUnderItMayHaveItsBarOnAnySide() {
+        #expect(Beside.photo(over: []).sides == [.below, .above, .trailing, .leading] && Beside.photo(over: []).weight == 5)
     }
 
     @Test func aPhotoThatFillsTheWindowStillHasItsControl() { #expect(window.contains(at(CGRect(x: -50, y: -50, width: 1600, height: 1100)))) }
@@ -133,6 +179,37 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.model.year == before)
     }
 
+    /// The page as it is tried on looks like the page as it is kept: which photo lies on top, and the paper around it.
+    @Test func photosOverEachOtherAreTriedOnWithTheirPaper() async {
+        let desk = await Desk(), tools = desk.tools, all = LayoutTemplate.all(for: 4)
+        let piled = all.first { $0.id.hasPrefix("p(") }!, plain = all[0]
+        func edges() -> [String: PhotoSpot.Edge] {
+            let here = desk.stage.scene.photos.filter { $0.home == .page(desk.left) }
+            return Dictionary(uniqueKeysWithValues: here.compactMap { spot in spot.edge.map { (spot.photo.id, $0) } })
+        }
+        #expect(edges().isEmpty)
+        tools.hover(.layout(piled), true); desk.settle()
+        let tried = edges()
+        #expect(!tried.isEmpty)
+        tools.hover(.layout(piled), false); tools.keep(.layout(piled)); desk.settle()
+        #expect(edges() == tried)
+        tools.hover(.layout(plain), true); desk.settle()
+        #expect(edges().isEmpty, "and a plain layout has none of it")
+    }
+
+    @Test func theSideBarShowsWhichPageItWorksOn() async {
+        let desk = await Desk(), tools = desk.tools, line = desk.stage.view.selection
+        #expect(tools.markedPage == nil && line.isHidden, "not while the side bar is folded")
+        tools.show(.layouts); desk.settle()
+        #expect(tools.markedPage == desk.left && !line.isHidden && abs(line.position.x - desk.stage.page(desk.left)!.place.rect.midX) < 0.1)
+        desk.stage.select(nil, page: desk.right); desk.settle()
+        #expect(tools.markedPage == desk.right && abs(line.position.x - desk.stage.page(desk.right)!.place.rect.midX) < 0.1)
+        desk.stage.select(desk.spot("p5").id, page: desk.right); desk.settle()
+        #expect(tools.markedPage == nil && abs(line.position.x - desk.spot("p5").place.rect.midX) < 0.1, "a photo has its own frame")
+        desk.stage.select(nil, page: desk.right); tools.show(nil); desk.settle()
+        #expect(tools.markedPage == nil && line.isHidden)
+    }
+
     @Test func leavingOneChoiceForTheNextKeepsTheNext() async {
         let desk = await Desk(), all = LayoutTemplate.all(for: 4)
         desk.tools.hover(.layout(all[1]), true)
@@ -177,6 +254,59 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.model.year == before)
         tools.zoomCrop(to: 2); desk.model.undo()
         #expect(tools.cropping == nil && desk.model.year == before, "Command-Z in a crop only ends it")
+    }
+
+    @Test func aCropIsHandedBackToTheApp() async {
+        let desk = await Desk(), tools = desk.tools, before = desk.model.year
+        desk.stage.select(desk.spot("p2").id, page: desk.left)
+        tools.zoomCrop(to: 3); tools.endCrop(keep: true); desk.settle()
+        let cropped = desk.model.year
+        tools.startCrop(); tools.resetCrop(); desk.settle()
+        #expect(tools.cropping != nil && tools.cropping?.placed.focus == nil && desk.model.year == cropped, "the book waits for the end of the crop")
+        tools.endCrop(keep: true)
+        #expect(desk.model.year == before, "as if it had never been cropped")
+        desk.model.undo()
+        #expect(desk.model.year == cropped)
+        tools.startCrop(); tools.resetCrop(); tools.endCrop(keep: false)
+        #expect(desk.model.year == cropped)
+    }
+
+    @Test func theBarOfAPhotoStandsBesideItsWordsToo() async {
+        let desk = await Desk(), tools = desk.tools, right = desk.right
+        desk.model.edit { year in
+            guard var page = year.page(right) else { return [] }
+            page.placed[0].caption = "At the hut"; page.fitAtOnce(); year.put(page)
+            year.cover.back = Cover.Picture(page.placed[0].photo); year.cover.text = "A year outside."
+            return []
+        }
+        desk.stage.refresh(); desk.settle()
+        let named = desk.spot("p4"), plain = desk.spot("p5")
+        let photo = tools.onScreen(named.place.rect), both = tools.withItsWords(named)
+        func isNear(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.01 }
+        #expect(both.maxY > photo.maxY + 3 && isNear(both.minY, photo.minY) && both.minX == photo.minX && both.width == photo.width)
+        #expect(isNear(tools.withItsWords(plain).maxY, tools.onScreen(plain.place.rect).maxY))
+        desk.stage.fly(to: .spread(desk.stage.page(tools.coverID)!.spread)); desk.settle()
+        tools.openCover(true); desk.settle()
+        let back = desk.stage.scene.photos.first { if case .cover(.back) = $0.home { true } else { false } }!
+        #expect(tools.withItsWords(back).maxY > tools.onScreen(back.place.rect).maxY + 3)
+    }
+
+    @Test func theWayToTheFontCoversNoOtherWords() async {
+        let desk = await Desk(), tools = desk.tools, stage = desk.stage
+        stage.show(.flow); desk.settle()
+        let page = stage.page(desk.left)!, whole = tools.onScreen(page.place.rect), title = tools.besideWords(.title(desk.left), on: page)
+        #expect(title.sides.first == .above && abs(title.thing.maxX - whole.maxX) < 0.01 && title.thing.width < whole.width / 2 && !title.avoiding.isEmpty, "at the right end, clear of the names")
+        stage.show(.canvas); desk.settle()
+        let cover = stage.page(tools.coverID)!
+        #expect(tools.besideWords(.subtitle, on: cover).sides.first == .below, "the title stands above it")
+        #expect(tools.besideWords(.coverTitle, on: cover).sides.first == .above)
+    }
+
+    @Test func aNoteOnThePageEndsBeforeTheSideBar() async {
+        let desk = await Desk(isCalm: true), stage = desk.stage, view = stage.view
+        #expect(desk.tools.hasRail && view.freeWidth(stage) == 1440 - Rail.width - Rail.trailing(.canvas) - 8)
+        desk.tools.show(.text); desk.settle()
+        #expect(stage.inset > 0 && view.freeWidth(stage) == stage.size.width - 12)
     }
 
     @Test func aPhotoIsLaidAcrossBothPagesTriedAndUndone() async {
@@ -259,6 +389,22 @@ private final class NoLibrary: PhotoLibrary {
         #expect(!desk.stage.scene.photos.contains { $0.photo.id == "z" })
     }
 
+    /// The glass of the side bar hides the photo on the stage, so the tools show it above, as large as it will be beside the bar.
+    @Test func aPhotoInTheHandIsSeenOverTheSideBar() async throws {
+        let desk = await Desk(), stage = desk.stage, photo = Photo(id: "x", width: 4000, height: 3000, date: .now)
+        desk.tools.show(.photos); desk.settle()
+        let over = CGPoint(x: stage.size.width + 40, y: 300), beside = CGPoint(x: stage.size.width - 40, y: 300)
+        desk.tools.pickUp(photo, at: over)
+        let carried = try #require(stage.carried)
+        let diagonal: Double = hypot(Double(carried.size.width), Double(carried.size.height))
+        #expect(carried.photo.id == "x" && carried.point == over)
+        #expect(abs(diagonal - 120) < 0.01)
+        stage.moveDrag(to: beside); #expect(stage.carried == nil, "the stage shows it there")
+        stage.moveDrag(to: over); #expect(stage.carried != nil)
+        stage.cancelDrag(); #expect(stage.carried == nil)
+        desk.tools.pickUp(photo, at: over); stage.drop(); #expect(stage.carried == nil)
+    }
+
     @Test func theBookMakesRoomForTheOpenSideBar() async {
         for kind in ViewKind.allCases {
             let desk = await Desk(), stage = desk.stage
@@ -306,8 +452,28 @@ private final class NoLibrary: PhotoLibrary {
         desk.stage.fly(to: .spread(desk.model.year.spreads[0].id)); desk.settle()
         desk.tools.openCover(true); desk.settle()
         #expect(desk.stage.page(Tools.backID) != nil && desk.stage.page(Tools.spineID) != nil)
+        if let back = desk.stage.page(Tools.backID), let spine = desk.stage.page(Tools.spineID) {
+            #expect(back.place.rect.maxX > spine.place.rect.minX && back.place.depth < spine.place.depth, "the closed book does not show through between them")
+            #expect(abs(back.width / back.place.rect.width - spine.width / spine.place.rect.width) < 1e-9, "what is on them stays as large")
+        }
         desk.stage.fly(to: .spread(desk.model.year.spreads.last!.id)); desk.settle(); desk.tools.follow(); desk.settle()
         #expect(!desk.tools.isCoverOpen && desk.stage.page(Tools.backID) == nil)
+    }
+
+    @Test func aProblemOnTheBackOrTheSpineOpensTheCover() async throws {
+        let desk = await Desk(isCalm: true), print = desk.stage.desk, model = desk.model
+        kept.append(desk.stage)
+        let long = String(repeating: "Far too much to say. ", count: 200)
+        model.edit { $0.cover.text = long; $0.cover.spine = long; return [] }
+        for (side, page) in [(Cover.Side.back, Tools.backID), (.spine, Tools.spineID)] {
+            for _ in 0..<500 where !print.problems.contains(where: { $0.kind == .coverTextIsCut(side) }) { try await Task.sleep(for: .milliseconds(10)) }
+            let problem = try #require(print.problems.first { $0.kind == .coverTextIsCut(side) })
+            desk.stage.fly(to: .spread(desk.model.year.spreads.last!.id)); desk.settle(); desk.tools.follow(); desk.settle()
+            #expect(!desk.tools.isCoverOpen)
+            print.show(problem)
+            for _ in 0..<500 where desk.stage.focused.page != page { desk.stage.view.step(1 / 60); try await Task.sleep(for: .milliseconds(10)) }
+            #expect(desk.tools.isCoverOpen && desk.stage.focused.page == page, "\(side)")
+        }
     }
 }
 
@@ -322,6 +488,93 @@ private final class NoLibrary: PhotoLibrary {
         desk.stage.fly(to: .all); desk.settle()
         desk.tools.showLooks(); desk.settle()
         #expect(desk.tools.scope == .book && desk.stage.focused.isClose && desk.tools.page != nil)
+    }
+
+    /// Behind the last page the book is closed: what lies under its back must not be changed unseen.
+    @Test(arguments: [false, true]) func atTheBackNothingWorksOnTheLastPages(isCalm: Bool) async {
+        let desk = await Desk(isCalm: isCalm), stage = desk.stage, tools = desk.tools, before = desk.model.year
+        stage.show(.book); desk.settle()
+        stage.fly(to: .spread(before.spreads.last!.id)); desk.settle()
+        stage.select(nil, page: desk.right); tools.show(.colours); desk.settle()
+        let page = stage.rect(of: .page(desk.right))!
+        #expect(stage.hit(page.middle) != nil && stage.month == 7 && !stage.focused.isAtBack)
+        stage.step(1); desk.settle(); tools.follow(); desk.settle()
+        #expect(stage.focused.isAtBack && stage.month == nil && stage.whereabouts.detail.isEmpty)
+        #expect(tools.open == nil && !tools.hasRail && stage.inset == 0 && tools.openSpread == nil)
+        for x in stride(from: 20.0, to: 1440, by: 60) { for y in stride(from: 70.0, to: 760, by: 60) { #expect(stage.hit(CGPoint(x: x, y: y)) == nil, "\(x) \(y)") } }
+        tools.show(.layouts); #expect(tools.open == nil)
+        #expect(tools.menu(for: stage.hit(page.middle)) == nil)
+        stage.step(-1); desk.settle()
+        #expect(!stage.focused.isAtBack && stage.hit(page.middle) != nil && stage.month == 7 && desk.model.year == before)
+    }
+
+    @Test func fromTheBackOneGetsToEditIt() async {
+        for looks in [false, true] {
+            let desk = await Desk(), stage = desk.stage, tools = desk.tools
+            stage.show(.book); desk.settle()
+            stage.fly(to: .spread(desk.model.year.spreads.last!.id)); desk.settle(); stage.step(1); desk.settle()
+            if looks { tools.showLooks() } else { tools.editBack() }
+            desk.settle(); tools.follow(); desk.settle()
+            #expect(!stage.focused.isAtBack && tools.isCoverOpen && tools.side == .back && stage.page(Tools.backID) != nil)
+            #expect(tools.open == (looks ? .colours : nil))
+            tools.show(nil); stage.select(nil, page: nil); tools.follow(); desk.settle()
+            #expect(!tools.isCoverOpen && stage.page(Tools.backID) == nil, "with nothing selected the closed book stands there again")
+        }
+    }
+
+    @Test func theWholeBookIsForgottenWhereNobodyChoseIt() async {
+        let desk = await Desk(isCalm: true), tools = desk.tools
+        func looksFromAfar() { desk.stage.fly(to: .all); desk.settle(); tools.showLooks(); desk.settle() }
+        looksFromAfar()
+        #expect(tools.scope == .book)
+        tools.show(.layouts)
+        #expect(tools.open == .layouts && tools.scope == .page, "or the next border would be for all pages")
+        tools.show(nil); desk.settle(); looksFromAfar()
+        tools.show(nil)
+        #expect(tools.scope == .page)
+        desk.settle(); looksFromAfar()
+        tools.scope = .book  // chosen by hand
+        tools.show(.layouts)
+        #expect(tools.scope == .book)
+    }
+
+    @Test func thePageMenuFindsAPageByItself() async {
+        let desk = await Desk(), tools = desk.tools, count = desk.model.year.month(7)!.pages.count
+        desk.stage.select(nil, page: desk.right); tools.follow()
+        desk.stage.select(nil, page: nil)
+        #expect(tools.page == nil && tools.pageAtHand == desk.right && tools.canMovePage(-1) && tools.canRemove(tools.pageAtHand))
+        tools.atHand { tools.addPage() }
+        #expect(desk.model.year.month(7)!.pages.count == count + 1)
+        desk.stage.fly(to: .all); desk.settle()
+        #expect(tools.pageAtHand == nil, "far away none is meant")
+    }
+
+    /// Flow shows a month without pages: the nearest pages lie outside the window, and nothing may happen to them there.
+    @Test func thePageMenuLeavesPagesOutOfSightAlone() async {
+        let desk = await Desk(isCalm: true), tools = desk.tools, stage = desk.stage
+        let photos: [Photo] = (0..<120).map { Photo(id: "a\($0)", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_754_500_000 + Double($0))) }
+        desk.model.edit { year in
+            var august = MonthBook(year: year.year, month: 8)
+            august.aside = photos
+            year.put(august)
+            return []
+        }
+        stage.refresh(); stage.show(.flow); desk.settle()
+        stage.fly(to: .month(8)); desk.settle()
+        stage.select(nil, page: nil)
+        #expect(stage.focused.isClose && tools.pageAtHand == nil && !tools.canMovePage(1) && !tools.canRemove(tools.pageAtHand))
+        stage.fly(to: .spread(desk.model.year.spreads.first { $0.month == 7 }!.id)); desk.settle()
+        #expect(tools.pageAtHand != nil)
+    }
+
+    @Test func theCoverHasItsWordsBeforeItIsSelected() async {
+        let desk = await Desk(), tools = desk.tools
+        #expect(!tools.isAtCover)
+        desk.stage.fly(to: .spread(desk.model.year.spreads[0].id)); desk.settle()
+        desk.stage.select(nil, page: nil)
+        #expect(tools.side == nil && tools.isAtCover)
+        desk.stage.select(nil, page: tools.coverID)
+        #expect(tools.side == .front && tools.isAtCover)
     }
 
     @Test func withLessMotionTheStageKnowsAtOnceWhereItIs() async {
@@ -545,6 +798,292 @@ private final class NoLibrary: PhotoLibrary {
     }
 }
 
+/// Whoever is typing, cropping or choosing does it to what is in front, and to nothing else.
+@Suite(.serialized) @MainActor struct WhoGetsTheCommand {
+    private func key(_ desk: Desk, _ text: String, _ code: UInt16) {
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)
+        desk.stage.view.keyDown(with: event!)
+    }
+    /// More pages after the two of July.
+    private func add(_ count: Int, to desk: Desk) {
+        desk.model.edit { year in
+            year.edit(month: 7) { book in
+                for i in 0..<count {
+                    var page = Page(photos: [Photo(id: "more\(i)", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_750_100_000 + Double(i)))])
+                    page.fitAtOnce()
+                    book.pages.append(page)
+                }
+            }
+            return []
+        }
+        desk.stage.refresh(); desk.settle()
+    }
+    private func july(_ photo: Photo, of year: Int) -> MonthBook {
+        var book = MonthBook(year: year, month: 7), page = Page(photos: [photo])
+        page.fitAtOnce()
+        book.pages = [page]
+        return book
+    }
+    private func opened(_ number: Int, in desk: Desk) async {
+        for _ in 0..<500 where desk.model.year.year != number { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(desk.model.year.year == number)
+        desk.stage.refresh(); desk.settle(); desk.tools.follow()
+    }
+
+    @Test func aCropOfTheCoverStaysInItsBook() async {
+        let desk = await Desk(), model = desk.model, tools = desk.tools, first = model.year.year, other = first - 1
+        let photo = Photo(id: "other", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_700_000_000))
+        await model.open(other)
+        model.edit { $0.put(self.july(photo, of: other)); $0.cover.front = Cover.Picture(photo); return [] }
+        await model.open(first)
+        desk.stage.refresh(); desk.settle()
+        desk.stage.fly(to: .spread(model.year.spreads[0].id)); desk.settle()
+        let cover = desk.stage.scene.photos.first { $0.home == .cover(.front) }
+        desk.stage.select(cover?.id, page: tools.coverID)
+        tools.zoomCrop(to: 2)
+        #expect(tools.cropping != nil)
+        desk.stage.changeYear(other)
+        #expect(tools.cropping == nil && desk.stage.focused.photo == nil)
+        await opened(other, in: desk)
+        #expect(model.year.cover.front?.focus?.zoom != 2, "the book that opens is as it was")
+        await model.open(first)
+        #expect(model.year.cover.front?.focus?.zoom == 2, "and the crop is kept where it was made")
+    }
+
+    @Test func aTitleBeingTypedDoesNotGoOnInAnotherBook() async {
+        let desk = await Desk(), first = desk.model.year.year
+        await desk.model.open(first - 1)
+        desk.model.edit { $0.put(self.july(Photo(id: "other", width: 4000, height: 3000, date: Date(timeIntervalSince1970: 1_700_000_000)), of: first - 1)); return [] }
+        await desk.model.open(first)
+        desk.stage.refresh(); desk.settle()
+        desk.stage.show(.book); desk.settle()
+        desk.stage.fly(to: .all); desk.settle()
+        desk.tools.type(.coverTitle); desk.tools.typed("Mine")
+        desk.stage.changeYear(first - 1)
+        #expect(desk.tools.typing == nil)
+        await opened(first - 1, in: desk)
+        desk.tools.typed("Not here")
+        #expect(desk.tools.typing == nil && desk.model.year.cover.title != "Mine" && desk.model.year.cover.title != "Not here")
+        await desk.model.open(first)
+        #expect(desk.model.year.cover.title == "Mine")
+    }
+
+    @Test func behindTheShelfThePagesAreSafe() async {
+        let desk = await Desk(), stage = desk.stage, before = desk.model.year
+        stage.select(desk.spot("p1").id, page: desk.left)
+        stage.shelf.toggle()
+        #expect(stage.shelf.isOpen && stage.bookWaits)
+        key(desk, "\u{7f}", 51); key(desk, "\r", 36); key(desk, String(UnicodeScalar(NSRightArrowFunctionKey)!), 124)
+        #expect(desk.model.year == before && desk.tools.cropping == nil && stage.focused.photo == desk.spot("p1").id)
+        key(desk, "\u{1b}", 53)
+        #expect(!stage.shelf.isOpen && !stage.bookWaits && stage.focused.photo == desk.spot("p1").id, "Escape closes the shelf and nothing else")
+        key(desk, "\u{7f}", 51)
+        #expect(desk.model.year.page(of: "p1") == nil, "now the key is the book's again")
+    }
+
+    @Test(arguments: [ViewKind.book, .live]) func typingEndsWhenItsPageIsTurnedAway(kind: ViewKind) async {
+        let desk = await Desk(), tools = desk.tools, title = Field.title(desk.left)
+        add(2, to: desk)
+        desk.stage.show(kind); desk.settle()
+        tools.type(title); desk.settle(); tools.follow()
+        #expect(tools.typing == title, "while its page is open it goes on")
+        desk.stage.step(1); desk.settle(); tools.follow()
+        #expect(tools.typing == nil && desk.model.year.page(desk.left)?.title == "Lake")
+    }
+
+    @Test(arguments: [false, true]) func thePageLeftBehindIsNotSelected(isCalm: Bool) async {
+        let desk = await Desk(isCalm: isCalm), stage = desk.stage
+        add(2, to: desk)
+        let july = desk.model.year.spreads.filter { $0.month == 7 }
+        #expect(july.count == 2)
+        stage.fly(to: .spread(july[0].id)); desk.settle()
+        stage.select(nil, page: desk.left)
+        stage.step(1)
+        #expect(stage.focused.page == nil)
+        desk.settle()
+        #expect(stage.focused.spread == july[1].id && stage.focused.page == nil)
+
+        // By hand, without letting go.
+        stage.fly(to: .spread(july[0].id)); desk.settle()
+        stage.select(nil, page: desk.left); desk.settle()
+        #expect(stage.focused.page == desk.left)
+        let from = stage.page(july[0].left?.id)!.place.rect.middle, to = stage.page(july[1].left?.id)!.place.rect.middle, zoom = stage.camera.zoom
+        stage.pan(by: CGSize(width: (from.x - to.x) * zoom, height: (from.y - to.y) * zoom)); desk.settle()
+        #expect(stage.focused.spread == july[1].id && stage.focused.page == nil)
+    }
+
+    @Test func inFlowThePageScrolledAwayIsNotSelected() async {
+        let desk = await Desk(), stage = desk.stage, tools = desk.tools
+        add(10, to: desk)
+        stage.show(.flow); desk.settle()
+        let july = desk.model.year.spreads.filter { $0.month == 7 }
+        stage.fly(to: .spread(july[0].id)); desk.settle(); tools.follow()
+        stage.select(nil, page: desk.left); desk.settle(); tools.follow()
+        #expect(stage.focused.page == desk.left, "it stays while it is in sight")
+        stage.fly(to: .spread(july[5].id))
+        for _ in 0..<5 { stage.view.step(1 / 60) }
+        #expect(stage.isMoving); tools.follow()
+        desk.settle(); tools.follow()
+        #expect(!stage.isMoving && stage.focused.page == nil)
+    }
+
+    /// The check looks through the book in the background.
+    private func until(_ isTrue: () -> Bool) async { for _ in 0..<3000 where !isTrue() { try? await Task.sleep(for: .milliseconds(10)) } }
+    @Test func aWarningIsShownOnceBeforeSavingAndCanBeAccepted() async throws {
+        let desk = await Desk(), list = desk.stage.desk
+        func bare() -> PrintProblem? { list.problems.first { $0.kind == .coverWithoutPhoto } }
+        await until { !list.problems.isEmpty }
+        #expect(!list.hasNews, "too few pages is no warning")
+        desk.model.edit { $0.cover.front = nil; return [] }
+        await until { bare() != nil }
+        #expect(list.hasNews)
+        list.toggle(); #expect(list.panel == .problems && !list.hasNews, "it was seen")
+        list.close(); #expect(!list.hasNews)
+        list.accept(try #require(bare()))
+        #expect(bare() == nil && list.accepted == 1 && list.problems.contains { $0.isMustFix })
+        list.showAccepted(); await until { bare() != nil }
+        #expect(bare() != nil && list.accepted == 0)
+    }
+    @Test func howToOrderIsThereWithoutFiles() async {
+        let desk = await Desk(), list = desk.stage.desk
+        list.showOrdering(); #expect(list.panel == nil && !list.canOrder, "nobody has chosen a printer")
+        list.choose(.ceweXL); list.showOrdering()
+        #expect(list.panel == .ordering && desk.model.saved.isEmpty)
+    }
+    @Test func aListThatGoesOnEndsInTheMiddleOfARow() {
+        let parts: [(height: Double, isRow: Bool)] = [(30, false), (50, true), (50, true), (30, false), (50, true)]
+        #expect(PrintPanel.cut(parts, room: 300) == 210, "all of it")
+        #expect(PrintPanel.cut(parts, room: 105) == 105, "already in the middle of the second row")
+        #expect(PrintPanel.cut(parts, room: 168) == 117.5, "not right after a heading")
+        #expect(PrintPanel.cut(parts, room: 82) == 67.5, "nor between two rows")
+        #expect(PrintPanel.cut([(400, false)], room: 100) == 100)
+        #expect(PrintPanel.cut([(30, false), (66, true)], room: 94) == 96, "a few points more than cutting the only row")
+    }
+    /// In the smallest window the remarks about the book took the whole list, and no problem was in sight.
+    @Test func inALowWindowTheProblemsComeBeforeTheRemarks() {
+        let one: [(height: Double, isRow: Bool)] = [(30, false), (66, true)]
+        let four: [(height: Double, isRow: Bool)] = [(30, false), (66, true), (50, true), (50, true), (50, true)]
+        let remarks: [Double] = [38, 36]
+        let short = PrintPanel.list(one, remarks: remarks, order: 0, room: 168)
+        #expect(short.isTight && short.height == 170, "all of it")
+        let long = PrintPanel.list(four, remarks: remarks, order: 0, room: 168)
+        #expect(long.isTight && long.height > 30 + 66 + 50 && long.height < 196, "two problems, and part of the third")
+        let least = PrintPanel.list(four, remarks: remarks, order: 0, room: 64)
+        #expect(least.isTight && least.height > 30 + 0.3 * 66, "at least the first one")
+        let chosen = PrintPanel.list(four, remarks: [38, 0], order: 0, room: 168)
+        #expect(chosen.isTight, "also with a printer")
+        let high = PrintPanel.list(four, remarks: remarks, order: 30, room: 476)
+        #expect(!high.isTight && high.height == 246)
+    }
+    @Test func theNoteDoesNotHideASmallPhoto() {
+        let small = CGRect(x: 120, y: 300, width: 140, height: 100), atTheTop = CGRect(x: 120, y: 90, width: 140, height: 100), large = CGRect(x: 120, y: 100, width: 400, height: 300)
+        #expect(StageView.top(inside: small, high: 50, window: 592, isPhoto: true) == 240, "above it")
+        #expect(StageView.top(inside: atTheTop, high: 50, window: 592, isPhoto: true) >= 190 + 10 + 48, "under its bar")
+        #expect(StageView.top(inside: large, high: 50, window: 592, isPhoto: true) == 340, "on its lower edge")
+        #expect(StageView.top(inside: small, high: 50, window: 592, isPhoto: false) == 340)
+    }
+    @Test func theFoldedSideBarStandsClearOfTheMap() {
+        for height in [420.0, 480, 592, 900] {
+            let window = CGSize(width: 820, height: height), lift = Rail.lift(in: window)
+            let bar: Double = (60 + height - 20 + 270) / 2 - lift, map: Double = height - 20 - CanvasPlacement.mapSize(window).height - 18
+            if height > 450 { #expect(bar <= map - 8, "\(height)") }
+            if height >= 592 { #expect(lift == 0, "there is room") }
+        }
+    }
+    @Test func aLowListOfLayoutsShowsThatMoreFollow() {
+        #expect(LayoutsTab.side(in: 202, tall: 1, usual: 104, line: 14) == 104, "the second row is in sight anyway")
+        #expect(LayoutsTab.side(in: 600, tall: 1, usual: 130, line: 17.5) == 130)
+        let low = LayoutsTab.side(in: 159, tall: 1, usual: 130, line: 17.5)
+        #expect(low >= 88 && 159 - low - 42.5 >= 12, "\(low)")
+        #expect(LayoutsTab.side(in: 100, tall: 1, usual: 130, line: 17.5) == 130, "too low for that")
+    }
+    @Test func undoAndRedoLoseTheirNamesBeforeTheTitleLosesItsPages() {
+        #expect(TopBar.hasRoomForNames(820, title: 150, named: 160, rest: 500))
+        #expect(!TopBar.hasRoomForNames(820, title: 170, named: 160, rest: 500))
+    }
+
+    @Test func thereIsOnePanelAtATime() async {
+        let desk = await Desk(), stage = desk.stage, tools = desk.tools
+        tools.show(.photos); stage.desk.toggle()
+        #expect(tools.open == nil && stage.desk.panel == .problems)
+        tools.show(.colours)
+        #expect(tools.open == .colours && stage.desk.panel == nil)
+        tools.show(nil); stage.desk.toggle(); stage.shelf.toggle()
+        #expect(stage.shelf.isOpen && stage.desk.panel == nil)
+        stage.desk.toggle()
+        #expect(!stage.shelf.isOpen && stage.desk.panel == .problems)
+        stage.intro.open()
+        #expect(stage.intro.scene == .first && stage.desk.panel == nil)
+    }
+
+    /// SwiftUI once left out a panel that came back while it was leaving, and once left one standing that was closed while it was coming.
+    @Test func aPanelThatOpensAgainIsANewOne() async {
+        let desk = await Desk(), stage = desk.stage, list = stage.desk, shelf = stage.shelf
+        list.toggle(); let first = list.door.openings
+        list.toggleSizes()
+        #expect(list.panel == .sizes && list.door.openings == first, "another part of the same panel")
+        list.close(); list.toggle()
+        #expect(list.panel == .problems && list.door.openings == first + 1)
+        shelf.toggle(); let second = shelf.door.openings
+        shelf.close(); shelf.toggle()
+        #expect(shelf.isOpen && shelf.door.openings == second + 1)
+        // A while after it was closed the window gets a new shelf, and not before.
+        shelf.close(); let sweeps = shelf.sweeps
+        for _ in 0..<1000 where shelf.sweeps == sweeps { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(!shelf.isOpen && shelf.sweeps == sweeps + 1)
+    }
+
+    /// Coming in while the old one was still on its way out, the print panel now and then stayed out of the window.
+    @Test(.timeLimit(.minutes(5))) func thePrintPanelComesBackOnceTheOldOneHasLeft() async {
+        let desk = await Desk(), list = desk.stage.desk
+        list.toggle(); let first = list.door.openings; list.door.came(first)
+        list.close(); list.toggle()
+        #expect(list.panel == .problems && list.door.shown == nil, "open, and waiting")
+        list.close()
+        #expect(list.panel == nil && list.door.shown == nil)
+        list.toggle(); list.door.left(first)
+        for _ in 0..<1000 where list.door.shown == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        let second = list.door.openings
+        #expect(list.door.shown == .problems && second == first + 1)
+        // Word of the old one that comes late is not about the new one.
+        list.door.came(second); list.door.left(first)
+        list.close(); list.toggle()
+        #expect(list.door.shown == nil)
+        desk.stage.desk.close()  // the desk has to last until here
+    }
+
+    @Test func commandDeleteInAFieldLeavesThePage() async {
+        let desk = await Desk(), stage = desk.stage, tools = desk.tools, menu = ToolCommands(model: desk.model, stage: stage)
+        #expect(menu.canRemovePage(tools), "the page is selected")
+        stage.desk.toggle()
+        #expect(!menu.canRemovePage(tools), "it may be typed into the sizes")
+        stage.desk.close(); stage.shelf.open()
+        #expect(!menu.canRemovePage(tools), "and into the name of a new book")
+        stage.shelf.close(); tools.type(.title(desk.left))
+        #expect(!menu.canRemovePage(tools))
+        tools.endTyping()
+        #expect(menu.canRemovePage(tools))
+        tools.browser.isTyped = true
+        #expect(!menu.canRemovePage(tools), "and into the search over the albums")
+        tools.browser.isTyped = false
+        #expect(menu.canRemovePage(tools))
+    }
+
+    @Test func onlyEscapeThrowsACropAway() async {
+        let desk = await Desk(), tools = desk.tools
+        func zoom() -> Double? { desk.model.year.page(desk.left)?.placed.first { $0.id == "p2" }?.focus?.zoom }
+        tools.show(.layouts); desk.settle()
+        desk.stage.select(desk.spot("p2").id, page: desk.left)
+        tools.zoomCrop(to: 2); desk.stage.back()
+        #expect(tools.open == nil && tools.cropping == nil && zoom() == 2)
+        desk.settle()
+        tools.zoomCrop(to: 3); key(desk, "\u{1b}", 53)
+        #expect(tools.cropping == nil && zoom() == 2)
+        tools.zoomCrop(to: 3); tools.keep(.layout(LayoutTemplate.all(for: 4)[2]))
+        #expect(tools.cropping == nil && zoom() == 3, "another layout ends the crop before the frame changes")
+    }
+}
+
 @Suite(.serialized) @MainActor struct FamiliarFromPhotos {
     private func key(_ desk: Desk, _ text: String, _ code: UInt16 = 0, _ flags: NSEvent.ModifierFlags = []) {
         desk.stage.view.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!)
@@ -574,7 +1113,7 @@ private final class NoLibrary: PhotoLibrary {
     @Test func theMenuKnowsWhatIsUnderTheHand() async {
         let desk = await Desk()
         let photo = desk.tools.menu(for: .photo(desk.spot("p1")))!
-        #expect(photo.items.map(\.title) == ["Replace…", "Choose Visible Part", "Add Caption", "Words on Photo", "Lay across Both Pages", "Look Closer", "", "Take off the Page"])
+        #expect(photo.items.map(\.title) == ["Replace…", "Choose Visible Part", "Add Caption", "Add Note on Photo", "Lay across Both Pages", "Put Photo on Cover", "Look Closer", "", "Take off the Page"])
         #expect(desk.stage.focused.photo == desk.spot("p1").id)
         photo.performActionForItem(at: photo.items.firstIndex { $0.title == "Take off the Page" }!); desk.settle()
         #expect(desk.model.year.page(of: "p1") == nil && desk.model.canUndo)
@@ -635,6 +1174,26 @@ private final class NoLibrary: PhotoLibrary {
         #expect(desk.model.year == before)
     }
 
+    /// What a number shows is what a click makes of the page: photos that would leave are gone, photos that would join are there.
+    @Test(arguments: ViewKind.allCases) func whileANumberIsTriedThePageHasThatMany(kind: ViewKind) async {
+        let desk = await Desk(), left = desk.left
+        desk.stage.show(kind); desk.settle(); desk.stage.select(nil, page: left)
+        func here() -> [PhotoSpot] { desk.stage.scene.photos.filter { $0.home == .page(left) && $0.place.opacity > 0.5 } }
+        func areOnThePage() -> Bool { let page = desk.stage.page(left)!.place.rect.insetBy(dx: -1, dy: -1); return here().allSatisfy { page.contains($0.place.rect) } }
+        desk.tools.hover(.count(2), true); desk.settle()
+        #expect(here().count == 2 && areOnThePage())
+        desk.tools.hover(.count(2), false); desk.settle()
+        #expect(here().count == 4)
+
+        desk.tools.keep(.count(2)); desk.settle()
+        let loose = Set(desk.model.loose[7]!.map(\.id))
+        desk.tools.hover(.count(4), true); desk.settle()
+        #expect(here().count == 4 && areOnThePage() && loose.isSubset(of: here().map(\.photo.id)))
+        #expect(Set(desk.stage.scene.photos.map(\.id)).count == desk.stage.scene.photos.count, "none is there twice")
+        desk.tools.hover(.count(4), false); desk.settle()
+        #expect(here().count == 2)
+    }
+
     /// Each number is one step of its own, also right after other steps on the same page.
     @Test func everyNumberIsAStep() async {
         let desk = await Desk(), before = desk.model.year
@@ -642,10 +1201,39 @@ private final class NoLibrary: PhotoLibrary {
         for choice in [Choice.layout(LayoutTemplate.all(for: 4)[3]), .count(2), .count(4)] {
             desk.tools.keep(choice)
             for _ in 0..<200 where desk.model.isArranging { try? await Task.sleep(for: .milliseconds(10)) }
+            #expect(!desk.model.isArranging)
             states.append(desk.model.year)
         }
-        for state in states.dropLast().reversed() { desk.model.undo(); #expect(desk.model.year.months == state.months || desk.model.year.page(desk.left)?.placed.map(\.id) == state.page(desk.left)?.placed.map(\.id)) }
-        #expect(desk.model.year == before && !desk.model.canUndo || desk.model.year == before)
+        for state in states.dropLast().reversed() { desk.model.undo(); #expect(desk.model.year.isLike(state)) }
+        #expect(desk.model.year == before)
+    }
+}
+
+@MainActor @Suite struct TheCanvasCamera {
+    @Test func zoomingOutWithTheKeysStaysOut() async {
+        let desk = await Desk(isCalm: true), before = desk.stage.camera.zoom
+        desk.stage.zoomStep(-0.5); desk.settle()
+        #expect(desk.stage.camera.zoom < before * 0.8)
+    }
+
+    @Test func itLeavesPagesThatAnUndoTookAway() async {
+        let desk = await Desk(isCalm: true), before = desk.model.year, open = desk.stage.focused.spread
+        desk.stage.select(nil, page: desk.right)
+        desk.tools.addPage(); desk.settle()
+        #expect(desk.stage.focused.spread != open && desk.stage.focused.isClose)
+        desk.model.undo(); desk.stage.refresh(); desk.settle()
+        #expect(desk.model.year.months == before.months)
+        #expect(desk.stage.focused.spread == open && desk.stage.focused.isClose)
+    }
+
+    @Test func anUndoOnTheWayToANewPageTurnsBack() async {
+        let desk = await Desk(), open = desk.stage.focused.spread
+        desk.stage.select(nil, page: desk.right)
+        desk.tools.addPage(); desk.stage.refresh()
+        for _ in 0..<5 { desk.stage.view.step(1 / 60) }
+        #expect(desk.stage.isFlying)
+        desk.model.undo(); desk.stage.refresh(); desk.settle()
+        #expect(desk.stage.focused.spread == open && desk.stage.focused.isClose)
     }
 }
 
@@ -674,5 +1262,261 @@ extension HowManyOnThePage {
         tools.hover(.look(.night), false)
         desk.model.undo(); desk.stage.refresh(); desk.settle()
         #expect(desk.model.year == before && !tools.hasPageNumbers && words(desk.left) == ["Lake"])
+    }
+}
+
+/// Counts how many small pictures are asked for at the same time.
+private actor Loads {
+    private(set) var now = 0, most = 0, asked: [String] = []
+    func begin(_ id: String) { now += 1; most = max(most, now); asked.append(id) }
+    func end() { now -= 1 }
+}
+private final class SlowLibrary: PhotoLibrary {
+    let loads = Loads()
+    func authorize() async -> Bool { true }
+    func albums() async -> [Album] { [] }
+    func photos(in album: String?) async -> [Photo] { [] }
+    func photos(from: Date, to: Date) async -> [Photo] { [] }
+    func years() async -> [Int] { [] }
+    func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
+    func quick(_ id: String, pixels: Int) async -> CGImage? {
+        await loads.begin(id)
+        try? await Task.sleep(for: .milliseconds(2))
+        await loads.end()
+        let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        return context?.makeImage()
+    }
+    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
+    func clocks(_ photos: [Photo]) async -> Clocks { .home }
+    func favourites() async -> Set<String> { [] }
+    func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
+    func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
+}
+
+@MainActor @Suite struct PhotosInTheSideBar {
+    @Test func aFewAreLoadedAtOnceAndWhatWasScrolledPastIsLeftOut() async throws {
+        let library = SlowLibrary(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = BookModel(library: library, store: BookStore(folder: folder), layouter: TreeLayouter())
+        let stage = Stage(model: model), tools = Tools(model: model, stage: stage)
+        let photos = (0..<300).map { Photo(id: "p\($0)", width: 400, height: 300, date: .now) }
+        for photo in photos { _ = tools.thumb(photo) }
+        for _ in 0..<1000 {
+            if tools.thumb(photos[299]) != nil, tools.thumb(photos[250]) != nil { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(tools.thumb(photos[299]) != nil && tools.thumb(photos[250]) != nil, "the last ones are what is in sight")
+        let most = await library.loads.most, asked = await library.loads.asked
+        #expect(most <= 6 && asked.count < 80 && !asked.contains("p100"))
+        #expect(asked.firstIndex(of: "p299")! < asked.firstIndex(of: "p250")!, "the newest first")
+    }
+
+    @Test func thePageOnAPhotoIsThePrintedOne() async throws {
+        let desk = await Desk()
+        #expect(desk.model.year.pageNumbersOfPhotos["p0"] == desk.model.year.spreads.first { $0.month == 7 }!.leftNumber)
+        // This printer binds an empty page at the start.
+        let product = try #require(PrintProduct.all.first { $0.emptyPages > 0 })
+        desk.model.edit { $0.setPageNumbers(true); return $0.choose(product) }
+        let year = desk.model.year, spread = year.spreads.first { $0.month == 7 }!
+        #expect(year.firstNumber == 2)
+        #expect(year.pageNumbersOfPhotos["p0"] == spread.leftNumber && year.pageNumbersOfPhotos["p5"] == spread.rightNumber)
+    }
+
+    @Test func aPageWithoutABorderSaysWhyPaperIsLeft() async throws {
+        var page = Page(photos: [Photo(id: "a", width: 4000, height: 3000, date: .now)]), square = Page(photos: [Photo(id: "b", width: 3000, height: 3000, date: .now)])
+        page.border = .none; square.border = .none
+        page = try await page.laidOut(by: TreeLayouter()); square = try await square.laidOut(by: TreeLayouter())
+        #expect(page.leavesPaperFree && !square.leavesPaperFree, "a square photo fills a square page")
+        page.template = LayoutTemplate.all(for: 1)[0].id; page.fitAtOnce()
+        #expect(!page.leavesPaperFree, "a chosen layout is left alone")
+    }
+
+    @Test func layoutsAreToldApartByWords() {
+        #expect(LayoutTemplate.all(for: 1)[0].words == "Largest photo fills the page")
+        #expect(LayoutTemplate.all(for: 1).contains { $0.words == "Largest photo at the left" } && LayoutTemplate.all(for: 1).contains { $0.words == "Largest photo at the right" })
+        #expect(LayoutTemplate.all(for: 4).contains { $0.words == "All about the same size" })
+    }
+}
+
+@MainActor @Suite struct TypingOnThePage {
+    /// Before a change of the text, as macOS asks it.
+    private func change(_ desk: Desk, _ at: Int, _ length: Int, _ new: String) {
+        _ = desk.tools.hands.textView(NSTextView(), shouldChangeTextIn: NSRange(location: at, length: length), replacementString: new)
+    }
+
+    @Test func whatWasPastedIsTakenBackAlone() async {
+        let desk = await Desk(), tools = desk.tools, title = Field.title(desk.left), before = desk.model.year
+        tools.type(title); desk.settle()
+        change(desk, 4, 0, "s"); tools.typed("Lakes")
+        change(desk, 5, 0, "!"); tools.typed("Lakes!")
+        change(desk, 6, 0, " and much more"); tools.typed("Lakes! and much more")
+        desk.model.undo()
+        #expect(desk.model.year.page(desk.left)?.title == "Lakes!")
+        desk.model.undo()
+        #expect(desk.model.year == before, "the letters before it were one step")
+    }
+    @Test func aStepIsWhatWasDoneInOneGo() {
+        var strokes = Strokes()
+        func at(_ place: Int, _ length: Int, _ new: String, _ time: Double) -> Bool { strokes.isNewStep(NSRange(location: place, length: length), with: new, at: time) }
+        #expect(at(0, 12, "L", 0), "all of it was marked")
+        #expect(!at(1, 0, "a", 0.2) && !at(2, 0, "k", 0.4))
+        #expect(at(2, 1, "", 0.6) && !at(1, 1, "", 0.8), "taking letters away is another step")
+        #expect(at(1, 0, "a", 1) && !at(2, 0, "k", 1.2))
+        #expect(at(0, 0, "T", 1.4), "somewhere else")
+        #expect(!at(1, 0, "o", 1.6) && at(2, 0, "p", 5), "after a pause")
+        #expect(at(3, 0, "pasted", 5.1) && at(9, 0, "x", 5.2))
+    }
+
+    @Test func theSpineOfAnOwnBookGoesAlongWithItsTitle() async {
+        let chapters = (1...12).map { OwnBook.Chapter(name: "Day \($0)", album: nil) }
+        let own = OwnBook(number: 20_000, name: "Trip", chapters: chapters)
+        var year = YearBook(cover: Cover(year: own.number, name: own.name), own: own)
+        #expect(year.spineFollowsTitle)
+        let spine = year.cover.spine
+        year.setCoverTitle("Our Trip\nto the Alps", spineBefore: spine)
+        #expect(year.cover.title == "Our Trip\nto the Alps" && year.cover.spine == "Our Trip to the Alps" && year.spineFollowsTitle)
+        year.setCoverTitle("", spineBefore: spine)
+        #expect(year.cover.spine == "Trip" && year.spineFollowsTitle, "a front without words leaves the name on the spine")
+        year.cover.title = "Alps"
+        #expect(!year.spineFollowsTitle, "written by hand it stays")
+
+        let desk = await Desk(), tools = desk.tools
+        let calendar = desk.model.year.cover.spine
+        desk.stage.fly(to: .spread(desk.model.year.spreads[0].id)); desk.settle()
+        tools.type(.coverTitle); tools.typed("Our year"); tools.endTyping()
+        #expect(desk.model.year.cover.title == "Our year" && desk.model.year.cover.spine == calendar, "the year is a good spine")
+    }
+
+    @Test func theSideBarStaysWithTheCaptionTypedLast() async {
+        let desk = await Desk(), tools = desk.tools, third = Field.caption(desk.left, desk.model.year.page(desk.left)!.placed[2].id)
+        tools.show(.text); tools.choose(.captions)
+        #expect(tools.field == .caption(desk.left, desk.model.year.page(desk.left)!.placed[0].id))
+        tools.type(third); tools.typed("Lunch"); tools.endTyping()
+        #expect(tools.field == third)
+        desk.stage.select(nil, page: desk.right)
+        #expect(tools.field == .caption(desk.right, desk.model.year.page(desk.right)!.placed[0].id))
+        desk.stage.select(desk.spot("p5").id, page: desk.right)
+        #expect(tools.field == .caption(desk.right, "p5"))
+    }
+    @Test func tabGoesToTheNextTextOfItsKind() async {
+        let desk = await Desk(), tools = desk.tools, page = desk.model.year.page(desk.left)!, captions = page.placed.map { Field.caption(page.id, $0.id) }
+        #expect(tools.field(beside: captions[0], 1) == captions[1] && tools.field(beside: captions[1], -1) == captions[0])
+        #expect(tools.field(beside: captions[3], 1) == nil && tools.field(beside: captions[0], -1) == nil)
+        #expect(tools.field(beside: .title(page.id), 1) == .text(page.id) && tools.field(beside: .text(page.id), 1) == nil)
+        tools.type(captions[0]); tools.typed("Lunch")
+        #expect(tools.hands.textView(NSTextView(), doCommandBy: #selector(NSResponder.insertTab(_:))) && tools.typing == captions[1])
+        _ = tools.hands.textView(NSTextView(), doCommandBy: #selector(NSResponder.insertBacktab(_:)))
+        #expect(tools.typing == captions[0] && tools.string(captions[0]) == "Lunch")
+        _ = tools.hands.textView(NSTextView(), doCommandBy: #selector(NSResponder.insertBacktab(_:)))
+        #expect(tools.typing == nil, "before the first one the typing ends")
+    }
+    @Test func aTitleThatIsTooLongSaysSo() async {
+        let desk = await Desk(), tools = desk.tools, title = Field.title(desk.left)
+        #expect(!tools.isCut(title))
+        tools.type(title); tools.typed(String(repeating: "Mountains and lakes ", count: 120))
+        #expect(tools.isCut(title))
+    }
+    @Test func aShortTextHasOneLine() {
+        #expect(" Lake \n\n by\tnight\n".onOneLine == "Lake by night" && "Lake".onOneLine == "Lake" && "\n".onOneLine.isEmpty)
+    }
+    @Test func theSampleOfAFontHasWholeWords() {
+        #expect("Zermatt · 3.–7. Juli".sample == "Zermatt" && "Lake".sample == "Lake" && " \n".sample == nil && "".sample == nil)
+        #expect("A long way up, and a longer way down".sample == "A long way" && "Lunch, then home again".sample == "Lunch, then")
+    }
+
+    @Test func aSizeIsForTitlesOfTheSameKind() async {
+        let desk = await Desk(), tools = desk.tools, left = desk.left, right = desk.right
+        desk.model.edit { year in var page = year.page(left)!; page.style = .month; year.put(page); return [] }
+        desk.stage.select(nil, page: right)
+        tools.scope = .book
+        tools.resize(.title(right), to: 20); tools.endResizing()
+        #expect(desk.model.year.page(right)?.titlePoints == 20 && desk.model.year.page(left)?.titleStyle == nil)
+        tools.keep(.text(.title(right), .colour(.red)))
+        #expect(desk.model.year.page(left)?.titleStyle == TextStyle(colour: .red), "a colour is for all of them")
+    }
+    @Test func theWholeBookChosenByTheLooksIsOnlyForThem() async {
+        let desk = await Desk(), tools = desk.tools
+        desk.stage.fly(to: .all); desk.settle()
+        tools.showLooks(); desk.settle()
+        #expect(tools.scope == .book)
+        tools.show(.text)
+        #expect(tools.scope == .page)
+        tools.scope = .book; tools.show(.layouts)
+        #expect(tools.scope == .book, "chosen by hand it stays")
+
+        tools.scope = .page; tools.show(nil); desk.stage.fly(to: .all); desk.settle()
+        tools.showLooks(); desk.settle()
+        #expect(tools.scope == .book)
+        tools.type(.title(desk.left))
+        #expect(tools.open == .text && tools.scope == .page, "a click on a title leaves the looks as well")
+    }
+    @Test func theSideBarSaysWhatIsPrinted() async {
+        let desk = await Desk(), tools = desk.tools
+        #expect(tools.drawnPoints(of: .text(desk.left)) == 11)
+        let spine = tools.sizes(of: .spine)
+        #expect(spine.contains(tools.drawnPoints(of: .spine)) && spine.upperBound < tools.points(of: .spine), "a thin spine has no room for the size that is wished")
+        desk.model.edit { $0.choose(.saal19); return [] }
+        let scale = desk.model.year.cover.format.scale
+        #expect(tools.printedPoints(of: .text(desk.left)) == (11 * scale).formatted(.number.precision(.fractionLength(0...1))) && scale < 0.8)
+        #expect(tools.sizes(of: .text(desk.left)) == 8...30)
+    }
+}
+
+@MainActor @Suite struct NotesFromPageToPage {
+    private func desk(_ note: Note) async -> (Desk, Field) {
+        let desk = await Desk(), left = desk.left
+        desk.model.edit { year in var page = year.page(left)!; page.put(note); year.put(page); return [] }
+        desk.stage.refresh(); desk.settle(); desk.tools.follow()
+        return (desk, .note(left, note.id))
+    }
+    private func screen(_ desk: Desk, _ p: Note.Point, _ page: UUID) -> CGPoint { desk.tools.onScreen(Slot(x: p.x, y: p.y, width: 0, height: 0), on: desk.stage.page(page)!).origin }
+
+    @Test func whiteWordsCanBeReadOnPaper() async {
+        let (desk, field) = await desk(Note(.plain, "Lunch", x: 60, y: 60, style: TextStyle(size: 20, colour: .white))), tools = desk.tools
+        tools.keep(.noteKind(field, .bubble))
+        #expect(tools.note(field)?.kind == .bubble && tools.note(field)?.style == TextStyle(size: 20))
+        let (other, red) = await self.desk(Note(.plain, "Lunch", x: 60, y: 60, style: TextStyle(colour: .red)))
+        other.tools.keep(.noteKind(red, .paper))
+        #expect(other.tools.note(red)?.style?.colour == .red)
+    }
+    @Test func aNoteIsCarriedOverTheFoldInOneStep() async {
+        let (desk, field) = await desk(Note(.bubble, "Lunch", x: 60, y: 60)), tools = desk.tools, left = desk.left, right = desk.right, before = desk.model.year
+        let id = before.page(left)!.notes![0].id, from = screen(desk, tools.drawn(field)!.note.middle, left), to = screen(desk, .init(x: 100, y: 80), right)
+        tools.select(note: field); tools.grasp(field, .paper, at: from); tools.moveNote(to: to); desk.settle()
+        #expect(desk.model.year == before && desk.stage.page(left)!.notes.isEmpty && desk.stage.page(right)!.notes.count == 1, "it lies on one page only")
+        let middle = tools.drawn(tools.note)!.note.middle
+        #expect(abs(middle.x - 100) < 3 && abs(middle.y - 80) < 3, "and still under the hand")
+        tools.letGo(); desk.settle()
+        #expect(desk.model.year.page(left)!.notes == nil && desk.model.year.page(right)!.notes?.map(\.id) == [id] && tools.note == .note(right, id))
+        desk.model.undo()
+        #expect(desk.model.year == before, "one step")
+    }
+    @Test func escapePutsACarriedNoteBack() async {
+        let (desk, field) = await desk(Note(.paper, "Lunch", x: 60, y: 60)), tools = desk.tools, before = desk.model.year
+        tools.select(note: field); tools.grasp(field, .paper, at: screen(desk, tools.drawn(field)!.note.middle, desk.left))
+        tools.moveNote(to: screen(desk, .init(x: 100, y: 80), desk.right)); tools.letGo(keep: false); desk.settle()
+        #expect(desk.model.year == before && tools.note == field && tools.held == nil && desk.stage.page(desk.left)!.notes.count == 1)
+    }
+    @Test func theMenuMovesANoteToo() async {
+        let (desk, field) = await desk(Note(.paper, "Lunch", x: 60, y: 60)), tools = desk.tools, before = desk.model.year
+        #expect(!tools.canMoveNote(toPage: 1))
+        tools.select(note: field)
+        #expect(tools.canMoveNote(toPage: 1))
+        tools.moveNote(toPage: 1); desk.settle()
+        #expect(desk.model.year.page(desk.left)!.notes == nil && desk.model.year.page(desk.right)!.notes == before.page(desk.left)!.notes)
+        desk.model.undo(); #expect(desk.model.year == before)
+    }
+    @Test func aCopiedNoteIsPastedOnAnotherPage() async {
+        let (desk, field) = await desk(Note(.bubble, "Cheese!", x: 60, y: 60)), tools = desk.tools, old = desk.model.year.page(desk.left)!.notes![0]
+        #expect(!tools.canCopyNote && !tools.canPasteNote)
+        tools.select(note: field); tools.copyNote()
+        tools.select(note: nil); desk.stage.select(nil, page: desk.right); tools.pasteNote()
+        let new = desk.model.year.page(desk.right)!.notes ?? []
+        #expect(new.count == 1 && new[0].id != old.id && new[0].text == "Cheese!" && new[0].kind == .bubble && new[0].x == old.x && tools.note == .note(desk.right, new[0].id))
+        tools.pasteNote()
+        #expect(desk.model.year.page(desk.right)!.notes?.count == 2 && desk.model.year.page(desk.right)!.notes![1].x != old.x, "beside the first one")
+        tools.cutNote()
+        #expect(desk.model.year.page(desk.right)!.notes?.count == 1 && tools.canPasteNote)
     }
 }

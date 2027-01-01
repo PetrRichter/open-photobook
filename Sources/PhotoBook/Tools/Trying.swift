@@ -22,8 +22,8 @@ extension Tools {
         var cover = year.cover
         switch choice {
         case .layout(let template):
-            // A photo across both pages is alone on its page then.
-            return Outcome(pages: page.map { var page = $0; if isAcross { page.endAcross() }; return [settled(page.arranged(template), asking: !quickly)] } ?? [])
+            // A photo across both pages is alone on its page then, also one that only waits to lie across again.
+            return Outcome(pages: page.map { var page = $0; if isAcross { page.endAcross() } else { page.forgetAcross() }; return [settled(page.arranged(template), asking: !quickly)] } ?? [])
         case .across(let isOn):
             guard let id = page?.id, let open = year.openPages(with: id) else { return Outcome() }
             var new = year
@@ -38,7 +38,11 @@ extension Tools {
             return Outcome(pages: new.page(page.id).map { [settled($0, asking: !quickly)] } ?? [])
         case .border(let border): return Outcome(pages: all { $0.border = border })
         case .text(let field, let change):
-            if field.page != nil { return Outcome(pages: all { $0.set(field, change) }) }
+            if field.page != nil {
+                // The large titles that open a month stay larger than the others: a size is for titles of the same kind.
+                let style: Page.Style? = if case .size = change, field.part == .title { page?.style } else { nil }
+                return Outcome(pages: all { if style == nil || $0.style == style { $0.set(field, change) } })
+            }
             cover.set(field, change)
         case .noteKind(let field, let kind):
             guard var note = note(field), var page = field.page.flatMap({ year.page($0) }) else { return Outcome() }
@@ -46,11 +50,17 @@ extension Tools {
             // Its first line stays in the middle of where it was.
             note.x += (self.note(field)!.width - note.width) / 2
             note.kind = kind
+            // White was for the photo under the words; on light paper nobody could read it.
+            if kind != .plain, note.style?.colour == .white { note.style?.colour = nil; if note.style == TextStyle() { note.style = nil } }
             page.lay(note)
             return Outcome(pages: [page])
         case .words(let field, let words):
             if let id = field.page { return Outcome(pages: year.page(id).map { var page = $0; if let held, held.page == id { page.lay(held.note) }; page.write(words, in: field); return [settled(page, asking: !quickly)] } ?? []) }
-            cover.write(words, in: field)
+            if field == .coverTitle {
+                var new = year
+                new.setCoverTitle(words, spineBefore: year.spineFollowsTitle ? year.cover.spine : nil)
+                cover = new.cover
+            } else { cover.write(words, in: field) }
         case .titlePlace(let place): return Outcome(pages: all { $0.titlePlace = place == .above ? nil : place })
         case .look(let look):
             cover.look = look
@@ -78,12 +88,12 @@ extension Tools {
 
     func hover(_ choice: Choice, _ isOver: Bool) {
         if isOver {
-            guard !stage.isMoving else { return }
+            guard !stage.isMoving, cropping == nil else { return }
             tried = choice; trial = (outcome(choice), model.year)
         } else if tried == choice { tried = nil; trial = nil } else { return }
-        stage.toolsChanged(); if note != nil { hands.place() }
+        stage.toolsChanged(); if note != nil || typing != nil { hands.place() }
     }
-    func stopTrying() { if tried != nil { tried = nil; trial = nil; stage.toolsChanged() } }
+    func stopTrying() { if tried != nil { tried = nil; trial = nil; stage.toolsChanged(); if typing != nil { hands.place() } } }
 
     /// A look or a caption that belongs to the extras can be tried on, but not kept.
     func isLocked(_ choice: Choice) -> Bool { switch choice { case .look(let look): !stage.shop.extras.allows(look, in: model.year); case .words(let field, _): isLocked(field); default: false } }
@@ -94,6 +104,9 @@ extension Tools {
             stopTrying()
             return stage.shop.offer { if self.stage.focused.page == page { self.keep(choice) } }
         }
+        endCloser()
+        if side == nil, isRefused(stage.focused.page) { return stopTrying() }
+        endCrop(keep: true)  // its frame may get another shape
         if case .across(let isOn) = choice { tried = nil; trial = nil; return setAcross(isOn) }
         let new = outcome(choice)
         if case .noteKind(_, let kind) = choice { newKind = kind }
@@ -109,8 +122,10 @@ extension Tools {
     /// Photos of the open chapter that are on no page.
     var free: [Photo] {
         guard let month else { return [] }
-        var seen: Set<String> = []
-        return ((model.loose[month] ?? []) + (model.offered[month] ?? []).filter { model.year.page(of: $0.id) == nil }).filter { seen.insert($0.id).inserted }
+        // Also asked for the menu bar, so it has to be quick.
+        var known = Set(model.year.months.flatMap { $0.pages.flatMap { $0.placed.map(\.id) } })
+        let loose = (model.loose[month] ?? []).filter { known.insert($0.id).inserted }
+        return loose + (model.offered[month] ?? []).filter { known.insert($0.id).inserted }
     }
     private func put(_ new: Outcome, into year: inout YearBook) -> Set<UUID> {
         // The empty page at the end of a month follows by itself.
@@ -134,10 +149,13 @@ extension Tools {
         change(typing: "size of \(field)") { _ = self.put(new, into: &$0); return [] }
     }
     func endResizing() { model.endTyping(); stage.refresh() }
-    /// Changes the book and shows it in the same moment, so that nothing goes back for a frame.
-    func change(typing field: String? = nil, _ change: (inout YearBook) -> Set<UUID>) {
+    /// Changes the book and shows it in the same moment, so that nothing goes back for a frame. True when it has said that a photo is still on the
+    /// cover: words of the deed's own would cut that off.
+    @discardableResult func change(typing field: String? = nil, _ change: (inout YearBook) -> Set<UUID>) -> Bool {
+        let before = model.year
         model.edit(typing: field, change)
         stage.refresh()
+        return stage.tellOfCover(since: before)
     }
 
     /// The page with every photo in its place: at once in a simple way, and as the automatic layout wants it as soon as that is worked out.

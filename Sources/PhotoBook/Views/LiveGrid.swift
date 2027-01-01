@@ -16,14 +16,15 @@ struct Listing: Sendable {
         }
     }
     /// Any photos, by the month they were taken in.
-    static func byDate(_ photos: [Photo]) -> Listing {
-        let calendar = Calendar.current
+    static func byDate(_ photos: [Photo], clocks: Clocks = .home) -> Listing {
+        let calendar = bookCalendar
         func name(_ date: Date) -> String { "\(shortMonth(monthNames[calendar.component(.month, from: date) - 1])) \(calendar.component(.year, from: date))" }
         var months: [(name: String, month: Int?, photos: [Photo])] = [], end = Date.distantPast
-        for photo in photos.sorted(by: { ($0.date, $0.id) < ($1.date, $1.id) }) {
-            if months.isEmpty || photo.date >= end {
-                end = calendar.dateInterval(of: .month, for: photo.date)?.end ?? .distantFuture
-                months.append((photo.date.timeIntervalSince1970 < -3_000_000_000 ? "" : name(photo.date), nil, []))
+        let dated = photos.map { (photo: $0, date: clocks.date($0)) }.sorted { ($0.date, $0.photo.id) < ($1.date, $1.photo.id) }
+        for (photo, date) in dated {
+            if months.isEmpty || date >= end {
+                end = calendar.dateInterval(of: .month, for: date)?.end ?? .distantFuture
+                months.append((date.timeIntervalSince1970 < -3_000_000_000 ? "" : name(date), nil, []))
             }
             months[months.count - 1].photos.append(photo)
         }
@@ -56,10 +57,13 @@ struct LiveFrame: Equatable {
     let tall: Double
     let columns: Int, cell: Double, left: Double
 
-    init(size: CGSize, share: Double, count: Int, tall: Double = 1) {
+    /// `window`: how wide the whole window is, where the open side bar takes some of it. The photos keep their size when it opens.
+    init(size: CGSize, share: Double, count: Int, tall: Double = 1, window: Double = 0) {
         self.size = size; self.share = share; self.count = count; self.tall = tall
         // A narrow grid keeps its photos large and slides out to the left.
-        let width = min(max(share * size.width, 300), max(size.width, 300))
+        // At the usual place three whole columns have to stand there, also in the smallest window.
+        let least: Double = min(300, Self.normal * max(window, size.width))
+        let width: Double = min(max(share * size.width, least), max(size.width, least))
         columns = max(3, Int((width / (width > 820 ? 146 : 118)).rounded()))
         cell = (width - Self.gap * Double(columns - 1)) / Double(columns)
         left = min(share * size.width - width, 0)
@@ -84,12 +88,17 @@ struct LiveFrame: Equatable {
     }
     /// How far to scroll so that the eye rests at this height of the grid.
     func top(for y: Double) -> Double { clamp(y / (1 + size.height / max(end, 1)), 0, end) }
+    /// How far to scroll so that the eye rests on this photo: `eye` goes along a row while the grid moves by one.
+    func top(toSee i: Int) -> Double { top(for: Self.top + (Double(i / columns) + (Double(i % columns) + 0.5) / Double(columns)) * pitch) }
 
+    /// So much of the folded side bar's room the open book takes.
+    static let nearer = 28.0
     /// The left page. When the grid takes the whole width, the book becomes a small one in the corner.
     var page: CGRect {
-        let rest = max(size.width - split - Rail.room + 38, 10), t = smooth((share - 0.74) / 0.2), small = min(300, size.width * 0.3)
+        let rest = max(size.width - split - Rail.room + Self.nearer, 10), t = smooth((share - 0.74) / 0.2), small = min(300, size.width * 0.3)
         let large = max(120, min((rest - 76) / 2, (size.height - 276) / tall)), side = mix(large, small / 2, t)
-        let x = min(mix(split + rest / 2, size.width - small / 2 - 26, t), size.width - side - 16)
+        // In the middle of the rest, but where that is narrow rather towards the edge than over the grid.
+        let x = min(mix(split + max(rest / 2, side + 3), size.width - small / 2 - 26, t), size.width - side - 16)
         let y = mix((size.height - 66) / 2 + 2, size.height - small * tall / 4 - 108, t)
         return CGRect(x: x - side, y: y - side * tall / 2, width: side, height: side * tall)
     }

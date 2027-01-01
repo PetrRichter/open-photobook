@@ -67,6 +67,47 @@ struct LeavesTests {
         book.run(); #expect(book.place == 6 && book.isResting)
     }
 
+    /// As when an arrow key is held: far more pages than can turn one by one.
+    @Test(arguments: [11.0, 30]) func aHeldKeyDoesNotRunOnAfterwards(rate: Double) {
+        for isForward in [true, false] {
+            let start = isForward ? 1 : 220
+            var book = Leaves(place: start, last: 225), before = book.position, isSteady = true, most = 0, sharp: [Int: Bool] = [:], isSettled = true
+            func look() {
+                isSteady = isSteady && (isForward ? book.position >= before - 1e-9 : book.position <= before + 1e-9)
+                before = book.position; most = max(most, book.leaves.count)
+                for leaf in book.leaves where leaf.progress > 0 {
+                    if let known = sharp[leaf.low], known != leaf.isSmall { isSettled = false }
+                    sharp[leaf.low] = leaf.isSmall
+                }
+            }
+            let steps = Int((120 / rate).rounded())
+            for i in 1...100 {
+                book.go(to: start + (isForward ? i : -i))
+                #expect(zip(book.leaves, book.leaves.dropFirst()).allSatisfy { isForward ? $0.high == $1.low : $0.low == $1.high }, "no page is left out")
+                for _ in 0..<steps { _ = book.step(1 / 120); look() }
+            }
+            var time = 0.0
+            while book.step(1 / 120), time < 20 { time += 1 / 120; look() }
+            #expect(book.place == start + (isForward ? 100 : -100) && book.isResting && time < 2, "\(time) s")
+            #expect(isSteady && isSettled && most < 20, "\(most) leaves at once")
+        }
+    }
+
+    @Test func aHeldKeyReachesTheBackAndStopsThere() {
+        var book = Leaves(place: 0, last: 30)
+        for i in 1...60 { book.go(to: min(i, 31)); for _ in 0..<4 { _ = book.step(1 / 120) } }
+        let time = book.run()
+        #expect(book.place == 31 && book.back == 0 && time < 3)
+    }
+
+    @Test func onlyTheInsideOfAFanIsDrawnSmall() {
+        var book = Leaves(place: 3, last: 80)
+        book.go(to: 60)
+        #expect(book.leaves.map(\.isSmall) == [false, true, true, true, true, true, false])
+        book = Leaves(place: 5, last: 20)
+        for i in 6...8 { book.go(to: i); _ = book.step(0.15); #expect(!book.leaves.contains { $0.isSmall }) }
+    }
+
     @Test func aFlickCountsAsTheHandMadeItHoweverFewFramesThereWere() {
         /// From the edge to `end` within `seconds`, seen so many times, then held still.
         func turns(to end: Double, seconds: Double, seen: Int, still: Double = 0) -> Bool {
@@ -167,6 +208,23 @@ struct StripTests {
             #expect(before == count)
         }
     }
+
+    /// Twelve chapters, in the smallest window and in a usual one.
+    @Test(arguments: [732.0, 1212]) func aLongBookFitsIntoTheWindow(room: Double) {
+        for count in [20, 63, 100, 225] {
+            let gaps: [Double] = [0] + (0..<count).map { $0 % (count / 12 + 1) == 0 ? 10 : 2 }
+            let layout = StripLayout(widths: [0.5] + Array(repeating: 1, count: count), gaps: gaps, room: room)
+            #expect(layout.width <= room + 0.001 && layout.unit > 2, "\(count): \(layout.width)")
+            for x in [0, layout.width / 2, layout.width] {
+                let spots = layout.spots(pointer: x, amount: 1), i = layout.index(at: x, in: spots)!
+                let end = spots[count].x + layout.widths[count] * spots[count].scale
+                #expect(spots[0].x >= 0 && abs(end - layout.width) < 0.5)
+                #expect(i == 0 || i == count || layout.widths[i] * spots[i].scale > 20, "under the pointer a page is large enough to see")
+            }
+            let first = layout.index(at: 0, in: layout.spots(pointer: 0, amount: 1)), final = layout.index(at: layout.width, in: layout.spots(pointer: layout.width, amount: 1))
+            #expect(first == 0 && final == count, "both ends can be clicked")
+        }
+    }
 }
 
 @MainActor struct BookPlacementTests {
@@ -185,7 +243,9 @@ struct StripTests {
                 let shape = BookPlacement.shape(size, year, pages: 60)
                 let open = CGRect(x: shape.middle.x - shape.side, y: shape.middle.y - shape.high / 2, width: 2 * shape.side, height: shape.high)
                 #expect(CGRect(x: 40, y: 56, width: size.width - 80, height: size.height - 56 - 132).contains(open), "\(size) \(open)")
-                #expect(shape.high == shape.high.rounded() && abs(shape.high - shape.side * year.tall) < 0.1 && abs(open.minY - open.minY.rounded()) < 1e-9 && open.contains(shape.cover.insetBy(dx: 1, dy: 1)))
+                #expect(shape.high == shape.high.rounded() && abs(open.minY - open.minY.rounded()) < 1e-9 && open.contains(shape.cover.insetBy(dx: 1, dy: 1)))
+                // Pages of 280 x 188 mm meet a whole height only every 70 points of width; the best of twelve widths is never more than 1/7 point away from one.
+                #expect(abs(shape.high - shape.side * year.tall) < 0.15, "\(product.id) \(size) \(shape.side) \(shape.high)")
                 // The turner's picture of the cover and the stage's have the same size, in whole points: also a screen that is no Retina one shows no step between them.
                 let cover = BookPlacement.shape(size, year, pages: 0).cover, flat = BookPlacement().scene(year, loose: [:], camera: Camera(), size: size, focus: Focused(spread: year.spreads[0].id)).pages[0].place.rect
                 #expect(cover.width == cover.width.rounded() && cover.height == cover.height.rounded() && flat == cover, "\(product.id) \(size) \(flat) \(cover)")
@@ -200,6 +260,41 @@ struct StripTests {
             #expect(CGRect(x: 40, y: 56, width: size.width - 80, height: size.height - 56 - 132).contains(open), "\(size) \(open)")
             #expect(CGRect(origin: .zero, size: size).contains(shape.cover))
             #expect([open.minX, open.minY, open.width].allSatisfy { $0 == $0.rounded() })
+        }
+    }
+
+    @Test func theBoardsStandClearOfTheSideBar() {
+        for size in [CGSize(width: 820, height: 560), CGSize(width: 1440, height: 900)] {
+            let shape = BookPlacement.shape(size, YearBook(cover: Cover(year: 2025)), pages: 60)
+            let right = Double(shape.middle.x) + shape.side, most = Double(size.width) - Rail.room - 20
+            #expect(right <= most)
+        }
+    }
+
+    @Test func underTheClosedBackNothingShows() async throws {
+        let year = try await year(), all = year.spreads, view = BookPlacement(), size = CGSize(width: 1440, height: 900)
+        var focus = Focused(spread: all.last!.id, isClose: true)
+        func seen() -> Int {
+            let scene = view.scene(year, loose: [:], camera: Camera(), size: size, focus: focus)
+            let pages = scene.pages.count(where: { $0.place.opacity > 0.05 }), photos = scene.photos.count(where: { $0.place.opacity > 0.05 })
+            return pages + photos
+        }
+        let open = seen()
+        focus.isAtBack = true
+        #expect(open > 2 && seen() == 0)
+        focus.isAtBack = false
+        #expect(seen() == open)
+    }
+
+    /// The white behind a cover's title reaches the edge of the paper, and its picture ends there.
+    @Test func theWordsOfACoverStayOnThePaper() throws {
+        for product in shapes {
+            var year = YearBook(cover: Cover(year: 2025)); year.choose(product)
+            let page = year.coverSpots(at: BookPlacement.shape(CGSize(width: 1440, height: 900), year, pages: 0).cover, isFitted: true).page
+            let words = try #require(PagePainter.texts(of: page)), area = words.area
+            let high = Double(page.place.rect.height / page.place.rect.width) * page.width, right = area.x + area.width, bottom = area.y + area.height
+            #expect(area.x >= 0 && area.y >= 0, "\(product.id)")
+            #expect(right <= page.width + 1e-9 && bottom <= high + 0.001, "\(product.id)")
         }
     }
 

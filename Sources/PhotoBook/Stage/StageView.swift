@@ -10,6 +10,8 @@ import SwiftUI
 
     weak var stage: Stage?
     var pointer: CGPoint?
+    /// The pointer is over a control: then `pointer` is nil too.
+    var isOnControl = false
     let pictures: Pictures, painter = PagePainter()
     let surface = Surface(), world = CALayer(), selection = CALayer(), landing = CALayer(), veil = CALayer(), edge = CAGradientLayer()
     var glow: Glow!
@@ -35,7 +37,7 @@ import SwiftUI
     var picturesChanged = false, textChanged = false, sinceWish = 0, lastCamera: Camera?, lastSize = CGSize.zero, isRebased = false
     /// Springs: (stiffness, damping), by `Body.spring`.
     static let springs = [(13.0, 0.86), (12.0, 0.84), (9.0, 0.92), (26.0, 0.9), (12.0, 0.9)]
-    var pins: [(pin: Pin, host: PinHost, isSmall: Bool)] = []
+    var pins: [(pin: Pin, host: PinHost, form: Pin.Form)] = []
     var lastShown: Camera?
     static let edgeHeight = 124.0
     var sceneChanged = true, veilGoal = 0.0, veilShown = 0.0, outlineGoal: CGRect?, outlineShown = 0.0, glowGoal: StageScene.Glow?
@@ -59,7 +61,7 @@ import SwiftUI
         root.addSublayer(papers.layer); root.addSublayer(world)
         for layer in [selection, landing] { layer.isHidden = true; layer.zPosition = 990; world.addSublayer(layer) }
         veil.opacity = 0; veil.zPosition = 18; world.addSublayer(veil)
-        edge.locations = [0, 0.6, 1]; edge.opacity = 0; edge.zPosition = 45; world.addSublayer(edge)
+        edge.locations = [0, 0.68, 1]; edge.opacity = 0; edge.zPosition = 45; world.addSublayer(edge)
         glow = Glow(in: world, pictures.library) { [weak self] in self?.wake() }
         pictures.arrived = { [weak self] _ in self?.picturesChanged = true; self?.arrivals += 1; self?.wake() }
         painter.arrived = { [weak self] in self?.textChanged = true; self?.arrivals += 1; self?.wake() }
@@ -116,7 +118,8 @@ import SwiftUI
     private func paint() {
         surface.layer!.backgroundColor = Self.ground(isDark)
         veil.backgroundColor = surface.layer!.backgroundColor
-        edge.colors = [1, 0.9, 0].map { surface.layer!.backgroundColor!.copy(alpha: $0)! }
+        // Nothing shows through behind the names that stay at the top: in dark mode the edge of a page ran through their letters.
+        edge.colors = [1, 1, 0].map { surface.layer!.backgroundColor!.copy(alpha: $0)! }
         effectiveAppearance.performAsCurrentDrawingAppearance { accent = NSColor.controlAccentColor.cgColor }
     }
     private func textAgain() {
@@ -152,5 +155,9 @@ import SwiftUI
 
     /// See `VoiceOver.swift`.
     private(set) lazy var voice = VoiceOver(self)
-    override func accessibilityChildren() -> [Any]? { stage?.intro.scene == nil ? voice.children(and: pins.filter { !$0.host.isHidden }.map(\.host)) : nil }
+    override func accessibilityChildren() -> [Any]? {
+        // What lies over the whole book is all there is then, for VoiceOver as for the eye.
+        if let stage, stage.intro.scene != nil || stage.shelf.isOpen || stage.shop.isOpen || stage.wish.isOpen { return nil }
+        return voice.children(and: pins.filter { !$0.host.isHidden }.map(\.host))
+    }
 }

@@ -3,9 +3,22 @@ import SwiftUI
 
 @main
 struct PhotoBookApp: App {
+    @NSApplicationDelegateAdaptor(Leaving.self) private var leaving
     @State private var bench: Workbench
 
-    init() { _bench = State(initialValue: Workbench()) }
+    init() {
+        #if !CHECKS
+        // A second copy, in Downloads or from before an update, would write its months over those of the first one.
+        if let id = Bundle.main.bundleIdentifier,
+           let other = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { !$0.isTerminated && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }) {
+            _ = other.activate(options: [])
+            exit(0)
+        }
+        #endif
+        let bench = Workbench()
+        _bench = State(initialValue: bench)
+        Leaving.bench = bench
+    }
 
     /// Only the App Store version sells anything; the shop's own check has a stand-in.
     static func makeCashier() -> Cashier? {
@@ -23,9 +36,10 @@ struct PhotoBookApp: App {
         // This build never comes near real books or Apple Photos.
         let env = ProcessInfo.processInfo.environment
         guard let demo = env["PB_DEMO"], let books = env["PB_BOOKS"] else { print("PB_DEMO and PB_BOOKS are missing"); exit(1) }
-        UserDefaults.standard.removeObject(forKey: "year")  // every check starts with the same book
+        for key in ["year", Stage.places] { UserDefaults.standard.removeObject(forKey: key) }  // every check starts with the same book, at its start
         // Only the intro's own check is someone's first time. These settings are the check build's own: it has another id than the real app.
         Reading.shared.isLarge = env["PB_LARGE"] != nil
+        UserDefaults.standard.removeObject(forKey: BookShelf.lastSize)
         for key in [Intro.seen, Intro.hinted, Guide.offered] { UserDefaults.standard.set(env["PB_ONLY"] != "Intro", forKey: key) }
         let trash = URL(filePath: books).appending(path: "Trash \(ProcessInfo.processInfo.processIdentifier)")
         let store = BookStore(folder: URL(filePath: books)) {
@@ -41,7 +55,8 @@ struct PhotoBookApp: App {
 
     var body: some SwiftUI.Scene {
         Window("Open Photobook", id: "main") {
-            Shell(model: bench.model, stage: bench.stage).id(ObjectIdentifier(bench.stage)).frame(minWidth: 820, minHeight: 560)
+            Shell(model: bench.model, stage: bench.stage).id(ObjectIdentifier(bench.stage)).modifier(LeastWindow())
+                .modifier(StaysOpen(model: bench.model))
             #if CHECKS
                 .overlay(alignment: .top) { CaptionView() }
                 .task { await CheckRun.start(bench.model, bench.stage) }
@@ -53,23 +68,77 @@ struct PhotoBookApp: App {
     }
 }
 
+/// Closing the only window ends the app, and by the time that asks, the window is gone: so its button is off while something would be lost.
+private struct StaysOpen: ViewModifier {
+    let model: BookModel
+    func body(content: Content) -> some View { content.windowDismissBehavior(model.isUnsaved || model.work != nil ? .disabled : .automatic) }
+}
+
+/// Asks before the app ends when something would be lost with it.
+@MainActor final class Leaving: NSObject, NSApplicationDelegate {
+    static weak var bench: Workbench?
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        #if CHECKS
+        return .terminateNow  // a check never opens a dialog
+        #else
+        guard let bench = Self.bench else { return .terminateNow }
+        (bench.stage.tools as? Tools)?.endCrop(keep: true)
+        while let loss = bench.model.lossAtQuitting() {
+            switch ask(about: loss) {
+            case .alertFirstButtonReturn: if loss != .changes { return .terminateCancel }
+            case .alertSecondButtonReturn: return loss == .changes ? .terminateCancel : .terminateNow
+            default: return .terminateNow
+            }
+        }
+        return .terminateNow
+        #endif
+    }
+
+    private func ask(about loss: BookModel.Loss) -> NSApplication.ModalResponse {
+        let alert = NSAlert()
+        switch loss {
+        case .changes:
+            alert.messageText = String(localized: "Your last changes are not saved")
+            alert.informativeText = String(localized: "They could not be written to the disk. Often it is full: make room, then try again.")
+            alert.addButton(withTitle: String(localized: "Try Again"))
+            alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"  // AppKit gives Escape only to the English word
+        case .files:
+            alert.messageText = String(localized: "Your files are not finished yet")
+            alert.informativeText = String(localized: "If you quit now, they are missing or incomplete.")
+            alert.addButton(withTitle: String(localized: "Keep Going"))
+        case .pages:
+            alert.messageText = String(localized: "Pages are still being made")
+            alert.informativeText = String(localized: "If you quit now, you have to start making them again.")
+            alert.addButton(withTitle: String(localized: "Keep Going"))
+        }
+        alert.addButton(withTitle: String(localized: "Quit Anyway"))
+        return alert.runModal()
+    }
+}
+
 /// The open book and the stage it is on. Both start anew when the photos come from another place: everything they know of photos is of the old one.
 @MainActor @Observable final class Workbench {
     private(set) var model: BookModel
     private(set) var stage: Stage
     private var isChanging = false
+    private let settings: UserDefaults
+    private let makeModel: @MainActor () -> BookModel
 
-    init() {
-        let model = PhotoBookApp.makeModel()
+    /// Where the choice of photos is kept, and what opens the books with it; a test has its own.
+    init(settings: UserDefaults = .standard, makeModel: @escaping @MainActor () -> BookModel = { PhotoBookApp.makeModel() }) {
+        self.settings = settings; self.makeModel = makeModel
+        let model = makeModel()
         self.model = model
-        stage = Stage(model: model, cashier: PhotoBookApp.makeCashier())
+        stage = Stage(model: model, cashier: PhotoBookApp.makeCashier(), settings: settings)
     }
 
-    var canChange: Bool { model.canChange && !isChanging && !stage.intro.isAsking }
+    /// Not while macOS asks for the photos. Once it is answered, the first look at a large place can take long, and it may be the wrong one.
+    var canChange: Bool { model.canChange && !isChanging && (!stage.intro.isAsking || model.access == true) }
     func takeFolder() { if let folder = PhotoSource.askForFolder(model.photoFolder) { take(.folder(folder)) } }
     func takeApplePhotos() { if model.photoFolder != nil, model.years == nil || model.isEmpty || PhotoSource.confirmApplePhotos() { take(.applePhotos) } }
 
-    private func take(_ place: PhotoSource.Place) {
+    func take(_ place: PhotoSource.Place) {
         guard canChange, !stage.intro.take(place) else { return }
         isChanging = true
         Task {
@@ -78,11 +147,12 @@ struct PhotoBookApp: App {
             // Whatever the old book still writes would lie over what is done in the new one.
             while model.isArranging { try? await Task.sleep(for: .milliseconds(50)) }
             guard model.canChange, model.saveAll() else { return }
-            model.stopLooking()
-            PhotoSource.remember(place, in: .standard)
-            let new = PhotoBookApp.makeModel()
+            model.leave()
+            PhotoSource.remember(place, in: settings)
+            let new = makeModel()
+            new.takeDeleted(from: model)
             model = new
-            stage = Stage(model: new, cashier: PhotoBookApp.makeCashier())
+            stage = Stage(model: new, cashier: PhotoBookApp.makeCashier(), settings: settings)
         }
     }
 }
@@ -91,12 +161,16 @@ struct BookCommands: Commands {
     let bench: Workbench
     private var model: BookModel { bench.model }
     private var stage: Stage { bench.stage }
+    /// The intro, the offer or the question how many pages lies over everything. The bookshelf's own commands go on while it is open.
+    private var isCovered: Bool { stage.intro.scene != nil || stage.shop.isOpen || stage.wish.isOpen }
+    private var isPrintable: Bool { !model.year.pages.isEmpty || !model.year.unreadable.isEmpty }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Book…") { stage.shelf.open() }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil)
-            Button("Your Books") { stage.shelf.toggle() }.keyboardShortcut("o").disabled(!model.canChange || model.years == nil || stage.intro.scene != nil)
-            Button("Bring In Books…") { stage.shelf.bringIn() }.disabled(!model.canChange || model.years == nil || stage.intro.scene != nil)
+            Button { stage.shelf.open() } label: { ExtraName(Text("New Book…"), isLocked: stage.shelf.isNewLocked) }.keyboardShortcut("n").disabled(!model.canChange || model.years == nil || isCovered)
+            Button("Your Books") { stage.shelf.toggle() }.keyboardShortcut("o").disabled(!model.canChange || model.years == nil || isCovered)
+            Button("Bring In Books…") { stage.shelf.bringIn() }.disabled(!model.canChange || model.years == nil || isCovered)
+            Button("Show My Books in Finder") { stage.desk.show([model.booksFolder()]) }
             Divider()
             Menu("Photos From") {
                 Toggle("Apple Photos", isOn: Binding(get: { model.photoFolder == nil }, set: { _ in bench.takeApplePhotos() }))
@@ -105,30 +179,48 @@ struct BookCommands: Commands {
                     if let folder = model.photoFolder { Text(verbatim: folder.lastPathComponent) }
                 }
             }
-            .disabled(!bench.canChange)
+            .disabled(!bench.canChange || stage.shop.isOpen || stage.wish.isOpen)
         }
         CommandGroup(after: .appInfo) {
             if stage.shop.isSelling { Button("All Extras…") { stage.shop.offer() }.disabled(model.years == nil || stage.intro.scene != nil) }
         }
         CommandGroup(replacing: .saveItem) {
-            Button("Keep a Version") { stage.shelf.keepVersion() }.disabled(!model.canKeepVersion || stage.intro.scene != nil)
+            // It stood in the group that is replaced here.
+            Button("Close") { NSApp.keyWindow?.performClose(nil) }.keyboardShortcut("w")
             Divider()
-            Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(model.year.pages.isEmpty && model.year.unreadable.isEmpty)
-            Button("Save for Printing…") { stage.desk.save() }.keyboardShortcut("p").disabled(!model.canExport)
-            Button("Save a Proof…") { stage.desk.saveProof() }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(!model.canExport)
+            // The book saves itself, so the usual key keeps it as it is now.
+            Button("Keep a Version") { stage.shelf.keepVersion() }.keyboardShortcut("s").disabled(!model.canKeepVersion || isCovered)
+            Button("Versions…") { stage.shelf.showVersions(of: model.year.year) }.disabled(!model.canChange || model.years == nil || isCovered)
+            Divider()
+            if let own = model.year.own {
+                Button("Rename…") { stage.shelf.ask(toRename: own) }.disabled(!model.canChange || isCovered)
+                Button("Delete…") { stage.shelf.ask(toDelete: own) }.disabled(!model.canDelete || isCovered)
+                Divider()
+            } else {
+                Button("Start Over…") { stage.shelf.ask(toStartOver: model.year.year) }.disabled(!model.canStartOver || isCovered)
+                Divider()
+            }
+            Button("Check for Printing") { stage.desk.toggle() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(!isPrintable || isCovered)
+            Button("Print…") { stage.desk.save() }.keyboardShortcut("p").disabled(!model.canExport || isCovered)
+            Button("How to Order…") { stage.desk.showOrdering() }.disabled(!stage.desk.canOrder || isCovered)
+            Button("Save a Proof…") { stage.desk.saveProof() }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(!model.canExport || isCovered)
         }
         CommandGroup(replacing: .undoRedo) {
-            Button("Undo") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo || stage.shelf.isOpen)
-            Button("Redo") { model.redo() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo || stage.shelf.isOpen)
+            Button("Undo") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo || stage.bookWaits)
+            Button("Redo") { model.redo() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo || stage.bookWaits)
         }
         CommandGroup(before: .toolbar) {
             ForEach(ViewKind.allCases) { kind in
-                Button { stage.show(kind) } label: { Text(kind.name); Text(kind.words) }.keyboardShortcut(KeyEquivalent(Character(String(kind.rawValue + 1)))).disabled(stage.kind == kind)
+                Toggle(isOn: Binding(get: { stage.kind == kind }, set: { _ in stage.show(kind) })) { Text(kind.name); Text(kind.words) }
+                    .keyboardShortcut(KeyEquivalent(Character(String(kind.rawValue + 1)))).disabled(stage.bookWaits)
             }
             Divider()
-            Button("Zoom In") { stage.zoomStep(0.5) }.keyboardShortcut("+")
-            Button("Zoom Out") { stage.zoomStep(-0.5) }.keyboardShortcut("-")
-            Button("Whole Book") { stage.fly(to: .all) }.keyboardShortcut("0")
+            // Live and Book show the open pages as large as there is room.
+            let hasZoom = stage.kind == .canvas || stage.kind == .flow
+            Button("Zoom In") { stage.zoomStep(0.5) }.keyboardShortcut("+").disabled(!hasZoom || stage.bookWaits)
+            Button("Zoom Out") { stage.zoomStep(-0.5) }.keyboardShortcut("-").disabled(!hasZoom || stage.bookWaits)
+            Button("Whole Book") { stage.showWhole() }.keyboardShortcut("0").disabled(stage.bookWaits)
+            Button("Go to Page…") { stage.askForPage() }.keyboardShortcut("g", modifiers: [.command, .option]).disabled(stage.bookWaits || model.year.pages.isEmpty)
             Divider()
             Toggle("Larger Text and Buttons", isOn: Bindable(Reading.shared).isLarge)
             Divider()
@@ -138,21 +230,33 @@ struct BookCommands: Commands {
             Button("Show Me How It Works") { stage.guide.start() }.disabled(!stage.guide.canStart)
             Button("Show the Intro Again") { stage.intro.open() }.disabled(stage.intro.scene != nil || model.years == nil)
             Divider()
-            Button("Open Photobook Help") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook#readme")!) }
+            Button("Open Photobook Help") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook/blob/main/docs/help.md")!) }
             Button("Ask a Question or Report a Problem") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook/issues")!) }
-            Button("Place Names by GeoNames (CC BY 4.0)") { stage.desk.open(URL(string: "https://www.geonames.org")!) }
+            // The source, the licence and what was changed, which the licence asks for.
+            Button("Place Names by GeoNames (CC BY 4.0)") { stage.desk.open(URL(string: "https://github.com/PetrRichter/open-photobook#place-names")!) }
             Button("Privacy") { stage.desk.open(URL(string: "https://open-photobook.com/privacy.html")!) }
         }
-        CommandMenu(model.year.own == nil ? "Month" : "Chapter") {
+        CommandMenu(model.year.own == nil ? "Month" : "Chapter") { Group {
             let month = stage.month
             if let month {
                 let isFilled = model.year.month(month)?.pages.isEmpty == false
-                Button(isFilled ? "Make Pages for \(model.year.name(month)) Again" : "Make Pages for \(model.year.name(month))") { model.fill(month) }.disabled(!model.canFill(month))
+                Button(isFilled ? "Make Pages for \(model.year.name(month)) Again" : "Make Pages for \(model.year.name(month))") { (stage.tools as? Tools)?.makePages(of: month) }.disabled(!model.canFill(month))
+                if !isFilled { Button("How Many Pages…") { stage.wish.ask(.month(month)) }.disabled(!stage.wish.can(.month(month))) }
+                if let tools = stage.tools as? Tools, !isFilled { Button("Add Empty Page") { tools.begin(month) }.disabled(!tools.canBegin(month)) }
                 Button("Bring Back the Pages from Before") { model.bringBackPrevious(month) }.disabled(model.isFilling(month) || !model.hasPrevious(month))
+                Button("Make Pages for New Photos") { model.fillLate(month) }.disabled(model.late[month] == nil || !model.canFill(month))
                 Divider()
             }
-            let empty = model.year.numbers.filter { model.year.month($0)?.pages.isEmpty ?? true && model.canFill($0) }
-            Button(model.year.own == nil ? "Make Pages for All Empty Months" : "Make Pages for All Empty Chapters") { empty.forEach(model.fill) }.disabled(empty.isEmpty)
-        }
+            Button(model.year.own == nil ? "Make Pages for All Empty Months" : "Make Pages for All Empty Chapters") { model.fillEmpty() }.disabled(model.empty.isEmpty)
+            Button("How Many Pages in the Whole Book…") { stage.wish.ask(.book) }.disabled(!stage.wish.can(.book))
+            if model.year.own != nil {
+                Divider()
+                if let month {
+                    Button("Rename Chapter…") { stage.shelf.ask(toRenameChapter: month) }.disabled(!model.canChange)
+                    if model.lacksAlbum(month) { Button("The Album Is Gone: Choose Other Photos…") { stage.shelf.choosePhotos(for: month) }.disabled(!model.canChange) }
+                }
+                Button("Chapters…") { stage.shelf.showChapters(of: model.year.year) }.disabled(!model.canChange)
+            }
+        }.disabled(stage.bookWaits) }
     }
 }

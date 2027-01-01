@@ -396,6 +396,19 @@ private func temporaryStore() -> BookStore { BookStore(folder: FileManager.defau
         #expect(!history.canRedo)
     }
 
+    /// While pages are made for one month, only steps that touch it have to wait.
+    @Test func theHistorySaysWhatItsNextStepsChange() async throws {
+        let start = try await sampleYear()
+        var year = start, history = YearHistory()
+        #expect(history.undoParts.isEmpty && history.redoParts.isEmpty)
+        year.drop(photo("a"), on: .loose(3)); history.record(start, year)
+        let moved = year
+        year.cover.title = "x"; history.record(moved, year)
+        #expect(history.undoParts == [.cover])
+        history.undo(&year)
+        #expect(history.undoParts == [.month(2), .month(3)] && history.redoParts == [.cover])
+    }
+
     @Test func undoLeavesOtherMonthsAlone() async throws {
         let start = try await sampleYear()
         var year = start, history = YearHistory()
@@ -453,6 +466,7 @@ private func temporaryStore() -> BookStore { BookStore(folder: FileManager.defau
         var year = try await sampleYear()
         year.drop(photo("a"), on: .loose(4))  // moved into April by hand
         year.edit(month: 4) { $0.pages = [Page()]; $0.setLook(.forest) }
+        year.drop(photo("f"), on: .add(year.month(4)!.pages[0].id))  // and onto its page
         let album = Source(name: "Both", photos: [photo("b"), photo("loose"), photo("new"), photo("late")])
         let (book, events) = year.fill(month: 4, from: [album], quality: [:]) { _, _ in nil }
         #expect(Set(book.pages.flatMap(ids)) == ["new", "late"] && book.aside.isEmpty)
@@ -460,8 +474,93 @@ private func temporaryStore() -> BookStore { BookStore(folder: FileManager.defau
         #expect(book.pages.allSatisfy { $0.look == .forest }, "the month keeps its look")
         year.drop(photo("late"), on: .loose(3))  // while the pages were being arranged
         #expect(year.put(book) == Set(year.month(4)!.pages.filter { !$0.placed.isEmpty }.map(\.id)))
-        #expect(year.months.map(\.month) == [2, 3, 4] && year.month(4)!.aside.map(\.id) == ["a"], "what was moved in by hand is still there")
+        #expect(year.months.map(\.month) == [2, 3, 4] && year.month(4)!.aside.map(\.id) == ["a", "f"], "what was moved in by hand is still there")
         #expect(everywhere(year).count == Set(everywhere(year)).count && year.month(3)!.aside.map(\.id) == ["late"])
+    }
+
+    @Test func bringingBackPagesLosesNoPhotoEither() async throws {
+        var year = try await sampleYear()
+        let before = year.month(3)!
+        year.drop(photo("a"), on: .add(before.pages[0].id))
+        let all = everywhere(year)
+        year.put(before)
+        #expect(everywhere(year) == all && year.month(3)?.aside.map(\.id) == ["a"] && year.month(3)?.pages.map(ids) == before.pages.map(ids))
+    }
+
+    @Test func whatWasTakenOffStaysOffWhenPagesAreMadeAgain() {
+        var year = YearBook(cover: Cover(year: 2025))
+        let twins = { (a: Photo, b: Photo) -> Double? in Set([a.id, b.id]) == ["s1", "s1 again"] ? 0 : 1 }
+        func fill(_ favourites: Set<String> = []) { year.put(year.fill(month: 2, from: [trip], quality: ["s1": 1], favourites: favourites, distance: twins).book) }
+        fill()
+        #expect(year.month(2)?.aside.map(\.id) == ["s1 again"])
+        year.edit(month: 2) { $0.remove("s3") }
+        fill()
+        #expect(Set(year.pages.flatMap(ids)) == ["s0", "s1", "s2", "s4"] && Set(year.month(2)!.aside.map(\.id)) == ["s1 again", "s3"])
+        fill(["s1 again", "s3"])
+        #expect(Set(year.pages.flatMap(ids)) == ["s0", "s1 again", "s2", "s4"], "the new favourite takes the place of its twin; what a hand took off stays off")
+        year.edit(month: 2) { for page in $0.pages { $0.deletePage(page.id) } }
+        fill()
+        #expect(year.pages.flatMap(ids).count == 5, "without pages all photos are asked again")
+    }
+
+    @Test func aTitleTypedFirstDoesNotCostTheCoverItsPhoto() {
+        var year = YearBook(cover: Cover(year: 2025))
+        year.cover.title = "Our year"; year.cover.look = .night
+        func month(_ number: Int, _ id: String) -> MonthBook { var month = MonthBook(year: 2025, month: number); month.pages = [Page(photos: [photo(id)])]; return month }
+        year.put(month(7, "first"))
+        #expect(year.cover.front?.photo.id == "first" && year.cover.title == "Our year" && year.cover.look == .night)
+        year.cover.front = nil
+        year.put(month(8, "second"))
+        #expect(year.cover.front == nil, "taken off later it stays off")
+    }
+
+    /// Nobody chose the photo on the cover, and it stays all the same when a hand changes the page it came from. Only whoever asks is told.
+    @Test func theCoverKeepsItsPhotoWhenThePagesAreChangedByHand() throws {
+        func month(_ number: Int, _ ids: [String]) -> MonthBook { var month = MonthBook(year: 2025, month: number); month.pages = [Page(photos: ids.map { photo($0) })]; return month }
+        var filled = YearBook(cover: Cover(year: 2025))
+        filled.put(month(7, ["a", "b", "c"]))
+        #expect(filled.cover.front?.photo.id == "a" && !filled.keepsOnCover(since: YearBook(cover: Cover(year: 2025))))
+        let page = try #require(filled.pages.first).id
+
+        var off = filled; off.drop(photo("a"), on: .loose(7))
+        var replaced = filled; replaced.drop(photo("x"), on: .replace("a"))
+        var without = filled; without.edit(month: 7) { $0.deletePage(page) }
+        for year in [off, replaced, without] {
+            #expect(year.cover == filled.cover && year.keepsOnCover(since: filled) && !year.keepsOnCover(since: year))
+            #expect(!filled.keepsOnCover(since: year), "undone")
+        }
+        var other = filled; other.drop(photo("b"), on: .loose(7))
+        #expect(!other.keepsOnCover(since: filled), "another photo is nobody's business")
+        off.put(month(1, ["january"]))
+        #expect(off.cover.front?.photo.id == "a", "nor does it change much later, with the pages of another month")
+    }
+
+    @Test func newPagesLookLikeTheBook() async throws {
+        var year = try await sampleYear()
+        year.setLook(.night, on: .month(2)); year.setLook(.sky, on: .month(3))
+        year.edit(month: 2) { book in for i in book.pages.indices { book.pages[i].border = i == 0 ? .none : .wide } }
+        func filled(_ number: Int) -> [Page] { year.fill(month: number, from: [Source(name: "Trip", photos: (0..<9).map { photo("n\($0)") })], quality: [:]) { _, _ in nil }.book.pages }
+        #expect(filled(1).allSatisfy { $0.look == .night && $0.border == .wide }, "the nearest month, and what most of its pages have")
+        #expect(filled(2).allSatisfy { $0.look == .night && $0.border == .wide }, "its own")
+        #expect(filled(12).allSatisfy { $0.look == .sky && $0.border == .thin })
+    }
+
+    @Test func photosThatComeLaterGetPagesOfTheirOwn() {
+        var year = YearBook(cover: Cover(year: 2025))
+        year.put(year.fill(month: 2, from: [trip], quality: [:]) { _, _ in nil }.book)
+        year.edit(month: 2) { $0.setText($0.pages[0].id, title: "Mine"); $0.setLook(.night) }
+        let before = year, late = (0..<7).map { photo("late\($0)", minutes: 1440 * 4 + Double($0)) } + [photo("s2 by Ann", minutes: 120.5)]
+        let all = Source(name: "Ski", photos: trip.photos + late), distance = { (a: Photo, b: Photo) -> Double? in Set([a.id, b.id]) == ["s2", "s2 by Ann"] ? 0 : 1 }
+        let more = year.fillMore(month: 2, Set(late.map(\.id)), from: [all], quality: ["s2 by Ann": 5], distance: distance)
+        #expect(more.aside.map(\.id) == ["s2 by Ann"], "what is on a page stays there")
+        #expect(year.countLate(late, in: 2) == late.count && year.countLate(late, in: 3) == 0 && year.countLate(year.month(2)!.aside, in: 2) == 0)
+        #expect(more.pages.first?.title == "Ski · 5 July" && more.pages.allSatisfy { $0.look == .night && $0.style == .normal })
+        year.drop(late[0], on: .loose(3))  // while the pages were being arranged
+        let old = year
+        year.add(more)
+        #expect(year.changes(since: old) == [.month(2)])
+        #expect(Array(year.month(2)!.pages.prefix(before.month(2)!.pages.count)) == before.month(2)!.pages && everywhere(year).count == Set(everywhere(year)).count)
+        #expect(Set(year.month(2)!.pages.dropFirst(before.month(2)!.pages.count).flatMap(ids)) == Set(late[1..<7].map(\.id)) && year.month(3)?.aside.map(\.id) == ["late0"])
     }
 
     @Test func aChosenCoverStays() async throws {

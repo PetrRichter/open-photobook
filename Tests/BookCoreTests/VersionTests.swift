@@ -8,11 +8,9 @@ private func day(_ month: Int, _ day: Int, _ hour: Int = 12) -> Date { calendar.
 @Suite struct WhichVersionsStay {
     private func automatic(_ dates: [Date]) -> [BookVersion] { dates.map { BookVersion(date: $0, isAutomatic: true) } }
 
-    @Test func oneADay() {
-        let now = day(6, 10, 18)
-        #expect(BookVersion.isDue(after: [], at: now, calendar: calendar))
-        #expect(BookVersion.isDue(after: automatic([day(6, 9, 23)]) + [BookVersion(date: day(6, 10, 9))], at: now, calendar: calendar), "one kept by hand does not count")
-        #expect(!BookVersion.isDue(after: automatic([day(6, 10, 1)]), at: now, calendar: calendar))
+    @Test func afterAWeekTheLastOfEachDayStays() {
+        let now = day(6, 20), old = automatic([day(6, 10, 9), day(6, 10, 18), day(6, 11, 9)]), new = automatic([day(6, 18, 9), day(6, 18, 18), day(6, 20, 8), day(6, 20, 9)])
+        #expect(BookVersion.surplus(of: old + new, at: now, calendar: calendar).map(\.date) == [day(6, 10, 9)])
     }
 
     @Test func oldOnesAreThinnedToOneAWeek() {
@@ -89,16 +87,17 @@ private func day(_ month: Int, _ day: Int, _ hour: Int = 12) -> Date { calendar.
         #expect(store.saved().map(\.year) == [2024, 2025] && store.ownBooks().books == [own] && store.ownBooks().unreadable.isEmpty)
         #expect(store.load(year: 2025).unreadable.isEmpty && store.load(year: 12345, own: own).unreadable.isEmpty)
 
-        // Another copy of the app takes the books, not their versions.
+        // Another copy of the app takes the books, and their versions beside them.
         let other = BookStore(folder: folder.appending(path: "other")) { try FileManager.default.removeItem(at: $0) }
         let found = other.books(in: folder)
         #expect(found.map(\.name) == ["2025", "2024", "Trip"])
         for book in found { try other.bring(book) }
-        #expect(files(other.folder) == before)
+        #expect(files(other.folder).filter { !$0.key.contains("Versions/") } == before)
+        #expect(other.versions(of: 2025) == store.versions(of: 2025) && other.versions(of: 12345) == store.versions(of: 12345) && other.versions(of: 2025).count == 1, "with the versions kept there")
         #expect(other.books(in: folder).allSatisfy { $0.state == .same }, "a version makes no difference")
         try other.keep(other.load(year: 2025), name: "Mine"); try store.save(month(2025, 8, "new"))
         try other.bring(try #require(other.books(in: folder).first))
-        #expect(other.versions(of: 2025).map(\.name) == ["Mine"] && shown(other.load(year: 2025)) == ["a", "new"], "a book that is replaced keeps its versions")
+        #expect(Set(other.versions(of: 2025).map(\.name)) == [nil, "Mine", "Before bringing in"] && shown(other.load(year: 2025)) == ["a", "new"], "a book that is replaced keeps its versions")
     }
 
     @Test func aDeletedBookTakesItsVersionsAlong() throws {
@@ -118,9 +117,53 @@ private func day(_ month: Int, _ day: Int, _ hour: Int = 12) -> Date { calendar.
         let dates = [1, 2, 3].map { week.start.addingTimeInterval(Double($0) * 86400) }
         for date in dates { try store.keep(book, isAutomatic: true, at: date) }
         try store.keep(book, name: "Mine", at: dates[0])
+        try store.save(month(2025, 2, "new"))
         try store.keepByItself(book, at: now); try store.keepByItself(book, at: now)
         let left = store.versions(of: 2025)
         #expect(left.filter(\.isAutomatic).map(\.date) == [now, dates[2]] && left.compactMap(\.name) == ["Mine"])
+    }
+
+    /// Twice on one day: the second time what was done since the first is kept too.
+    @Test func whatIsNewIsKeptHoweverSoon() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let own = try #require(try start(12345)), now = Date.now
+        func book() -> YearBook { store.load(year: 12345, own: own) }
+        try store.keepByItself(book(), at: now)
+        try store.savePrevious(month(12345, 2, "p"))
+        try store.keepByItself(book(), at: now + 60)
+        #expect(store.versions(of: 12345).count == 1, "the pages from before the last fill are no other book")
+        try store.save(month(12345, 1, "by hand")); try store.keepByItself(book(), at: now + 120)
+        try store.save(month(12345, 1, "made again")); try store.keepByItself(book(), at: now + 180)
+        let all = store.versions(of: 12345)
+        try #require(all.count == 3)
+        try store.goBack(to: all[1], of: book())
+        #expect(shown(book()).contains("by hand"))
+    }
+
+    @Test func eachPrintedBookIsKeptOnce() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let own = try #require(try start(12345))
+        func book() -> YearBook { store.load(year: 12345, own: own) }
+        let first = try store.keepPrinted(book()), again = try store.keepPrinted(book())
+        #expect(first?.name == "Saved for printing" && first?.isAutomatic == false && again == nil)
+        try store.save(month(12345, 1, "changed"))
+        let second = try #require(try store.keepPrinted(book()))
+        #expect(store.versions(of: 12345).count == 2)
+        store.takeBack(second, of: 12345)
+        #expect(store.versions(of: 12345).count == 1)
+    }
+
+    /// Only the name and the chapters are damaged: they come from the newest version, and the damaged file stays beside the new one.
+    @Test func aDamagedNameComesFromAVersion() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var own = try #require(try start(12345))
+        try store.keep(store.load(year: 12345, own: own))
+        let file = folder.appending(path: "Book 12345/book.json"), broken = Data("{broken".utf8)
+        try broken.write(to: file)
+        #expect(store.ownBooks().books == [own] && store.ownBooks().unreadable.isEmpty)
+        #expect(try Data(contentsOf: file) == broken, "listing changes nothing")
+        own.name = "Alps"; try store.save(own)
+        #expect(store.ownBooks().books.map(\.name) == ["Alps"] && files(folder).values.contains(broken))
     }
 
     @Test func whatCannotBeReadChangesNothing() throws {

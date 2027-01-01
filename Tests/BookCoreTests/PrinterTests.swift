@@ -254,6 +254,22 @@ import Testing
         }
     }
 
+    // MARK: What to know before and when ordering
+
+    @Test func whoIsSentToTheGermanShopIsTold() {
+        for region in ["FR", "ES", "AT", "US"] { #expect(PrintProduct.ceweXL.opensGermanShop(in: region) && PrintProduct.ceweXL.notes(in: region).contains("German")) }
+        for region in ["DE", "CH", "GB", "CZ"] { #expect(!PrintProduct.ceweXL.opensGermanShop(in: region) && PrintProduct.ceweXL.notes(in: region) == PrintProduct.ceweXL.note) }
+        #expect(!PrintProduct.ceweXL.opensGermanShop(in: nil) && PrintProduct.all.allSatisfy { $0.printer == "CEWE" || !$0.opensGermanShop(in: "FR") })
+    }
+    @Test func everyPrinterSaysWhatToKnow() {
+        for product in PrintProduct.all {
+            let same = PrintProduct.all.filter { $0.printer == product.printer }
+            #expect(!product.about.isEmpty && same.allSatisfy { $0.about == product.about })
+            #expect(product.note.contains("Choose exactly this paper") == ["CEWE", "WhiteWall", "Bookfactory"].contains(product.printer), "their spines are for one paper")
+        }
+        #expect(PrintProduct.saal28.note.contains("barcode") && PrintProduct.saal28.choice.contains("28 × 28 cm"))
+    }
+
     // MARK: Books from before the app knew them
 
     @Test func typedSizesStayUntilASizeIsChosenAgain() throws {
@@ -364,5 +380,10 @@ struct Ink {
     }
     private func value(_ x: Double, _ y: Double, _ channel: Int) -> Double { Double(pixels[(min(Int(y * k), h - 1) * w + min(Int(x * k), w - 1)) * 4 + channel]) / 255 }
     func red(_ x: Double, _ y: Double) -> Double { value(x, y, 0) }
+    /// Red, green and blue.
+    func colour(_ x: Double, _ y: Double) -> [Double] { [0, 1, 2].map { value(x, y, $0) } }
+    func isNear(_ wanted: [Double], _ x: Double, _ y: Double, within step: Double = 0.03) -> Bool { zip(colour(x, y), wanted).allSatisfy { abs($0 - $1) < step } }
+    /// Something on the page is as red as `isRed` asks.
+    var hasRed: Bool { stride(from: 0, to: pixels.count, by: 4).contains { pixels[$0] > 204 && pixels[$0 + 1] < 77 } }
     func isRed(_ x: Double, _ y: Double) -> Bool { value(x, y, 0) > 0.8 && value(x, y, 1) < 0.3 }
 }

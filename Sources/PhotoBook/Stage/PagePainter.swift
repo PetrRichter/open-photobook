@@ -53,7 +53,16 @@ import IOSurface
     /// Title, text and captions of a page in one picture; each note has its own.
     static func texts(of page: PageSpot) -> (text: Text, area: Slot)? {
         let texts = page.words.filter { if case .note = $0 { false } else { true } }
-        return area(of: texts).map { (.words(texts, paper: page.paper, ink: page.ink, area: $0), $0) }
+        guard var area = area(of: texts) else { return nil }
+        if page.side == .front, page.place.rect.width > 0 {
+            // The white of a cover's title goes to the very edge: its picture ends there too, on a whole point like the paper. A little further, and the photo
+            // under it would show in the last pixel.
+            let shape = Double(page.place.rect.height / page.place.rect.width), high: Double = (shape * page.width * 1000).rounded() / 1000
+            let x: Double = max(area.x, 0), y: Double = max(area.y, 0), right: Double = min(area.x + area.width, page.width), bottom: Double = min(area.y + area.height, high)
+            area = Slot(x: x, y: y, width: right - x, height: bottom - y)
+            if area.width <= 0 || area.height <= 0 { return nil }
+        }
+        return (.words(texts, paper: page.paper, ink: page.ink, area: area), area)
     }
     /// The same picture wherever the note lies: it counts from the note's middle.
     static func text(of note: Note.Drawn) -> (text: Text, area: Slot) {
@@ -97,7 +106,7 @@ import IOSurface
         let ink = dark ? NSColor(srgbRed: 0.96, green: 0.96, blue: 0.97, alpha: 1) : NSColor(srgbRed: 0.114, green: 0.114, blue: 0.122, alpha: 1)
         let all = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: size, weight: .init(weight)), .foregroundColor: ink, .kern: size * -0.018])
         if !detail.isEmpty {
-            all.append(NSAttributedString(string: "  " + detail, attributes: [.font: NSFont.systemFont(ofSize: size * 0.46, weight: .regular), .foregroundColor: ink.withAlphaComponent(0.55)]))
+            all.append(NSAttributedString(string: "  " + detail, attributes: [.font: NSFont.systemFont(ofSize: size * 0.46, weight: .regular), .foregroundColor: ink.withAlphaComponent(0.9)]))
         }
         return all
     }
@@ -108,7 +117,8 @@ import IOSurface
             let w = Int((area.width * scale).rounded(.up)), h = Int((area.height * scale).rounded(.up))
             guard w > 0, h > 0, w < 9000, h < 9000 else { return nil }
             return drawnSurface(w, h, opaque: false) { context in
-                context.scaleBy(x: scale * PageText.mmPerPoint, y: scale * PageText.mmPerPoint)
+                // Whole pixels, filled to the last: the layer is exactly as large as the area.
+                context.scaleBy(x: Double(w) / area.width * PageText.mmPerPoint, y: Double(h) / area.height * PageText.mmPerPoint)
                 draw(words, paper: paper, ink: ink, origin: area, height: area.height, context)
             }
         case .label:
@@ -137,26 +147,35 @@ import IOSurface
     }
 
     /// A whole page as one picture, the same as on the stage and in the PDF: for page turners and small previews. `pixels` is its width.
-    nonisolated static func picture(of page: Page, number: PageNumber? = nil, pixels: Int, from library: PhotoLibrary) async -> IOSurface? {
+    nonisolated static func picture(of page: Page, number: PageNumber? = nil, pixels: Int, from library: PhotoLibrary) async -> IOSurface? { await drawn(page, number: number, pixels: pixels, from: library).picture }
+    /// The best there is of a photo; what lies on this Mac when iCloud does not answer.
+    nonisolated static func photo(_ id: String, pixels: Int, from library: PhotoLibrary) async -> CGImage? {
+        if let image = try? await library.image(id, pixels: pixels) { return image }
+        return await library.quick(id, pixels: pixels)
+    }
+    /// The same, and whether all of its photos are there.
+    nonisolated static func drawn(_ page: Page, number: PageNumber?, pixels: Int, from library: PhotoLibrary) async -> (picture: IOSurface?, isWhole: Bool) {
         let k = Double(pixels) / PageSize.trim, high = Int((page.tall * k).rounded())
-        var photos: [(CGImage, Placed, Double)] = []
+        var photos: [(CGImage, Placed, Double)] = [], isWhole = true
         for (i, placed) in page.placed.enumerated() where placed.slot != .none {
             let whole = placed.slot.covered(byAspect: placed.photo.aspect, focus: placed.shown)
-            if let image = try? await library.image(placed.id, pixels: Int(max(whole.width, whole.height) * k)) { photos.append((image, placed, page.edge(of: i))) }
+            if let image = await photo(placed.id, pixels: Int(max(whole.width, whole.height) * k), from: library) { photos.append((image, placed, page.edge(of: i))) } else { isWhole = false }
         }
-        return drawnSurface(pixels, high, opaque: true) { context in
+        let picture = drawnSurface(pixels, high, opaque: true) { context in
             context.setFillColor(.ink(page.appearance.paper)); context.fill(CGRect(x: 0, y: 0, width: pixels, height: high))
             context.interpolationQuality = .high
             func box(_ s: Slot) -> CGRect { CGRect(x: s.x * k, y: (page.tall - s.y - s.height) * k, width: s.width * k, height: s.height * k) }
             for (image, placed, edge) in photos {
                 if edge > 0 { context.fill(box(placed.slot.grown(edge))) }
                 context.saveGState(); context.clip(to: box(placed.slot))
+                if image.hasClearParts { context.setFillColor(.white); context.fill(box(placed.slot)) }
                 context.draw(image, in: box(placed.slot.covered(byAspect: Double(image.width) / Double(image.height), focus: placed.shown)))
                 context.restoreGState()
             }
             context.scaleBy(x: k * PageText.mmPerPoint, y: k * PageText.mmPerPoint)
             draw(page.words(with: number), paper: page.appearance.paper, ink: page.appearance.ink, origin: page.trimmed, height: page.tall, context)
         }
+        return (picture, isWhole)
     }
 
     // MARK: Shadow and fold

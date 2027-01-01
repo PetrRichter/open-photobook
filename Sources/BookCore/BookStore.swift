@@ -9,6 +9,22 @@ public struct BookStore: Sendable {
         self.folder = folder; self.discard = discard
     }
 
+    /// Goes up when a file says something that this app would drop without a word at the next save. The later app then writes `"format": 2` into such a
+    /// file, and this one leaves it alone, like any other file it cannot read. No number is 1, so files stay as they always were.
+    static let format = 1
+    private struct Stamp: Decodable { let format: Int? }
+    static func read<Part: Decodable>(_ type: Part.Type, at url: URL) throws -> Part {
+        let data = try Data(contentsOf: url), decoder = JSONDecoder()
+        if let format = try decoder.decode(Stamp.self, from: data).format, format > Self.format { throw NewerFormat() }
+        return try decoder.decode(type, from: data)
+    }
+    private struct NewerFormat: Error {}
+
+    /// The folder is there, but macOS does not let the app look into it: that must not look like no books.
+    public var isLocked: Bool {
+        FileManager.default.fileExists(atPath: folder.path) && (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) == nil
+    }
+
     func home(_ year: Int) -> URL { OwnBook.numbers.contains(year) ? folder.appending(path: "Book \(year)") : folder }
     private func file(_ year: Int, _ month: Int) -> URL { home(year).appending(path: String(format: "%04d-%02d.json", year, month)) }
 
@@ -21,7 +37,7 @@ public struct BookStore: Sendable {
     public func load(year: Int, month: Int) throws -> MonthBook? {
         let url = file(year, month)
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        return try JSONDecoder().decode(MonthBook.self, from: Data(contentsOf: url))
+        return try Self.read(MonthBook.self, at: url)
     }
 
     // The version a new fill replaced, kept so work done by hand is never lost.
@@ -35,8 +51,11 @@ public struct BookStore: Sendable {
     public func previous(year: Int, month: Int) throws -> MonthBook? {
         let url = previousFile(year, month)
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        return try JSONDecoder().decode(MonthBook.self, from: Data(contentsOf: url))
+        return try Self.read(MonthBook.self, at: url)
     }
+
+    /// Only looks whether there is a file.
+    public func hasPrevious(year: Int, month: Int) -> Bool { FileManager.default.fileExists(atPath: previousFile(year, month).path) }
 
     private func coverFile(_ year: Int) -> URL { home(year).appending(path: String(format: "%04d cover.json", year)) }
 
@@ -49,7 +68,7 @@ public struct BookStore: Sendable {
     public func cover(year: Int) throws -> Cover? {
         let url = coverFile(year)
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        return try JSONDecoder().decode(Cover.self, from: Data(contentsOf: url))
+        return try Self.read(Cover.self, at: url)
     }
 
     // MARK: Books of their own
@@ -58,6 +77,11 @@ public struct BookStore: Sendable {
 
     public func save(_ book: OwnBook) throws {
         try FileManager.default.createDirectory(at: home(book.number), withIntermediateDirectories: true)
+        // One that is damaged is not overwritten: `ownBook` found the name in a version.
+        let file = nameFile(book.number)
+        if FileManager.default.fileExists(atPath: file.path), (try? Self.read(OwnBook.self, at: file)) == nil {
+            try FileManager.default.moveItem(at: file, to: home(book.number).appending(path: "book damaged \(UUID().uuidString.prefix(4)).json"))
+        }
         try JSONEncoder().encode(book).write(to: nameFile(book.number), options: .atomic)
     }
 
@@ -66,10 +90,28 @@ public struct BookStore: Sendable {
         var books: [OwnBook] = [], unreadable: [String] = []
         for name in ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted() {
             guard let m = name.wholeMatch(of: #/Book (\d{5})/#), let number = Int(m.1), OwnBook.numbers.contains(number) else { continue }
-            if let data = try? Data(contentsOf: nameFile(number)), let book = try? JSONDecoder().decode(OwnBook.self, from: data), book.number == number { books.append(book) }
-            else { unreadable.append(name) }
+            if let book = ownBook(number) { books.append(book) } else if !isBare(number) { unreadable.append(called(number)) }
         }
         return (books.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }, unreadable)
+    }
+
+    /// When only its name and chapters are damaged, they come from its newest version. nil when there is no such book, or no way to read it.
+    func ownBook(_ number: Int) -> OwnBook? {
+        var problem: Error?
+        do { let book = try Self.read(OwnBook.self, at: nameFile(number)); return book.number == number ? book : nil } catch { problem = error }
+        if problem is NewerFormat { return nil }
+        return versionStores(of: number).lazy.compactMap { try? Self.read(OwnBook.self, at: $0.nameFile(number)) }.first { $0.number == number }
+    }
+    /// A folder in which nothing was ever saved: the disk was full when the book was made.
+    func isBare(_ number: Int) -> Bool {
+        let files = FileManager.default
+        return (try? files.contentsOfDirectory(atPath: home(number).path)) != nil && self.files(of: number).isEmpty && !files.fileExists(atPath: home(number).appending(path: "Versions").path)
+    }
+    /// What someone may know of a book that cannot be read: the title on its cover, and its folder.
+    func called(_ number: Int) -> String {
+        let folder = "Book \(number)"
+        guard let title = (try? cover(year: number))?.title, !title.isEmpty else { return folder }
+        return "\(title) (\(folder))"
     }
 
     /// By chance, so that a book brought back from the Trash hardly ever finds its place taken.
@@ -120,6 +162,14 @@ public struct BookStore: Sendable {
             } catch { problem = error }
         }
         if let problem { throw problem }
+    }
+
+    /// A year whose pages were all undone away has files, but nothing in them. A month that cannot be read counts.
+    public func hasPages(_ year: Int) -> Bool {
+        saved().contains { file in
+            if file.year != year { return false }
+            do { return try load(year: year, month: file.month)?.pages.isEmpty == false } catch { return true }
+        }
     }
 
     public func saved() -> [(year: Int, month: Int)] {

@@ -14,6 +14,12 @@ private final class LateLibrary: PhotoLibrary, @unchecked Sendable {
     func years() async -> [Int] { all.isEmpty ? [] : [2025] }
     func image(_ id: String, pixels: Int) async throws -> CGImage { throw LibraryError(errorDescription: "none") }
     func quick(_ id: String, pixels: Int) async -> CGImage? { nil }
+    func coordinates(_ id: String) async -> (latitude: Double, longitude: Double)? { nil }
+    func clocks(_ photos: [Photo]) async -> Clocks { .home }
+    func favourites() async -> Set<String> { [] }
+    func find(_ photos: [Photo]) async -> [String: Photo]? { nil }
+    func edited() async -> Set<String> { [] }
+    func missing(_ ids: Set<String>) async -> Set<String> { [] }
 }
 
 @MainActor struct IntroTests {
@@ -41,6 +47,44 @@ private final class LateLibrary: PhotoLibrary, @unchecked Sendable {
         library.all = [Photo(id: "a", width: 4, height: 3, date: yearSpan(2025, month: 7)!.start)]
         await model.start()
         #expect(!model.isEmpty && model.years == [2025] && model.loose[7]?.count == 1)
+    }
+
+    /// The new folder is still being read: nobody knows yet whether it has photos.
+    @Test func anotherFolderIsNotCalledEmptyBeforeItWasRead() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), name = UUID().uuidString, settings = try #require(UserDefaults(suiteName: name)), library = LateLibrary()
+        defer { settings.removePersistentDomain(forName: name); try? FileManager.default.removeItem(at: folder) }
+        let photos = folder.appending(path: "Photos"), books = folder.appending(path: "Books")
+        try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
+        library.isAllowed = true
+        let source = PhotoSource(library, settings: settings, memory: folder.appending(path: "Folders"))
+        let model = BookModel(library: source, store: BookStore(folder: books) { try FileManager.default.removeItem(at: $0) }, layouter: Grid())
+        await model.start()
+        // The intro was seen. The setting is the test's own only for this moment, in which nothing else can run.
+        let standard = UserDefaults.standard, before = standard.object(forKey: Intro.seen)
+        standard.set(true, forKey: Intro.seen)
+        let stage = Stage(model: model)
+        _ = stage.intro  // made when it is first asked for, and only then does it read the setting
+        if let before { standard.set(before, forKey: Intro.seen) } else { standard.removeObject(forKey: Intro.seen) }
+        #expect(stage.intro.scene == .noPhotos)
+        #expect(stage.intro.take(.folder(photos)))
+        #expect(stage.intro.scene == nil && stage.intro.isAsking)
+        for _ in 0..<2000 where stage.intro.isAsking { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(stage.intro.scene == .noPhotos && !stage.intro.isAsking, "now it was read, and is empty")
+    }
+
+    /// Whoever made a trip book and quit before its pages were made still gets the guide.
+    @Test func aBookWithoutPagesIsNotAFirstPage() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = BookStore(folder: folder) { try FileManager.default.removeItem(at: $0) }
+        let model = BookModel(library: LateLibrary(), store: store, layouter: Grid())
+        #expect(!model.hasSavedPages)
+        let number = try #require(model.make("Trip", [OwnBook.Chapter(name: "Days", album: nil, from: .distantPast, to: .now)]))
+        #expect(model.hasSavedBooks && !model.hasSavedPages)
+        var page = Page(photos: [Photo(id: "a", width: 4, height: 3, date: .distantPast)]), book = MonthBook(year: number, month: 1)
+        page.fitAtOnce(); book.pages = [page]
+        try store.save(book)
+        #expect(model.hasSavedPages)
     }
 
     @Test(arguments: [1, 8, 1100]) func theWaveReachesEverythingFromTheMiddle(count: Int) {

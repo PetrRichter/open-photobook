@@ -22,7 +22,7 @@ public func writeCover(_ cover: Cover, pages: Int, to url: URL, image: @escaping
 }
 
 /// A proof: one small file to look at on a screen and to send, never to print. The front of the cover, all double pages as they lie open, whatever
-/// the printer wants, and the back. Everything is as the finished book shows it, without bleed; where a printer's sizes are missing, as large as its book is called.
+/// the printer wants, and the back with the spine beside it. Everything is as the finished book shows it, without bleed; where a printer's sizes are missing, as large as its book is called.
 public func writeProof(_ year: YearBook, to url: URL, progress: (Double) -> Void = { _ in }, image: @escaping (Photo, Int) async throws -> CGImage) async throws {
     let pages = year.pages
     func side(_ side: Cover.Side) -> Leaf { leaf(of: year.cover, pages: pages.count, proof: side, image: image) }
@@ -91,9 +91,10 @@ private func leaves(of pages: [Page], _ format: PrintFormat, numbers: PageNumber
     }
 }
 
-/// The whole cover, or in a `proof` one side of it.
+/// The whole cover, or in a `proof` one side of it. The spine is shown with the back, as they lie beside each other in the file: alone it would be a strip nobody can read.
 private func leaf(of cover: Cover, pages: Int, proof side: Cover.Side? = nil, image: @escaping (Photo, Int) async throws -> CGImage) -> Leaf {
-    let size = CoverSheet(pages: pages, cover.format), shown = side.map { $0 == .front ? size.trimmedFront : $0 == .back ? size.trimmedBack : size.trimmedSpine }
+    let size = CoverSheet(pages: pages, cover.format), back = size.trimmedBack
+    let shown = side.map { $0 == .front ? size.trimmedFront : Slot(x: back.x, y: back.y, width: back.width + size.spine, height: back.height) }
     // Without the printer's sizes the cover is drawn like Saal's, and is as much larger as the pages are.
     let sheet = Sheet(width: size.width, height: size.height, trim: size.trimmed, scale: side == nil ? size.scale : cover.format.scale, image: image, proof: shown)
     return (sheet, { pdf in
@@ -144,10 +145,37 @@ private func write(_ leaves: [Leaf], to url: URL, progress: (Double) -> Void = {
     }
     pdf.closePDF()
     try Task.checkCancellation()
-    if FileManager.default.fileExists(atPath: url.path) {
-        _ = try FileManager.default.replaceItemAt(url, withItemAt: draft)
-    } else {
-        try FileManager.default.moveItem(at: draft, to: url)
+    // CoreGraphics says nothing when the disk is full.
+    guard isWhole(draft, sheets: leaves.count) else { throw LayoutError(String(localized: "The file could not be written completely. Is the disk full?")) }
+    try putInPlace([(draft, url)])
+}
+
+/// Whether a PDF was written to its end, with all its sheets.
+func isWhole(_ url: URL, sheets: Int) -> Bool {
+    guard let file = try? FileHandle(forReadingFrom: url), let size = try? file.seekToEnd() else { return false }
+    defer { try? file.close() }
+    // A reader may mend a file without its end, so the end itself is looked for as well.
+    guard (try? file.seek(toOffset: size > 1024 ? size - 1024 : 0)) != nil, let end = try? file.readToEnd(), String(decoding: end, as: UTF8.self).contains("%%EOF") else { return false }
+    guard let pdf = CGPDFDocument(url as CFURL) else { return false }
+    return pdf.numberOfPages == sheets && pdf.page(at: sheets) != nil
+}
+
+/// Moves finished files to where they were wanted, in place of those that are there. All are brought to the other disk first, where it is another one: what can go wrong
+/// there goes wrong before any old file is touched, so new and old ones do not come to lie side by side.
+public func putInPlace(_ drafts: [(file: URL, goal: URL)]) throws {
+    let manager = FileManager.default
+    var folders: [URL] = [], ready: [(file: URL, goal: URL)] = []
+    defer { for folder in folders { try? manager.removeItem(at: folder) } }
+    for draft in drafts {
+        // `replaceItemAt` only works inside one disk. macOS says where on that one something may wait, also in the sandbox.
+        guard let folder = try? manager.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: draft.goal, create: true) else { ready.append(draft); continue }
+        folders.append(folder)
+        let near = folder.appending(path: draft.goal.lastPathComponent)
+        try manager.moveItem(at: draft.file, to: near)
+        ready.append((near, draft.goal))
+    }
+    for (file, goal) in ready {
+        if manager.fileExists(atPath: goal.path) { _ = try manager.replaceItemAt(goal, withItemAt: file) } else { try manager.moveItem(at: file, to: goal) }
     }
 }
 
@@ -177,15 +205,21 @@ private struct Sheet {
 
     /// The shadows of `notes` go into the photo's own pixels.
     func draw(_ photo: Photo, focus: Focus?, in slot: Slot, under notes: [Note.Drawn] = [], _ pdf: CGContext) async throws {
-        let expected = slot.covered(byAspect: photo.aspect, focus: focus)
-        let pixels = Int((max(expected.width, expected.height) / 25.4 * dpi * scale).rounded(.up))
+        func needed(_ aspect: Double) -> Int {
+            let whole = slot.covered(byAspect: aspect, focus: focus)
+            return Int((max(whole.width, whole.height) / 25.4 * dpi * scale).rounded(.up))
+        }
         let near = notes.filter { $0.kind != .plain && $0.reach.touches(slot) }
         let shade: (CGContext) -> Void = { c in
             let whole = rect(slot.covered(byAspect: Double(c.width) / Double(c.height), focus: focus))
             c.scaleBy(x: Double(c.width) / whole.width, y: Double(c.height) / whole.height); c.translateBy(x: -whole.minX, y: -whole.minY)
             for note in near { note.shadow(origin: shown, height: shown.height, c) }
         }
-        let picture = try printReady(try await image(photo, pixels), longSide: pixels, quality: quality, over: near.isEmpty ? nil : shade)
+        var found = try await image(photo, needed(photo.aspect))
+        // Turned since the page was made, it needs more pixels to fill the same place.
+        let pixels = needed(photo.aspect(in: found.width, found.height))
+        if pixels > needed(photo.aspect) { found = try await image(photo, pixels) }
+        let picture = try printReady(found, longSide: pixels, quality: quality, over: near.isEmpty ? nil : shade)
         pdf.saveGState()
         pdf.clip(to: rect(slot))
         // The picture's own shape counts: it may have been cropped in Apple Photos since the page was made.
@@ -194,14 +228,14 @@ private struct Sheet {
     }
 
     func draw(_ string: String, font: Lettering, size: Double, ink: Look.Ink, in slot: Slot, turned: Bool = false, _ pdf: CGContext) {
-        PageText.draw(string, font: font, size: size, ink: ink, in: rect(slot), turned: turned, pdf)
+        PageText.draw(string, font: font, size: size, ink: ink, in: rect(slot), turned: turned, isPrint: proof == nil, pdf)
     }
 }
 
 extension PageText {
     /// Draws text into a box in points, measured from the bottom left. The PDF and the screen both use this, so lines break in the same
-    /// places. `turned` text runs from top to bottom.
-    public static func draw(_ string: String, font: Lettering, size: Double, ink: Look.Ink, in box: CGRect, turned: Bool = false, _ context: CGContext) {
+    /// places. `turned` text runs from top to bottom. In a file for the printer (`isPrint`) emoji are drawn without anything see-through.
+    public static func draw(_ string: String, font: Lettering, size: Double, ink: Look.Ink, in box: CGRect, turned: Bool = false, isPrint: Bool = false, _ context: CGContext) {
         if string.isEmpty { return }
         var box = box
         context.saveGState()
@@ -211,8 +245,110 @@ extension PageText {
             box = CGRect(x: -box.height / 2, y: -box.width / 2, width: box.height, height: box.width)
         }
         let setter = CTFramesetterCreateWithAttributedString(attributed(string, font: font, size: size, ink: ink))
-        CTFrameDraw(CTFramesetterCreateFrame(setter, CFRange(), CGPath(rect: box, transform: nil), nil), context)
+        let frame = CTFramesetterCreateFrame(setter, CFRange(), CGPath(rect: box, transform: nil), nil), lines = CTFrameGetLines(frame) as? [CTLine] ?? []
+        if isPrint, lines.contains(where: { runs($0).contains(where: hasPictures) }) {
+            var origins = Array(repeating: CGPoint.zero, count: lines.count)
+            CTFrameGetLineOrigins(frame, CFRange(), &origins)
+            context.textMatrix = .identity
+            for (line, origin) in zip(lines, origins) {
+                let start = CGPoint(x: box.minX + origin.x, y: box.minY + origin.y)
+                for run in runs(line) {
+                    if hasPictures(run), drawOpaque(run, at: start, context) { continue }
+                    context.textPosition = start
+                    CTRunDraw(run, context, CFRange())
+                }
+            }
+        } else {
+            CTFrameDraw(frame, context)
+        }
         context.restoreGState()
+    }
+
+    private static func runs(_ line: CTLine) -> [CTRun] { CTLineGetGlyphRuns(line) as? [CTRun] ?? [] }
+    /// Letters of a font like Apple Color Emoji. CoreText writes them into a PDF as invisible letters (alpha 0) and pictures with soft edges, which takes PDF 1.4.
+    private static func hasPictures(_ run: CTRun) -> Bool {
+        guard let font = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName as String] else { return false }
+        return CTFontGetSymbolicTraits(font as! CTFont).contains(.traitColorGlyphs)
+    }
+
+    /// Emoji as one picture in full colours, cut out along their edge. So it does not matter what they lie on: paper, a note or a photo.
+    /// The cut follows dots so small (576 to an inch, times the scale of the book) that it looks as sharp as the letters. False if there is no memory for it.
+    private static func drawOpaque(_ run: CTRun, at start: CGPoint, _ context: CGContext) -> Bool {
+        var up: CGFloat = 0, down: CGFloat = 0, first = CGPoint.zero
+        let width = CGFloat(CTRunGetTypographicBounds(run, CFRange(), &up, &down, nil)), dots: CGFloat = 8
+        if CTRunGetGlyphCount(run) == 0 { return true }
+        CTRunGetPositions(run, CFRange(location: 0, length: 1), &first)
+        // With room around it, for pictures that are larger than their letter says.
+        let room: CGFloat = (up + down) / 4, wide: CGFloat = width + 2 * room, high: CGFloat = up + down + 2 * room
+        let w = Int((wide * dots).rounded(.up)), h = Int((high * dots).rounded(.up))
+        guard w > 0, h > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return false }
+        let left: CGFloat = first.x - room, top: CGFloat = first.y + up + room, bottom: CGFloat = top - CGFloat(h) / dots
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        let isDrawn = pixels.withUnsafeMutableBytes { raw -> Bool in
+            guard let c = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            c.interpolationQuality = .high
+            c.scaleBy(x: dots, y: dots); c.translateBy(x: -left, y: -bottom)
+            c.textMatrix = .identity; c.textPosition = .zero
+            CTRunDraw(run, c, CFRange())
+            return true
+        }
+        guard isDrawn else { return false }
+        let parts = makeOpaque(&pixels, width: w)
+        if parts.isEmpty { return true }
+        guard let data = CGDataProvider(data: Data(pixels) as CFData),
+              let picture = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                                    provider: data, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return false }
+        context.saveGState(); defer { context.restoreGState() }
+        context.translateBy(x: start.x, y: start.y)
+        let cut = parts.map { part -> CGRect in
+            let x: CGFloat = left + CGFloat(part.columns.lowerBound) / dots, y: CGFloat = top - CGFloat(part.row + 1) / dots
+            return CGRect(x: x, y: y, width: CGFloat(part.columns.count) / dots, height: 1 / dots)
+        }
+        context.clip(to: cut)
+        context.draw(picture, in: CGRect(x: left, y: bottom, width: CGFloat(w) / dots, height: CGFloat(h) / dots))
+        return true
+    }
+
+    /// Gives every pixel (red, green, blue, alpha; already multiplied) a full colour, and says which ones belong to the picture: those that were at least half there.
+    /// The others get the colour of one nearby, or a printer that makes the picture smaller would mix black into its edge.
+    static func makeOpaque(_ pixels: inout [UInt8], width: Int) -> [(row: Int, columns: Range<Int>)] {
+        let height = pixels.count / 4 / width
+        var parts: [(row: Int, columns: Range<Int>)] = [], rows: [Int] = []
+        for row in 0..<height {
+            let line = row * width * 4
+            var found: [Range<Int>] = [], x = 0
+            while x < width {
+                let from = x
+                while x < width, pixels[line + x * 4 + 3] >= 128 {
+                    let at = line + x * 4, alpha = Int(pixels[at + 3])
+                    for i in at..<at + 3 {
+                        let full: Int = (Int(pixels[i]) * 255 + alpha / 2) / alpha
+                        pixels[i] = UInt8(min(255, full))
+                    }
+                    x += 1
+                }
+                if x > from { found.append(from..<x) } else { x += 1 }
+            }
+            if found.isEmpty { continue }
+            func fill(_ gap: Range<Int>, like x: Int) {
+                for to in gap { for i in 0..<3 { pixels[line + to * 4 + i] = pixels[line + x * 4 + i] } }
+            }
+            for (i, part) in found.enumerated() {
+                let before = i == 0 ? 0 : (found[i - 1].upperBound + part.lowerBound) / 2
+                let after = i == found.count - 1 ? width : (part.upperBound + found[i + 1].lowerBound) / 2
+                fill(before..<part.lowerBound, like: part.lowerBound); fill(part.upperBound..<after, like: part.upperBound - 1)
+                parts.append((row, part))
+            }
+            rows.append(row)
+        }
+        for row in 0..<height {
+            guard let near = rows.min(by: { abs($0 - row) < abs($1 - row) }), near != row else { continue }
+            let to = row * width * 4, from = near * width * 4
+            for i in 0..<width * 4 { pixels[to + i] = pixels[from + i] }
+        }
+        for i in stride(from: 3, to: pixels.count, by: 4) { pixels[i] = 255 }
+        return parts
     }
 }
 
@@ -226,8 +362,11 @@ extension Page {
         if !text.isEmpty { words.append(.text(text, font: appearance.text(textStyle), size: textPoints, textArea, turned: false)) }
         for (i, placed) in placed.enumerated() {
             guard let caption = placed.caption, let area = captionArea(i) else { continue }
-            // Where it lies on another photo there is paper behind it.
-            if template != nil, self.placed.indices.contains(where: { $0 != i && self.placed[$0].slot.touches(area) }) { words.append(.paper(area.grown(1.5))) }
+            // Where it lies on another photo there is paper behind it. Under a photo with an edge of paper it goes on with that edge, as low as the edges of the photos beside it.
+            if template != nil, self.placed.indices.contains(where: { $0 != i && self.placed[$0].slot.touches(area) }) {
+                let edge = edge(of: i), foot = placed.slot.y + placed.slot.height
+                words.append(.paper(edge > 0 ? Slot(x: placed.slot.x - edge, y: foot, width: placed.slot.width + 2 * edge, height: area.y + area.height + edge - foot) : area.grown(1.5)))
+            }
             words.append(.text(caption, font: captionLettering, size: captionPoints, area, turned: false))
         }
         let notes: [Cover.Item] = (self.notes ?? []).map { .note(drawn($0)) }
@@ -245,6 +384,8 @@ private func printReady(_ image: CGImage, longSide: Int, quality: Double, over: 
     guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
     else { throw LayoutError(String(localized: "A photo could not be prepared for printing.")) }
+    // What is clear in a picture, as around a logo, becomes white: there is no clear in print, and nothing drawn there is black.
+    c.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
     c.interpolationQuality = .high
     c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
     over?(c)

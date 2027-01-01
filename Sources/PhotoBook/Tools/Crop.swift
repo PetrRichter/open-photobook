@@ -4,6 +4,8 @@ import Foundation
 /// A photo that is being moved inside its frame. The book learns about it when it is done.
 struct Cropping {
     let photo: PhotoID, home: Home
+    /// The number of the book it is in: another one may open meanwhile.
+    let book: Int
     var placed: Placed
     let start: Focus?
 }

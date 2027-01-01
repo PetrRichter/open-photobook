@@ -14,16 +14,14 @@ public struct BookVersion: Codable, Hashable, Identifiable, Sendable {
 
     init(date: Date, name: String? = nil, isAutomatic: Bool = false, pages: Int = 0) { self.date = date; self.name = name; self.isAutomatic = isAutomatic; self.pages = pages }
 
-    /// The app keeps at most one by itself a day.
-    static func isDue(after versions: [BookVersion], at now: Date, calendar: Calendar = .current) -> Bool {
-        !versions.contains { $0.isAutomatic && calendar.isDate($0.date, inSameDayAs: now) }
-    }
-    /// The automatic ones that can go: of those older than 30 days, the last of each week stays.
+    /// The automatic ones that can go: all of the last 7 days stay, then the last of each day, and of those older than 30 days the last of each week.
     static func surplus(of versions: [BookVersion], at now: Date, calendar: Calendar = .current) -> [BookVersion] {
-        let limit = calendar.date(byAdding: .day, value: -30, to: now) ?? .distantPast
-        var weeks: Set<Date> = [], surplus: [BookVersion] = []
-        for version in versions.sorted(by: { $0.date > $1.date }) where version.isAutomatic && version.date < limit {
-            if !weeks.insert(calendar.dateInterval(of: .weekOfYear, for: version.date)?.start ?? version.date).inserted { surplus.append(version) }
+        func ago(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: now) ?? .distantPast }
+        let week = ago(7), month = ago(30)
+        var spans: Set<DateInterval> = [], surplus: [BookVersion] = []
+        for version in versions.sorted(by: { $0.date > $1.date }) where version.isAutomatic && version.date < week {
+            let span = calendar.dateInterval(of: version.date < month ? .weekOfYear : .day, for: version.date) ?? DateInterval(start: version.date, duration: 0)
+            if !spans.insert(span).inserted { surplus.append(version) }
         }
         return surplus
     }
@@ -38,6 +36,29 @@ extension BookStore {
     }
     private func place(of version: BookVersion, _ number: Int) -> URL { versionsFolder(number).appending(path: version.id) }
     private func write(_ version: BookVersion, in place: URL) throws { try JSONEncoder().encode(version).write(to: place.appending(path: "version.json"), options: .atomic) }
+
+    /// The books in its versions, newest first.
+    func versionStores(of number: Int) -> [BookStore] { versions(of: number).map { BookStore(folder: place(of: $0, number)) } }
+    /// For a version kept before something that did not happen after all.
+    public func takeBack(_ version: BookVersion, of number: Int) { try? FileManager.default.removeItem(at: place(of: version, number)) }
+
+    /// Copies those that are not here yet. False when one could not be copied.
+    func bringVersions(of number: Int, from there: BookStore) -> Bool {
+        let files = FileManager.default
+        var isWhole = true
+        for version in there.versions(of: number) {
+            let to = place(of: version, number)
+            if files.fileExists(atPath: to.path) { continue }
+            let new = versionsFolder(number).appending(path: ".new \(UUID().uuidString)")
+            defer { try? files.removeItem(at: new) }
+            do {
+                try files.createDirectory(at: versionsFolder(number), withIntermediateDirectories: true)
+                try files.copyItem(at: there.place(of: version, number), to: new)
+                try files.moveItem(at: new, to: to)
+            } catch { isWhole = false }
+        }
+        return isWhole
+    }
 
     /// Newest first. A folder that cannot be read is left out and stays as it is.
     public func versions(of number: Int) -> [BookVersion] {
@@ -68,11 +89,24 @@ extension BookStore {
         return version
     }
 
-    /// Before something sweeping: keeps the book when there is no such version from today yet, and thins out the old ones.
+    /// Before something sweeping: keeps the book unless its newest version is just the same, and thins out the old ones.
     public func keepByItself(_ book: YearBook, at now: Date = .now) throws {
-        guard BookVersion.isDue(after: versions(of: book.year), at: now) else { return }
+        if let last = versionStores(of: book.year).first, hasSame(book.year, as: last, leavingOutPrevious: true) { return }
         try keep(book, isAutomatic: true, at: now)
         for old in BookVersion.surplus(of: versions(of: book.year), at: now) { try FileManager.default.removeItem(at: place(of: old, book.year)) }
+    }
+
+    /// By hand. Command-S is pressed out of habit too, so while the newest version is one that stays and still the same there is no second one.
+    public func keepByHand(_ book: YearBook) throws {
+        if let last = versions(of: book.year).first, !last.isAutomatic, hasSame(book.year, as: BookStore(folder: place(of: last, book.year)), leavingOutPrevious: true) { return }
+        try keep(book)
+    }
+
+    /// What is being printed, to find it again when it is ordered once more. nil when the last one printed is just the same.
+    public func keepPrinted(_ book: YearBook) throws -> BookVersion? {
+        let name = String(localized: "Saved for printing")
+        if let last = versions(of: book.year).first(where: { $0.name == name }), hasSame(book.year, as: BookStore(folder: place(of: last, book.year)), leavingOutPrevious: true) { return nil }
+        return try keep(book, name: name)
     }
 
     /// Puts the files of the version in the place of the book's, which are kept as a version first. When anything fails, the book is as before.

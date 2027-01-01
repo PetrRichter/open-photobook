@@ -27,16 +27,23 @@ import BookCore
         guide.start(); await at(.pages); card("the pages"); run.shot("01-pages")
         await press("Make Pages")
         await run.until("the pages are being made") { !model.fills.isEmpty }
-        await run.wait(1); run.shot("02-making")
+        await run.wait(1); run.expect("the card leaves the month to its photos", guide.thing == nil && !guide.isBesideThing); run.shot("02-making")
         await run.until("it says well done", within: 45) { guide.isDone }
-        await run.wait(0.4); run.shot("03-made")
+        run.expect("and only then can the pages be seen", (stage.placement(for: .canvas) as? CanvasPlacement)?.fills.isEmpty == true)
+        await run.wait(0.4); run.shot("03-made"); await run.dark(true); run.shot("03-made-dark"); await run.dark(false)
     } else { guide.start() }
     await at(.canvas); card("Canvas"); run.shot("04-canvas"); await run.dark(true); run.shot("04-canvas-dark"); await run.dark(false)
     guard let month = model.year.months.first(where: { !$0.pages.isEmpty })?.month else { return run.expect("there are pages", false) }
+    run.expect("it names a month that has pages", guide.text.contains("“\(model.year.name(month))”"))
     if let name = stage.rect(of: .label("month \(month)")) { run.click(CGPoint(x: name.minX + 8, y: name.midY)) }  // not Next, but the month itself
     await at(.chapter); card("the chapter"); run.shot("05-chapter")
     await press("Next"); await run.wait(0.25); run.shot("06-flying")
     await at(.photo); card("the pages"); run.shot("06-photo")
+    run.expect("both pages have photos, if the month has two such", {
+        func isFull(_ spread: Spread) -> Bool { spread.left?.placed.isEmpty == false && spread.right?.placed.isEmpty == false }
+        let july = model.year.spreads.filter { $0.month == month }
+        return !july.contains(where: isFull) || july.first { $0.id == stage.focused.spread }.map(isFull) == true
+    }())
     guard let tools = stage.tools as? Tools, let spread = model.year.spreads.first(where: { $0.id == stage.focused.spread }) else { return run.expect("a double page is open", false) }
     stage.back(); await run.settle(); await run.wait(0.3)
     run.expect("whoever goes away can come back", guide.isAway && guide.step == .photo && run.control("Take Me There") != nil); run.shot("07-away")
@@ -47,11 +54,18 @@ import BookCore
     run.click(place.middle); await run.settle(); await run.wait(0.4); card("the photo"); run.shot("08-replace"); await run.dark(true); run.shot("08-replace-dark"); await run.dark(false)
     await press("Replace"); await run.settle(); await run.wait(0.8); card("the side bar"); run.shot("09-choose")
     let before = model.year
-    if let spare = run.control("Photo, not in the book") { run.realClick(spare.middle); await run.wait(0.2) }
+    if let spare = run.photoNotInTheBook { run.realClick(spare.middle); await run.wait(0.2) }
     if model.year.isLike(before), let other = tools.browser.photos.first(where: { model.year.page(of: $0.id) == nil }) { tools.use(other) }  // SwiftUI takes the tap only while the app is in front
     if model.year.isLike(before) { tools.removePhoto() }
     await run.until("it notices the other photo", within: 3) { guide.isDone }
-    await run.wait(0.3); run.shot("10-well-done")
+    if stage.notice != nil {
+        // Beside the card the words are no wider than the bar; over the bar the card says them itself, and grows by them.
+        let bar: Double = (Double(stage.windowSize.width) - stage.inset - stage.barWidth) / 2, isBeside = Double(guide.card.maxX) < bar
+        run.expect("what the app says for a moment does not lie under the card", isBeside || guide.overTheBar > 100 && guide.notice == stage.notice)
+        await run.wait(0.4)
+        if tools.selectedPhoto != nil, let bar = guide.frames[.photo], !Reading.shared.isLarge { run.expect("nor does the card lie over the photo's bar", !guide.card.intersects(bar)) }
+    }
+    await run.wait(0.3); run.shot("10-well-done"); await run.dark(true); run.shot("10-well-done-dark"); await run.dark(false)
     await at(.title); card("Text"); run.shot("11-title"); await run.dark(true); run.shot("11-title-dark"); await run.dark(false)
     await press("Text"); await run.settle(); await run.wait(0.6); card("the text's side bar"); run.shot("12-text")
     guard let page = tools.page else { return run.expect("a page is selected for its title", false) }
@@ -62,7 +76,7 @@ import BookCore
     for step in [Guide.Step.flow, .live, .book] { await at(step); card(step.kind.name); run.shot("14-\(step.kind.name)"); if step != .book { await press("Next") } }
     await run.dark(true); run.shot("14-Book-dark"); await run.dark(false)
     await run.wait(3); run.expect("nothing hides while it explains the Book", !stage.isQuiet && run.control("Guide") != nil)
-    await press("Next"); await at(.print); card("Save"); run.shot("15-print")
+    await press("Next"); await at(.print); card("Print"); run.shot("15-print")
     await press("Done"); await run.wait(0.4); run.expect("then it is over", !guide.isOn && run.control("Guide") == nil)
 
     run.expect("no problem came up", model.problem == nil)
@@ -71,8 +85,12 @@ import BookCore
         // In a small window.
         run.window?.setContentSize(CGSize(width: 820, height: 560)); await run.settle()
         guide.start(); await at(.canvas); card("small, Canvas"); run.shot("20-small-canvas")
+        if let month = model.year.months.first(where: { !$0.pages.isEmpty })?.month, let name = stage.rect(of: .label("month \(month)")), let card = run.control("Guide") {
+            run.expect("small, the month that is to be clicked is not under the card", !card.intersects(name))
+        }
         guide.next(); await at(.chapter); card("small, the chapter"); guide.next(); await at(.photo); card("small, the pages"); run.shot("21-small-photo")
         guide.next(); await at(.title); card("small, Text"); run.shot("22-small-title"); guide.next(); await at(.flow); run.shot("23-small-flow"); guide.next(); await at(.live); run.shot("24-small-live")
+        guide.next(); guide.next(); await at(.print); card("small, Save"); run.shot("24-small-print"); guide.back(); guide.back(); await at(.live)
         run.press("\u{1b}", code: 53); await run.wait(0.4)
         run.expect("Escape leaves", !guide.isOn && stage.kind == .live)
         // Every bar and panel in a small window; with PB_LARGE=1 they have to fit as well.
@@ -116,7 +134,17 @@ import BookCore
         run.press(" "); await run.wait(0.12); run.shot("42-closer-1"); await run.settle(); run.shot("42-closer-2"); await run.dark(true); run.shot("42-closer-dark"); await run.dark(false)
         run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.12); run.shot("43-next"); await run.settle()
         run.press(" "); await run.settle(); run.expect("Space twice, and all lies as before", tools.closer == nil && stage.focused.isClose)
-        for kind in [ViewKind.flow, .live, .book] { stage.show(kind); await run.settle(); if let one = stage.scene.photos.first(where: { $0.home.page != nil && $0.place.opacity > 0.5 && $0.home.page == stage.scene.pages.first { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 }?.id }) { stage.select(one.id, page: one.home.page); run.press(" "); await run.settle(); run.shot("44-closer-\(kind.name)"); run.press(" "); await run.settle() } }
+        for kind in [ViewKind.flow, .live, .book] {
+            stage.show(kind); await run.settle()
+            // The widest one: it goes nearest to the side bar.
+            let pages: [UUID] = stage.scene.pages.filter { $0.spread == stage.focused.spread && $0.place.opacity > 0.5 }.map(\.id)
+            let photos: [PhotoSpot] = stage.scene.photos.filter { spot in spot.place.opacity > 0.5 && (spot.home.page.map { pages.contains($0) } ?? false) }
+            guard let one = photos.max(by: { $0.photo.aspect < $1.photo.aspect }) else { continue }
+            stage.select(one.id, page: one.home.page); run.press(" "); await run.settle(); run.shot("44-closer-\(kind.name)")
+            let right: Double = stage.rect(of: .photo(one.id)).map { Double($0.maxX) } ?? .infinity
+            run.expect("in \(kind.name) it is clear of the side bar", right < stage.size.width - Rail.width - Rail.trailing(kind))
+            run.press(" "); await run.settle()
+        }
         stage.show(.canvas); stage.fly(to: .all); await run.settle()
     }
 }

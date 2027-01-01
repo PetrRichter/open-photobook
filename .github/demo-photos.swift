@@ -23,12 +23,12 @@ func shots(_ photos: Int, from first: Int, days: Int) -> [Shot] { (0..<photos).m
 /// The same number every day; on some days the last one twice.
 func shots(_ number: Int, on days: [Int], twins: Set<Int>) -> [Shot] { days.flatMap { day in (0..<number).map { _ in (day, false) } + (twins.contains(day) ? [(day, true)] : []) } }
 
-/// The month most checks work with, about as large as one of a real summer: some 100 photos, 17 pages.
+/// The month most checks work with, about as large as one of a real summer: some 100 photos and some 14 pages (twins are left out).
 /// - The days of 1 to 24 July with photos are 14, one of them the 18th; so the camera roll has none on another day (Trips).
 /// - Three trips; the two with the longest names are the largest, each with a chapter too large to be seen whole beside the cover (Trips).
 /// - Six photos a day make pages of six; four a day make pages of four, side by side on one spread (Tools, PART=Layouts).
 /// - Five pages before Dubrovnik and the opening one put its title on a left page (Tools, PART=Texts).
-/// - Eight or nine spreads, for all that is carried, turned and scrolled to (Stage, Hands, Canvas, Live, Book, Shapes).
+/// - Seven spreads or more, for all that is carried, turned and scrolled to (Stage, Hands, Canvas, Live, Book, Shapes).
 let july: [(name: String, shots: [Shot])] = [
     ("Camera Roll", shots(1, on: [3, 4, 5, 6, 7, 12, 13, 14, 15, 16, 17, 18, 19, 22, 25, 26, 27, 28, 29, 30, 31], twins: [5, 14, 18, 27])),
     ("Zermatt", shots(6, on: [3, 4, 5, 6, 7], twins: [4, 6])),

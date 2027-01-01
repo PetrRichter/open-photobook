@@ -51,11 +51,20 @@ import BookCore
     stage.view.point(to: middle(july[4])); await run.settle(); run.shot("4-pointing")
     run.expect("the spread under the pointer rises", stage.focused.hoveredSpread == july[4].id)
     let under = stage.camera.toSpace(stage.view.pointer!, stage.size), before = stage.camera.zoom
-    for _ in 0..<12 { run.scroll(40); await run.wait(0.012) }
+    for _ in 0..<12 { run.scroll(40, isCommand: true); await run.wait(0.012) }
     await run.wait(0.4)
     let now = stage.camera.toSpace(stage.view.pointer!, stage.size)
     print("moved by", hypot(under.x - now.x, under.y - now.y) * stage.camera.zoom, "zoom", stage.camera.zoom / before)
-    run.expect("scrolling zooms to the pointer", stage.camera.zoom > before * 2 && hypot(under.x - now.x, under.y - now.y) * stage.camera.zoom < 60)
+    run.expect("scrolling with Command zooms to the pointer", stage.camera.zoom > before * 2 && hypot(under.x - now.x, under.y - now.y) * stage.camera.zoom < 60)
+    let held = stage.camera, way: Int32 = held.y < Double(stage.scene.content.midY) ? -1 : 1  // towards the middle of the wall
+    for _ in 0..<10 { run.scroll(12 * way, dx: 6 * way); await run.wait(0.012) }
+    let across: Double = (held.x - stage.camera.x) * held.zoom * Double(way), down: Double = (held.y - stage.camera.y) * held.zoom * Double(way)
+    print("two fingers moved it by", across, down)
+    run.expect("two fingers move the wall every way and leave its size", stage.camera.zoom == held.zoom && abs(down - 120) < 2 && across > 0)
+    await run.settle(); run.shot("4-moved-by-two-fingers")
+    let zoom = stage.camera.zoom
+    for _ in 0..<4 { run.scroll(-1, isWheel: true); await run.wait(0.012) }
+    await run.wait(0.3); run.expect("a mouse wheel zooms", stage.camera.zoom < zoom)
     for _ in 0..<20 { stage.placement.pinch(-0.06, .changed, at: stage.view.pointer!, stage: stage); await run.wait(0.012) }
     await run.settle()
     run.expect("pinching together ends at the whole year", stage.isHome)
@@ -88,14 +97,28 @@ import BookCore
     stage.show(.canvas); await run.settle()
     run.expect("Canvas again", stage.kind == .canvas)
 
-    stage.fly(to: .all); await run.settle()
-    let cover = stage.rect(of: .page(stage.year.spreads[0].id))!.middle, wanted = stage.scene.photos.first { $0.home == .loose(1) }!, oldCover = model.year.cover
+    // A loose photo onto the cover, close enough that photos move and not spreads. The cover comes into the window as far as a hand would push it:
+    // clear of the edge, where a dragged photo would move the wall along.
+    let oldCover = model.year.cover
     stage.fly(to: .month(1)); await run.settle()
-    if let start = stage.rect(of: .photo(wanted.id))?.middle, let goal = stage.rect(of: .page(stage.year.spreads[0].id))?.middle, goal.x > 0 {
+    func coverMiddle() -> CGPoint? { stage.rect(of: .page(stage.year.spreads[0].id))?.middle }
+    if let away = coverMiddle() { stage.pan(by: CGSize(width: max(160 - away.x, 0), height: 0)); await run.settle() }
+    let goal = coverMiddle() ?? .zero, room = CGRect(origin: .zero, size: stage.size).insetBy(dx: 80, dy: 80)
+    /// Where a loose photo of January can be taken hold of: it is in the window, and no other one lies over its middle.
+    func grip(_ spot: PhotoSpot) -> CGPoint? {
+        guard spot.home == .loose(1), let at = stage.rect(of: .photo(spot.id))?.middle, room.contains(at), !stage.view.isCovered(at: stage.view.convert(at, to: nil)) else { return nil }
+        if case .photo(let top)? = stage.hit(at), top.id == spot.id { return at }
+        return nil
+    }
+    let inReach: [(spot: PhotoSpot, at: CGPoint)] = stage.scene.photos.compactMap { spot in grip(spot).map { (spot, $0) } }
+    let near = inReach.min { abs($0.at.x - goal.x) < abs($1.at.x - goal.x) }
+    run.expect("the cover and a loose photo of January are in sight", room.contains(goal) && near != nil)
+    if room.contains(goal), let near {
+        let wanted = near.spot, start = near.at
         await run.drag(from: start, to: goal); await run.wait(0.3); run.shot("5-onto-the-cover"); run.release(at: goal)
         run.expect("a photo dropped on the cover is its new photo", model.year.cover.front?.photo.id == wanted.photo.id && model.loose[1]!.contains { $0.id == wanted.photo.id })
         model.undo(); run.expect("undo brings the cover back", model.year.cover == oldCover)
-    } else { print("the cover is out of sight from January", cover) }
+    }
 
     // Another window size.
     stage.fly(to: .all); await run.settle()
@@ -117,6 +140,7 @@ import BookCore
     model.edit { $0.drop(photo.photo, on: .loose(7)) }
     model.fill(7); await run.until("July is made again", within: 30) { model.fills.isEmpty }
     run.expect("the pages from before can come back", model.hasPrevious(7))
+    run.expect("what was taken off is not put back on a page", model.year.page(of: photo.id) == nil && model.loose[7]?.contains { $0.id == photo.id } == true)
     model.bringBackPrevious(7)
     run.expect("they are back, with what was done by hand", model.year.page(of: photo.id) == nil && model.year.month(7)!.pages.map(\.id) == old.pages.map(\.id))
     let folder = FileManager.default.temporaryDirectory.appending(path: "photobook-check-\(ProcessInfo.processInfo.processIdentifier)")
@@ -156,6 +180,57 @@ import BookCore
     run.shot("8-in-the-tray-by-voice")
     model.undo(); await run.settle()
     run.expect("undo brings it back and says so", model.year.month(7)!.pages.map { $0.placed.map(\.id) } == places && stage.view.voice.said == "Undone")
+
+    // The photo on the cover leaves its page. In sight of the page nobody sees the cover, so one line says it.
+    if let front = model.year.cover.front?.photo.id, let first = model.year.page(of: front), let tools = stage.tools as? Tools {
+        let cover = model.year.cover
+        /// Each picture gets a line of its own, for it goes again after a moment.
+        func takeOff() async {
+            stage.select(stage.scene.photos.first { $0.photo.id == front && $0.home == .page(first.id) }?.id, page: first.id)
+            tools.removePhoto(); await run.wait(0.4)
+        }
+        if let spread = model.year.spreads.first(where: { $0.left?.id == first.id || $0.right?.id == first.id }) { stage.fly(to: .spread(spread.id)); await run.settle() }
+        await takeOff()
+        run.expect("the cover keeps its photo, and it is said", model.year.page(of: front) == nil && model.year.cover == cover && stage.notice == "The photo from the cover is in the tray, and still on the cover.")
+        run.shot("8-still-on-the-cover"); model.undo(); await run.settle()
+        run.expect("undone, nothing is said any more", stage.notice == nil && model.year.page(of: front)?.id == first.id)
+        await run.dark(true); await takeOff(); run.shot("8-still-on-the-cover-dark"); await run.dark(false)
+        model.undo(); await run.settle()
+    } else { run.expect("the photo on the cover is on a page", false) }
+
+    // Photos that come after their month was made. A look at the photos soon after another one is left out when they take long to read, so it asks more than once.
+    if let library = model.library as? FolderLibrary, let all = model.offered[9], all.count > 14 {
+        func look(until isDone: () -> Bool) async { for _ in 0..<40 where !isDone() { _ = await model.refresh(); await run.wait(0.5) } }
+        library.hidden = Set(all.suffix(8).map(\.id))
+        await look { model.offered[9]?.count == all.count - 8 }
+        model.fill(9); await run.until("September is filled", within: 30) { model.fills.isEmpty }; await run.settle()
+        run.expect("nothing is new", model.late.isEmpty)
+        library.hidden = []
+        await look { model.late[9]?.count == 8 }
+        run.expect("eight photos came later, and lie in the tray", model.late[9]?.count == 8 && model.loose[9]?.count ?? 0 >= 8)
+        // The panel of the saved files is still open from above and would lie over the month's name.
+        stage.desk.close(); stage.fly(to: .all); await run.settle(); run.shot("9-new-photos")
+        stage.fly(to: .month(9)); await run.settle()
+        run.expect("it says so beside the month's name", stage.view.pins.contains { $0.pin.id == "new 9" && !$0.host.isHidden })
+        run.shot("9-new-photos-month"); await run.dark(true); run.shot("9-new-photos-month-dark"); await run.dark(false)
+        for kind in [ViewKind.flow, .live] {
+            stage.show(kind); stage.fly(to: .month(9)); await run.settle(); await run.wait(0.3); run.shot("9-new-photos-\(kind.name)")
+            guard kind == .flow else { continue }
+            let button: CGRect = stage.view.frame(ofPin: "new 9") ?? .zero, names: [CGRect] = stage.scene.labels.compactMap { stage.rect(of: .label($0.id)) }
+            run.expect("in Flow the button stands beside all names, over none", button.width > 0 && !names.contains { $0.intersects(button) })
+        }
+        stage.show(.canvas); stage.fly(to: .month(9)); await run.settle()
+        let made = model.year.month(9)!.pages, name = stage.rect(of: .label("month 9")) ?? .zero
+        model.fillLate(9)
+        await run.until("the ring stands beside the month's name") { model.fills.isEmpty || stage.view.pins.contains { $0.pin.id == "make 9" && !$0.host.isHidden } }
+        run.expect("the undo button stays while pages are made", model.hasUndo); run.shot("9-new-photos-looking")
+        await run.until("they have their pages", within: 30) { model.fills.isEmpty }; await run.settle(); run.shot("9-new-photos-placed")
+        let nameNow = stage.rect(of: .label("month 9")) ?? .zero
+        run.expect("the month has stayed where it was", name.width > 0 && abs(nameNow.minX - name.minX) < 2 && abs(nameNow.maxY - name.maxY) < 2)
+        let now = model.year.month(9)!.pages
+        run.expect("behind those that were there, which stay as they are", now.count > made.count && Array(now.prefix(made.count)) == made && model.late.isEmpty)
+        stage.fly(to: .all); await run.settle()
+    } else { run.expect("September has photos", false) }
     run.expect("no problem came up", model.problem == nil)
 }
 

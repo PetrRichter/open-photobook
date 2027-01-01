@@ -88,6 +88,18 @@ extension Page {
     }
     /// Without photos there is nothing to stand on.
     private var place: TitlePlace { titlePlace == .over && placed.isEmpty ? .above : titlePlace ?? .above }
+    /// What it lies on is a photo, not the paper.
+    var titleIsOnPhotos: Bool { place == .over }
+    /// The frame around the photos, as far as it is on the paper; before they have their places the room they will have. An automatic layout keeps them whole, so it
+    /// rarely fills that room, and a title on the photos has to keep to the photos: beside them its white letters cannot be seen.
+    private var photoFrame: Slot {
+        let slots = placed.map(\.slot), room = photoArea, all = slots.isEmpty || slots.contains(.none) ? [room] : slots
+        let left = max(all.map(\.x).min() ?? 0, 0), top = max(all.map(\.y).min() ?? 0, 0)
+        let right = min(all.map { $0.x + $0.width }.max() ?? 0, PageSize.trim), bottom = min(all.map { $0.y + $0.height }.max() ?? 0, tall)
+        return Slot(x: left, y: top, width: right - left, height: bottom - top)
+    }
+    /// It is higher than the photos it stands on, so that its first lines would be on bare paper.
+    var titleLeavesPhotos: Bool { place == .over && !title.isEmpty && titleArea.y < photoFrame.y - 0.001 }
 
     /// Borderless photos run past the cut edge into the bleed.
     private var side: Double { switch border { case .none: -PageSize.bleed; case .thin: PageSize.margin; case .wide: PageSize.wideMargin } }
@@ -100,8 +112,8 @@ extension Page {
         case .above: return at(PageSize.margin)
         case .below: return at(text.isEmpty ? tall - PageSize.margin - h : textArea.y - 2 - h)
         case .over:
-            let photos = photoArea, x = max(photos.x, 0) + 10, width = min(photos.x + photos.width, PageSize.trim) - 10 - x, h = titleHeight(width)
-            return Slot(x: x, y: max(min(photos.y + photos.height, tall) - 9 - h, 0), width: width, height: h)
+            let photos = photoFrame, width = max(photos.width - 20, 20), h = titleHeight(width)
+            return Slot(x: photos.x + (photos.width - width) / 2, y: max(photos.y + photos.height - 9 - h, 0), width: width, height: h)
         }
     }
 
@@ -194,11 +206,35 @@ extension Page {
         page.template = nil  // chosen for another number of photos
         let area = photoArea
         // A photo with words under it takes a higher cell. How wide it gets is not known yet: about as wide as its share of the page.
-        let share = (area.width * area.height / Double(max(placed.count, 1))).squareRoot()
-        let shapes = placed.indices.map { i in placed[i].caption?.isEmpty == false ? share / (share / placed[i].photo.aspect + 1.5 + captionHeight(i, width: share)) : placed[i].photo.aspect }
-        page.set(try await layouter.slots(aspects: shapes, importance: placed.map { favourites.contains($0.id) ? Self.favouriteImportance : 1 }, width: area.width, height: area.height)
-            .map { Slot(x: area.x + $0.x, y: area.y + $0.y, width: $0.width, height: $0.height) }, in: area)
+        let share = (area.width * area.height / Double(max(placed.count, 1))).squareRoot(), importance = placed.map { favourites.contains($0.id) ? Self.favouriteImportance : 1 }
+        func slots(_ wide: [Double]) async throws -> [Slot] {
+            let shapes = placed.indices.map { i in placed[i].caption?.isEmpty == false ? wide[i] / (wide[i] / placed[i].photo.aspect + 1.5 + captionHeight(i, width: wide[i])) : placed[i].photo.aspect }
+            return try await layouter.slots(aspects: shapes, importance: importance, width: area.width, height: area.height)
+                .map { Slot(x: area.x + $0.x, y: area.y + $0.y, width: $0.width, height: $0.height) }
+        }
+        /// How much paper a photo leaves free beside it in its cell, at most.
+        func loss(_ page: Page, _ slots: [Slot]) -> Double { zip(page.placed, slots).map { $1.width - $0.slot.width }.max() ?? 0 }
+        func filled(_ page: Page) -> Double { page.placed.reduce(0) { $0 + $1.slot.width * $1.slot.height } }
+        let first = try await slots(placed.map { _ in share })
+        page.set(first, in: area)
+        var cells = first
+        // A photo much narrower than that has its words on more lines than its cell has room for, and got smaller. Once more, now that its width is known.
+        let lost = loss(page, first)
+        if lost > 2 {
+            var other = page
+            let second = try await slots(page.placed.map(\.slot.width))
+            other.set(second, in: area)
+            if loss(other, second) < lost - 1, filled(other) > filled(page) * 0.95 { page = other; cells = second }
+        }
+        page.raise(in: cells)
         return page
+    }
+
+    /// A photo wider than was planned needs fewer lines for its words, and in the middle of its cell it would lie clearly lower than the photo beside it:
+    /// then the paper that is left goes under its words. A little is not seen, and a photo alone on its page has nothing beside it.
+    private mutating func raise(in cells: [Slot]) {
+        guard placed.count > 1 else { return }
+        for (i, cell) in cells.enumerated() where placed[i].captionHeight != nil && placed[i].slot.y - cell.y > 3 { placed[i].slot.y = cell.y }
     }
 
     private var chosenTemplate: LayoutTemplate? { template == nil ? nil : LayoutTemplate.all(for: placed.count).first { $0.id == template } }

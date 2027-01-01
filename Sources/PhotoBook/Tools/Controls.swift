@@ -13,34 +13,42 @@ struct ToolsLayer: View {
     }
 
     var body: some View {
-        let isCalm = stage.reduceMotion
+        let isCalm = stage.reduceMotion, isPrinting = stage.desk.panel != nil
         ZStack(alignment: .topLeading) {
             Color.clear.allowsHitTesting(false)
             switch tools.subject {
             case .photo(let photo):
-                let thing = tools.onScreen(photo.place.rect)
-                PlacedBeside(thing: thing, sides: [.below, .above, .trailing, .leading], window: stage.size) { PhotoControl(tools: tools, photo: photo) }
+                let thing = tools.withItsWords(photo), isTrying = tools.tried != nil
+                let fade: Animation = isTrying ? .easeOut(duration: 0.12) : .easeOut(duration: 0.18).delay(0.3)
+                let loose = tools.looseUnder(photo), beside = Beside.photo(over: loose)
+                PlacedBeside(thing: thing, sides: beside.sides, window: stage.size, avoiding: loose, weight: beside.weight) {
+                    // Out of the way of what is tried on. It comes back a moment later, or it would blink between two thumbnails.
+                    PhotoControl(tools: tools, photo: photo).allowsHitTesting(!isTrying)
+                        .animation(fade) { $0.opacity(isTrying ? 0 : 1) }
+                }
                     .id(photo.id).transition(grown(from: CGPoint(x: thing.midX, y: thing.maxY), isCalm))
             case .note(let field, _):
                 let thing = noteRect(field)
                 PlacedBeside(thing: thing, sides: [.below, .above, .trailing, .leading], window: stage.size, gap: 14) { NoteControl(tools: tools, field: field) }
                     .id(field).transition(grown(from: thing.middle, isCalm))
             case .text(let field, let page):
-                // In the margin beside the line, so that it covers neither the words nor the photos.
-                let whole = tools.onScreen(page.place.rect), line = tools.line(field).map { tools.onScreen($0.line.slot, on: $0.page) } ?? whole
-                PlacedBeside(thing: field.part == .captions ? line : CGRect(x: whole.minX, y: line.minY, width: whole.width, height: line.height), sides: field.isShort && field.part != .captions ? [.above, .below] : [.below, .above], window: stage.size, gap: 14) { TextControl(tools: tools, field: field) }
-                    .id(field).transition(grown(from: CGPoint(x: line.midX, y: line.midY), isCalm))
+                let place = tools.besideWords(field, on: page)
+                PlacedBeside(thing: place.thing, sides: place.sides, window: stage.size, gap: 14, avoiding: place.avoiding) { TextControl(tools: tools, field: field) }
+                    .id(field).transition(grown(from: place.line.middle, isCalm))
             case .page, nil: EmptyView()
             }
-            if stage.kind.hasTray { LooseTray(tools: tools).padding(.trailing, stage.inset) }
-            if tools.hasRail { Rail(tools: tools).opacity(stage.isQuiet ? 0 : 1).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
+            if stage.kind.hasTray { LooseTray(tools: tools).padding(.trailing, stage.inset).opacity(stage.isQuiet ? 0 : 1) }
+            // The print panel hangs down over the folded side bar, which waits meanwhile.
+            if tools.hasRail { Rail(tools: tools).opacity(stage.isQuiet || isPrinting ? 0 : 1).allowsHitTesting(!isPrinting).transition(isCalm ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
+            CarriedPhoto(tools: tools)
         }
         .coordinateSpace(.named("stage"))
         .ignoresSafeArea()
-        .animation(Rail.spring, value: tools.open)
-        .animation(Rail.spring, value: tools.hasRail)
-        .animation(Rail.spring, value: stage.inset)
+        .animation(stage.barSpring, value: tools.open)
+        .animation(stage.barSpring, value: tools.hasRail)
+        .animation(stage.barSpring, value: stage.inset)
         .animation(.easeInOut(duration: stage.isQuiet ? 0.6 : 0.18), value: stage.isQuiet)
+        .animation(.easeInOut(duration: 0.18), value: isPrinting)
         .animation(.snappy(duration: 0.26), value: stage.isMoving)
         .animation(.snappy(duration: 0.26), value: stage.focused)
         .animation(.snappy(duration: 0.26), value: tools.typing)
@@ -64,30 +72,85 @@ struct ToolsLayer: View {
     }
 }
 
+extension Tools {
+    /// A photo with the words above or under it: its bar stands beside both. Words that lie on the photo change nothing.
+    func withItsWords(_ photo: PhotoSpot) -> CGRect {
+        let rect = onScreen(photo.place.rect), words: [Field]
+        switch photo.home {
+        case .page(let page): words = [.caption(page, photo.photo.id)]
+        case .cover(let side): words = fields(of: id(of: side))
+        case .loose: words = []
+        }
+        var top = rect.minY, bottom = rect.maxY
+        for field in words {
+            guard let (line, page) = line(field) else { continue }
+            let box = onScreen(line.slot, on: page)
+            top = min(top, box.minY); bottom = max(bottom, box.maxY)
+        }
+        return CGRect(x: rect.minX, y: top, width: rect.width, height: bottom - top)
+    }
+
+    /// Under a photo across both pages begins the row of loose photos at once: its bar goes above (`Beside.photo`).
+    func looseUnder(_ photo: PhotoSpot) -> [CGRect] {
+        guard let page = photo.home.page, model.year.isAcross(page) else { return [] }
+        return stage.scene.photos.filter { $0.home.isLoose && $0.place.opacity > 0.1 }.map { onScreen($0.place.rect) }
+    }
+
+    /// What the way to a text's font stands beside: in the margin beside the line, so that it covers neither the words nor the photos.
+    func besideWords(_ field: Field, on page: PageSpot) -> (line: CGRect, thing: CGRect, sides: [Beside], avoiding: [CGRect]) {
+        let whole = onScreen(page.place.rect), line = self.line(field).map { onScreen($0.line.slot, on: $0.page) } ?? whole
+        if field.part == .captions { return (line, line, [.below, .above], []) }
+        let row = CGRect(x: whole.minX, y: line.minY, width: whole.width, height: line.height)
+        // The subtitle has the title above it.
+        if !field.isShort || field == .subtitle { return (line, row, [.below, .above], []) }
+        guard case .title = field, stage.kind == .flow else { return (line, row, [.above, .below], []) }
+        // Flow has the names of the month and its trips above the pages, from the left: it goes to the right end, and clear of a long name.
+        let width = min(ui(110), row.width), end = CGRect(x: row.maxX - width, y: row.minY, width: width, height: row.height)
+        return (line, end, [.above, .below], stage.scene.labels.compactMap { stage.rect(of: .label($0.id)) })
+    }
+}
+
 // MARK: Pieces
+
+/// The photo that is dragged out of the side bar, as long as it is over it; beside the bar the one on the stage takes over, just as large.
+private struct CarriedPhoto: View {
+    let tools: Tools
+    var body: some View {
+        if let carried = tools.stage.carried {
+            SmallPhoto(tools: tools, photo: carried.photo, width: carried.size.width, height: carried.size.height)
+                .clipShape(.rect(cornerRadius: 5)).shadow(color: .black.opacity(0.3), radius: 10, y: 5).position(carried.point)
+                .transition(.identity).transaction { $0.animation = nil }.allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
 
 /// A symbol on glass, large enough to hit.
 struct ToolButton: View {
-    let name: LocalizedStringResource, icon: String, word: LocalizedStringResource?, isOn: Bool, action: () -> Void
-    /// `word` stands under the symbol.
-    init(_ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil, isOn: Bool = false, action: @escaping () -> Void) { self.name = name; self.icon = icon; self.word = word; self.isOn = isOn; self.action = action }
+    let name: LocalizedStringResource, icon: String, word: LocalizedStringResource?, isOn: Bool, isLocked: Bool, hint: Text?, action: () -> Void
+    /// `word` stands under the symbol. `isLocked`: it belongs to the extras and leads to their offer. `hint` says more than the name.
+    init(_ name: LocalizedStringResource, _ icon: String, word: LocalizedStringResource? = nil, isOn: Bool = false, isLocked: Bool = false, hint: Text? = nil, action: @escaping () -> Void) {
+        self.name = name; self.icon = icon; self.word = word; self.isOn = isOn; self.isLocked = isLocked; self.hint = hint; self.action = action
+    }
     @State private var isHovered = false
     var body: some View {
         Button(action: action) {
             let ground = Color.primary.opacity(isOn ? 0.1 : isHovered ? 0.07 : 0)
             Group {
-                if let word { NamedIcon(word, icon).frame(height: ui(40)).background { RoundedRectangle(cornerRadius: ui(12)).fill(ground) }.contentShape(.rect) }
+                if let word { NamedIcon(word, icon, isOn: isOn).frame(height: ui(40)).background { RoundedRectangle(cornerRadius: ui(12)).fill(ground) }.contentShape(.rect) }
                 else { Image(systemName: icon).font(.ui(size: 14, weight: .medium)).frame(width: ui(32), height: ui(32)).background { Circle().fill(ground) }.contentShape(.circle) }
             }
             .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+            .overlay { if isLocked { SmallLock(size: 7).offset(x: ui(13), y: ui(-13)) } }  // at the upper right of the symbol
         }
-        .buttonStyle(.plain).onHover { isHovered = $0 }.help(Text(name)).accessibilityLabel(Text(name)).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.plain).onHover { isHovered = $0 }.help(hint ?? Text(name)).accessibilityLabel(asExtra(String(localized: name), isLocked)).accessibilityHint(hint ?? Text(verbatim: "")).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
 /// One thing to choose: shows itself on the real page while the pointer is on it, stays with a click.
 struct ChoiceButton<Content: View>: View {
     let tools: Tools, choice: Choice, name: String, corner: Double
+    /// Where the name does not say enough.
+    var help: String?
     @ViewBuilder let content: Content
     var body: some View {
         let isChosen = tools.isChosen(choice), isTried = tools.tried == choice
@@ -99,8 +162,8 @@ struct ChoiceButton<Content: View>: View {
                 .overlay(alignment: .bottomTrailing) { if tools.isLocked(choice) { Image(systemName: "lock.fill").font(.ui(size: 8, weight: .bold)).foregroundStyle(.white).padding(3).background(.black.opacity(0.55), in: .circle).padding(2) } }
                 .scaleEffect(isTried ? 1.07 : 1).contentShape(.rect)
         }
-        .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.animation(.snappy(duration: 0.18), value: isTried)
-        .help(name).accessibilityLabel(tools.isLocked(choice) ? String(localized: "\(name), an extra") : name).accessibilityAddTraits(isChosen ? .isSelected : [])
+        .buttonStyle(.plain).onHover { tools.hover(choice, $0) }.animation(tools.stage.reduceMotion ? nil : .snappy(duration: 0.18), value: isTried)
+        .help(help ?? name).accessibilityLabel(asExtra(name, tools.isLocked(choice))).accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 
@@ -163,6 +226,12 @@ struct SmallPhoto: View {
 }
 
 extension View {
+    /// A small sheet of paper on what the app left in the tray as a receipt or a document, where a favourite has its heart.
+    func paper(_ isPaper: Bool) -> some View {
+        overlay(alignment: .bottomLeading) {
+            if isPaper { Image(systemName: "doc.text.fill").font(.ui(size: 9, weight: .bold)).foregroundStyle(.white).shadow(color: .black.opacity(0.6), radius: 2).padding(4).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+    }
     /// The small heart of a favourite, where Apple Photos has it too. It only shows what is marked there.
     func heart(_ isFavourite: Bool) -> some View {
         overlay(alignment: .bottomLeading) {
@@ -181,42 +250,80 @@ extension Cover.Design { var name: String { switch self { case .full: String(loc
 
 // MARK: The controls
 
-/// Under the selected photo: take another one, move and zoom it in its frame, take it off the page.
+/// Under the selected photo: take another one, move and zoom it in its frame, take it off the page. While it is cropped only what belongs to that.
 struct PhotoControl: View {
     let tools: Tools, photo: PhotoSpot
 
     var body: some View {
         if photo.home.isLoose {
-            Button { tools.putOnPage(photo.photo) } label: {
-                Label("Put on Page", systemImage: "plus").font(.ui(size: 13, weight: .semibold)).padding(.horizontal, ui(14)).frame(height: ui(40)).contentShape(.capsule)
+            if tools.canPutOnPage(photo.photo) {
+                button("Put on Page", "plus") { tools.putOnPage(photo.photo) }
+            } else if let month = tools.chapterToMake(for: photo.photo) {
+                button("Make Pages for \(tools.model.year.name(month))", "sparkles") { tools.makePages(of: month) }
             }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
         } else {
-            let seat = tools.seat(of: photo), isCropping = tools.cropping != nil
-            HStack(spacing: 2) {
-                Button { if tools.open != .photos { tools.show(.photos) } } label: {
-                    NamedIcon("Replace", "arrow.triangle.2.circlepath").frame(height: ui(40)).contentShape(.rect)
-                }
-                .buttonStyle(.plain).accessibilityLabel("Replace").help(tools.model.photoFolder == nil ? "Choose another photo from Apple Photos" : "Choose another photo from your folder")
-                ToolButton("Choose Visible Part", "crop", word: "Crop", isOn: isCropping) { isCropping ? tools.endCrop(keep: true) : tools.startCrop() }
-                if isCropping {
-                    Slider(value: Binding(get: { seat?.focus?.zoom ?? 1 }, set: { tools.zoomCrop(to: $0) }), in: Placed.zooms) { Text("Zoom") } minimumValueLabel: {
-                        Image(systemName: "photo").font(.ui(size: 9)).foregroundStyle(.secondary)
-                    } maximumValueLabel: { Image(systemName: "photo").font(.ui(size: 14)).foregroundStyle(.secondary) }
-                        .labelsHidden().controlSize(.small).frame(width: 150).accessibilityLabel("Zoom")
-                        .transition(.scale(scale: 0.1, anchor: .leading).combined(with: .opacity))
-                }
-                if let seat, seat.dpi < 150 * tools.model.year.cover.format.scale {  // as in `PrintCheck`: a smaller book needs fewer
-                    HStack(spacing: 4) { Circle().fill(.orange).frame(width: 6, height: 6); Text("Soft") }.font(.ui(size: 11, weight: .medium)).padding(.horizontal, 4)
-                        .accessibilityElement(children: .combine).accessibilityLabel("Soft in print").help("This photo has too few pixels to be sharp at this size")
-                }
-                if let field = tools.caption, !isCropping { ToolButton(tools.string(field).isEmpty ? "Add Caption" : "Edit Caption", "text.below.photo", word: "Caption") { tools.type(field) } }
-                if tools.side == nil, !isCropping { ToolButton("Words on Photo", "character.textbox", word: "Words") { tools.addWordsOnPhoto() } }
-                ToolButton(tools.side == nil ? "Take off the Page" : "Take off the Cover", "minus.circle", word: "Take Off") { tools.removePhoto() }
-            }
-            .padding(.horizontal, ui(8)).frame(height: ui(48)).glassEffect(.regular.interactive(), in: .capsule)
-            .animation(Rail.spring, value: isCropping)
-            .accessibilityElement(children: .contain).accessibilityLabel("Photo").guideMark(.photo, tools.stage)
+            let isCropping = tools.cropping != nil
+            HStack(spacing: 2) { if isCropping { crop } else { deeds } }
+                .padding(.horizontal, ui(8)).frame(height: ui(48)).glassEffect(.regular.interactive(), in: .capsule)
+                .animation(tools.stage.barSpring, value: isCropping)
+                .accessibilityElement(children: .contain).accessibilityLabel("Photo").guideMark(.photo, tools.stage)
         }
+    }
+
+    private func button(_ name: LocalizedStringKey, _ icon: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Label(name, systemImage: icon).font(.ui(size: 13, weight: .semibold)).padding(.horizontal, ui(14)).frame(height: ui(40)).contentShape(.capsule) }
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+    }
+
+    /// In the smallest window beside the open side bar.
+    private var isTight: Bool { tools.stage.roomWidth < ui(560) }
+    /// As in `PrintCheck`: a smaller book needs fewer pixels.
+    private var isSoft: Bool { tools.seat(of: photo).map { $0.dpi < PrintProduct.softDpi * tools.model.year.cover.format.sharpness } ?? false }
+    private var softness: some View { Softness(hasWord: !isTight) }
+
+    @ViewBuilder private var deeds: some View {
+        Button { if tools.open != .photos { tools.show(.photos) } } label: {
+            NamedIcon("Replace", "arrow.triangle.2.circlepath").frame(height: ui(40)).contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityLabel("Replace").help(tools.model.photoFolder == nil ? "Choose another photo from Apple Photos" : "Choose another photo from your folder")
+        ToolButton("Choose Visible Part", "crop", word: "Crop") { tools.startCrop() }
+        if isSoft { softness }
+        if let field = tools.caption { ToolButton(tools.string(field).isEmpty ? "Add Caption" : "Edit Caption", "text.below.photo", word: "Caption", isLocked: tools.isLocked(field)) { tools.type(field) } }
+        if tools.side == nil { ToolButton("Add Note on Photo", "character.textbox", word: "Note", isLocked: tools.hasLockedWords) { tools.addWordsOnPhoto() } }
+        ToolButton(tools.side == nil ? "Take off the Page" : "Take off the Cover", "minus.circle", word: "Take Off", hint: tools.side == nil ? Text("Take off the page. The photo goes to the tray.") : nil) { tools.removePhoto() }
+    }
+
+    /// Nothing in it changes its width while the slider is held, or the slider would move away under the pointer.
+    @ViewBuilder private var crop: some View {
+        let focus = tools.seat(of: photo)?.focus, isSoft = self.isSoft, track: Double = isTight ? ui(84) : 120
+        HStack(spacing: 6) {
+            if !isTight { Image(systemName: "photo").font(.ui(size: 9)).foregroundStyle(.secondary).accessibilityHidden(true) }
+            Slider(value: Binding(get: { focus?.zoom ?? 1 }, set: { tools.zoomCrop(to: $0) }), in: Placed.zooms)
+                .labelsHidden().controlSize(.small).frame(width: track).accessibilityLabel("Zoom")
+            // Zoomed in too far, the end of the slider says so, without the word: room kept free for that would be a hole in the bar.
+            ZStack {
+                Image(systemName: "photo").font(.ui(size: 14)).foregroundStyle(.secondary).opacity(isSoft ? 0 : 1).accessibilityHidden(true)
+                Softness(hasWord: false).opacity(isSoft ? 1 : 0).accessibilityHidden(!isSoft)
+            }
+            .frame(width: ui(20))
+        }
+        .padding(.leading, ui(6)).padding(.trailing, ui(4))
+        .transition(tools.stage.reduceMotion ? .opacity : .scale(scale: 0.1, anchor: .leading).combined(with: .opacity))
+        ToolButton("Back to the automatic part", "arrow.counterclockwise", word: "Reset") { tools.resetCrop() }.disabled(focus == nil).opacity(focus == nil ? 0.4 : 1)
+        ToolButton("Cancel", "xmark", word: "Cancel") { tools.endCrop(keep: false) }
+        ToolButton("Done", "checkmark", word: "Done") { tools.endCrop(keep: true) }
+    }
+}
+
+/// Says that a photo will not be sharp in print. Nothing to click, so it has the colour of a warning.
+private struct Softness: View {
+    let hasWord: Bool
+    var body: some View {
+        Group {
+            if hasWord { NamedIcon("Not Sharp", "exclamationmark.triangle", isOn: true).frame(height: ui(40)) }
+            else { Image(systemName: "exclamationmark.triangle").font(.ui(size: 13, weight: .medium)).frame(width: ui(28), height: ui(40)) }
+        }
+        .foregroundStyle(.orange).contentShape(.rect)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Not sharp in print").help("This photo has too few pixels to be sharp at this size")
     }
 }

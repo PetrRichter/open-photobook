@@ -9,11 +9,11 @@
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>cs</string><string>fr</string><string>it</string><string>es</string></array>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>en-US</string><string>de</string><string>cs</string><string>fr</string><string>it</string><string>es</string></array>
   <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
   <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
   <key>ITSAppUsesNonExemptEncryption</key><false/>
-  <key>NSHumanReadableCopyright</key><string>© 2026 PetrRichter</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026 PetrRichter. Source code: github.com/PetrRichter/open-photobook</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPhotoLibraryUsageDescription</key><string>Open Photobook reads your albums and photos to choose pictures and arrange them in your photo book. This happens on your Mac. Your library is never changed and nothing is sent anywhere.</string>

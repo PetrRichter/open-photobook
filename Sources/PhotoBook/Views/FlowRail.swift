@@ -118,20 +118,28 @@ final class RailMapView: NSView {
 
 struct FlowRail: View {
     let rail: RailMapView
+    /// What stands between the preview and the window's edge: the scrubber, and the side bar when it is there.
+    private var beside: Double {
+        guard let tools = rail.stage?.tools as? Tools, tools.hasRail else { return 42 }
+        return Rail.trailing(.flow) + Rail.width + (tools.open == nil ? 0 : Rail.content) + 8
+    }
 
     var body: some View {
         GeometryReader { window in
             let height = RailMapView.height(window.size), tall = rail.stage?.model.year.tall ?? 1, high = 40 + RailPeek.high(tall), top = (window.size.height - height) / 2
+            // Like the side bar beside it, it waits while the print panel hangs over it.
+            let isPrinting = rail.stage?.desk.panel != nil
             if rail.shown.isHere {
                 Color.clear.frame(width: RailMapView.width, height: height).glassEffect(.regular, in: .capsule)
                     .overlay { Surface(rail: rail) }
                     .padding(.trailing, 10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .opacity(isPrinting ? 0 : 1).allowsHitTesting(!isPrinting).animation(.easeInOut(duration: 0.18), value: isPrinting)
                     .transition(.opacity)
-                if let stop = rail.shown.stop {
+                if let stop = rail.shown.stop, !isPrinting {
                     RailPeek(stop: stop, pictures: rail.shown.pictures, tall: tall)
-                        .frame(height: high).padding(.trailing, 42)
+                        .frame(height: high).padding(.trailing, beside)
                         .offset(y: clamp(top + rail.shown.y - high / 2, 60, window.size.height - high - 70)).frame(maxWidth: .infinity, alignment: .trailing)
-                        .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .trailing))).allowsHitTesting(false)
+                        .transition(rail.stage?.reduceMotion == true ? .opacity : .opacity.combined(with: .scale(scale: 0.92, anchor: .trailing))).allowsHitTesting(false)
                 }
             }
         }

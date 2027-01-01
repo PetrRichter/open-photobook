@@ -76,6 +76,27 @@ import BookCore
     await frames("three quick keys") { for _ in 0..<3 { run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.12) }; await run.wait(1.4) }
     await rest()
     run.expect("quick keys turn one page each", stage.focused.spread == all[min(at(july[4]) + 3, last)].id)
+    // One page straight after the other: the second comes to the hand as soon as the first has landed.
+    await from(july[1])
+    run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.3)
+    await run.drag(from: corner(0.98, 0.3), to: corner(-0.3, 0.1), seconds: 1.4); run.shot("09b-next-page-held"); run.release(at: corner(-0.3, 0.1)); await rest()
+    run.expect("a page dragged while the last one still falls turns too", stage.focused.spread == july[3].id && turner.isFlat)
+    await from(july[1])
+    run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.3)
+    if let spot = stage.scene.photos.first(where: { $0.place.opacity > 0.5 && stage.page($0.home.page)?.side == .left }) {
+        // Not at the outer edge, where the page itself would be taken.
+        let start = stage.camera.toScreen(spot.place.rect, stage.size).middle
+        await run.drag(from: start, to: CGPoint(x: start.x + 60, y: start.y + 30), seconds: 3)
+        run.expect("a photo taken just after a page was turned comes along", stage.drag?.photo.id == spot.photo.id)
+        stage.cancelDrag(); run.release(at: start); await rest()
+    }
+    // A key that is held.
+    await from(all[1])
+    for _ in 0..<40 { run.press(String(UnicodeScalar(NSRightArrowFunctionKey)!)); await run.wait(0.05) }
+    let released = CACurrentMediaTime()
+    await run.until("the book comes to rest", within: 8) { turner.leaves.isResting }
+    run.quick("after a held key the book soon lies still", (CACurrentMediaTime() - released) * 1000, under: 2500)
+    await rest(); stage.fly(to: .spread(july[4].id)); await rest()
     let before = turner.leaves.place
     await frames("a swipe") {
         run.swipe(0, .began)
@@ -108,8 +129,21 @@ import BookCore
     run.shot("13-last-page")
     await run.same("the last pages", turner, CGRect(origin: .zero, size: stage.size))
     await frames("closing to the back") { stage.step(1); await run.wait(1.6) }
-    run.expect("behind it the book is closed", turner.leaves.place == last + 1 && book.isAtBack)
+    run.expect("behind it the book is closed", turner.leaves.place == last + 1 && stage.focused.isAtBack)
     stage.view.point(to: aside); await run.settle(); run.shot("14-back")
+    // From here on controls are looked for by name. Only now, so that the pages above turn as they do for most people.
+    NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))  // so that SwiftUI names its controls
+    await run.until("the controls have names", within: 5) { run.control("Undo") != nil }
+    let cover = turner.shape.cover, tools = stage.tools as! Tools
+    let around = [CGPoint(x: cover.minX - 40, y: cover.midY), CGPoint(x: cover.maxX + 40, y: cover.midY), CGPoint(x: cover.minX - 150, y: cover.minY + 60), cover.middle]
+    run.expect("nothing lies unseen beside or under the closed cover", around.allSatisfy { stage.hit($0) == nil })
+    run.expect("the title, the side bar and the tray know nothing of the last pages", stage.month == nil && !tools.hasRail && run.control("Side Bar") == nil && stage.whereabouts.title == "Back of the cover")
+    await run.press(control: "Edit Cover")
+    await run.expectSoon("its button leads to the back, laid open", within: 6) { tools.isCoverOpen && tools.side == .back }
+    await run.settle(); run.shot("14b-edit-back")
+    await run.dark(true); await run.settle(); run.shot("14c-edit-back-dark"); await run.dark(false)
+    stage.select(nil, page: nil); await run.settle(); run.expect("then the book is closed again", turner.isClosed && turner.isUp && !tools.isCoverOpen)
+    book.open(last + 1, stage); await run.wait(2.8); await rest()
     stage.step(1); await run.wait(0.2); run.expect("there is nothing behind the back", turner.leaves.place == last + 1)
     stage.step(-1); await rest()
     run.expect("and it opens again there", turner.leaves.place == last && stage.focused.spread == all[last].id)

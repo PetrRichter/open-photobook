@@ -30,6 +30,24 @@ import Testing
         return c.makeImage()!
     }
 
+    /// Half as bright as white, for the eye.
+    static let grey: CGImage = {
+        let space = CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!, c = CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        c.setFillColor(CGColor(colorSpace: space, components: [0.5, 1])!); c.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+        return c.makeImage()!
+    }()
+    /// An HDR picture, as a camera or an iPhone writes it: the left half as bright as white paper (203 nits), the right half a light (1000 nits).
+    static func bright(_ space: CFString, paper: Double, light: Double) throws -> CGImage {
+        let w = 400, h = 300
+        func value(_ part: Double) -> UInt16 { UInt16((part * 65535).rounded()) }
+        var pixels = [UInt16](repeating: .max, count: w * h * 4)
+        for y in 0..<h { for x in 0..<w { for i in 0..<3 { pixels[(y * w + x) * 4 + i] = value(x < w / 2 ? paper : light) } } }
+        let data = pixels.withUnsafeBytes { Data($0) }
+        let colours = try #require(CGColorSpace(name: space)), source = try #require(CGDataProvider(data: data as CFData))
+        let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue)
+        return try #require(CGImage(width: w, height: h, bitsPerComponent: 16, bitsPerPixel: 64, bytesPerRow: w * 8, space: colours, bitmapInfo: info, provider: source, decode: nil, shouldInterpolate: true, intent: .defaultIntent))
+    }
+
     static let white: CGImage = {
         let c = CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
         c.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
@@ -179,13 +197,102 @@ import Testing
             for picture in sheet.pictures { #expect(["sRGB", "DeviceRGB"].contains(picture.space) && !picture.isClear, "\(picture.space)") }
             #expect(!sheet.spaces.isEmpty && sheet.spaces.isSubset(of: ["sRGB", "DeviceRGB"]), "of paper and words: \(sheet.spaces)")
         }
-        let format = PrintFormat(.saal28)
-        try await writePDF(try await pages(format), to: url, format: format) { _, _ in Self.picture(400, 300, space) }
+        let format = PrintFormat(.saal28), picture = kind == "grey" ? Self.grey : Self.picture(400, 300, space)
+        try await writePDF(try await pages(format), to: url, format: format) { _, _ in picture }
         for (sheet, count) in zip(try PrintedFile(url).sheets, [2, 1]) { expectSRGB(sheet, count) }
+        // And it is the colour it was, not the same numbers in another space: the borderless photo on the right page. How CMYK becomes sRGB is macOS's matter.
+        let wanted: [String: [Double]] = ["P3": [0.8, 0.3, 0.1], "sRGB": [0.8, 0.3, 0.1], "grey": [0.503, 0.503, 0.503]]
+        if let wanted = wanted[kind] {
+            let ink = try Ink(url, page: 1)
+            #expect(ink.isNear(wanted, 405, 138), "\(kind): \(ink.colour(405, 138))")
+        }
         var cover = Cover(year: 2026)
         cover.front = .init(photo("front")); cover.back = .init(photo("back"))
         try await writeCover(cover, pages: 26, to: url) { _, _ in Self.picture(400, 300, space) }
         expectSRGB(try PrintedFile(url).sheets[0], 2)
+    }
+
+    /// A logo, a cut-out, many a PNG.
+    @Test func whatIsClearInAPictureIsPrintedWhite() async throws {
+        defer { try? FileManager.default.removeItem(at: url) }
+        let c = CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 200, height: 300))
+        let logo = c.makeImage()!
+        var page = Page(photos: [photo("logo")])
+        page.look = .night; page.placed[0].slot = Slot(x: 40, y: 40, width: 160, height: 120)
+        try await writePDF([page, Page()], to: url) { _, _ in logo }
+        let ink = try Ink(url, page: 1)
+        #expect(ink.isRed(60, 100) && ink.red(180, 100) > 0.97 && !ink.isRed(180, 100), "its right half is clear")
+        #expect(ink.red(20, 100) < 0.2, "the paper stays dark")
+        #expect(try PrintedFile(url).sheets[0].pictures.allSatisfy { !$0.isClear })
+    }
+
+    // MARK: The file as a whole
+
+    @Test func aFileThatEndsTooSoonIsNotTaken() async throws {
+        defer { try? FileManager.default.removeItem(at: url) }
+        try await writePDF(try await pages(PrintFormat(.saal28)), to: url) { _, _ in Self.picture(400, 300) }
+        #expect(isWhole(url, sheets: 2) && !isWhole(url, sheets: 3))
+        let data = try Data(contentsOf: url)
+        for part in [data.count - 40, data.count / 2, 9, 0] {
+            try data.prefix(part).write(to: url)
+            #expect(!isWhole(url, sheets: 2), "\(part) of \(data.count) bytes")
+        }
+        try FileManager.default.removeItem(at: url)
+        #expect(!isWhole(url, sheets: 2))
+    }
+
+    /// Files are made on the Mac's own disk; the old ones may lie on another one, which macOS cannot swap them with directly.
+    @Test func savingAgainOnAnotherDiskReplacesTheFile() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), image = folder.appending(path: "disk.dmg"), disk = folder.appending(path: "disk")
+        try FileManager.default.createDirectory(at: disk, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func hdiutil(_ words: [String]) throws -> Bool {
+            let work = Process()
+            work.executableURL = URL(filePath: "/usr/bin/hdiutil"); work.arguments = words
+            work.standardOutput = FileHandle.nullDevice; work.standardError = FileHandle.nullDevice
+            try work.run(); work.waitUntilExit()
+            return work.terminationStatus == 0
+        }
+        /// macOS now and then calls a new disk image busy.
+        func succeeds(_ words: [String]) async throws -> Bool {
+            for _ in 0..<5 {
+                if try hdiutil(words) { return true }
+                try await Task.sleep(for: .seconds(2))
+            }
+            return false
+        }
+        let isMade = try await succeeds(["create", "-ov", "-size", "20m", "-fs", "HFS+", "-volname", "Photobook test", image.path])
+        try #require(isMade)
+        let isMounted = try await succeeds(["attach", image.path, "-nobrowse", "-mountpoint", disk.path])
+        try #require(isMounted)
+        defer { _ = try? hdiutil(["detach", disk.path, "-force"]) }
+        let goal = disk.appending(path: "pages.pdf"), other = disk.appending(path: "cover.pdf")
+        for count in [1, 2] {
+            try await writePDF((0..<2 * count).map { _ in Page(title: "Lake") }, to: goal) { _, _ in Self.picture(4, 3) }
+            #expect(isWhole(goal, sheets: count), "saved \(count) times")
+        }
+        // Two that belong together: when one of them is not there, both old ones stay.
+        try Data("old".utf8).write(to: other)
+        let draft = folder.appending(path: "new.pdf")
+        try Data("new".utf8).write(to: draft)
+        #expect(throws: (any Error).self) { try putInPlace([(draft, goal), (folder.appending(path: "missing.pdf"), other)]) }
+        #expect(try isWhole(goal, sheets: 2) && Data(contentsOf: other) == Data("old".utf8))
+        #expect(try Set(FileManager.default.contentsOfDirectory(atPath: disk.path).filter { !$0.hasPrefix(".") }) == ["pages.pdf", "cover.pdf"], "nothing is left lying there")
+    }
+
+    /// White paper in an HDR photo stays nearly white, and what is brighter than paper does not turn darker or dull.
+    @Test(arguments: ["PQ", "HLG"]) func photosWithMoreLightThanPaperArePrintedAsBright(kind: String) async throws {
+        defer { try? FileManager.default.removeItem(at: url) }
+        // ITU-R BT.2100 and BT.2408: how the two standards write 203 and 1000 nits.
+        let picture = try kind == "PQ" ? Self.bright(CGColorSpace.itur_2100_PQ, paper: 0.58, light: 0.752) : Self.bright(CGColorSpace.itur_2100_HLG, paper: 0.75, light: 1)
+        var page = Page(photos: [photo("a")])
+        page.placed[0].slot = Slot(x: 30, y: 40, width: 160, height: 120)
+        try await writePDF([page, Page()], to: url) { _, _ in picture }
+        let ink = try Ink(url, page: 1), bleed = PrintProduct.saal28.bleed, paper = ink.colour(bleed + 60, bleed + 100), light = ink.colour(bleed + 160, bleed + 100)
+        #expect(paper.allSatisfy { (0.7...1).contains($0) }, "\(kind), white paper: \(paper)")
+        #expect(zip(paper, light).allSatisfy { $1 > $0 - 0.01 }, "\(kind): paper \(paper), light \(light)")
+        #expect(((paper.max() ?? 1) - (paper.min() ?? 0)) < 0.03, "\(kind), without a tint: \(paper)")
     }
 
     // MARK: Fonts
@@ -248,6 +355,74 @@ import Testing
             try await writeCover(cover, pages: count, to: url) { _, _ in Self.picture(400, 300) }
             try expect13("cover, \(design)")
         }
+    }
+
+    /// An emoji is one key away in every text, and Apple's font draws it as a small picture with see-through edges.
+    @Test func anEmojiIsPrintedAndNothingInItIsSeeThrough() async throws {
+        defer { try? FileManager.default.removeItem(at: url) }
+        func expectOpaque(_ name: String) throws {
+            let file = try PrintedFile(url)
+            #expect(file.header == "%PDF-1.3" && (file.catalogVersion ?? "1.3") == "1.3", "\(name): \(file.header), \(file.catalogVersion ?? "-")")
+            for sheet in file.sheets { #expect(sheet.clear.isEmpty && !sheet.pictures.contains(where: \.isClear) && sheet.unread.isEmpty, "\(name): \(sheet.clear), unread: \(sheet.unread)") }
+        }
+        // One at a time, so that the heart that is missing or see-through has a name. The photos are white: the only red is the heart's.
+        for place in ["title", "text", "caption", "note"] {
+            var page = Page(photos: [photo("a")])
+            switch place {
+            case "title": page.title = "We ❤️ it"
+            case "text": page.text = "We ❤️ it"
+            case "caption": page.placed[0].caption = "We ❤️ it"
+            default: page.put(Note(.paper, "We ❤️ it", x: 100, y: 120))  // over the photo
+            }
+            page = try await PrintChecks.arranged(page)
+            try await writePDF([page, Page()], to: url) { _, _ in Self.white }
+            try expectOpaque(place)
+            #expect(try Ink(url, page: 1).hasRed, "\(place): the heart is there")
+        }
+        var cover = Cover(year: 2026)
+        cover.title = "We ❤️ it"; cover.spine = "2026"
+        try await writeCover(cover, pages: 26, to: url) { _, _ in Self.white }
+        try expectOpaque("cover")
+        #expect(try Ink(url, page: 1).hasRed, "cover: the heart is there")
+    }
+
+    /// The emoji of a print file is cut out instead of see-through: at the same place, in the same colours and without a box around it.
+    @Test func anEmojiLooksInPrintAsOnTheScreen() throws {
+        let w = 1200, h = 400
+        func drawn(isPrint: Bool) throws -> [UInt8] {
+            var pixels = [UInt8](repeating: 0, count: w * h * 4)
+            try pixels.withUnsafeMutableBytes { raw in
+                let c = try #require(CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                               space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+                c.setFillColor(CGColor(srgbRed: 0.3, green: 0.6, blue: 0.9, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+                c.scaleBy(x: 8, y: 8)
+                PageText.draw("We ❤️ it", font: Lettering(Look.white.textFont, align: .center), size: 24, ink: Look.white.ink, in: CGRect(x: 5, y: 5, width: 140, height: 40), isPrint: isPrint, c)
+            }
+            return pixels
+        }
+        let screen = try drawn(isPrint: false), print = try drawn(isPrint: true)
+        let starts = Array(stride(from: 0, to: screen.count, by: 4))
+        func red(_ pixels: [UInt8]) -> Int { starts.filter { pixels[$0] > 204 && pixels[$0 + 1] < 77 }.count }
+        func differs(_ at: Int) -> Bool {
+            for i in at..<at + 3 where abs(Int(screen[i]) - Int(print[i])) > 64 { return true }
+            return false
+        }
+        let hearts = (red(screen), red(print)), different = starts.filter(differs).count
+        #expect(hearts.0 > 1000 && abs(hearts.0 - hearts.1) < hearts.0 / 10, "red pixels: \(hearts)")
+        // Only soft edges may differ. The heart is about 190 pixels wide and high: missing, moved or in a box it would be many more.
+        #expect(different < 3000, "\(different) pixels differ")
+    }
+
+    /// Pixels that are half there or more become full, the rest takes a colour from beside them.
+    @Test func aPictureWithSoftEdgesBecomesFullColours() {
+        let none: [UInt8] = [0, 0, 0, 0], faint: [UInt8] = [20, 0, 0, 25], half: [UInt8] = [128, 0, 0, 128], blue: [UInt8] = [0, 0, 200, 255]
+        var pixels: [UInt8] = [none, none, none, none, faint, half, blue, none].flatMap { $0 }
+        let parts = PageText.makeOpaque(&pixels, width: 4)
+        #expect(parts.map(\.row) == [1] && parts.map(\.columns) == [1..<3])
+        let row: [UInt8] = [255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 200, 255, 0, 0, 200, 255]
+        #expect(pixels == row + row)
+        var empty = [UInt8](repeating: 0, count: 16)
+        #expect(PageText.makeOpaque(&empty, width: 2).isEmpty)
     }
 
     /// Its shapes are as many as on the screen, but each in a full colour.
@@ -401,7 +576,7 @@ final class PrintedSheet {
         let n = numbers(scanner, 4)
         for (x, y) in [(n[0], n[1]), (n[0] + n[2], n[1]), (n[0], n[1] + n[3]), (n[0] + n[2], n[1] + n[3])] { path.append(CGPoint(x: x, y: y).applying(state.matrix)) }
     }
-    /// The end of a path. All clips of the app are straight rectangles, so the box around one is the clip.
+    /// The end of a path. All clips of the app are straight rectangles, so the box around one is the clip; only an emoji is cut out along its edge, and its box is enough here.
     private func finish(painted: Bool) {
         let box = around(path), seen = box.intersection(state.clip)
         if painted, !seen.isNull { fills.append(mm(seen)) }
@@ -432,6 +607,8 @@ final class PrintedSheet {
     private func setFont(_ scanner: CGPDFScannerRef) {
         _ = numbers(scanner, 1)
         guard let name = name(scanner), let object = resource("Font", name, scanner), let font = PDFRead.dictionary(object) else { return unread.append("Tf") }
+        // A font of pictures, which each letter draws anew: what is in them is as see-through as on the page itself.
+        if PDFRead.name(font, "Subtype") == "Type3", let own = PDFRead.object(font, "Resources").flatMap(PDFRead.dictionary) { lookInside(own) }
         // A font of many letters has its real one inside.
         let real = PDFRead.object(font, "DescendantFonts").flatMap(PDFRead.first).flatMap(PDFRead.dictionary) ?? font
         let about = PDFRead.object(real, "FontDescriptor").flatMap(PDFRead.dictionary)
@@ -439,6 +616,17 @@ final class PrintedSheet {
         // "ABCDEF+Didot" holds only the letters that are used.
         let base = PDFRead.name(font, "BaseFont") ?? "?"
         state.font = Font(name: base.split(separator: "+").last.map(String.init) ?? base, kind: PDFRead.name(font, "Subtype") ?? "?", isEmbedded: isEmbedded)
+    }
+    private func lookInside(_ resources: CGPDFDictionaryRef) {
+        for object in PDFRead.all(resources, "XObject") {
+            guard let info = PDFRead.stream(object).flatMap({ CGPDFStreamGetDictionary($0) }) else { continue }
+            if PDFRead.object(info, "SMask") != nil || PDFRead.object(info, "Mask") != nil { clear.append("a picture in a letter") }
+        }
+        for object in PDFRead.all(resources, "ExtGState") {
+            guard let info = PDFRead.dictionary(object) else { continue }
+            for key in ["ca", "CA"] { if let alpha = PDFRead.number(info, key), alpha < 1 { clear.append("\(key) \(alpha) in a letter") } }
+            if let mask = PDFRead.object(info, "SMask"), PDFRead.dictionary(mask) != nil { clear.append("a soft mask in a letter") }
+        }
     }
     private func nextLine(_ x: CGFloat, _ y: CGFloat) { line = CGAffineTransform(translationX: x, y: y).concatenating(line) }
     private func write() {
@@ -503,6 +691,17 @@ private enum PDFRead {
     static func stream(_ o: CGPDFObjectRef) -> CGPDFStreamRef? { var v: CGPDFStreamRef?; return CGPDFObjectGetValue(o, .stream, &v) ? v : nil }
     static func array(_ o: CGPDFObjectRef) -> CGPDFArrayRef? { var v: CGPDFArrayRef?; return CGPDFObjectGetValue(o, .array, &v) ? v : nil }
     static func at(_ i: Int, _ a: CGPDFArrayRef) -> CGPDFObjectRef? { var v: CGPDFObjectRef?; return CGPDFArrayGetObject(a, i, &v) ? v : nil }
+    /// Everything in a dictionary that lies in this one.
+    static func all(_ d: CGPDFDictionaryRef, _ key: String) -> [CGPDFObjectRef] {
+        guard let inner = object(d, key).flatMap(dictionary) else { return [] }
+        var found: [CGPDFObjectRef] = []
+        CGPDFDictionaryApplyBlock(inner, { _, value, _ in
+            let object: CGPDFObjectRef? = value
+            if let object { found.append(object) }
+            return true
+        }, nil)
+        return found
+    }
     static func first(_ o: CGPDFObjectRef) -> CGPDFObjectRef? { array(o).flatMap { at(0, $0) } }
 
     /// "sRGB" for its own profile, otherwise what it is.
