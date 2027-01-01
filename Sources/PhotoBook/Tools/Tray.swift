@@ -26,7 +26,7 @@ struct LooseTray: View {
                 Button { withAnimation(stage.barSpring) { tools.isTrayOpen.toggle() } } label: {
                     pile(photos, isShort: isShort).contentShape(.capsule)
                 }
-                .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+                .buttonStyle(.plain).pointed(Capsule()).glassEffect(.regular.interactive(), in: .capsule)
                 .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { width = $0 }
                 .background { pile(photos, isShort: false).fixedSize().onGeometryChange(for: Double.self) { Double($0.size.width) } action: { whole = $0 }.hidden() }
                 .accessibilityLabel("\(photos.count) in Tray").accessibilityAddTraits(tools.isTrayOpen ? .isSelected : []).help("Photos that are on no page. They are not printed.")

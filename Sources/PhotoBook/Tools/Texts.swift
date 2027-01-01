@@ -192,7 +192,7 @@ struct TextTab: View {
             Text(part.name).font(.ui(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? .primary : .secondary).lineLimit(1).fixedSize()
                 .padding(.horizontal, ui(air)).frame(maxWidth: .infinity).frame(height: ui(26)).background { if isOn { Ground(Capsule(), 0.1) } }.contentShape(.capsule)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.plain).pointed(Capsule(), unless: isOn).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     /// For the whole book, so it is here when that is what the texts are set for, above the tabs: it belongs to none of them. The Page menus always have it.
@@ -215,7 +215,7 @@ struct TextTab: View {
             }
             .padding(.horizontal, 11).padding(.vertical, 7).background { Ground(RoundedRectangle(cornerRadius: 11), 0.06) }.contentShape(.rect)
         }
-        .toggleStyle(.button).buttonStyle(.plain).disabled(!tools.canHavePageNumbers)
+        .toggleStyle(.button).buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 11)).disabled(!tools.canHavePageNumbers)
         .help("At the foot of the page, on the outer side, where no photo or text covers it").accessibilityLabel("Page Numbers in the Whole Book")
     }
 
@@ -227,7 +227,7 @@ struct TextTab: View {
                 .background { Ground(RoundedRectangle(cornerRadius: 11), 0.06) }
                 .overlay { if isTyped { RoundedRectangle(cornerRadius: 11).strokeBorder(.tint, lineWidth: 1.5) } }.contentShape(.rect)
         }
-        .buttonStyle(.plain).help("Type it on the page").accessibilityLabel(string.isEmpty ? field.add : field.name)
+        .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 11)).help("Type it on the page").accessibilityLabel(string.isEmpty ? field.add : field.name)
     }
 
     private func kinds(_ field: Field) -> some View {
@@ -249,7 +249,7 @@ struct TextTab: View {
                         .padding(4).background { Ground(RoundedRectangle(cornerRadius: 10), field == tools.field ? 0.12 : 0.05) }  // the one "Suggest" is for
                         .overlay { if isTyped { RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 1.5) } }.contentShape(.rect)
                     }
-                    .buttonStyle(.plain).accessibilityLabel(asExtra(caption.isEmpty ? field.add : field.name, tools.isLocked(field))).accessibilityValue(caption.isEmpty ? tools.model.day(of: placed.photo) ?? "" : caption)
+                    .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 10)).accessibilityLabel(asExtra(caption.isEmpty ? field.add : field.name, tools.isLocked(field))).accessibilityValue(caption.isEmpty ? tools.model.day(of: placed.photo) ?? "" : caption)
                 }
             }
         }
@@ -269,7 +269,7 @@ struct TextTab: View {
                     .labelsHidden().controlSize(.small).accessibilityLabel("Size").accessibilityValue("\(printed) pt")
                 Text("A").font(.ui(size: 16, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
                 Button { tools.keep(.text(field, .size(nil))) } label: { Text("\(printed) pt").font(.ui(size: 11, weight: .medium)).monospacedDigit().lineLimit(1).foregroundStyle(tools.style(of: field).size == nil ? .secondary : .primary).frame(width: ui(48), alignment: .trailing).contentShape(.rect) }
-                    .buttonStyle(.plain).help("Back to the automatic size").accessibilityLabel("Automatic size")
+                    .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 6)).help("Back to the automatic size").accessibilityLabel("Automatic size")
             }
             // While it is typed, and beside a note, the page says so itself.
             if tools.typing != field, field.part != .notes, tools.isCut(field) { CutWords(field: field).frame(maxWidth: .infinity, alignment: .leading) }
@@ -372,7 +372,7 @@ struct TextControl: View {
         HStack(spacing: 8) {
             if tools.open != .text {
                 Button { tools.show(.text) } label: { Label("Style", systemImage: "textformat").font(.ui(size: 13, weight: .semibold)).padding(.horizontal, ui(14)).frame(height: ui(36)).contentShape(.capsule) }
-                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).help("Font, size, colour and place")
+                    .buttonStyle(.plain).pointed(Capsule()).glassEffect(.regular.interactive(), in: .capsule).help("Font, size, colour and place")
             }
             if tools.isCut(field) { CutNote(field: field) }
         }

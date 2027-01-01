@@ -312,7 +312,7 @@ struct NoteControl: View {
             HStack(spacing: 4) {
                 if tools.typing != field {
                     Button { tools.type(field) } label: { NamedIcon("Edit", "character.cursor.ibeam").frame(height: ui(40)).contentShape(.rect) }
-                        .buttonStyle(.plain).accessibilityLabel("Edit").help("Change the words")
+                        .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: ui(12))).accessibilityLabel("Edit").help("Change the words")
                     Divider().frame(height: ui(24)).padding(.horizontal, 2)
                 }
                 ForEach(Note.Kind.allCases, id: \.self) { kind in NoteKindButton(tools: tools, field: field, kind: kind) }
@@ -350,7 +350,7 @@ struct NoteList: View {
                 }
                 .font(.ui(size: 13, weight: .semibold)).frame(maxWidth: .infinity).frame(height: ui(34)).background { Capsule().fill(.primary.opacity(0.08)) }.contentShape(.capsule)
             }
-            .buttonStyle(.plain).help("Words anywhere on the page, also on photos").accessibilityLabel(asExtra(String(localized: "Add Note"), tools.hasLockedWords))
+            .buttonStyle(.plain).pointed(Capsule()).help("Words anywhere on the page, also on photos").accessibilityLabel(asExtra(String(localized: "Add Note"), tools.hasLockedWords))
             let all = tools.notes(of: page.id)
             if !all.isEmpty {
                 ScrollView {
@@ -371,6 +371,6 @@ struct NoteList: View {
             .padding(.horizontal, 10).frame(height: ui(34)).background { RoundedRectangle(cornerRadius: 10).fill(.primary.opacity(0.06)) }
             .overlay { if isOn { RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 1.5) } }.contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityLabel("Note").accessibilityValue(text).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 10)).accessibilityLabel("Note").accessibilityValue(text).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

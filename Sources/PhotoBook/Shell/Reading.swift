@@ -50,6 +50,21 @@ struct Ground<Outline: InsettableShape>: View {
     }
 }
 
+/// The faint light on a plain button while the pointer is on it. One that is off, or already chosen, stays as it is.
+private struct Pointed<Outline: InsettableShape>: ViewModifier {
+    let outline: Outline, isChosen: Bool
+    @State private var isPointed = false
+    @Environment(\.isEnabled) private var isEnabled
+    func body(content: Content) -> some View {
+        // Only there while it is lit: one on every button at all times costs Flow a little while it travels.
+        content.overlay { if isPointed, isEnabled, !isChosen { Ground(outline, 0.07, dark: 0.12).allowsHitTesting(false).transition(.opacity) } }
+            .onHover { isIn in withAnimation(.easeOut(duration: 0.12)) { isPointed = isIn } }
+    }
+}
+extension View {
+    func pointed(_ outline: some InsettableShape, unless isChosen: Bool = false) -> some View { modifier(Pointed(outline: outline, isChosen: isChosen)) }
+}
+
 extension Font {
     /// The font of the app's controls; a view that uses it follows the switch by itself.
     @MainActor static func ui(size: Double, weight: Weight = .regular) -> Font { .system(size: size * Reading.shared.scale, weight: weight) }

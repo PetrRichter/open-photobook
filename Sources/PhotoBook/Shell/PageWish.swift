@@ -200,7 +200,7 @@ struct LengthPicker: View {
                 Text("Automatic").font(.ui(size: 13, weight: length == nil ? .semibold : .medium)).foregroundStyle(length == nil ? .primary : .secondary).fixedSize()
                     .padding(.horizontal, ui(12)).frame(height: ui(30)).background { if length == nil { Ground(Capsule(), 0.09) } }.contentShape(.capsule)
             }
-            .buttonStyle(.plain).accessibilityAddTraits(length == nil ? .isSelected : []).help("As many pages as the photos need")
+            .buttonStyle(.plain).pointed(Capsule(), unless: length == nil).accessibilityAddTraits(length == nil ? .isSelected : []).help("As many pages as the photos need")
             HStack(spacing: 0) {
                 step("Fewer Pages", "minus", -2)
                 TextField("Number of Pages", text: $text, prompt: Text(verbatim: usual.map(String.init) ?? "–")).labelsHidden()
@@ -221,6 +221,6 @@ struct LengthPicker: View {
             let now = length ?? usual ?? 0
             length = min(max(now + by - (now + by) % 2, 2), Self.most)
         } label: { Image(systemName: icon).font(.ui(size: 12, weight: .semibold)).frame(width: ui(30), height: ui(30)).contentShape(.rect) }
-            .buttonStyle(.plain).buttonRepeatBehavior(.enabled).disabled(length == nil && usual == nil).accessibilityLabel(name).help(name)
+            .buttonStyle(.plain).pointed(Circle()).buttonRepeatBehavior(.enabled).disabled(length == nil && usual == nil).accessibilityLabel(name).help(name)
     }
 }

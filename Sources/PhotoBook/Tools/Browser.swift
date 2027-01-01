@@ -124,9 +124,9 @@ struct PhotosTab: View {
                     }
                     .padding(.horizontal, 12).frame(height: ui(32)).background { Ground(Capsule(), 0.07) }.contentShape(.capsule)
                 }
-                .buttonStyle(.plain).accessibilityLabel("Photos from").accessibilityValue(browser.name(browser.place)).help("Choose an album, a month or a year")
+                .buttonStyle(.plain).pointed(Capsule()).accessibilityLabel("Photos from").accessibilityValue(browser.name(browser.place)).help("Choose an album, a month or a year")
                 Toggle(isOn: Binding(get: { browser.onlyNew }, set: { browser.onlyNew = $0 })) { Text("Not in Book").font(.ui(size: 12, weight: .medium)).lineLimit(1).fixedSize().padding(.horizontal, ui(11)).frame(height: ui(32)).background { Ground(Capsule(), browser.onlyNew ? 0.14 : 0.07) }.contentShape(.capsule) }
-                    .toggleStyle(.button).buttonStyle(.plain).foregroundStyle(browser.onlyNew ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).accessibilityLabel("Hide Photos in the Book").help("Hide photos that are in the book")
+                    .toggleStyle(.button).buttonStyle(.plain).pointed(Capsule()).foregroundStyle(browser.onlyNew ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).accessibilityLabel("Hide Photos in the Book").help("Hide photos that are in the book")
             }
             ZStack(alignment: .top) {
                 if browser.isChoosing {
@@ -251,7 +251,7 @@ private struct PlaceRow: View {
             }
             .accessibilityLabel(row.name).accessibilityAddTraits(isChosen ? .isSelected : [])
         }
-        .buttonStyle(.plain).padding(.leading, Double(depth) * 14)
+        .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 8)).padding(.leading, Double(depth) * 14)
     }
     private func fold(_ isOpen: Bool) { withAnimation(isCalm ? nil : Rail.spring) { if isOpen { browser.unfolded.remove(row.id) } else { browser.unfolded.insert(row.id) } } }
 }

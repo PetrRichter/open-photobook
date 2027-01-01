@@ -132,12 +132,12 @@ struct TopBar: View {
         HStack(alignment: .center, spacing: 10) {
             if stage.hasBack {
                 Button { stage.back() } label: { Label("Back", systemImage: "chevron.left").font(.ui(size: 13, weight: .semibold)).padding(.leading, ui(11)).padding(.trailing, ui(14)).frame(height: ui(TopBar.height)).contentShape(.capsule) }
-                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).help("Back").fixedSize()
+                    .buttonStyle(.plain).pointed(Capsule()).glassEffect(.regular.interactive(), in: .capsule).help("Back").fixedSize()
                     .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { backWidth = $0 }
             }
             if !stage.hasBack {
                 Button { stage.shelf.toggle() } label: { title.contentShape(.capsule) }
-                    .buttonStyle(.plain).disabled(!model.canChange).help(model.fills.isEmpty ? Text("Your books, and new ones") : Self.later)
+                    .buttonStyle(.plain).pointed(Capsule()).disabled(!model.canChange).help(model.fills.isEmpty ? Text("Your books, and new ones") : Self.later)
                     .accessibilityLabel("Your Books").accessibilityValue(model.year.title).accessibilityHint(model.fills.isEmpty ? Text(verbatim: "") : Self.later)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else { title.frame(maxWidth: .infinity, alignment: .leading) }  // no `Spacer`: with the spaces around it, the page numbers went while there was room for them
@@ -198,8 +198,8 @@ struct TopBar: View {
 
     private func steps(named: Bool) -> some View {
         HStack(spacing: 0) {
-            Button { model.undo() } label: { step("Undo", "arrow.uturn.backward", named) }.opacity(model.canUndo ? 1 : 0.4).disabled(!model.canUndo).accessibilityLabel("Undo").help("Undo")
-            if model.hasRedo { Button { model.redo() } label: { step("Redo", "arrow.uturn.forward", named) }.opacity(model.canRedo ? 1 : 0.4).disabled(!model.canRedo).accessibilityLabel("Redo").help("Redo") }
+            Button { model.undo() } label: { step("Undo", "arrow.uturn.backward", named) }.pointed(Capsule()).opacity(model.canUndo ? 1 : 0.4).disabled(!model.canUndo).accessibilityLabel("Undo").help("Undo")
+            if model.hasRedo { Button { model.redo() } label: { step("Redo", "arrow.uturn.forward", named) }.pointed(Capsule()).opacity(model.canRedo ? 1 : 0.4).disabled(!model.canRedo).accessibilityLabel("Redo").help("Redo") }
         }
     }
     private func step(_ name: LocalizedStringResource, _ icon: String, _ named: Bool) -> some View {
@@ -238,7 +238,7 @@ struct GlassButton: View {
     }
     var body: some View {
         Button(action: action) { NamedIcon(word ?? name, icon, sign: sign).padding(.horizontal, ui(3)).frame(height: ui(TopBar.height)).contentShape(.capsule) }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).accessibilityLabel(Text(name)).accessibilityHint(hint ?? Text(verbatim: "")).help(hint ?? Text(name))
+            .buttonStyle(.plain).pointed(Capsule()).glassEffect(.regular.interactive(), in: .capsule).accessibilityLabel(Text(name)).accessibilityHint(hint ?? Text(verbatim: "")).help(hint ?? Text(name))
     }
 }
 
@@ -334,7 +334,7 @@ struct ViewSwitch: View {
                         .padding(.horizontal, ui(isTight ? 11 : 15)).frame(height: ui(36)).contentShape(.capsule)
                         .background { if isOn { Ground(Capsule(), 0.09).matchedGeometryEffect(id: "on", in: space) } }
                 }
-                .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(kind.words)
+                .buttonStyle(.plain).pointed(Capsule(), unless: isOn).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(kind.words)
                 .onHover { if $0 { stage.pointedView = kind } else if stage.pointedView == kind { stage.pointedView = nil } }.guideMark(.view(kind), stage)
             }
         }
