@@ -673,8 +673,11 @@ extension CheckRun {
         guard let rect else { return expect("“\(name)” is there", false) }
         realClick(rect.middle); await wait(0.05)
     }
-    /// In the side bar, where the date stands in its name.
-    var photoNotInTheBook: CGRect? { controls { $0.hasPrefix("Photo, ") && $0.hasSuffix("not in the book") }.first }
+    /// In the side bar, where the date stands in its name. One that is scrolled away lies under the bar at the top: a click there met "Undo".
+    var photoNotInTheBook: CGRect? {
+        let top = control("Photos from")?.maxY ?? 0
+        return controls { $0.hasPrefix("Photo, ") && $0.hasSuffix("not in the book") }.first { $0.minY > top && $0.maxY < stage.view.bounds.height }
+    }
     /// The first one in the open tray of Book.
     var photoInTheTray: CGRect? { controls { $0.hasPrefix("Photo, ") && $0.hasSuffix(", in the tray") || $0 == "Photo in the tray" }.first }
 }
