@@ -20,6 +20,7 @@ import BookCore
         if part == "Cover" { await cover(run, tools, kind) }
     }
     if part == "Layouts" { await layouts(run, tools) }
+    if part == "Designs" { await designs(run, tools) }
     if part == "Across" { await across(run, tools) }
     if part == "Texts" { await texts(run, tools) }
     if part == "Numbers" { await numbers(run, tools) }
@@ -516,6 +517,21 @@ private let smallNames = Set(["Automatic"] + Look.allCases.map(\.name) + Page.Bo
     stage.select(nil, page: nil)
 }
 
+/// Every design of the cover, and the place of its title.
+@MainActor private func designs(_ run: CheckRun, _ tools: Tools) async {
+    let model = run.model, stage = run.stage, before = model.year, id = model.year.spreads[0].id
+    stage.fly(to: .spread(id)); await run.settle()
+    stage.select(nil, page: id); await run.wait(0.6)
+    for design in Cover.Design.allCases.reversed() {  // from "Only the Photo" to words again
+        tools.keep(.design(design)); let tab = design == .over || design == .photo ? Tools.Tab.text : .layouts; if tools.open != tab { tools.show(tab) }; await run.settle(); await run.wait(0.3); run.shot("Cover-\(design)")
+        run.expect("\(design) has its words", tools.fields(of: tools.coverID).count == (design.hasWords ? 2 : 0) && (tools.line(.coverTitle) != nil) == design.hasWords)
+    }
+    tools.keep(.design(.over)); if tools.open != .layouts { tools.show(.layouts) }; await run.settle(); await run.wait(0.3)
+    await run.press(control: "Title at the Bottom"); await run.settle(); run.shot("Cover-title-below")
+    run.expect("the title goes to the bottom", model.year.cover.titlePlace == .bottom)
+    await undo(run, "the designs", to: before, steps: 2)  // the last of the designs was the first one again
+}
+
 @MainActor private func cover(_ run: CheckRun, _ tools: Tools, _ kind: ViewKind) async {
     let model = run.model, stage = run.stage, name = kind.name, before = model.year, id = model.year.spreads[0].id
     stage.fly(to: .spread(id)); await run.settle()
@@ -657,8 +673,11 @@ extension CheckRun {
         guard let rect else { return expect("“\(name)” is there", false) }
         realClick(rect.middle); await wait(0.05)
     }
-    /// In the side bar, where the date stands in its name.
-    var photoNotInTheBook: CGRect? { controls { $0.hasPrefix("Photo, ") && $0.hasSuffix("not in the book") }.first }
+    /// In the side bar, where the date stands in its name. One that is scrolled away lies under the bar at the top: a click there met "Undo".
+    var photoNotInTheBook: CGRect? {
+        let top = control("Photos from")?.maxY ?? 0
+        return controls { $0.hasPrefix("Photo, ") && $0.hasSuffix("not in the book") }.first { $0.minY > top && $0.maxY < stage.view.bounds.height }
+    }
     /// The first one in the open tray of Book.
     var photoInTheTray: CGRect? { controls { $0.hasPrefix("Photo, ") && $0.hasSuffix(", in the tray") || $0 == "Photo in the tray" }.first }
 }

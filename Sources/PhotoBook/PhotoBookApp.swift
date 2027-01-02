@@ -14,6 +14,9 @@ struct PhotoBookApp: App {
             _ = other.activate(options: [])
             exit(0)
         }
+        #else
+        // Over another app in full screen macOS only shows the window of an accessory, and only if it is one from the start.
+        if ProcessInfo.processInfo.environment["PB_WATCH"] != nil { NSApplication.shared.setActivationPolicy(.accessory) }
         #endif
         let bench = Workbench()
         _bench = State(initialValue: bench)

@@ -83,7 +83,7 @@ private func leaves(of pages: [Page], _ format: PrintFormat, numbers: PageNumber
                     case .note(let note):
                         let upper: [Note.Drawn]? = isProof ? nil : Array(notes.drop { $0.id != note.id }.dropFirst())
                         note.moved(x: left, y: bleed).draw(origin: sheet.shown, height: sheet.shown.height, under: upper, pdf)
-                    case .photo: break
+                    case .photo, .line: break
                     }
                 }
             }
@@ -101,6 +101,7 @@ private func leaf(of cover: Cover, pages: Int, proof side: Cover.Side? = nil, im
         for item in cover.items(on: size) {
             switch item {
             case .paper(let slot): sheet.fill(cover.look.paper, slot, pdf)
+            case .line(let slot, let ink): sheet.fill(ink ?? cover.look.ink, slot, pdf)
             case .photo(let placed): if placed.slot.touches(sheet.shown) { try await sheet.draw(placed.photo, focus: placed.shown, in: placed.slot, pdf) }
             case .text(let string, let font, let points, let slot, let turned):
                 if slot.touches(sheet.shown) { sheet.draw(string, font: font, size: points, ink: cover.look.ink, in: slot, turned: turned, pdf) }

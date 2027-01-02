@@ -12,7 +12,7 @@ import QuartzCore
 
     /// Packages 3 to 8 have their file ready, so nobody needs to edit this list.
     static let checks: [String: (CheckRun) async -> Void] = [
-        "Stage": stageCheck, "Hands": handsCheck, "Canvas": canvasCheck, "Flow": flowCheck, "Live": liveCheck, "Book": bookCheck, "Tools": toolsCheck, "Print": printCheck, "Trips": tripsCheck, "Pictures": picturesCheck, "Intro": introCheck, "Shop": shopCheck, "Notes": notesCheck, "Shapes": shapesCheck, "Suggest": suggestCheck, "Guide": guideCheck, "Languages": languagesCheck, "Gallery": galleryCheck,
+        "Stage": stageCheck, "Hands": handsCheck, "Canvas": canvasCheck, "Flow": flowCheck, "Live": liveCheck, "Book": bookCheck, "Tools": toolsCheck, "Print": printCheck, "Trips": tripsCheck, "Pictures": picturesCheck, "Overlaps": overlapsCheck, "Intro": introCheck, "Shop": shopCheck, "Notes": notesCheck, "Shapes": shapesCheck, "Suggest": suggestCheck, "Guide": guideCheck, "Languages": languagesCheck, "Gallery": galleryCheck,
         "Showcase": showcase, "ShowPrepare": showPrepare,
     ]
 
@@ -38,6 +38,12 @@ import QuartzCore
         run.window?.setContentSize(CGSize(width: sides[0], height: sides[1])); await run.wait(0.3)
         print("the window: \(Int(stage.window.width)) x \(Int(stage.window.height)), on a screen of \(run.window?.screen.map { "\(Int($0.frame.width)) x \(Int($0.frame.height))" } ?? "nothing")\(Self.isSlow ? "; a slow Mac: times are only told" : "")")
         run.expect("the window is as large as the checks count on", abs(stage.window.width - sides[0]) < 1 && stage.window.height > sides[1] - 1)
+        // PB_WATCH=1, for someone who looks on: in front of everything and on every desktop, without taking the keyboard.
+        if env["PB_WATCH"] != nil, let window = run.window {
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]; window.level = .floating
+            window.center(); window.orderFrontRegardless(); await run.wait(0.5)
+            print("to be seen: \(window.occlusionState.contains(.visible))")
+        }
         // The turner's Metal layers stand still then, and the clock runs slower.
         var wasCovered = false
         let watch = Task { while !Task.isCancelled { if run.window?.occlusionState.contains(.visible) == false { wasCovered = true }; try? await Task.sleep(for: .seconds(0.5)) } }

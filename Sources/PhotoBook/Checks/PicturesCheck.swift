@@ -4,7 +4,7 @@ import BookCore
 
 /// Run with ./check.sh Pictures: fills all months and takes the pictures for the website and the README, light and dark. PB_DEMO names the photos,
 /// PB_COVER the photo on the cover (a part of its file name), PB_SPREAD which double page of July is open, PB_PAGES the photos on its two pages
-/// ("a.jpeg,b.jpeg/c.jpeg"). KEEP=1 skips the filling.
+/// ("a.jpeg,b.jpeg/c.jpeg"), PB_LAYOUTS their ready-made layouts ("r1.0:1.0/", empty is automatic). KEEP=1 skips the filling.
 @MainActor func picturesCheck(_ run: CheckRun) async {
     let model = run.model, stage = run.stage, env = ProcessInfo.processInfo.environment
     stage.isCalm = true; await run.dark(false)
@@ -16,10 +16,12 @@ import BookCore
     stage.isCalm = false
     let july = model.year.spreads.filter { $0.month == 7 }, open = july[min(Int(env["PB_SPREAD"] ?? "") ?? 2, july.count - 1)]
     if let wish = env["PB_PAGES"] {
-        put(wish.split(separator: "/").map { $0.split(separator: ",").map(String.init) }, on: [open.left, open.right], in: model)
+        let layouts = (env["PB_LAYOUTS"] ?? "").split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        put(wish.split(separator: "/").map { $0.split(separator: ",").map(String.init) }, as: layouts, on: [open.left, open.right], in: model)
         await run.settle()
         run.expect("the open pages hold the chosen photos", [open.left, open.right].compactMap { $0.flatMap { model.year.page($0.id) } }
             .map { $0.placed.map { ($0.id as NSString).lastPathComponent }.joined(separator: ",") }.joined(separator: "/") == wish)
+        run.expect("and have the chosen layouts", zip([open.left, open.right], layouts).allSatisfy { page, layout in layout.isEmpty || page.flatMap { model.year.page($0.id) }?.template == layout })
     }
     if let film = env["PB_FILM"] { return await filmed(film, open, run) }
     func both(_ name: String) async { await run.settle(); run.shot(name); await run.dark(true); await run.settle(); run.shot(name + "-dark"); await run.dark(false) }
@@ -44,7 +46,7 @@ import BookCore
     }
 }
 /// Exactly these photos on these pages, in this order. Each comes from wherever it is and leaves its place to the one it pushes away.
-@MainActor private func put(_ names: [[String]], on pages: [Page?], in model: BookModel) {
+@MainActor private func put(_ names: [[String]], as layouts: [String], on pages: [Page?], in model: BookModel) {
     model.edit { year in
         var waiting: Set<UUID> = []
         for (page, names) in zip(pages.compactMap(\.?.id), names) {
@@ -54,6 +56,10 @@ import BookCore
                 guard let photo = all.first(where: { $0.id.hasSuffix("/" + name) }), let there = year.page(page)?.placed, at < there.count else { continue }
                 if there[at].id != photo.id { waiting.formUnion(year.drop(photo, on: .swap(there[at].id))) }
             }
+        }
+        for (page, layout) in zip(pages.compactMap(\.?.id), layouts) where !layout.isEmpty {
+            year.edit(monthOf: page) { month in if let at = month.pages.firstIndex(where: { $0.id == page }) { month.pages[at].template = layout } }
+            waiting.insert(page)
         }
         return waiting
     }

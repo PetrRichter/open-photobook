@@ -130,7 +130,7 @@ private struct PageMenu: View {
                 Divider()
                 Toggle("Page Numbers in the Whole Book", isOn: Bindable(tools).hasPageNumbers).disabled(!tools.canHavePageNumbers)
             } label: { NamedIcon("Page", "ellipsis").frame(height: ui(40)).contentShape(.rect) }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(tools.pageAtHand == nil).help("Page").accessibilityLabel("Page")
+                .menuStyle(.button).buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: ui(12))).menuIndicator(.hidden).disabled(tools.pageAtHand == nil).help("Page").accessibilityLabel("Page")
         }
     }
 }
@@ -164,7 +164,7 @@ private struct ScopeMenu: View {
             HStack(spacing: 4) { Text(name); Image(systemName: "chevron.down").font(.ui(size: 8, weight: .bold)) }.font(.ui(size: 12, weight: .semibold))
                 .padding(.horizontal, ui(10)).frame(height: ui(24)).background { Capsule().fill(.primary.opacity(0.07)) }.contentShape(.capsule)
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel("Applies to").accessibilityValue(Text(name))
+        .menuStyle(.button).buttonStyle(.plain).pointed(Capsule()).menuIndicator(.hidden).fixedSize().accessibilityLabel("Applies to").accessibilityValue(Text(name))
     }
 }
 
@@ -204,6 +204,7 @@ struct LayoutsTab: View {
     var body: some View {
         switch tools.side {
         case .front?:
+            CoverPlaces(tools: tools)
             PageGrid { ForEach(Cover.Design.allCases, id: \.self) { design in
                 ChoiceButton(tools: tools, choice: .design(design), name: design.name, corner: 4) { if let cover = tools.outcome(.design(design)).cover { SmallPage(tools, cover, usualSide) } }
             } }

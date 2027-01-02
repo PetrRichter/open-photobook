@@ -245,7 +245,7 @@ struct SuggestBar: View {
             HStack(spacing: 5) { Image(systemName: icon).font(.ui(size: 11, weight: .semibold)); name.lineLimit(1).minimumScaleFactor(0.7); if isLocked { SmallLock() } }.font(.ui(size: 12, weight: .medium))
                 .padding(.horizontal, ui(11)).frame(height: ui(28)).background { Capsule().fill(.primary.opacity(0.07)) }.contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointed(Capsule())
     }
 
     private func addPlace(_ suggester: Suggester) -> some View {
@@ -259,6 +259,7 @@ struct SuggestBar: View {
     private var font: Font {
         let look = tools.side != nil ? tools.model.year.cover.look : tools.page?.appearance ?? .white, face = tools.style(of: field).face, size = field.isShort && field.part != .captions ? 17.0 : 14
         if let note = tools.note(field) { return .custom(face?.text ?? note.plainFont(look), fixedSize: 15 * Reading.shared.scale) }
+        if tools.side != nil, face == nil { return .custom(tools.plainFont(of: field), fixedSize: size * Reading.shared.scale) }
         return .custom(field.isTitle ? face?.title ?? look.titleFont : face?.text ?? look.textFont, fixedSize: size * Reading.shared.scale)
     }
 

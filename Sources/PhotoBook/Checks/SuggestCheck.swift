@@ -51,10 +51,10 @@ import BookCore
     let first = suggester.offers
     await run.press(control: "More"); await run.until("there are others", within: 20) { !suggester.isThinking }; await run.wait(0.4); run.shot("5-more"); print(suggester.offers)
     run.expect("the first ones stay, and none comes twice", Array(suggester.offers.prefix(first.count)) == first && Set(suggester.offers).count == suggester.offers.count && suggester.offers.count > first.count)
-    // To the end, with the line that says how there would be more.
+    // To the end, with the line that says how there would be more. Apple's model has 29 ideas one time and more than 37 another.
     let ask = suggester.askMissing
     suggester.askMissing = { _ in .switchedOff }
-    for _ in 0..<12 where !suggester.isAtEnd { await run.press(control: "More"); await run.until("it has thought", within: 20) { !suggester.isThinking }; await run.wait(0.3) }
+    for _ in 0..<40 where !suggester.isAtEnd { await run.press(control: "More"); await run.until("it has thought", within: 20) { !suggester.isThinking }; await run.wait(0.3) }
     run.expect("the end is reached", suggester.isAtEnd); run.shot("5b-the-end"); print(suggester.offers)
     suggester.askMissing = ask
     if let one = suggester.offers.first {

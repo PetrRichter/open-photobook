@@ -299,7 +299,7 @@ private let typedCover = """
             for slot in words {
                 let board = slot.x > front.x ? front : back
                 #expect(slot.x >= board.x && slot.x + slot.width <= board.x + board.width && slot.y > board.y + 5 && slot.y + slot.height < board.y + board.height - 5, "\(design) \(slot)")
-                for photo in photos where design == .framed || slot.x < front.x {
+                for photo in photos where ![.full, .over].contains(design) || slot.x < front.x {
                     #expect(slot.y >= photo.y + photo.height || slot.y + slot.height <= photo.y || slot.x >= photo.x + photo.width || slot.x + slot.width <= photo.x, "\(design) \(slot) \(photo)")
                 }
             }

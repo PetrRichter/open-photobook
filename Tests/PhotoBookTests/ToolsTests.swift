@@ -116,6 +116,15 @@ private final class NoLibrary: PhotoLibrary {
         #expect(frame.minY == 66 && !frame.intersects(sideBar), "\(frame)")
     }
 
+    /// In a small window the row of loose photos is nearer to the page than the bar is high: the bar lay over them.
+    @Test func inASmallWindowItGoesAboveThePhotoRatherThanOverTheTray() {
+        let photo = CGRect(x: 236, y: 160, width: 88, height: 152), window = CGRect(x: 6, y: 56, width: 808, height: 512), bar = CGSize(width: 278, height: 47), beside = Beside.photo(over: [])
+        let row = (0..<7).map { CGRect(x: 64 + Double($0) * 50, y: 358, width: 42, height: 30) }
+        let free = CGRect(origin: corner(of: bar, beside: photo, on: beside.sides, inside: window, weight: beside.weight), size: bar)
+        let frame = CGRect(origin: corner(of: bar, beside: photo, on: beside.sides, inside: window, avoiding: row, weight: beside.weight), size: bar)
+        #expect(row.contains { $0.intersects(free) } && !row.contains { $0.intersects(frame) } && !frame.intersects(photo), "\(frame)")
+    }
+
     @Test func aPhotoWithNothingUnderItMayHaveItsBarOnAnySide() {
         #expect(Beside.photo(over: []).sides == [.below, .above, .trailing, .leading] && Beside.photo(over: []).weight == 5)
     }

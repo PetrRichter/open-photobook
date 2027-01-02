@@ -51,7 +51,14 @@ public struct CoverSheet: Hashable, Sendable {
 /// The cover of a year's book.
 public struct Cover: Codable, Hashable, Sendable {
     public enum Side: String, CaseIterable, Sendable { case back, spine, front }
-    public enum Design: String, Codable, CaseIterable, Sendable { case full, framed }
+    /// `band`: the photo ends at a wide strip of paper. `above`: the title and a thin line over a framed photo. `photo`: nothing but the photo, also one that was designed elsewhere.
+    public enum Design: String, Codable, CaseIterable, Sendable {
+        case full, over, band, above, framed, photo
+        /// Where its title can stand, the usual place first; empty when there is only one.
+        public var places: [Place] { switch self { case .full: [.bottom, .middle, .top]; case .over: [.top, .middle, .bottom]; case .band: [.bottom, .top]; case .above, .framed, .photo: [] } }
+        public var hasWords: Bool { self != .photo }
+    }
+    public enum Place: String, Codable, CaseIterable, Sendable { case top, middle, bottom }
     public struct Picture: Codable, Hashable, Sendable {
         public let photo: Photo
         public var focus: Focus?
@@ -62,6 +69,9 @@ public struct Cover: Codable, Hashable, Sendable {
 
     public let year: Int
     public var design = Design.full
+    /// Where the title was put; nil is the design's usual place. Ask `titlePlace`.
+    public var place: Place?
+    public var titlePlace: Place? { place.flatMap { design.places.contains($0) ? $0 : nil } ?? design.places.first }
     public var look = Look.white
     public var title: String
     public var subtitle = ""
@@ -112,6 +122,8 @@ public struct Cover: Codable, Hashable, Sendable {
         case photo(Placed)
         /// `turned` text runs down the spine: its lines are as long as the slot is high.
         case text(String, font: Lettering, size: Double, Slot, turned: Bool)
+        /// A thin line in the colour of the title; nil is the look's.
+        case line(Slot, ink: Look.Ink?)
         /// Only on pages.
         case note(Note.Drawn)
     }
@@ -126,19 +138,45 @@ public struct Cover: Codable, Hashable, Sendable {
         return picture.map { Placed(photo: $0.photo, slot: side == .front ? frontPhoto(sheet) : backPhoto(sheet), focus: $0.focus, subject: $0.subject) }
     }
 
-    /// Where title and subtitle stand: on "Full Photo" a strip of paper over the photo, else the paper under it.
+    /// Where title and subtitle stand: on "Full Photo" a strip of paper over the photo, on "Title on Photo" the photo itself, else the paper beside it.
     private func titleBand(_ sheet: CoverSheet) -> Slot {
-        let bottom = sheet.trimmedFront.y + sheet.trimmedFront.height, less = 1 - sheet.low  // a low cover has less room around the words
-        return design == .full ? Slot(x: sheet.front.x, y: bottom - 80 + 48 * less, width: sheet.front.width, height: 50 - 18 * less)
-                               : Slot(x: sheet.front.x, y: bottom - 69 + 36 * less, width: sheet.front.width, height: 54 - 18 * less)
+        let board = sheet.trimmedFront, bottom = board.y + board.height, less = 1 - sheet.low  // a low cover has less room around the words
+        /// `edge` is the room to the upper or the lower end of the board.
+        func band(_ height: Double, edge: Double) -> Slot {
+            let y = switch titlePlace { case .top: board.y + edge; case .middle: board.y + (board.height - height) / 2; default: bottom - edge - height }
+            return Slot(x: sheet.front.x, y: y, width: sheet.front.width, height: height)
+        }
+        switch design {
+        case .full: return band(50 - 18 * less, edge: 30 - 30 * less)
+        case .over, .photo: return band(70 - 25 * less, edge: 25 * sheet.low)
+        case .band: return band(74 - 24 * less, edge: 0)
+        case .above: return Slot(x: sheet.front.x, y: board.y + 14 * sheet.low, width: sheet.front.width, height: 58 * sheet.low)
+        case .framed: return Slot(x: sheet.front.x, y: bottom - 69 + 36 * less, width: sheet.front.width, height: 54 - 18 * less)
+        }
     }
-    /// The strip that covers a part of the front photo; nil when there is none.
-    func strip(on sheet: CoverSheet) -> Slot? { design == .full && front != nil && !(title + subtitle).isEmpty ? titleBand(sheet) : nil }
+    private var titleIsOnPhoto: Bool { design == .over && front != nil }
+    /// The part of the front photo that is under the title; nil when none is.
+    func covered(on sheet: CoverSheet) -> Slot? {
+        if front == nil || (title + subtitle).isEmpty { return nil }
+        if design == .full { return titleBand(sheet) }
+        guard design == .over else { return nil }
+        let words = frontWords(sheet), slots = [words.title, words.subtitle].filter { $0.height > 0 }
+        guard let top = slots.map(\.y).min(), let bottom = slots.map({ $0.y + $0.height }).max() else { return nil }
+        return Slot(x: sheet.front.x, y: top, width: sheet.front.width, height: bottom - top)
+    }
 
     private func frontPhoto(_ sheet: CoverSheet) -> Slot {
-        if design == .full { return sheet.front }
-        let board = sheet.trimmedFront, k = sheet.low
-        return Slot(x: board.x + sheet.fold + 25, y: board.y + 25 * k, width: board.width - sheet.fold - 50, height: 175 + sheet.tall - PageSize.trim + 61 * (1 - k))
+        let board = sheet.trimmedFront, k = sheet.low, band = titleBand(sheet), front = sheet.front
+        switch design {
+        case .full, .over, .photo: return front
+        case .band:
+            let y = titlePlace == .top ? band.y + band.height : 0
+            return Slot(x: front.x, y: y, width: front.width, height: (titlePlace == .top ? front.height : band.y) - y)
+        case .above:
+            let y = band.y + band.height + 6 * k
+            return Slot(x: board.x + sheet.fold + 18, y: y, width: board.width - sheet.fold - 36, height: board.y + board.height - 18 * k - y)
+        case .framed: return Slot(x: board.x + sheet.fold + 25, y: board.y + 25 * k, width: board.width - sheet.fold - 50, height: 175 + sheet.tall - PageSize.trim + 61 * (1 - k))
+        }
     }
     private func backPhoto(_ sheet: CoverSheet) -> Slot {
         let side = 120 * sheet.low
@@ -156,6 +194,24 @@ public struct Cover: Codable, Hashable, Sendable {
         return least...max(fitted(words, on: sheet, upTo: most).size, least + 1)
     }
 
+    /// The side a text is set to until another one is chosen.
+    public func plainAlign(of words: Words) -> TextStyle.Align {
+        switch (design, words) { case (.over, .title), (.over, .subtitle), (.above, .title), (.above, .subtitle): .center; case (.band, .subtitle): .right; default: .left }
+    }
+    /// A title's font until another one is chosen: two of the designs have their own.
+    public func plainFace(of words: Words) -> TextStyle.Face? { words != .title ? nil : design == .band ? .brush : design == .above ? .bodoni : nil }
+    public func plainFont(of words: Words) -> String { plainFace(of: words)?.title ?? (words == .title || words == .spine ? look.titleFont : look.textFont) }
+    /// The wished size until another one is chosen.
+    public func plainSize(of words: Words) -> Double {
+        switch words { case .title: design == .band ? 84 : design == .over ? 64 : Self.titleSize; case .subtitle: Self.subtitleSize; case .spine: Self.spineSize; case .back: Self.textSize }
+    }
+    private func lettering(_ words: Words) -> Lettering {
+        let style: TextStyle? = switch words { case .title: titleStyle; case .subtitle: subtitleStyle; case .spine: spineStyle; case .back: textStyle }
+        let isTitle = words == .title || words == .spine, isOnPhoto = titleIsOnPhoto && (words == .title || words == .subtitle)
+        return Lettering(style?.face.map { isTitle ? $0.title : $0.text } ?? plainFont(of: words), align: style?.align ?? plainAlign(of: words),
+                         ink: style?.colour?.ink ?? (isOnPhoto ? TextStyle.Colour.white.ink : nil))
+    }
+
     private typealias Fitted = (size: Double, height: Double, isCut: Bool)
     /// The largest size that fits.
     private static func fit(_ string: String, _ font: Lettering, upTo largest: Double, least: Double, width: Double, height: Double) -> Fitted {
@@ -168,19 +224,24 @@ public struct Cover: Codable, Hashable, Sendable {
     /// `most` is the wished size, or else the text's own one.
     private func fitted(_ words: Words, on sheet: CoverSheet, upTo most: Double? = nil) -> Fitted {
         let least = Self.leastSize(on: sheet)
-        let width = sheet.trimmedFront.width - sheet.fold - 50
+        let width = sheet.trimmedFront.width - sheet.fold - 50, font = lettering(words)
+        // On "Photo and Strip" title and subtitle stand beside each other.
+        let isBeside = design == .band && !title.isEmpty && !subtitle.isEmpty
         switch words {
-        case .title: return Self.fit(title, look.title(titleStyle), upTo: most ?? titleStyle?.size ?? Self.titleSize, least: least, width: width, height: 28)
-        case .subtitle: return Self.fit(subtitle, look.text(subtitleStyle), upTo: most ?? subtitleStyle?.size ?? Self.subtitleSize, least: least, width: width, height: 14)
+        case .title:
+            let room = titleBand(sheet).height
+            let height: Double = switch design { case .full, .framed, .photo: 28; case .over: room - 14; case .band: room - 24; case .above: room - 14 - Self.lineRoom }
+            return Self.fit(title, font, upTo: most ?? titleStyle?.size ?? plainSize(of: words), least: least, width: isBeside ? width * 0.6 : width, height: height)
+        case .subtitle: return Self.fit(subtitle, font, upTo: most ?? subtitleStyle?.size ?? Self.subtitleSize, least: least, width: isBeside ? width * 0.36 : width, height: 14)
         case .spine:  // One line, clear of both edges.
-            let length = sheet.trimmed.height - 50, font = look.title(spineStyle), largest = most ?? spineStyle?.size ?? Self.spineSize
+            let length = sheet.trimmed.height - 50, largest = most ?? spineStyle?.size ?? Self.spineSize
             let line = Self.fit(spine, font, upTo: largest, least: least, width: length, height: sheet.spine * 0.75)
             // The room around the letters belongs to a line, so on a thin spine it may take nearly all of it.
             if !line.isCut || sheet.smallest >= least { return line }
             return Self.fit(spine, font, upTo: min(largest, least), least: sheet.smallest, width: length, height: sheet.spine * 0.9)
         case .back:
             let slot = backText(sheet)
-            return Self.fit(text, look.text(textStyle), upTo: most ?? textStyle?.size ?? Self.textSize, least: least, width: slot.width, height: slot.height)
+            return Self.fit(text, font, upTo: most ?? textStyle?.size ?? Self.textSize, least: least, width: slot.width, height: slot.height)
         }
     }
     /// It ends well above the corner where Saal may print its barcode. Where no photo is, a text that would be cut begins higher, only as far as it needs and never
@@ -189,33 +250,45 @@ public struct Cover: Codable, Hashable, Sendable {
         let photo = backPhoto(sheet), board = sheet.trimmedFront, bottom = board.y + board.height - 25, width = 120.0
         var y = photo.y + photo.height + 8
         if back == nil {
-            let needed = PageText.height(text, font: look.text(textStyle), size: Self.leastSize(on: sheet), width: width)
+            let needed = PageText.height(text, font: lettering(.back), size: Self.leastSize(on: sheet), width: width)
             if needed > bottom - y { y = max(photo.y, bottom - needed - 0.01) }
         }
         return Slot(x: photo.x - (width - photo.width) / 2, y: y, width: width, height: bottom - y)
     }
 
+    /// The thin line under the title of "Title Above" with the paper over and under it.
+    private static let lineRoom = 8.0
+    /// Title and subtitle, centred in the height they have; a text that is not there is 0 high.
+    private func frontWords(_ sheet: CoverSheet) -> (title: Slot, subtitle: Slot, line: Slot?, big: Double, small: Double, isCut: Bool) {
+        let board = sheet.trimmedFront, band = titleBand(sheet), x = board.x + sheet.fold + 25, width = board.width - sheet.fold - 50
+        let big = fitted(.title, on: sheet), small = fitted(.subtitle, on: sheet), isCut = big.isCut || small.isCut
+        func slot(_ y: Double, _ height: Double, from left: Double = 0, to right: Double = 1) -> Slot { Slot(x: x + left * width, y: y, width: (right - left) * width, height: height) }
+        if design == .band, !title.isEmpty, !subtitle.isEmpty {
+            let y = band.y + (band.height - max(big.height, small.height)) / 2, bottom = y + max(big.height, small.height)
+            return (slot(bottom - big.height, big.height, to: 0.6), slot(bottom - small.height - max(min(big.height * 0.16, big.height - small.height), 0), small.height, from: 0.64), nil, big.size, small.size, isCut)
+        }
+        let gap = design == .above ? Self.lineRoom : 0, top = band.y + (band.height - big.height - gap - small.height) / 2
+        let line = gap > 0 && !title.isEmpty ? slot(top + big.height + gap / 2, 0.3) : nil
+        return (slot(top, big.height), slot(top + big.height + gap, small.height), line, big.size, small.size, isCut)
+    }
+
     private func layout(_ sheet: CoverSheet) -> (items: [Item], cut: Set<Side>) {
         var items = [Item.paper(Slot(x: 0, y: 0, width: sheet.width, height: sheet.height))], cut: Set<Side> = []
 
-        // Front: the photo, then title and subtitle, centred in the height they have.
         if let photo = placed(.front, on: sheet) { items.append(.photo(photo)) }
-        let board = sheet.trimmedFront
-        let band = titleBand(sheet)
-        if let strip = strip(on: sheet) { items.append(.paper(strip)) }
-        let x = board.x + sheet.fold + 25, width = board.width - sheet.fold - 50
-        let big = fitted(.title, on: sheet), small = fitted(.subtitle, on: sheet)
-        if big.isCut || small.isCut { cut.insert(.front) }
-        let top = band.y + (band.height - big.height - small.height) / 2
-        if !title.isEmpty { items.append(.text(title, font: look.title(titleStyle), size: big.size, Slot(x: x, y: top, width: width, height: big.height), turned: false)) }
-        if !subtitle.isEmpty {
-            items.append(.text(subtitle, font: look.text(subtitleStyle), size: small.size, Slot(x: x, y: top + big.height, width: width, height: small.height), turned: false))
+        if design == .full, let strip = covered(on: sheet) { items.append(.paper(strip)) }
+        if design.hasWords {
+            let words = frontWords(sheet)
+            if words.isCut { cut.insert(.front) }
+            if !title.isEmpty { items.append(.text(title, font: lettering(.title), size: words.big, words.title, turned: false)) }
+            if let line = words.line { items.append(.line(line, ink: lettering(.title).ink)) }
+            if !subtitle.isEmpty { items.append(.text(subtitle, font: lettering(.subtitle), size: words.small, words.subtitle, turned: false)) }
         }
 
         if !spine.isEmpty {
             let line = fitted(.spine, on: sheet)
             if line.isCut { cut.insert(.spine) }
-            items.append(.text(spine, font: look.title(spineStyle), size: line.size,
+            items.append(.text(spine, font: lettering(.spine), size: line.size,
                                Slot(x: (sheet.width - line.height) / 2, y: sheet.bleedY + 25, width: line.height, height: sheet.trimmed.height - 50), turned: true))
         }
 
@@ -223,7 +296,7 @@ public struct Cover: Codable, Hashable, Sendable {
         if !text.isEmpty {
             let slot = backText(sheet), block = fitted(.back, on: sheet)
             if block.isCut { cut.insert(.back) }
-            items.append(.text(text, font: look.text(textStyle), size: block.size, Slot(x: slot.x, y: slot.y, width: slot.width, height: block.height), turned: false))
+            items.append(.text(text, font: lettering(.back), size: block.size, Slot(x: slot.x, y: slot.y, width: slot.width, height: block.height), turned: false))
         }
         return (items, cut)
     }

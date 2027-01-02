@@ -18,7 +18,7 @@ public struct PrintProblem: Hashable, Identifiable, Sendable {
         case softPhoto(String, page: UUID), softCover(Cover.Side)
         /// A face goes over the edge of its place, or into what is cut off the paper.
         case cutFace(String, page: UUID), cutCoverFace(Cover.Side)
-        /// It is under the strip of paper with the cover's title.
+        /// It is under the cover's title, or under the strip of paper with it.
         case faceUnderTitle
         /// A photo across both pages has a face in the fold, or whatever else draws the eye.
         case onFold(String, page: UUID, isFace: Bool)
@@ -132,6 +132,8 @@ public enum PrintCheck {
             let focus = placed.focus ?? .middle, slot = placed.slot
             return [slot.x, slot.y, slot.width, slot.height, focus.x * 100, focus.y * 100, focus.zoom * 100].map { "\(Int($0.rounded()))" }.joined(separator: " ")
         }
+        /// A title somewhere else is another problem. Where titles always were it says nothing, as in books saved before there was a choice.
+        func titleState(_ cover: Cover) -> String { cover.design == .full && cover.titlePlace == .bottom ? "" : " \(cover.design) \(cover.titlePlace?.rawValue ?? "")" }
         func softness(_ placed: Placed) -> String { "\(Int(min(placed.dpi / 10, 1000)))" }
         func cutsFace(_ placed: Placed, on paper: Slot) -> Bool { isAsSeen(placed) && placed.cutsFace(on: paper) }
 
@@ -145,11 +147,11 @@ public enum PrintCheck {
                         if !isAway { found.append(PrintProblem(kind: .missingCover(side), spread: spread, photo: placed.photo)) }
                         continue
                     }
-                    let isCut = cutsFace(placed, on: sheet.board(of: side)), strip = side == .front ? year.cover.strip(on: sheet) : nil
-                    let isUnder = strip.map { isAsSeen(placed) && placed.hasFace(under: $0) } ?? false
+                    let isCut = cutsFace(placed, on: sheet.board(of: side)), words = side == .front ? year.cover.covered(on: sheet) : nil
+                    let isUnder = words.map { isAsSeen(placed) && placed.hasFace(under: $0) } ?? false
                     placed.photo = now(placed.photo)
                     if placed.isSoft { found.append(PrintProblem(kind: .softCover(side), spread: spread, photo: placed.photo, state: softness(placed))) }
-                    if isUnder { found.append(PrintProblem(kind: .faceUnderTitle, spread: spread, photo: placed.photo, state: crop(placed))) }
+                    if isUnder { found.append(PrintProblem(kind: .faceUnderTitle, spread: spread, photo: placed.photo, state: crop(placed) + titleState(year.cover))) }
                     else if isCut { found.append(PrintProblem(kind: .cutCoverFace(side), spread: spread, photo: placed.photo, state: crop(placed))) }
                 }
             }
@@ -363,7 +365,7 @@ extension YearBook {
             guard let photo = problem.candidate else { return nil }
             new.cover.setPhoto(photo, on: .front)
             // Too few pixels for the whole front: smaller, with paper around it.
-            if new.cover.placed(.front, on: sheet).map({ $0.dpi < PrintProduct.softDpi * cover.format.sharpness }) == true { new.cover.design = .framed }
+            if cover.design.hasWords, new.cover.placed(.front, on: sheet).map({ $0.dpi < PrintProduct.softDpi * cover.format.sharpness }) == true { new.cover.design = .framed }
             return done(.useFirstPhoto)
         }
     }
@@ -431,16 +433,21 @@ private extension Placed {
 }
 
 private extension Cover {
-    func hasFaintText(on side: Side) -> Bool { side.words.contains { !self[keyPath: $0.text].isEmpty && self[keyPath: $0.style]?.isFaint(on: look.paper) == true } }
+    func hasFaintText(on side: Side) -> Bool { (side != .front || design.hasWords && !(design == .over && front != nil)) && side.words.contains { !self[keyPath: $0.text].isEmpty && self[keyPath: $0.style]?.isFaint(on: look.paper) == true } }
 
     /// The front with its faces whole and clear of the title: another part of the photo, or else a smaller photo with the title under it. nil when neither helps.
+    /// "Only the Photo" never gets a title this way: its front may be somebody's own design.
     func showingFront(on sheet: CoverSheet) -> (fix: PrintFix, cover: Cover)? {
         guard let placed = placed(.front, on: sheet) else { return nil }
         var new = self, clear = sheet.trimmedFront
-        if let strip = strip(on: sheet) { clear.height = strip.y - clear.y }
+        if let words = covered(on: sheet) {  // the larger part, over or under the words
+            let above = words.y - clear.y, below = clear.y + clear.height - words.y - words.height
+            if below > above { clear.y = words.y + words.height }
+            clear.height = max(above, below)
+        }
         if let focus = placed.showingFaces(on: clear) { new.front?.focus = focus; return (.showFace, new) }
         new.design = .framed
-        guard design != .framed, let framed = new.placed(.front, on: sheet) else { return nil }
+        guard design != .framed, design.hasWords, let framed = new.placed(.front, on: sheet) else { return nil }
         if framed.cutsFace(on: sheet.trimmedFront) {
             guard let focus = framed.showingFaces(on: sheet.trimmedFront) else { return nil }
             new.front?.focus = focus
@@ -449,7 +456,7 @@ private extension Cover {
     }
 
     func sharp(_ photo: Photo, on side: Side, _ sheet: CoverSheet) -> Cover? {
-        for design in side == .front ? [design, .framed] : [design] {
+        for design in side == .front && design.hasWords ? [design, .framed] : [design] {
             var new = self
             new.design = design
             guard var placed = new.placed(side, on: sheet) else { return nil }

@@ -20,7 +20,7 @@ struct ToolsLayer: View {
             case .photo(let photo):
                 let thing = tools.withItsWords(photo), isTrying = tools.tried != nil
                 let fade: Animation = isTrying ? .easeOut(duration: 0.12) : .easeOut(duration: 0.18).delay(0.3)
-                let loose = tools.looseUnder(photo), beside = Beside.photo(over: loose)
+                let loose = tools.looseUnder(photo), beside = Beside.photo(over: photo.home.page.map(model.year.isAcross) == true ? loose : [])
                 PlacedBeside(thing: thing, sides: beside.sides, window: stage.size, avoiding: loose, weight: beside.weight) {
                     // Out of the way of what is tried on. It comes back a moment later, or it would blink between two thumbnails.
                     PhotoControl(tools: tools, photo: photo).allowsHitTesting(!isTrying)
@@ -90,10 +90,12 @@ extension Tools {
         return CGRect(x: rect.minX, y: top, width: rect.width, height: bottom - top)
     }
 
-    /// Under a photo across both pages begins the row of loose photos at once: its bar goes above (`Beside.photo`).
+    /// The row of loose photos begins right under the pages, in a small window nearer than the bar of a photo is high. Their edges may be touched: they lie a little turned.
+    /// Under a photo across both pages is nothing else, so its bar goes above (`Beside.photo`).
     func looseUnder(_ photo: PhotoSpot) -> [CGRect] {
-        guard let page = photo.home.page, model.year.isAcross(page) else { return [] }
-        return stage.scene.photos.filter { $0.home.isLoose && $0.place.opacity > 0.1 }.map { onScreen($0.place.rect) }
+        guard photo.home.page != nil else { return [] }
+        let window = CGRect(origin: .zero, size: stage.size)
+        return stage.scene.photos.filter { $0.home.isLoose && $0.place.opacity > 0.1 }.map { onScreen($0.place.rect).insetBy(dx: 4, dy: 6) }.filter(window.intersects)
     }
 
     /// What the way to a text's font stands beside: in the margin beside the line, so that it covers neither the words nor the photos.
@@ -246,7 +248,7 @@ extension Page.Border {
     /// Where three of them stand beside each other.
     var word: LocalizedStringKey { switch self { case .none: "None"; case .thin: "Thin"; case .wide: "Wide" } }
 }
-extension Cover.Design { var name: String { switch self { case .full: String(localized: "Full Photo"); case .framed: String(localized: "Framed") } } }
+extension Cover.Design { var name: String { switch self { case .full: String(localized: "Full Photo"); case .over: String(localized: "Title on Photo"); case .band: String(localized: "Photo and Strip"); case .above: String(localized: "Title Above"); case .framed: String(localized: "Framed"); case .photo: String(localized: "Only the Photo") } } }
 
 // MARK: The controls
 
@@ -272,7 +274,7 @@ struct PhotoControl: View {
 
     private func button(_ name: LocalizedStringKey, _ icon: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { Label(name, systemImage: icon).font(.ui(size: 13, weight: .semibold)).padding(.horizontal, ui(14)).frame(height: ui(40)).contentShape(.capsule) }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+            .buttonStyle(.plain).pointed(Capsule()).glassEffect(.regular.interactive(), in: .capsule)
     }
 
     /// In the smallest window beside the open side bar.
@@ -285,7 +287,7 @@ struct PhotoControl: View {
         Button { if tools.open != .photos { tools.show(.photos) } } label: {
             NamedIcon("Replace", "arrow.triangle.2.circlepath").frame(height: ui(40)).contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityLabel("Replace").help(tools.model.photoFolder == nil ? "Choose another photo from Apple Photos" : "Choose another photo from your folder")
+        .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: ui(12))).accessibilityLabel("Replace").help(tools.model.photoFolder == nil ? "Choose another photo from Apple Photos" : "Choose another photo from your folder")
         ToolButton("Choose Visible Part", "crop", word: "Crop") { tools.startCrop() }
         if isSoft { softness }
         if let field = tools.caption { ToolButton(tools.string(field).isEmpty ? "Add Caption" : "Edit Caption", "text.below.photo", word: "Caption", isLocked: tools.isLocked(field)) { tools.type(field) } }

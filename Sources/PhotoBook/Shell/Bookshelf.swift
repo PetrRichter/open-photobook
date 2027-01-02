@@ -57,7 +57,7 @@ private struct PanelHead: View {
     var body: some View {
         HStack(spacing: 6) {
             Button(action: back) { Image(systemName: "chevron.left").font(.ui(size: 14, weight: .semibold)).frame(width: ui(28), height: ui(28)).contentShape(.rect) }
-                .buttonStyle(.plain).accessibilityLabel(Text(before)).help(Text(before))
+                .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 8)).accessibilityLabel(Text(before)).help(Text(before))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.ui(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
                 if let book { Text(book).font(.ui(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
@@ -172,7 +172,7 @@ private struct BookCard: View {
                 Spacer(minLength: 0)
                 if hasMore {
                     Menu { actions } label: { Image(systemName: "ellipsis").font(.ui(size: 13, weight: .bold)).foregroundStyle(.secondary).frame(width: ui(24), height: ui(28)).contentShape(.rect) }
-                        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel("More about “\(name)”")
+                        .menuStyle(.button).buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 6)).menuIndicator(.hidden).fixedSize().accessibilityLabel("More about “\(name)”")
                 }
             }
         }
@@ -301,7 +301,7 @@ private struct VersionRow: View {
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(isPicked ? .isSelected : [])
                 Menu { actions } label: { Image(systemName: "ellipsis").font(.ui(size: 13, weight: .bold)).foregroundStyle(.secondary).frame(width: ui(24), height: ui(28)).contentShape(.rect) }
-                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel("More about this version")
+                    .menuStyle(.button).buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 6)).menuIndicator(.hidden).fixedSize().accessibilityLabel("More about this version")
             }
             if isPicked { back.buttonStyle(PanelButton(isProminent: false, height: 30)) }
         }
@@ -357,7 +357,7 @@ private struct ChapterRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
             Menu { actions } label: { Image(systemName: "ellipsis").font(.ui(size: 13, weight: .bold)).foregroundStyle(.secondary).frame(width: ui(24), height: ui(28)).contentShape(.rect) }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel("More about “\(name)”")
+                .menuStyle(.button).buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 6)).menuIndicator(.hidden).fixedSize().accessibilityLabel("More about “\(name)”")
         }
         .padding(.horizontal, 12).padding(.vertical, 9).contentShape(.rect)
         .background { RoundedRectangle(cornerRadius: 14).fill(.primary.opacity(isHovered ? 0.04 : 0)) }
@@ -434,7 +434,7 @@ private struct PhotoChoice: View {
                 .frame(maxWidth: .infinity).frame(height: ui(28)).contentShape(.capsule)
                 .background { if isOn { Ground(Capsule(), 0.09) } }
         }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.plain).pointed(Capsule(), unless: isOn).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     @ViewBuilder private func albums(_ words: Binding<String>) -> some View {
@@ -626,7 +626,7 @@ private struct AlbumRow: View {
             }
             .accessibilityLabel(album.name).accessibilityValue(value(face?.count, isPart: has && !hasAll)).accessibilityHint(isChapter ? Text("In This Book") : Text(verbatim: "")).accessibilityAddTraits(hasAll ? .isSelected : [])
         }
-        .buttonStyle(.plain).padding(.leading, Double(depth) * 16)
+        .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 8)).padding(.leading, Double(depth) * 16)
         .task(id: shelf.looks) { await shelf.look(into: album) }
     }
     /// The number is that of an album; of a folder only the first album was looked at.

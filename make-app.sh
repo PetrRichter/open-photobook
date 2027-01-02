@@ -13,7 +13,8 @@ else
   BUILD=(-c release); APP="Open Photobook.app"; ID=local.photobook.app # the old id: macOS ties the Photos permission to it
 fi
 swift build "${BUILD[@]}"
-rm -rf "$APP"
+# Put together and signed elsewhere: in a folder that iCloud looks after, such as Documents, macOS marks every app, and codesign refuses marked ones.
+DONE=$APP; APP="$(mktemp -d)/$(basename "$DONE")"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $ID" "$APP/Contents/Info.plist"
@@ -41,4 +42,5 @@ else
   # The fixed requirement lets macOS remember the Photos permission across rebuilds.
   codesign -f -s - ${RIGHTS[@]+"${RIGHTS[@]}"} -r="designated => identifier \"$ID\"" "$APP"
 fi
-echo "Built $APP"
+rm -rf "$DONE"; mkdir -p "$(dirname "$DONE")"; mv "$APP" "$DONE"; rmdir "$(dirname "$APP")"
+echo "Built $DONE"

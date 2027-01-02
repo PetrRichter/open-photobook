@@ -52,6 +52,11 @@ private let wishedCover = """
 {"design":"full","length":120,"look":"white","spine":"2025","subtitle":"","text":"","title":"2025","year":2025}
 """
 
+/// Saved after the title could stand at the top, in the middle or at the bottom of a cover.
+private let placedCover = """
+{"design":"over","look":"white","place":"bottom","spine":"2025","subtitle":"","text":"","title":"2025","titleStyle":{"face":"brush"},"year":2025}
+"""
+
 /// What a book on somebody's disk holds must be read by every later version of the app, and written again as it was.
 @Suite struct FrozenFiles {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -120,6 +125,12 @@ private let wishedCover = """
         #expect(try sorted(JSONEncoder().encode(cover)) == sorted(Data(wishedCover.utf8)))
     }
 
+    @Test func thePlaceOfTheTitleIsThere() throws {
+        let cover = try JSONDecoder().decode(Cover.self, from: Data(placedCover.utf8))
+        #expect(cover.design == .over && cover.place == .bottom && cover.titleStyle?.face == .brush)
+        #expect(try sorted(JSONEncoder().encode(cover)) == sorted(Data(placedCover.utf8)))
+    }
+
     @Test func everythingOnTheCoverIsThere() throws {
         let cover = try JSONDecoder().decode(Cover.self, from: Data(cover.utf8))
         #expect(cover.design == .framed && cover.look == .forest && cover.title == "Trip" && cover.subtitle == "Anna & friends" && cover.spine == "Trip" && cover.text == "Twelve days")
@@ -161,14 +172,15 @@ private let wishedCover = """
             for word in words.split(separator: " ") { #expect(Word(rawValue: String(word)) != nil, "\(type): \(word)") }
         }
         expectAll(Look.self, "white warm sky forest night")
-        expectAll(TextStyle.Face.self, "avenir helvetica futura condensed baskerville georgia didot bodoni clarendon typewriter handwriting script")
+        expectAll(TextStyle.Face.self, "avenir helvetica futura condensed baskerville georgia didot bodoni clarendon typewriter handwriting script brush")
         expectAll(TextStyle.Align.self, "left center right")
         expectAll(TextStyle.Colour.self, "white black grey gold red green navy")
         expectAll(Note.Kind.self, "plain paper bubble")
         expectAll(Page.Style.self, "month normal")
         expectAll(Page.Border.self, "none thin wide")
         expectAll(Page.TitlePlace.self, "above below over")
-        expectAll(Cover.Design.self, "full framed")
+        expectAll(Cover.Design.self, "full framed over band above photo")
+        expectAll(Cover.Place.self, "top middle bottom")
     }
     @Test func everyLayoutInSavedBooksIsStillThere() {
         let lines = frozenLayouts.split(separator: "\n")

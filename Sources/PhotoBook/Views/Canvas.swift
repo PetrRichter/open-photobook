@@ -519,7 +519,7 @@ struct TrayRest: View {
             .font(.ui(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize()
             .padding(.horizontal, ui(15)).frame(height: ui(46)).contentShape(.capsule)
         }
-        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+        .buttonStyle(.plain).pointed(Capsule()).glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityLabel("\(count) in Tray").help("Photos that are on no page. They are not printed.")
     }
 }

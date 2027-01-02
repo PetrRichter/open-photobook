@@ -69,7 +69,7 @@ struct SizeChooser: View {
                 }
                 .lineLimit(1).padding(.horizontal, 14).frame(height: ui(42)).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(isChosen ? .isSelected : [])
+            .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 12)).accessibilityLabel(name).accessibilityAddTraits(isChosen ? .isSelected : [])
             if isOpen { content().padding(.horizontal, 8).padding(.bottom, 10).transition(.opacity) }
         }
         .background { RoundedRectangle(cornerRadius: 16).fill(.primary.opacity(0.05)) }.clipShape(.rect(cornerRadius: 16)).id(id)
@@ -152,7 +152,7 @@ struct PrintWith: View {
             .lineLimit(1).font(.ui(size: 13)).padding(.horizontal, 13).frame(maxWidth: .infinity).frame(height: ui(36))
             .background { Capsule().fill(.primary.opacity(0.06)) }.contentShape(.capsule)
         }
-        .buttonStyle(.plain).accessibilityLabel("Print With").accessibilityValue([name, real].compactMap { $0 }.joined(separator: ", ")).help("Size and Printer")
+        .buttonStyle(.plain).pointed(Capsule()).accessibilityLabel("Print With").accessibilityValue([name, real].compactMap { $0 }.joined(separator: ", ")).help("Size and Printer")
     }
 }
 

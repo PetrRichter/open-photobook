@@ -24,7 +24,7 @@ struct LiveControls: View {
                 }
                 .padding(.horizontal, ui(12)).frame(height: ui(36)).contentShape(.capsule)
             }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .menuStyle(.button).buttonStyle(.plain).pointed(Capsule()).menuIndicator(.hidden).fixedSize()
             .accessibilityLabel("Photos from \(name)").help("Where the photos come from")
 
             Button { live.setOnlyLoose(!shown.isOnlyLoose, on: stage) } label: {
@@ -32,7 +32,7 @@ struct LiveControls: View {
                     .foregroundStyle(shown.isOnlyLoose ? .white : .primary)
                     .background { if shown.isOnlyLoose { Capsule().fill(.tint) } }
             }
-            .buttonStyle(.plain).accessibilityAddTraits(shown.isOnlyLoose ? .isSelected : []).help("Show only photos that are not in the book")
+            .buttonStyle(.plain).pointed(Capsule(), unless: shown.isOnlyLoose).accessibilityAddTraits(shown.isOnlyLoose ? .isSelected : []).help("Show only photos that are not in the book")
         }
         .font(.ui(size: 13, weight: .medium))
         .padding(5).glassEffect(.regular.interactive(), in: .capsule)
@@ -115,7 +115,7 @@ struct LivePages: View {
     }
     private func button(_ name: LocalizedStringKey, _ icon: String, _ step: Int) -> some View {
         Button { turn(step) } label: { Image(systemName: icon).font(.ui(size: 12, weight: .semibold)).frame(width: ui(36), height: ui(34)).contentShape(.capsule) }
-            .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(name).help(name)
+            .buttonStyle(.plain).pointed(Capsule()).foregroundStyle(.secondary).accessibilityLabel(name).help(name)
     }
 }
 

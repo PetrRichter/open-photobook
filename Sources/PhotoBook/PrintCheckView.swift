@@ -503,7 +503,7 @@ struct PrintCheckButton: View {
                 }
                 .monospacedDigit().font(.ui(size: 13, weight: .medium)).padding(.horizontal, ui(14)).frame(height: ui(TopBar.height)).contentShape(.capsule)
             }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).fixedSize()
+            .buttonStyle(.plain).pointed(Capsule()).glassEffect(.regular.interactive(), in: .capsule).fixedSize()
             .accessibilityElement().accessibilityLabel("\(pages) pages").accessibilityAddTraits(.isButton).accessibilityAction { desk.toggle() }
             .accessibilityValue(desk.problems.isEmpty ? "Ready to print" : "\(desk.mustFix.count) to fix, \(look) worth a look")
             .help("Check for Printing")
@@ -537,7 +537,7 @@ struct PanelButton: ButtonStyle {
         configuration.label.font(.ui(size: 13, weight: .semibold)).foregroundStyle(isProminent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .padding(.horizontal, ui(13)).frame(height: ui(height))
             .background { Capsule().fill(isProminent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(scheme == .dark ? 0.2 : 0.09))) }  // dark glass leaves little of a faint ground
-            .overlay { Capsule().fill(.black.opacity(configuration.isPressed ? 0.12 : 0)) }
+            .overlay { Capsule().fill(.black.opacity(configuration.isPressed ? 0.12 : 0)) }.pointed(Capsule())
             .opacity(isEnabled ? 1 : 0.4).contentShape(.capsule)
     }
 }
@@ -552,7 +552,7 @@ struct PrintButton: View {
                 HStack(spacing: 8) { Ring(part: part).frame(width: 15, height: 15); Text("Cancel") }
                     .font(.ui(size: 13, weight: .medium)).padding(.horizontal, ui(14)).frame(height: ui(TopBar.height)).contentShape(.capsule)
             }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+            .buttonStyle(.plain).pointed(Capsule()).glassEffect(.regular.interactive(), in: .capsule)
                 .accessibilityLabel("Stop saving").help(model.photoFolder == nil ? "Stop saving. Large photos may first have to come from iCloud." : "Stop Saving")
         } else {
             GlassButton("Print", "printer", hint: model.fills.isEmpty ? Text("Save for Printing") : TopBar.later) { stage.desk.save() }.disabled(!model.canExport)
@@ -728,7 +728,7 @@ struct PrintPanel: View {
         return Button { desk.showOrdering() } label: {
             Text("How to Order at \(printer)…").font(.ui(size: 12, weight: .semibold)).lineLimit(1).frame(maxWidth: .infinity).frame(height: height - 8).contentShape(.rect)
         }
-        .buttonStyle(.plain).foregroundStyle(.tint).help("What to choose at \(printer), and the page to upload both files to").padding(.bottom, 8)
+        .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 10)).foregroundStyle(.tint).help("What to choose at \(printer), and the page to upload both files to").padding(.bottom, 8)
     }
 
     /// Another size, or another printer. A book without pages has nothing to check yet, so there the panel is only this.
@@ -739,7 +739,7 @@ struct PrintPanel: View {
             HStack(spacing: 6) {
                 if !isEmpty {
                     Button { desk.showProblems() } label: { Image(systemName: "chevron.left").font(.ui(size: 13, weight: .semibold)).frame(width: ui(28), height: ui(28)).contentShape(.rect) }
-                        .buttonStyle(.plain).accessibilityLabel("Back").help("Back")
+                        .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 8)).accessibilityLabel("Back").help("Back")
                 }
                 Text("Size and Printer").font(.ui(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -788,7 +788,7 @@ struct PrintPanel: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Button { desk.showProblems() } label: { Image(systemName: "chevron.left").font(.ui(size: 13, weight: .semibold)).frame(width: ui(28), height: ui(28)).contentShape(.rect) }
-                    .buttonStyle(.plain).accessibilityLabel("Back").help("Back")
+                    .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 8)).accessibilityLabel("Back").help("Back")
                 Text("How to Order").font(.ui(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 CloseButton { desk.close() }
@@ -989,7 +989,7 @@ struct ShapePicker: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
             .background { if isOn { Ground(RoundedRectangle(cornerRadius: 12), 0.09, dark: 0.2) } }
         }
-        .buttonStyle(.plain).help(remakes && !isOn ? String(localized: "All pages are laid out anew in this shape. Undo brings them back.") : shape.hint).accessibilityLabel(shape.name).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 12), unless: isOn).help(remakes && !isOn ? String(localized: "All pages are laid out anew in this shape. Undo brings them back.") : shape.hint).accessibilityLabel(shape.name).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -1013,7 +1013,7 @@ struct CloseButton: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) { Image(systemName: "xmark").font(.ui(size: 11, weight: .bold)).foregroundStyle(.secondary).frame(width: ui(28), height: ui(28)).contentShape(.circle) }
-            .buttonStyle(.plain).accessibilityLabel("Close").help("Close")
+            .buttonStyle(.plain).pointed(Circle()).accessibilityLabel("Close").help("Close")
     }
 }
 
@@ -1077,6 +1077,6 @@ private struct PrintNote: View {
     }
     private func small(_ name: LocalizedStringKey, _ icon: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: icon).font(.ui(size: 12, weight: .semibold)).foregroundStyle(.secondary).frame(width: ui(26), height: ui(30)).contentShape(.rect) }
-            .buttonStyle(.plain).accessibilityLabel(name).help(name)
+            .buttonStyle(.plain).pointed(RoundedRectangle(cornerRadius: 8)).accessibilityLabel(name).help(name)
     }
 }

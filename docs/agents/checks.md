@@ -1,9 +1,9 @@
 # Seeing the app work without touching it
 
-- `./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery>` checks the real window without a person: a folder of photos in
+- `./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery|Overlaps>` checks the real window without a person: a folder of photos in
   `PB_DEMO` (else `../demo-12`; `README.md`, "By hand", has the two commands that paint one), books in `.build/check-books/<Name>`, pictures and frame times in `.build/shots/<Name>`.
-  It opens a window for at most 90 s, or `PB_LIMIT=<seconds>`. `KEEP=1` keeps the books of the last run, which skips the filling.
-  Tools, Trips, Shapes and Guide open several windows in turn; `PART=Replace|Layouts|Across|Texts|Numbers|Canvas|Flow|Words|Cover`, `PART=Albums|Dates|Year|Others`,
+  It opens a window for at most 90 s, or `PB_LIMIT=<seconds>`. `PB_WATCH=1` keeps it in front, to look on. `KEEP=1` keeps the books of the last run, which skips the filling.
+  Tools, Trips, Shapes and Guide open several windows in turn; `PART=Replace|Layouts|Across|Texts|Numbers|Canvas|Flow|Words|Cover|Designs`, `PART=Albums|Dates|Year|Others`,
   `PART=Landscape|Portrait|New|Sizes` or `PART=Tour|Others|Familiar` picks one.
   `PB_LANG=de|cs|fr|it|es|en-US ./check.sh Languages` (`PART=Views|Panels|Guide|Shop`, up to 240 s each) shows every place with words, normal and in the smallest window; look at the pictures in
   `.build/shots/Languages-<language>`. The app then also has the country's dates, numbers and order of printers (`-AppleLocale`); without `PB_LANG` those of the Mac. `PB_LARGE=1` adds
@@ -19,7 +19,7 @@
   holds the moments, `PB_PICTURES=1` saves pictures to `.build/show`. Something new worth seeing gets its moment there.
 - `PB_DEMO=<sample year> ./check.sh Pictures` fills a year and takes the pictures of all views, light and dark, for the README and the website.
   `PB_COVER` (part of a file name) picks the cover photo, `PB_SPREAD` the open double page of July,
-  `PB_PAGES` the photos on it (`a.jpeg,b.jpeg/c.jpeg`).
+  `PB_PAGES` the photos on it (`a.jpeg,b.jpeg/c.jpeg`), `PB_LAYOUTS` the ready-made layouts of its two pages.
 - `./make-app.sh store` builds the App Store version into `.build/store`: in Apple's sandbox, with an id and books of its own. `SANDBOX=1 ./check.sh <Name>` runs a
   check in the same sandbox; its photos have to lie beside this folder. At GitHub every test run builds the store version, and `[checks]` runs Print in the sandbox.
 - What no check can try, because it needs a person, their photos or a dialog: before an upload to the App Store choose a folder in the store build, quit, start again, and the photos

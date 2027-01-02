@@ -66,6 +66,7 @@ extension Tools {
             cover.look = look
             return Outcome(pages: all { $0.look = look }, cover: side != nil || scope == .book ? cover : nil)
         case .design(let design): cover.design = design
+        case .coverPlace(let place): cover.place = place == cover.design.places.first ? nil : place
         case .photo(let photo): if let side { cover.setPhoto(photo, on: side) }
         }
         return Outcome(cover: cover)
@@ -82,6 +83,7 @@ extension Tools {
         case .titlePlace(let place): (page?.titlePlace ?? .above) == place
         case .look(let look): (side != nil ? model.year.cover.look : page?.appearance) == look
         case .design(let design): model.year.cover.design == design
+        case .coverPlace(let place): model.year.cover.titlePlace == place
         case .photo(let photo): (side == .back ? model.year.cover.back : model.year.cover.front)?.photo == photo
         }
     }

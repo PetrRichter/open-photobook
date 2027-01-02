@@ -81,7 +81,7 @@ import BookCore
         run.expect("one step back", model.year.isLike(usual))
         stage.fly(to: .month(2)); await run.settle(); run.shot("04-chapter")
         print("the title: \(stage.whereabouts), the whole book in the window: \(stage.isHome)")
-        run.expect("the title says the chapter", stage.whereabouts.title == long.name); stage.fly(to: .all); await run.settle()
+        run.expect("the title says the chapter, or the book where that is in the window as a whole", stage.whereabouts.title == (stage.isHome ? "Summer" : long.name)); stage.fly(to: .all); await run.settle()
 
         // All books, at the left.
         shelf.toggle(); await run.until("the covers are there") { shelf.glances.count == 3 }; await run.wait(1.2)

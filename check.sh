@@ -1,5 +1,5 @@
 #!/bin/bash
-# Checks the real window without a person: ./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery>
+# Checks the real window without a person: ./check.sh <Stage|Hands|Canvas|Flow|Live|Book|Tools|Print|Trips|Intro|Shop|Notes|Shapes|Suggest|Guide|Languages|Gallery|Overlaps>
 # Opens a window with demo photos for at most 90 s (Languages: 240 s). Pictures land in .build/shots/<Name>, with PB_LANG in <Name>-<language>, with PB_LARGE=1 (larger text and buttons) in <Name>-large. KEEP=1 keeps the books of the last run.
 # The checks find controls by their English names, so the app runs in English whatever the Mac is set to; PB_LANG=de, cs, fr, it, es or en-US starts it in that language,
 # with the dates and numbers of the country it is named after.
@@ -21,11 +21,13 @@ fi
 [ -n "$KEEP" ] || rm -rf "$BOOKS"
 rm -rf "$SHOTS"; mkdir -p "$BOOKS" "$SHOTS"
 # The tools, the trips, the shapes and the guide have too much to show for one window, so they open several, one after the other.
-PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Replace Layouts Across Texts Numbers Canvas Flow Words Cover}
+PARTS=all; [ "$NAME" != Tools ] || PARTS=${PART:-Replace Layouts Across Texts Numbers Canvas Flow Words Cover Designs}
 [ "$NAME" != Trips ] || PARTS=${PART:-Albums Dates Year Others}
 [ "$NAME" != Shapes ] || PARTS=${PART:-Landscape Portrait New Sizes}
 [ "$NAME" != Guide ] || PARTS=${PART:-Tour Others Familiar}
+[ "$NAME" != Overlaps ] || PARTS=${PART:-Views Tools Panels}
 [ "$NAME" != Languages ] || PARTS=${PART:-Views Panels Guide Shop}
+# PB_WATCH=1 keeps the window in front of all others, to look on.
 # A slow Mac, like the virtual ones at GitHub, needs longer: PB_LIMIT=<seconds>.
 # PB_SLOW=1 goes on to the app: there it waits longer and tells times without judging them.
 CODE=0 LIMIT=${PB_LIMIT:-90}; [ "$NAME" != Languages ] || LIMIT=${PB_LIMIT:-240}

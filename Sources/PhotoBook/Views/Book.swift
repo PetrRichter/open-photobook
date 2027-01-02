@@ -246,7 +246,7 @@ struct CoverButton: View {
             } label: {
                 Label(isOn ? "Done" : "Edit Cover", systemImage: isOn ? "checkmark" : "pencil").font(.ui(size: 13, weight: .medium)).padding(.horizontal, ui(15)).frame(height: ui(46)).contentShape(.capsule)
             }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+            .buttonStyle(.plain).pointed(Capsule()).glassEffect(.regular.interactive(), in: .capsule)
         }
     }
 }

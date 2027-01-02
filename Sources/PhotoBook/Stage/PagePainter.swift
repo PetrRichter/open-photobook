@@ -76,7 +76,7 @@ import IOSurface
     /// The part of the page that words need, with room for letters that lean out of their box.
     static func area(of words: [Cover.Item]) -> Slot? {
         let slots = words.compactMap { item -> Slot? in
-            switch item { case .paper(let slot): slot; case .text(_, _, _, let slot, _): slot; case .note(let note): note.reach; case .photo: nil }
+            switch item { case .paper(let slot), .line(let slot, _): slot; case .text(_, _, _, let slot, _): slot; case .note(let note): note.reach; case .photo: nil }
         }
         guard let x = slots.map(\.x).min(), let y = slots.map(\.y).min(), let right = slots.map({ $0.x + $0.width }).max(), let bottom = slots.map({ $0.y + $0.height }).max() else { return nil }
         return Slot(x: x - 2, y: y - 2, width: right - x + 4, height: bottom - y + 4)
@@ -139,6 +139,7 @@ import IOSurface
             switch word {
             case .paper(let slot):
                 context.setFillColor(.ink(paper)); context.fill(box(slot))
+            case .line(let slot, let own): context.setFillColor(.ink(own ?? ink)); context.fill(box(slot))
             case .text(let string, let font, let size, let slot, let turned): PageText.draw(string, font: font, size: size, ink: ink, in: box(slot), turned: turned, context)
             case .note(let note): note.draw(origin: origin, height: height, context)
             case .photo: break

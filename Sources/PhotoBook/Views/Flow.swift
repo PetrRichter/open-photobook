@@ -789,7 +789,7 @@ struct FlowControl: View {
                 Button { flow.morph(to: goal, stage: stage) } label: {
                     NamedIcon(name, icon, isOn: isOn).foregroundStyle(isOn ? .primary : .secondary).frame(width: Self.width, height: ui(36)).contentShape(.capsule)
                 }
-                .buttonStyle(.plain).accessibilityLabel(Text(name)).accessibilityAddTraits(isOn ? .isSelected : []).help(Text(name))
+                .buttonStyle(.plain).pointed(Capsule(), unless: isOn).accessibilityLabel(Text(name)).accessibilityAddTraits(isOn ? .isSelected : []).help(Text(name))
             }
         }
         .background(alignment: .leading) { Ground(Capsule(), 0.09).frame(width: Self.width, height: ui(36)).offset(x: (place + 1) * Self.width) }

@@ -3,7 +3,7 @@ import BookCore
 import SwiftUI
 
 /// Something that can be tried on with the pointer and kept with a click.
-enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), border(Page.Border), look(Look), text(Field, TextChange), words(Field, String), noteKind(Field, Note.Kind), titlePlace(Page.TitlePlace), design(Cover.Design), photo(Photo) }
+enum Choice: Hashable { case layout(LayoutTemplate?), across(Bool), count(Int), border(Page.Border), look(Look), text(Field, TextChange), words(Field, String), noteKind(Field, Note.Kind), titlePlace(Page.TitlePlace), design(Cover.Design), coverPlace(Cover.Place), photo(Photo) }
 
 /// What the tools work on and what they hold. Nothing here is in the book until it is kept: what is tried on, the crop under the
 /// hand and the opened cover are laid over the scene (`laid`).
